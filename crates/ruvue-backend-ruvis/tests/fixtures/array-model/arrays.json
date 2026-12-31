@@ -15,12 +15,12 @@
   {"click":"Clear"},
   {"assertVisible":"Local  present"},
   {"assertEvents":[
-    {"name":"update:modelValue","args":[["a","b"]]},
+    {"name":"update:choices","args":[["a","b"]]},
     {"name":"changed","args":[["a","b"]]},
-    {"name":"update:modelValue","args":[["b"]]},
+    {"name":"update:choices","args":[["b"]]},
     {"name":"changed","args":[["b"]]},
-    {"name":"update:values","args":[[1.25]]},
-    {"name":"update:flags","args":[[true]]},
+    {"name":"update:values","args":[1.25]},
+    {"name":"update:flags","args":[true]},
     {"name":"update:modelValue","args":[[]]},
     {"name":"update:optional","args":[[]]}
   ]}

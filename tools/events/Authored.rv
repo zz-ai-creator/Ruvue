@@ -1,0 +1,13 @@
+<template>
+  <window>
+    <form>
+      <input aria-label="Seed" v-model="seed"/>
+      <textarea aria-label="Body" v-model="body"/>
+      <button type="reset">Clear</button>
+    </form>
+  </window>
+</template>
+<script lang="rust">
+struct State { seed: String, body: String }
+fn init() -> State { State { seed: "seed".into(), body: "notes".into() } }
+</script>

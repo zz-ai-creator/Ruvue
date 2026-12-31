@@ -1,27 +1,31 @@
 <template>
   <window title="Host boundaries" width="380px" height="240px">
     <input id="locked" aria-label="Read only" v-model="value" readonly/>
-    <div v-show="visible"><button id="child" @click="hide">Hide</button></div>
-    <button @click="verify">Verify</button>
+    <div v-show="visible"><button id="child" @click="hide()">Hide</button></div>
+    <button @click="verify()">Verify</button>
     <text>{{ status }}</text>
   </window>
 </template>
-<script setup lang="ts">
-import { document, viewport, currentWindow, arch, family } from "ruvue/host"
-import { setTimeout, cancel, throttle } from "ruvue/timers"
-const value = ref("Locked")
-const visible = ref(true)
-const status = ref("Ready")
-function hide() { visible.value = false }
-function verify() {
-  if (!arch || !family || !viewport()?.mounted) return
-  if (document.getElementById("missing") || document.getElementById("child").focus()) return
-  if (!document.getElementById("locked").readOnly || document.getElementById("locked").insertText("x")) return
-  if (currentWindow("redraw")) return
-  const id = setTimeout(() => { status.value = "Unexpected" }, 20)
-  cancel(id)
-  setTimeout(() => { status.value = "Pending" }, 10)
-  throttle("save", () => { status.value = "First" }, 40)
-  throttle("save", () => { status.value = "Unexpected" }, 30)
+<script lang="rust">
+struct State { value: String, visible: bool, status: String }
+fn init() -> State { State { value: "Locked".into(), visible: true, status: "Ready".into() } }
+impl State {
+    fn hide(&mut self) { self.visible = false }
+    fn verify(&mut self, tasks: &mut Tasks<Self>) {
+        let host = tasks.host();
+        assert!(!app::ARCH.is_empty() && !app::FAMILY.is_empty());
+        assert!(host.viewport().is_some_and(|v| v.mounted > 0));
+        let doc = host.document();
+        assert!(doc.get_element_by_id("missing").is_none());
+        assert!(!doc.get_element_by_id("child").unwrap().focus());
+        let locked = doc.get_element_by_id("locked").unwrap();
+        assert!(locked.read_only() && !locked.insert_text("x".into()));
+        assert!(!host.window(app::Window::Redraw));
+        tasks.after("cancel", 20, |s| s.status = "Unexpected".into()).unwrap();
+        tasks.cancel("cancel");
+        tasks.after("pending", 10, |s| s.status = "Pending".into()).unwrap();
+        assert!(tasks.throttle("save", 40, |s| s.status = "First".into()).unwrap());
+        assert!(!tasks.throttle("save", 30, |s| s.status = "Unexpected".into()).unwrap());
+    }
 }
 </script>

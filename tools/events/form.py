@@ -166,7 +166,7 @@ def owner(browser, vue):
 
 def mutate_entries(browser, vue):
     from pathlib import Path
-    source = Path(__file__).with_name("FormMutateJS.rv").read_text()
+    source = Path(__file__).with_name("FormMutate.browser.html").read_text()
     edit = source[source.index("function edit("):source.index("function read(")]
     page = browser.new_page()
     page.set_content("""<iframe name="sink"></iframe><main id="app">
@@ -203,7 +203,7 @@ def mutate_entries(browser, vue):
 def entries(browser, vue):
     from pathlib import Path
     page = browser.new_page()
-    html = Path(__file__).with_name("FormDataJS.rv").read_text().split("<template>")[1].split("</template>")[0]
+    html = Path(__file__).with_name("FormData.browser.html").read_text().split("<template>")[1].split("</template>")[0]
     # Submit into a local blank frame so the second click runs the real
     # construction algorithm without navigating away or sending data.
     html = html.replace("/>", ">").replace('<form id="main"', '<form action="about:blank" target="sink" id="main"')

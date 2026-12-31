@@ -6,186 +6,7 @@ mod offline;
 mod static_view;
 use serde_json::{Value as Json, json};
 
-// v29 moves mixed desktop script contracts and factories into the development plan.
-// v30 adds transient static-select operations to Rust view plans.
 use ruvue_view::binary::IR_VERSION as VERSION;
-pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String> {
-    if !m.declarations().any(|d| d.adapter.is_some()) {
-        return None;
-    }
-    let factories = m
-        .declarations()
-        .map(|d| script_factory(d, "").unwrap_or_else(|| "null".into()))
-        .collect::<Vec<_>>()
-        .join(",\n");
-    Some(registry(m, &factories))
-}
-fn registry(m: &ruvue_compiler::rust::Module, factories: &str) -> String {
-    let exposed = m
-        .declarations()
-        .map(|module| module.exposed.keys().collect::<Vec<_>>())
-        .collect::<Vec<_>>();
-    let registry = include_str!("script_instances.js")
-        .replace("/* @web */", &super::web_binding())
-        .replace("/* @exposed */", &json!(exposed).to_string())
-        .replace("/* @factories */", factories);
-    format!("{}\n{registry}", ruvue_compiler::SETUP_RUNTIME)
-}
-
-fn development_factories(root: &ruvue_compiler::rust::Module) -> Json {
-    let names = root
-        .declarations()
-        .map(|m| m.exposed.keys().collect::<Vec<_>>())
-        .collect::<Vec<_>>();
-    let names = json!(names).to_string();
-    let modules=root.declarations().map(|m| {
-        let Some(source)=script_factory(m,&names) else { return Json::Null };
-        let types=m.reads.values().map(|(ty,_)|ty).collect::<Vec<_>>();
-        let events=m.emits.iter().map(|(name,(_,params))| {
-            let payload=(!m.script_untyped_events.contains(name)).then_some(params);
-            (name,payload)
-        }).collect::<Vec<_>>();
-        let exposed=m.script_exposed.values().map(|local| {
-            m.reads.keys().position(|name|name==local).expect("checked script exposure")
-        }).collect::<Vec<_>>();
-        let signature=(&m.view_identity,&types,&events,&exposed,&m.script_args,&m.script_ports,&m.script_exposed);
-        let revision=format!("{}:{signature:?}",ruvue_compiler::rust::script_revision(&source));
-        json!({"revision":revision,"source":source,"types":types,"events":events,"exposed":exposed})
-    }).collect();
-    Json::Array(modules)
-}
-
-fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<String> {
-    let setup = m.adapter.as_ref()?;
-    let mut props = String::new();
-    let mut updates = String::new();
-    for (i, (key, name)) in m.script_ports.iter().enumerate() {
-        if m.models.contains(key) {
-            let event = format!("update-{}", key.replace('_', "-"));
-            writeln!(props, "__rvmodels.set({name:?}, [{i},{event:?}]);").unwrap();
-            writeln!(updates, "__rvmodels.get({name:?}).update(__rvnext[{i}]);").unwrap();
-        } else {
-            let value = |arg: &str| match m.script_defaults.get(name) {
-                Some(default) => format!("{arg}[{i}] === undefined ? {default} : {arg}[{i}]"),
-                None => format!("{arg}[{i}]"),
-            };
-            writeln!(
-                props,
-                "const {name}=__rv.input({name:?},{});",
-                value("__rvinitial")
-            )
-            .unwrap();
-            writeln!(updates, "__rvraw({name:?}).value={};", value("__rvnext")).unwrap();
-        }
-    }
-    if let Some(alias) = &m.script_props {
-        let getters = m
-            .script_ports
-            .iter()
-            .filter_map(|(key, name)| (!m.models.contains(key)).then_some(name))
-            .map(|name| format!("get {name}(){{return {name}.value}}"))
-            .collect::<Vec<_>>()
-            .join(",");
-        writeln!(props, "const {alias}=Object.freeze({{{getters}}});").unwrap();
-    }
-    writeln!(props, "const __rvupdate=__rvnext=>{{{updates}}};").unwrap();
-    let fields = m
-        .reads
-        .keys()
-        .map(|name| {
-            if m.writes.contains(name) {
-                format!("__rvraw({name:?})")
-            } else if m
-                .script_defaults
-                .get(name)
-                .is_some_and(|v| v == "undefined")
-            {
-                // Match the native Option<T> projection, retaining undefined inside script.
-                use ruvue_compiler::rust::Type;
-                let empty = match m.reads[name].0 {
-                    Type::Bool => "false",
-                    Type::String => "\"\"",
-                    _ => "0",
-                };
-                format!("{{get value(){{return {name}.value ?? {empty}}}}}")
-            } else {
-                name.clone()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(",");
-    let actions = m.script_args.keys().cloned().collect::<Vec<_>>().join(",");
-    let types = m
-        .reads
-        .iter()
-        .map(|(name, (ty, _))| {
-            use ruvue_compiler::rust::Type;
-            let kind = match ty {
-                Type::Bool => "bool",
-                Type::Int => "int",
-                Type::F64 => "float",
-                _ => "string",
-            };
-            let optional = m
-                .script_defaults
-                .get(name)
-                .is_some_and(|v| v == "undefined");
-            (
-                name,
-                if optional {
-                    format!("{kind}?")
-                } else {
-                    kind.to_string()
-                },
-            )
-        })
-        .collect::<BTreeMap<_, _>>();
-    let scoped = !m.script_timers.is_empty() || super::components::uses_web_globals(setup);
-    let timers = if !scoped {
-        "const __rvclock = null;".to_string()
-    } else {
-        let imports = m
-            .script_timers
-            .iter()
-            .cloned()
-            .collect::<Vec<_>>()
-            .join(",");
-        format!(
-            "const __rvclock = __rvTimers(__rvobserve); const __rvWeb=__rvclock.scope(fn=>__rvNativeScope.listeners.add(fn));const {{globalThis,{}}}=__rvWeb.globals;return (()=>{{const {{document:__rvScopeDocument,{imports}}}=__rvWeb;",
-            super::components::global_names()
-        )
-    };
-    let references = if m.script_refs.is_empty() {
-        "null".to_owned()
-    } else {
-        format!("__rvReferences({exposed})")
-    };
-    let adapter = include_str!("script_root.js")
-        .replace("/* @references */", &references)
-        .replace("/* @timers */", &timers)
-        .replace("/* @end_scope */", if scoped { "})();" } else { "" })
-        .replace(
-            "/* @events */",
-            &json!(m.emits.keys().collect::<Vec<_>>()).to_string(),
-        )
-        .replace("/* @props */", &props)
-        .replace("/* @fields */", &fields)
-        .replace(
-            "/* @computed */",
-            &json!(
-                m.reads
-                    .keys()
-                    .enumerate()
-                    .filter_map(|(i, name)| m.getters.contains(name).then_some(i))
-                    .collect::<Vec<_>>()
-            )
-            .to_string(),
-        )
-        .replace("/* @actions */", &actions)
-        .replace("/* @types */", &json!(types).to_string())
-        .replace("/* @setup */", setup);
-    Some(adapter)
-}
 enum HostKind {
     Development,
     Release,
@@ -268,19 +89,18 @@ impl Program {
         std::borrow::Cow::Owned(source)
     }
     /// Keep the debug IR exporter independent of the packaged wire format.
-    pub fn binary_view(&self, engine: &str, renderer: &str, mode: &str) -> Result<Vec<u8>, String> {
-        let data = self.development_ir(engine, renderer, mode)?;
+    pub fn binary_view(&self, renderer: &str, mode: &str) -> Result<Vec<u8>, String> {
+        let data = self.development_ir(renderer, mode)?;
         let view: ruvue_view::binary::View =
             serde_json::from_value(data).map_err(|e| format!("RVUI lowering: {e}"))?;
         view.validate_tables()?;
         ruvue_view::binary::encode(view)
     }
-    pub fn development_ir(&self, engine: &str, renderer: &str, mode: &str) -> Result<Json, String> {
-        self.encode_document(engine, renderer, mode, 8 * 1024 * 1024)
+    pub fn development_ir(&self, renderer: &str, mode: &str) -> Result<Json, String> {
+        self.encode_document(renderer, mode, 8 * 1024 * 1024)
     }
     fn encode_document(
         &self,
-        engine: &str,
         renderer: &str,
         mode: &str,
         key_budget: usize,
@@ -300,43 +120,22 @@ impl Program {
             nodes.push(record);
             Ok(())
         })?;
-        let mut document = self.document_header(
-            engine,
-            renderer,
-            mode,
-            &self.ui.resources,
-            self.script.as_deref(),
-        );
+        let mut document = self.document_header(renderer, mode, &self.ui.resources);
         document["styles"] = Json::Array(pool);
         document["nodes"] = Json::Array(nodes);
         Ok(document)
     }
-    pub(super) fn document_header(
-        &self,
-        engine: &str,
-        renderer: &str,
-        mode: &str,
-        strings: &[String],
-        script: Option<&str>,
-    ) -> Json {
+    pub(super) fn document_header(&self, renderer: &str, mode: &str, strings: &[String]) -> Json {
         let ui = &self.ui;
         let root = &ui.nodes[0];
-        let mut document = json!({
-            "version":VERSION,"contract":1,"engine":engine,"renderer":renderer,"mode":mode,
+        let document = json!({
+            "version":VERSION,"contract":1,"engine":"native","renderer":renderer,"mode":mode,
             "tabBoundary":ui.tab_boundary(),
             "title":root.resource("title").map_or("Ruvue",|i|&ui.resources[i]),
             "size":[root.px("width",480.) as u32,root.px("height",240.) as u32],
             "strings":strings,"motionMedia":ui.motion_media,"orientationMedia":ui.orientation_media,"extraAxes":&ui.extra_axes[..2],"resolution":ui.extra_axes[2],"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
-            "script":script,"bridge":self.script_data
+            "bridge":self.bridge_data
         });
-        if matches!(mode, "desktop" | "inspect")
-            && let Some(root) = &self.behavior
-            && document["bridge"]["adapter"].is_string()
-        {
-            document["bridge"]["adapter"] = Json::String(registry(root, ""));
-            document["bridge"]["catalog"] = Json::String(root.host_catalog(true));
-            document["bridge"]["plan"]["script_factories"] = development_factories(root);
-        }
         document
     }
 
@@ -513,58 +312,40 @@ impl Program {
     }
     /// For a shared desktop host only the marker and behavior depend on the
     /// application. Native bindings and surface arms require the complete check.
-    pub fn watch_behavior(&self, engine: &str) -> Option<(String, String)> {
+    pub fn watch_behavior(&self) -> Option<(String, String)> {
         let module = self.behavior.as_ref()?;
         if !self.native.is_empty() || self.links.iter().any(|l| l.surface.is_some()) {
             return None;
         }
         let mut behavior = String::new();
-        append_behavior(
-            &mut behavior,
-            module,
-            engine,
-            HostKind::Development,
-            "desktop",
-        );
+        append_behavior(&mut behavior, module);
         Some((module.marker(self.sources.first()?), behavior))
     }
-    pub fn development_host(&self, engine: &str, renderer: &str, mode: &str, tail: &str) -> String {
-        self.view_host(engine, renderer, mode, tail, HostKind::Development)
+    pub fn development_host(&self, renderer: &str, mode: &str, tail: &str) -> String {
+        self.view_host(renderer, mode, tail, HostKind::Development)
     }
-    pub fn release_host(&self, engine: &str, renderer: &str, mode: &str, tail: &str) -> String {
-        self.view_host(engine, renderer, mode, tail, HostKind::Release)
+    pub fn release_host(&self, renderer: &str, mode: &str, tail: &str) -> String {
+        self.view_host(renderer, mode, tail, HostKind::Release)
     }
 
     /// Cargo includes this module from a prepared source tree. Only the
     /// generated host is specialized, never the user's module text.
     pub fn prepared_host(&self, renderer: &str, tail: &str) -> String {
-        self.prepared_host_with_engine("native", renderer, tail)
-    }
-
-    /// Specialize the adapter before inserting application modules.
-    pub fn prepared_host_with_engine(&self, engine: &str, renderer: &str, tail: &str) -> String {
-        self.view_host(engine, renderer, "desktop", tail, HostKind::Prepared)
+        self.view_host(renderer, "desktop", tail, HostKind::Prepared)
     }
 
     /// Standalone Cargo build with the view stored in the build script output.
-    pub fn cargo_host(&self, engine: &str, renderer: &str, tail: &str) -> String {
-        self.view_host(engine, renderer, "desktop", tail, HostKind::Cargo)
+    pub fn cargo_host(&self, renderer: &str, tail: &str) -> String {
+        self.view_host(renderer, "desktop", tail, HostKind::Cargo)
     }
 
-    pub fn static_host(&self, engine: &str, renderer: &str, mode: &str, tail: &str) -> String {
-        self.view_host(engine, renderer, mode, tail, HostKind::Static)
+    pub fn static_host(&self, renderer: &str, mode: &str, tail: &str) -> String {
+        self.view_host(renderer, mode, tail, HostKind::Static)
     }
-    pub fn static_cargo_host(&self, engine: &str, renderer: &str, tail: &str) -> String {
-        self.view_host(engine, renderer, "desktop", tail, HostKind::StaticCargo)
+    pub fn static_cargo_host(&self, renderer: &str, tail: &str) -> String {
+        self.view_host(renderer, "desktop", tail, HostKind::StaticCargo)
     }
-    fn view_host(
-        &self,
-        engine: &str,
-        renderer: &str,
-        mode: &str,
-        tail: &str,
-        kind: HostKind,
-    ) -> String {
+    fn view_host(&self, renderer: &str, mode: &str, tail: &str, kind: HostKind) -> String {
         let prepared = matches!(kind, HostKind::Prepared | HostKind::Cargo);
         let compiled = matches!(kind, HostKind::Static | HostKind::StaticCargo);
         let pooled = !compiled
@@ -573,8 +354,14 @@ impl Program {
             && !matches!(kind, HostKind::Development);
         let mut code = runtime(&self.ui, &self.links, !compiled, pooled);
         let rust = self.behavior.is_some();
-        if self.script.is_some() || rust {
-            code.push_str(&worker_source_for(rust, !self.native.is_empty(), pooled));
+        if rust {
+            code.push_str(&worker_source_for(pooled));
+            if self.links.iter().any(|l| l.surface.is_some()) {
+                code = code.replace(
+                    "// @surface_publish",
+                    "self.model.surface_port=Some(self.native.port());",
+                );
+            }
         }
         if rust {
             code.push_str(include_str!("graphics.inc"));
@@ -640,11 +427,6 @@ impl Program {
                 &tail
                     .replace("None::<u64> /* @probe_epoch */", "Some(k.epoch())")
                     .replace(
-                        "Bridge::start(SCRIPT, /* @scenario */ ",
-                        "Bridge::start(opts[\"command\"] == \"test\", ",
-                    )
-                    .replace("Bridge::start(SCRIPT, ", "Bridge::start(false, ")
-                    .replace(
                         "// @await_tasks",
                         r#"
             if op == "awaitTasks" {
@@ -690,7 +472,7 @@ impl Program {
                     "templates().iter().any(|n|n.windowed)",
                 );
             if matches!(kind, HostKind::StaticCargo) {
-                for (name, enabled) in [("script", true), ("gpu", renderer == "gpu")] {
+                for (name, enabled) in [("native-view", true), ("gpu", renderer == "gpu")] {
                     code = code.replace(
                         &format!("feature = {name:?}"),
                         if enabled { "all()" } else { "any()" },
@@ -699,7 +481,7 @@ impl Program {
             }
             append_templates(&mut code, &self.ui, &self.links);
             code.push_str(&static_view::bindings(&module.plan));
-            append_behavior(&mut code, module, engine, kind, mode);
+            append_behavior(&mut code, module);
             return code;
         }
         // Generated applications have static function tables. A development
@@ -780,7 +562,6 @@ impl Program {
             ("EXTRA_AXES[", "document().extra_axes["),
             ("BREAKPOINTS.", "document().breakpoints."),
             ("SWITCH_COUNT", "document().switches"),
-            ("SCRIPT,", "document().script.clone(),"),
             ("KINDS", "document().kinds.as_ref()"),
             ("ARRAYS.", "document().arrays."),
             ("SLOTS", "document().slots"),
@@ -790,7 +571,7 @@ impl Program {
         }
         writeln!(
             host,
-            "const HOST:(u32,&str,&str,&str)=({VERSION},{engine:?},{renderer:?},{mode:?});"
+            "const HOST:(u32,&str,&str,&str)=({VERSION},\"native\",{renderer:?},{mode:?});"
         )
         .unwrap();
         let can_watch = rust && mode == "desktop" && matches!(kind, HostKind::Development);
@@ -913,7 +694,7 @@ impl Program {
         host.push_str(&load.replace("// @symbols", include_str!("symbols.inc")));
         host.push_str(include_str!("development_style.inc"));
         if prepared {
-            for (name, enabled) in [("script", true), ("gpu", renderer == "gpu")] {
+            for (name, enabled) in [("native-view", true), ("gpu", renderer == "gpu")] {
                 host = host.replace(
                     &format!("feature = {name:?}"),
                     if enabled { "all()" } else { "any()" },
@@ -922,7 +703,20 @@ impl Program {
         }
         if let Some(module) = &self.behavior {
             if can_watch {
+                // Template closures retain only the immutable paint pool.
+                // This lets a binding-only revision exclusively update Document.
                 host=host
+                    .replace("struct Document {","#[derive(Clone)] struct Document {")
+                    .replace("nodes: Vec<rvui::Node>,","nodes: std::sync::Arc<Vec<std::sync::Arc<rvui::Node>>>,")
+                    .replace("nodes:data.nodes,","nodes:std::sync::Arc::new(data.nodes.into_iter().map(std::sync::Arc::new).collect()),")
+                    .replace("plan: ruvue_runtime::view::Plan,", "plan: std::sync::Arc<ruvue_runtime::view::Plan>,")
+                    .replace("plan:bridge.plan.ok_or(\"Missing binding plan\")?,","plan:std::sync::Arc::new(bridge.plan.ok_or(\"Missing binding plan\")?),")
+                    .replace("styles: Vec<ViewPaint>,","styles: std::sync::Arc<Vec<ViewPaint>>,")
+                    .replace("styles:data.styles,","styles:std::sync::Arc::new(data.styles),")
+                    .replace("let layout_doc=document();","let layout_doc=doc.styles.clone();")
+                    .replace("let editor_doc=document();","let editor_doc=doc.styles.clone();")
+                    .replace("layout_doc.styles[","layout_doc[")
+                    .replace("editor_doc.styles[","editor_doc[")
                     .replace("// @revision_state","prior:HashMap<Handle,(Effects,bool)>,style_edits:BTreeMap<usize,StyleOverride>,")
                     .replace("// @revision_init","prior:Default::default(),style_edits:Default::default(),")
                     .replace("/* @fixed_watch */","&& self.style_edits.is_empty() && self.prior.is_empty()")
@@ -930,95 +724,54 @@ impl Program {
                     .replace("/* @revision_effects */ (t.effects)(m.variant)","self.prior.get(&m.handle).map_or_else(|| (t.effects)(m.variant), |p| p.0.clone())")
                     .replace("/* @revision_shadow */ !t.inset_shadows[m.variant].is_empty()","self.prior.get(&m.handle).map_or_else(|| !t.inset_shadows[m.variant].is_empty(),|p|p.1)")
                     .replace("// @watch_state","watch:Option<ViewUpdates>,")
+                    .replace("// @watch_present","if let Some(watch)=view.watch.as_mut(){watch.presented(stats);}")
                     .replace("// @watch_init","watch:ViewUpdates::new(wake.clone()),")
                     .replace("// @watch_update",r#"if let Err(e)=view.reload(scene){eprintln!("Ruvue view rejected: {e}");if view.failure.is_some(){return}}"#);
                 host.push_str("mod watch_wire {\n");
                 host.push_str(include_str!("../watch_wire.rs"));
                 host.push_str("}\n");
-                host.push_str(include_str!("watch.inc"));
+                if self.links.iter().any(|l| l.surface.is_some()) {
+                    host.push_str(&include_str!("watch.inc").replace(
+                        "// @surface_commit",
+                        "model.surface_port=Some(self.bridge.native.port());",
+                    ));
+                } else {
+                    host.push_str(include_str!("watch.inc"));
+                }
                 host.push_str(include_str!("style_update.inc"));
             }
-            append_behavior(&mut host, module, engine, kind, mode);
+            append_behavior(&mut host, module);
         }
         host
     }
 }
 
-fn append_behavior(
-    host: &mut String,
-    module: &ruvue_compiler::rust::Module,
-    engine: &str,
-    kind: HostKind,
-    mode: &str,
-) {
-    let prepared = matches!(
-        kind,
-        HostKind::Prepared | HostKind::Cargo | HostKind::StaticCargo
-    );
-    let compiled = matches!(kind, HostKind::Static | HostKind::StaticCargo);
-    // Offline measurement consumes the same mixed-script view as desktop.
-    // Only the desktop event loop may replace it while running.
-    let dynamic = !compiled && matches!(mode, "desktop" | "inspect");
-    let can_watch = mode == "desktop" && matches!(kind, HostKind::Development);
+fn append_behavior(host: &mut String, module: &ruvue_compiler::rust::Module) {
     host.push_str(r#"fn native_full()->bool {std::env::var_os("RUVUE_NATIVE_FULL").as_deref()==Some(std::ffi::OsStr::new("1"))}"#);
-    if module.declarations().any(|m| m.adapter.is_some()) {
-        host.push_str("use ruvue_runtime::ScriptEngine;\n");
-        let factory = include_str!("engine.inc");
-        if prepared {
-            // A dependency feature does not set cfg(feature) in the app.
-            host.push_str(&factory.replace(
-                "feature = \"v8\"",
-                if engine == "v8" { "all()" } else { "any()" },
-            ));
-        } else {
-            host.push_str(factory);
-        }
-        if compiled {
-            let adapter = script_adapter(module).expect("mixed view");
-            writeln!(
-                host,
-                "fn initial_adapter()->Option<&'static str>{{Some({adapter:?})}}"
-            )
-            .unwrap();
-        } else if host.contains("fn offline_batch(") {
-            host.push_str(
-                "fn initial_adapter()->Option<std::sync::Arc<str>>{document().adapter.clone()}",
-            );
-        } else if !can_watch {
-            host.push_str(
-                "fn initial_adapter()->Option<&'static str>{document().adapter.as_deref()}",
-            );
-        }
-        host.push_str("fn script_root<const I:usize>(props: &[ruvue_runtime::view::Scalar],events:ruvue_runtime::native_view::ScriptEvents,exposed:&'static [usize])->ScriptResult<Box<dyn ruvue_runtime::native_view::Component>>{ruvue_runtime::native_view::ScriptRoot::create_with_exposed(engine,initial_adapter().ok_or(ScriptError::Closed)?,I,FIELDS[I],props,events,exposed)}");
-    }
-    host.push_str(&rust_module(module, dynamic));
+    host.push_str(&rust_module(module));
 }
 
-pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
-    worker_source_for(rust, bindings, false)
-}
-
-fn worker_source_for(rust: bool, bindings: bool, installed: bool) -> String {
+fn worker_source_for(installed: bool) -> String {
     let shared = concat!(
         include_str!("reply_gate.inc"),
         "\n",
-        include_str!("script.inc"),
+        include_str!("worker.inc"),
         "\n",
-        include_str!("script_host.inc"),
+        include_str!("worker_host.inc"),
         include_str!("web_effects.inc"),
         include_str!("web.inc"),
-        "\nmod script_tools {\n",
+        "\nmod worker_tools {\n",
         include_str!("listeners_native.inc"),
-        include_str!("script_tools.inc"),
-        include_str!("script_collections.inc"),
-        include_str!("script_art.inc"),
-        include_str!("script_motion.inc"),
+        include_str!("worker_tools.inc"),
+        include_str!("worker_collections.inc"),
+        include_str!("worker_art.inc"),
+        include_str!("worker_motion.inc"),
         "\n}\n"
     )
     .replace("\r\n", "\n");
-    if rust {
+    {
         shared.replace("// @dom_route_dispatch","// @standard_rust").replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
-        .replace("// @start\n","fn start(trace: bool, wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
+        .replace("// @start\n","fn start(trace: bool, wake: impl Fn() + Send + 'static) -> WorkerResult<Self> {\n")
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
         .replace("// @request_rows",r#"
         if let Some(parent)=live.window_parent {
@@ -1045,8 +798,8 @@ fn worker_source_for(rust: bool, bindings: bool, installed: bool) -> String {
                     continue;
                 }
                 if raw.starts_with('{') {
-                    let revision=model.revisions.get_mut(name).ok_or(ScriptError::Closed)?;
-                    let rows=model.lists.get_mut(name).ok_or(ScriptError::Closed)?;
+                    let revision=model.revisions.get_mut(name).ok_or(WorkerError::Closed)?;
+                    let rows=model.lists.get_mut(name).ok_or(WorkerError::Closed)?;
                     let indices=rows.patch(&raw,revision)?;
                     let changes=model.changes.get_mut();
                     if let Some(indices)=indices {
@@ -1065,7 +818,7 @@ fn worker_source_for(rust: bool, bindings: bool, installed: bool) -> String {
                 if list.first().is_some_and(|row|row.contains_key("rvParent")) {
                     let groups = model.nested_lists.entry(name.into()).or_default();
                     for mut row in list {
-                        let parent = row.remove("rvParent").ok_or_else(||ScriptError::Type("Missing parent key".into()))?;
+                        let parent = row.remove("rvParent").ok_or_else(||WorkerError::Type("Missing parent key".into()))?;
                         groups.entry(parent).or_default().push(row);
                     }
                     continue;
@@ -1076,7 +829,7 @@ fn worker_source_for(rust: bool, bindings: bool, installed: bool) -> String {
             let args=frames.iter().map(|&id|Value::Number(id as f64)).collect();
             match self.session.worker.push("__rvFrameReady",args,Policy::Ordered){
                 Ok(())=>sent=true,
-                Err(ScriptError::Busy)=>{self.tasks.retry_frames(frames);sent=true;}
+                Err(WorkerError::Busy)=>{self.tasks.retry_frames(frames);sent=true;}
                 Err(e)=>return Err(e),
             }
         }"#)
@@ -1098,27 +851,14 @@ fn worker_source_for(rust: bool, bindings: bool, installed: bool) -> String {
         // @enable_boxes
         // @ix_enable_boxes
         let port=tasks.clone();
-        // @factory
         let demand=DEMAND_SAFE && std::env::var_os("RUVUE_WATCH_SESSION").is_none() && document().nodes.iter().any(|n|n.bindings.windowed);
         let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::@constructor(&document().plan,FACTORIES,native_full(),port,inputs@extra),KINDS, Host.snapshot(&slots)?, notify_reply)?;
 "#)
-        .replace("// @factory", if bindings {
-            "let _bindings=native.port(); let factory=engine; let create=/*ruvue-mixed-factory*/factory;"
-        } else { "" })
-        .replace("@constructor", match (installed, bindings) {
-            (true, _) => "mount_installed",
-            (false, true) => "mount_with_engine",
-            (false, false) => "mount_window_worker",
-        })
-        .replace("@extra", match (installed, bindings) {
-            (true, true) => ",Some(Box::new(create)),false",
-            (true, false) => ",None,demand",
-            (false, true) => ",Box::new(create)",
-            (false, false) => ",demand",
-        })
+        .replace("@constructor",if installed {"mount_installed"}else{"mount_window_worker"})
+        .replace("@extra",",demand")
         + r#"
 impl Bridge {
-    fn next_task(&mut self, until:Option<std::time::Instant>)->ScriptResult<bool> {
+    fn next_task(&mut self, until:Option<std::time::Instant>)->WorkerResult<bool> {
         if let Some(id)=self.tasks.next(until)? {
             self.session.worker.push("__rvTaskReady",vec![Value::Number(id as f64)],Policy::Ordered)?;
             Ok(true)
@@ -1126,43 +866,6 @@ impl Bridge {
     }
 }
 "#
-    } else {
-        shared
-
-            .replace("// @script_array",r#"
-                if ARRAYS.contains(&SLOTS[i]) {
-                    Worker::apply_array(&mut slots.values[i],value)?;
-                } else
-            "#)
-            .replace("// @nested_lists",r#"
-                // A partial script plan requires every key to keep its position.
-                model.revisions.insert(name.into(),0);
-                let dirty=model.changes.get_mut();
-                if let Some(old)=model.lists.get(name).filter(|rows|rows.len()==list.len()) {
-                    let indices=dirty.indices.entry(name.into()).or_default();
-                    let fields=dirty.fields.entry(name.into()).or_default();
-                    for (i,(a,b)) in old.iter().zip(&list).enumerate(){
-                        if a==b {continue}
-                        indices.insert(i);
-                        for key in a.keys().chain(b.keys()){
-                            if !fields.contains(key) && a.get(key)!=b.get(key) {
-                                fields.insert(key.clone());
-                            }
-                        }
-                    }
-                }else{
-                    dirty.structural=true;
-                }
-            "#)
-            .replace("// @pointer_payload",r#"
-                    args.drain(..2);
-                    self.session.worker.push(&handler(&event), args, Policy::Ordered)?;
-            "#)
-            .replace("// @refresh",r#"self.session.worker.push("__rvEvent_refreshBindings", vec![], Policy::Latest)?;"#)
-            .replace("ScriptResult, UiHost", "ScriptResult, ScriptEngine, UiHost")
-            .replace("// @engine\n", include_str!("engine.inc"))
-            .replace("// @start\n", include_str!("engine_start.inc"))
-            .replace("// @mount\n", include_str!("engine_mount.inc"))
     }
 }
 
@@ -1175,43 +878,20 @@ fn loader(
 ) -> String {
     let loader = include_str!("development.inc").replace("\r\n", "\n");
     let loader = if rust {
-        loader.replace("// @behavior_field","plan: ruvue_runtime::view::Plan, adapter: Option<String>,")
-        .replace("// @behavior_init","adapter:bridge.adapter,plan:bridge.plan.ok_or(\"Missing binding plan\")?,")
-        .replace("/* @behavior_check */","data.script.is_some() || data.bridge.as_ref().and_then(|b|b.catalog.as_deref())!=Some(CATALOG)")
+        loader.replace("// @behavior_field","plan: ruvue_runtime::view::Plan,")
+        .replace("// @behavior_init","plan:bridge.plan.ok_or(\"Missing binding plan\")?,")
+        .replace("/* @behavior_check */","data.bridge.as_ref().and_then(|b|b.catalog.as_deref())!=Some(CATALOG)")
         .replace("/* @event_name */",r#"{if !bridge.plan.as_ref().is_some_and(|p|p.events.contains_key(s)){return Err(format!("Unknown Rust action {s}"))} s.to_string()}"#)
         .replace("// @check_engine\n","")
         .replace("// @validate_plan",r#"
-        let mut doc=doc;
-        let mut fields=FIELDS.to_vec();
-        let modules=&mut doc.plan.script_factories;
-        if modules.len()!=if SCRIPT_MODULES.contains(&true){FIELDS.len()}else{0}{
-            return Err("Invalid script module count".into());
-        }
-        for (i,module) in modules.iter_mut().enumerate(){
-            if module.is_some()!=SCRIPT_MODULES[i]{return Err("Invalid native module boundary".into());}
-            if let Some(m)=module{
-                if m.exposed.iter().any(|&j|j>=m.types.len()){return Err("Invalid exposed field".into());}
-            }
-        }
-        for (i,module) in doc.plan.script_factories.iter().enumerate(){
-            if let Some(m)=module{fields[i]=&m.types;}
-        }
-        doc.plan.validate(&fields,doc.kinds.len())?;
+        doc.plan.validate(FIELDS,doc.kinds.len())?;
         "#)
     } else {
         loader
             .replace("// @validate_plan", "")
-            .replace("// @behavior_field", "script: std::sync::Arc<str>,")
-            .replace(
-                "// @behavior_init",
-                "script: data.script.ok_or(\"Missing script\")?.into(),",
-            )
-            .replace(
-                "/* @behavior_check */",
-                "data.script.is_some() != cfg!(feature = \"script\")",
-            )
-            .replace("/* @event_name */", "format!(\"__rvEvent_{s}\")")
-            .replace("// @check_engine\n", include_str!("engine_check.inc"))
+            .replace("/* @behavior_check */", "data.bridge.is_some()")
+            .replace("/* @event_name */", "s.to_string()")
+            .replace("// @check_engine\n", "")
     };
     // Desktop watch and offline measurement share the one-line startup frame.
     // Leave the following scenario lines unread. Only desktop watch can swap documents.
@@ -1278,7 +958,7 @@ fn store_document(doc: Document) -> Result<(), Document> { DOCUMENT.set(doc) }"#
         .replace("/* @view_path */", path)
 }
 
-fn rust_module(root: &ruvue_compiler::rust::Module, dynamic: bool) -> String {
+fn rust_module(root: &ruvue_compiler::rust::Module) -> String {
     let mut code = String::new();
     let mut factories = vec![];
     let mut fields = vec![];
@@ -1288,11 +968,6 @@ fn rust_module(root: &ruvue_compiler::rust::Module, dynamic: bool) -> String {
         } else {
             format!("rv_component_{i}")
         };
-        if dynamic && m.adapter.is_some() {
-            fields.push("&[]".to_owned());
-            factories.push(format!("|props|script_root::<{i}>(props,&[],&[])"));
-            continue;
-        }
         let types = m
             .reads
             .values()
@@ -1300,39 +975,6 @@ fn rust_module(root: &ruvue_compiler::rust::Module, dynamic: bool) -> String {
             .collect::<Vec<_>>()
             .join(",");
         fields.push(format!("&[{types}]"));
-        if m.adapter.is_some() {
-            let events = m
-                .emits
-                .iter()
-                .map(|(name, (_, params))| {
-                    let args = params
-                        .iter()
-                        .map(|ty| format!("ruvue_runtime::view::Type::{ty:?}"))
-                        .collect::<Vec<_>>()
-                        .join(",");
-                    if m.script_untyped_events.contains(name) {
-                        format!("({name:?},None)")
-                    } else {
-                        format!("({name:?},Some(&[{args}]))")
-                    }
-                })
-                .collect::<Vec<_>>()
-                .join(",");
-            let exposed = m
-                .script_exposed
-                .values()
-                .map(|local| {
-                    m.reads
-                        .keys()
-                        .position(|name| name == local)
-                        .expect("checked script exposure")
-                })
-                .collect::<Vec<_>>();
-            factories.push(format!(
-                "|props|script_root::<{i}>(props,&[{events}],&{exposed:?})"
-            ));
-            continue;
-        }
         if !m.library.is_empty() {
             factories.push(format!("{}::views::{}", m.library, m.factory));
             continue;
@@ -1340,14 +982,9 @@ fn rust_module(root: &ruvue_compiler::rust::Module, dynamic: bool) -> String {
         factories.push(format!("{name}::binding::create"));
         emit_factory(&mut code, &name, m);
     }
-    writeln!(code,"const CATALOG:&str={:?};\nconst FIELDS:&[&[ruvue_runtime::view::Type]]=&[{}];\nconst FACTORIES:&[ruvue_runtime::native_view::Factory]=&[{}];",root.host_catalog(dynamic),fields.join(","),factories.join(",")).unwrap();
-    let scripts = root
-        .declarations()
-        .map(|m| dynamic && m.adapter.is_some())
-        .collect::<Vec<_>>();
+    writeln!(code,"const CATALOG:&str={:?};\nconst FIELDS:&[&[ruvue_runtime::view::Type]]=&[{}];\nconst FACTORIES:&[ruvue_runtime::native_view::Factory]=&[{}];",root.catalog(),fields.join(","),factories.join(",")).unwrap();
     let demand = root.declarations().enumerate().all(|(i, m)| {
         m.library.is_empty()
-            && m.adapter.is_none()
             && m.hooks.is_empty()
             && m.refs.is_empty()
             && m.getters.is_empty()
@@ -1359,7 +996,6 @@ fn rust_module(root: &ruvue_compiler::rust::Module, dynamic: bool) -> String {
             }
     });
     writeln!(code, "const DEMAND_SAFE:bool={demand};").unwrap();
-    writeln!(code, "const SCRIPT_MODULES:&[bool]=&{scripts:?};").unwrap();
     code
 }
 
@@ -1517,6 +1153,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<Strin
     let mut getters = String::new();
     let mut read = String::new();
     let mut windows = String::new();
+    let mut comparisons = String::new();
     let mut write = String::new();
     let mut rows = String::new();
     let mut actions = String::new();
@@ -1534,6 +1171,9 @@ fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<Strin
                 }
                 format!("{code}.clone().unwrap_or_default()")
             }
+            "String" if name.starts_with("@surface.") => format!(
+                "super::super::ruvue_runtime::surface::SurfaceSource::publish(&{code}, self.2.as_ref().ok_or_else(invalid)?.graphics())"
+            ),
             "String" if name.starts_with('@') => {
                 let ty = if name.starts_with("@drawing.") {
                     "DrawingSource"
@@ -1558,6 +1198,34 @@ fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<Strin
                     && matches!(format!("{:?}", c.ty).as_str(), "String" | "Int" | "Bool")
             })
         {
+            let fields = &m.lists[name];
+            let checks = fields.iter().enumerate().map(|(j, col)| {
+                let access = if col.name.is_empty() {
+                    "item".to_owned()
+                } else {
+                    format!("&item.{}", col.name)
+                };
+                format!("if !matches!(prev.get({j}),Some(Scalar::{:?}(v)) if v=={access}) {{ if key=={j} {{return None}} differs=true; }}", col.ty)
+            }).collect::<String>();
+            writeln!(
+                comparisons,
+                r#"{i}=>{{
+                let items=&{code};
+                if items.len()!=previous.len() || key>={} {{ return None }}
+                let mut edits=Vec::new();
+                for (index,(item,prev)) in items.iter().zip(previous).enumerate(){{
+                    let mut differs=false;
+                    {checks}
+                    if differs {{
+                        if edits.len()>=items.len()/8 {{return None}}
+                        edits.push(index);
+                    }}
+                }}
+                Some(edits)
+            }},"#,
+                fields.len()
+            )
+            .unwrap();
             let slice = value.replacen(&format!("{code}.iter()"), "items[start..end].iter()", 1);
             for (k, col) in m.lists[name].iter().enumerate() {
                 let access = if col.name.is_empty() {
@@ -1820,6 +1488,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<Strin
         .replace("/* @action_names */",&format!("{timer_actions:?}"))
         .replace("/* @getters */", &getters)
         .replace("// @read", &read)
+        .replace("// @sparse_rows",&comparisons)
         .replace("// @window_rows",&windows)
         .replace("// @optional_model", &optional_model)
         .replace("// @write", &write)
@@ -1846,18 +1515,8 @@ fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<Strin
 
 #[test]
 fn only_installed_workers_borrow_the_binding_plan() {
-    for bindings in [false, true] {
-        let fixed = worker_source_for(true, bindings, true);
-        assert!(fixed.contains("NativeView::mount_installed(&document().plan,"));
-        let transient = worker_source_for(true, bindings, false);
-        assert!(!transient.contains("NativeView::mount_installed("));
-        let original = if bindings {
-            "mount_with_engine"
-        } else {
-            "mount_window_worker"
-        };
-        assert!(transient.contains(&format!("NativeView::{original}(&document().plan,")));
-    }
+    assert!(worker_source_for(true).contains("NativeView::mount_installed(&document().plan,"));
+    assert!(worker_source_for(false).contains("NativeView::mount_window_worker(&document().plan,"));
 }
 
 #[test]
@@ -1866,7 +1525,7 @@ fn watch_budget_falls_back_to_exact_document() {
     std::fs::write(
         &path,
         r#"<template><window><div class="a"/><div class="b"/><button>OK</button></window></template>
-<script setup lang="ts">const n=ref(1)</script>
+<script lang="rust">type State=i32; fn init()->State{1}</script>
 <style>.a{opacity:0}.b{opacity:-0} button {margin-left:2vw}</style>"#,
     )
     .unwrap();
@@ -1886,14 +1545,10 @@ fn watch_budget_falls_back_to_exact_document() {
     .unwrap();
     assert!(pass.next.timings.budget_exceeded);
     let full = compile_watch(&path, None).unwrap();
-    let expected = serde_json::to_vec(
-        &full
-            .encode_document("v8", "software", "desktop", 0)
-            .unwrap(),
-    )
-    .unwrap();
+    let expected =
+        serde_json::to_vec(&full.encode_document("software", "desktop", 0).unwrap()).unwrap();
     let actual =
-        serde_json::to_vec(&program.development_ir("v8", "software", "desktop").unwrap()).unwrap();
+        serde_json::to_vec(&program.development_ir("software", "desktop").unwrap()).unwrap();
     assert!(expected == actual);
     let (_, next) = pass.next.compile(&path, None, Default::default()).unwrap();
     assert_eq!(next.timings.reused, 0);

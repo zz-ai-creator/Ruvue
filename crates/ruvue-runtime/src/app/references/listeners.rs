@@ -40,8 +40,7 @@ pub struct EventNotice {
     #[serde(rename = "type")]
     pub kind: &'static str,
 }
-type ActiveCallback = dyn Fn(&crate::events::Router, &crate::events::Context<'_>);
-/// Owned by the logical mount. A script token identifies this registration, not the physical handle.
+/// Owned by the logical mount across physical handle changes.
 #[doc(hidden)]
 pub struct Registration {
     host: Host,
@@ -50,17 +49,9 @@ pub struct Registration {
     pub kind: Kind,
     custom_name: Option<Box<str>>,
     options: Options,
-    script: Option<std::rc::Rc<ActiveCallback>>,
     binding: Option<(crate::events::Element, crate::events::Token)>,
 }
 impl Registration {
-    /// Stable VM lookup key. The Router listener list determines dispatch order.
-    #[doc(hidden)]
-    pub fn script_order(&self) -> String {
-        self.binding
-            .map_or(0, |(_, token)| token.sequence())
-            .to_string()
-    }
     pub fn active(&self) -> bool {
         self.host
             .0
@@ -69,58 +60,33 @@ impl Registration {
             .active_subscriptions
             .contains(&self.id)
     }
-    pub fn script_listener(
-        &mut self,
-        passive: bool,
-        callback: impl Fn(&crate::events::Router, &crate::events::Context<'_>) + 'static,
-    ) {
-        self.options.passive = passive;
-        self.script = Some(std::rc::Rc::new(callback));
-    }
     pub fn bind(
         &mut self,
         router: &crate::events::Router,
         target: Option<crate::events::Element>,
     ) -> bool {
         let target = target.filter(|_| self.active());
-        let mut previous = None;
         if let Some((el, token)) = self.binding {
             if Some(el) == target && router.mounted(el) {
                 return true;
             }
             router.remove(el, token);
             self.binding = None;
-            if self.script.is_some() {
-                previous = Some(token);
-            }
         }
         let Some(el) = target else { return false };
         let host = self.host.clone();
         let (id, instance, kind, once) = (self.id, self.instance, self.kind, self.options.once);
-        let script = self.script.clone();
         let name = crate::events::EventName(kind, self.custom_name.as_deref());
-        let Ok(token) =
-            router.listen_bound(el, name, self.options, previous, move |router, ctx| {
-                if let Some(callback) = &script {
-                    if !host.subscribed(id) {
-                        return;
-                    }
-                    if once {
-                        host.unsubscribe(id);
-                    }
-                    callback(router, ctx);
-                    return;
-                }
-                host.enqueue_event(
-                    id,
-                    instance,
-                    ctx.event,
-                    ctx.phase,
-                    (router.id(ctx.target()), |el| router.id(el)),
-                    once,
-                );
-            })
-        else {
+        let Ok(token) = router.listen_bound(el, name, self.options, None, move |router, ctx| {
+            host.enqueue_event(
+                id,
+                instance,
+                ctx.event,
+                ctx.phase,
+                (router.id(ctx.target()), |el| router.id(el)),
+                once,
+            );
+        }) else {
             return false;
         };
         self.binding = Some((el, token));
@@ -158,10 +124,10 @@ impl Host {
                 once,
                 passive: true,
             },
-            script: None,
             binding: None,
         }
     }
+    #[cfg(test)]
     pub(crate) fn subscribed(&self, id: u64) -> bool {
         self.0.lock().unwrap().active_subscriptions.contains(&id)
     }
@@ -255,13 +221,6 @@ impl Host {
             target_id,
             event_phase: phase.number(),
         });
-    }
-    pub(crate) fn retired_subscriptions(&self, ids: &[u64]) -> Vec<u64> {
-        let state = self.0.lock().unwrap();
-        ids.iter()
-            .copied()
-            .filter(|id| !state.active_subscriptions.contains(id))
-            .collect()
     }
     pub(crate) fn take_events(&self, ids: &[u64]) -> (Vec<EventNotice>, Vec<u64>) {
         let mut state = self.0.lock().unwrap();

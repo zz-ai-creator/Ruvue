@@ -70,18 +70,14 @@ fn contract_matches_cli_and_generated_reference() {
     let live = &contract["standardListener"];
     assert_eq!(live["dispatch"], "synchronous");
     assert_eq!(cli["keyboard"], reference["keyboard"]);
-    for name in ["scriptDispatch", "rustTasks"] {
-        assert_eq!(cli["scriptHost"][name], reference["scriptHost"][name]);
-    }
-    let activation = &cli["scriptHost"]["scriptDispatch"]["activation"];
-    assert_eq!(activation["event"], "click");
     assert_eq!(
-        activation["interfaces"],
-        serde_json::json!(["MouseEvent", "PointerEvent"])
+        cli["nativeHost"]["rustTasks"],
+        reference["nativeHost"]["rustTasks"]
     );
+    assert!(cli.get("scriptHost").is_none());
     for method in ["click", "listen_document", "dispatch_event"] {
         assert!(
-            cli["scriptHost"]["rustTasks"]
+            cli["nativeHost"]["rustTasks"]
                 .as_array()
                 .unwrap()
                 .iter()
@@ -224,7 +220,6 @@ fn contract_matches_cli_and_generated_reference() {
                 }
             );
         }
-        assert!(include_str!("../../../types/events.d.ts").contains(&format!("  {name}: ")));
     }
 }
 
@@ -238,8 +233,9 @@ fn boundary_handlers_use_the_event_interface_not_hint_visibility() {
     ] {
         let compile = |ty: &str| {
             let source = format!(
-                r#"<script setup lang="ts">
-function edge(event: {ty}) {{}}
+                r#"<script lang="rust">
+#[derive(Default)] struct State {{}}
+impl State {{ fn edge(&mut self,event:{ty}) {{}} }}
 </script>
 <template><window><button @{kind}="edge">One</button></window></template>"#
             );
@@ -247,8 +243,8 @@ function edge(event: {ty}) {{}}
             ruvue_compiler::lower_bindings(&mut component, |_, _| None)
         };
         compile(interface).unwrap();
-        let error = compile("boolean").expect_err("retired hint boolean");
-        assert!(format!("{error:?}").contains(interface), "{error:?}");
+        let error = compile("bool").expect_err("retired hint boolean");
+        assert!(format!("{error:?}").contains("Event"), "{error:?}");
     }
 }
 

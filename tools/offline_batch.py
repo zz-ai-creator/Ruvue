@@ -87,9 +87,7 @@ def batch(exe, frames, oracle, sequence, traces, label, *, validate=None):
                     raise RuntimeError(f"Unexpected stdout from case {idx}: {line[:160]!r}") from error
                 require(row["closed"] and row["generation"] == n and row["pid"] == child.pid
                         and row["engine"] == frame["view"]["engine"], row)
-                stats = row["resources"]
-                vm = int(row["engine"] != "native")
-                require(stats["vm_created"] == stats["vm_dropped"] == vm, (idx, stats))
+                require(row["engine"] == "native" and row["resources"]["jobs"] >= 0, (idx, row))
                 if oracle is not None:
                     require(row["result"] == oracle[idx][0], (idx, row["result"], oracle[idx][0]))
                     expected_err.extend(oracle[idx][1])

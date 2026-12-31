@@ -1,0 +1,8 @@
+[
+  {"assertVisible":"Tick 0"}, {"assertVisible":"Row 00000"},
+  {"click":"Text"}, {"assertVisible":"Tick 1"},
+  {"click":"Single"}, {"assertVisible":"Row 00000x"},
+  {"click":"Dense"}, {"assertVisible":"New 00000"},
+  {"click":"Reverse"}, {"assertVisible":"New 00099"},
+  {"click":"Resize"}, {"assertVisible":"Extra"}, {"click":"Color"}
+]

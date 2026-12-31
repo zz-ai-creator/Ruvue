@@ -6,6 +6,20 @@ Opt in with `<div windowing="fixed" class="viewport">`. Omit the attribute or us
 
 Use one vertical, non-wrapping flex scroll container per view and one direct keyed repeat. Set positive fixed CSS heights on both container and row. Use non-growing, non-shrinking rows in normal flow. Keep vertical padding, borders, gaps and row margins out of the interval geometry. Put decoration inside the row. Dynamic heights, nested repeats and conditional filtering are outside this contract. Older hosts must be rebuilt to read the new binding flag.
 
+For a paired Release measurement, use the same Window.rv source in both
+checkouts. In a temporary directory, copy CounterRow.rv and add
+`windowing="fixed"` to the container with `id="results"` in Window.rv.
+Build each copy with its own CLI using `ruvue test <copy>/Window.rv --engine native --release --scenario tools/m38/window.json --json`.
+Copy the executable named by each report to a separate location with its
+adjacent icudtl.dat. On Windows with psutil installed, run
+`python tools/m38/fixed_pair.py <previous.exe> <candidate.exe> <new-report.json>`.
+The driver uses the public flag with 10,000 and 100,000 entries. It checks
+30 frames per size, including eviction and restoration, before measuring
+12 clicks per launch in four fresh processes per version. The report
+records memory after each batch, the peak working set, and hashes of both
+binaries, ICU files, scripts and repository fixture sources. Keep the build
+reports alongside it to identify the generated hosts.
+
 Run `python tools/m38/fixed.py <cli>` from the repository root. It checks the row count with both configurations on one binary, as well as invalid values and unsupported geometry. On Windows, `python tools/m38/watch.py <cli>` uses a temporary copy to switch the interval on and off and checks the host process, binary timestamp and mounted nodes. Run `python tools/m38/window.py <cli> --memory` for the software RGB and memory comparison. The internal environment switch used by the comparison is unnecessary for applications.
 
 On Windows at 125% DPI, run `python tools/m38/access.py software.json` with the software build report for Window.rv. The probe only reads buttons owned by the launched process. Two six-notch wheel messages and their reversals produce first indices 0, 9, 18, 9 and 0, with exactly ten distinct named buttons in order. This checks UI Automation exposure, not spoken output or offscreen virtual item navigation.

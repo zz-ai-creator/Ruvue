@@ -1,6 +1,6 @@
 // Opt-in automation for the fixed desktop workload. All actions use the window's
 // event loop and normal asynchronous bridge; no preview settlement or readback.
-#[cfg(feature = "script")]
+#[cfg(feature = "native-view")]
 mod desktop_probe {
     use super::*;
     use serde_json::json;
@@ -173,7 +173,7 @@ mod desktop_probe {
                         "{}",
                         json!({"type":"ready","debug":cfg!(debug_assertions),
                         "readyMs":ms(end-self.origin),"width":size[0],"height":size[1],"scale":1,
-                        "engine":if cfg!(feature="v8") {"v8"} else {"quickjs"},
+                        "engine":"native",
                         "renderer":if cfg!(feature="gpu") {"gpu"} else {"software"},"gpu":self.gpu})
                     );
                     self.phase = Idle;

@@ -24,12 +24,12 @@ ruvue test examples/languages/Rust.rv --scenario examples/languages/test.json --
 
 ## 按引擎选择契约
 
-下面查询仓库快照。顶层 `directives` 列出六项。Rust 组件读取 `rustView.directives` 中的全部十项，包括条件分支、文本和插槽。混合边界查 `rustView.scriptAdapter`。把 Rust 示例迁移到 TS 或 JS 时用所选引擎验证。
+下面查询仓库快照。顶层 `directives` 列出六项。Rust 组件读取 `rustView.directives` 中的全部十项，包括条件分支、文本和插槽。
 
 ```sh
 python tools/doc_query.py native input --property display
-python tools/doc_query.py quickjs button
-python tools/doc_query.py v8 select
+python tools/doc_query.py native button
+python tools/doc_query.py native select
 ```
 
 核对必需属性、模型类型、属性列表中的事件、默认值和限制。CSS 样本为空表示该组合未测。告警可能伴随声明跳过。场景中验证计算样式和几何，再独立对比绘制像素。保留库源码和失败记录。参阅[标签](../reference/elements.zh-CN.md)、[CSS 探针](../reference/css.zh-CN.md)与[库对照](../compatibility/libraries.zh-CN.md)。
@@ -61,7 +61,7 @@ ruvue check tools/m35/Viewport.rv --scenario tools/m35/viewport.json --engine na
 | HTML 属性或 Vue 指令被拒绝 | 先查[元素](../reference/elements.zh-CN.md)，再按语言核对[模板](templates.zh-CN.md)和 `rustView`。组件还需检查属性声明与根节点透传。 |
 | CSS 已加载但外观不符 | 先查[声明矩阵](../reference/css.zh-CN.md)，再查[取值限制](../css-scope.zh-CN.md)、选择器、层叠、继承和布局。区分导入成功与像素一致。 |
 | 点击无效或无法取消 | 查[事件接口](../reference/events.zh-CN.md)、处理器签名、禁用状态和传播阶段。事后通知不能撤销已执行的默认行为。 |
-| 脚本查不到元素或尺寸 | 区分未挂载、无匹配与布局尚未交付。按 [Web API](../script-api.zh-CN.md) 核对时序和引擎。 |
+| 脚本查不到元素或尺寸 | 区分未挂载、无匹配与布局尚未交付。按 [Web API](../web-api.zh-CN.md) 核对时序和引擎。 |
 | 保存后没有变化 | 确认处于 `--watch` 会话，检查[热更新](reload.zh-CN.md)诊断和宿主指纹，再决定是否重启。 |
 
 ### 一次编译多个场景

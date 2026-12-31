@@ -1,28 +1,22 @@
-<script setup lang="ts">
-import Counter from './parts/Counter.rv'
-const items = ref([{ id: "a", name: "Alpha" }, { id: "b", name: "Beta" }])
-const visible = ref(true)
-const disposals = ref(0)
-const loaded = ref(0)
-function ready() { loaded.value++ }
-const summary = computed<string>(() => "Disposed " + disposals.value + " ready " + loaded.value)
-function reverse() { items.value = [...items.value].reverse() }
-function remove() { items.value = items.value.filter(row => row.id !== "a") }
-function restore() { items.value = [...items.value, { id: "a", name: "Alpha" }] }
-function toggle() { visible.value = !visible.value }
-function disposed() { disposals.value++ }
+<script lang="rust">
+use crate::views::Counter;
+struct State {items:Vec<String>,visible:bool}
+fn init()->State{State{items:vec!["Alpha".into(),"Beta".into()],visible:true}}
+fn reverse(s:&mut State){s.items.reverse()}
+fn remove(s:&mut State){s.items.retain(|name|name!="Alpha")}
+fn restore(s:&mut State){s.items.push("Alpha".into())}
+fn toggle(s:&mut State){s.visible=!s.visible}
 </script>
 <template>
   <window title="Instance lifetime" width="540px" height="400px" class="page">
     <div class="tools">
-      <div class="flexLayout" @click="reverse"><text>Reverse</text></div>
-      <div class="flexLayout" @click="remove"><text>Remove</text></div>
-      <div class="flexLayout" @click="restore"><text>Restore</text></div>
-      <div class="flexLayout" @click="toggle"><text>Toggle</text></div>
+      <div class="flexLayout" @click="reverse()"><text>Reverse</text></div>
+      <div class="flexLayout" @click="remove()"><text>Remove</text></div>
+      <div class="flexLayout" @click="restore()"><text>Restore</text></div>
+      <div class="flexLayout" @click="toggle()"><text>Toggle</text></div>
     </div>
-    <Counter v-for="row in items" :key="row.id" :caption="row.name" @disposed="disposed" @ready="ready"/>
-    <Counter v-if="visible" caption="Other" @disposed="disposed" @ready="ready"/>
-    <text :text="summary"/>
+    <Counter v-for="row in items" :key="row" :caption="row"/>
+    <Counter v-if="visible" caption="Other"/>
   </window>
 </template>
 <style scoped>

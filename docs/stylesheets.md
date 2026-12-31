@@ -14,20 +14,17 @@ The compiler resolves all four import kinds and image references from the declar
 |---|---|---|
 | Cargo library | `import { Tile as Card } from "kit"` | Static component index specified by exports |
 | Component | `import Local from "@/Local.vue"` | .rv or .vue file, named exports across packages |
-| Script | `import { label } from "kit/labels.ts"` | scripts for .ts and .js |
 | Stylesheet | `import "kit/theme.css"` or `@import "kit/theme.css";` | styles for .css |
 
 A provider can declare these public names and package-local aliases in Cargo.toml.
 
 ```toml
 [package.metadata.ruvue]
-exports = "src/index.ts"
 
 [package.metadata.ruvue.alias]
 ui = "src/components"
 
 [package.metadata.ruvue.scripts]
-"labels.ts" = "src/labels.ts"
 
 [package.metadata.ruvue.styles]
 "theme.css" = "src/theme.css"
@@ -87,7 +84,7 @@ button { height: 32px; }
 
 ## Typography verification
 
-The [example](../examples/typography/App.rv) uses one TypeLine template with slot projection. The 17 thin wrappers attach a preset class and preserve named exports through index.ts. A typed variant would centralize selection but change the named import contract. A re-export alias alone cannot bind a different default class. Thin wrappers use existing imports, class and style fallthrough and add no extra layout box. Use text-align and white-space on the instance for alignment and wrapping. [One.rv](../examples/typography/One.rv) exercises a single preset. [Overrides.rv](../examples/typography/Overrides.rv) checks wrapping, no-wrap, right alignment and isolation from the next instance on both engines at both scales.
+The [example](../examples/typography/App.rv) uses one TypeLine template with slot projection. A typed variant would centralize selection but change the named import contract. A re-export alias alone cannot bind a different default class. Thin wrappers use existing imports, class and style fallthrough and add no extra layout box. Use text-align and white-space on the instance for alignment and wrapping. [One.rv](../examples/typography/One.rv) exercises a single preset. [Overrides.rv](../examples/typography/Overrides.rv) checks wrapping, no-wrap, right alignment and isolation from the next instance on both engines at both scales.
 
 ```sh
 cargo build --locked -p ruvue-cli
@@ -108,7 +105,7 @@ Five alternating pairs of debug builds used identical inputs. Each process measu
 
 The final layered example produced 36,330 and 123,232 bytes. Thirty different edits to the first font size took 38.906 ms P50 and 40.892 ms P95. Each edit parsed one changed sheet. All 480 sibling style comparisons were equal. Cached source grew from 1,624 to 39,364 bytes. This checks output stability and syntax reuse, not subtree execution counts. The single-preset P95 increased in the paired run.
 
-The original cascade matrix passed 32/32 strict frames. The typography test retained five stable Chrome captures for each state, checked 136 initial text boxes and 408 style assertions across QuickJS and V8. All matched. Only 6/24 full frames matched exactly. Both engines recorded the same different-pixel counts for initial, selected and restored states.
+The original cascade matrix passed 32/32 strict frames. All matched. Only 6/24 full frames matched exactly. Both engines recorded the same different-pixel counts for initial, selected and restored states.
 
 | Theme | 1× | 2× |
 | --- | --- | --- |

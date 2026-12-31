@@ -10,8 +10,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--browser", required=True)
     args = parser.parse_args()
-    src = Path(__file__).with_name("MotionHoverJS.rv").read_text(encoding="utf8")
-    script = src.split('lang="js">')[1].split("</script>")[0]
+    src = Path(__file__).with_name("MotionHover.browser.html").read_text(encoding="utf8")
+    script = src.split('<script>')[1].split("</script>")[0]
     template = src.split("<template>")[1].split("</template>")[0]
     template = template.replace("<window ", "<div ").replace("</window>", "</div>")
     css = src.split("<style>")[1].split("</style>")[0]

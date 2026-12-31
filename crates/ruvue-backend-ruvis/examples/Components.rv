@@ -1,14 +1,14 @@
-<script setup lang="ts">
-import Action from './parts/Action.rv'
-import Entry from './parts/Entry.rv'
-import Picker from './parts/Picker.rv'
-const username = ref("Alex")
-const locked = ref(false)
-const report = ref("Ready")
-const profile = computed<string>(() => "Name: " + username.value)
-function edited(value: string) { report.value = "Edited " + value }
-function record(label: string, n: int) { report.value = label + " " + n }
-function toggle() { locked.value = !locked.value }
+<script lang="rust">
+use crate::views::{Action,Entry,Picker};
+struct Snapshot {count:i32}
+struct Refs {primary:Option<Snapshot>}
+struct State { username:String, locked:bool, report:String }
+fn init()->State{State{username:"Alex".into(),locked:false,report:"Ready".into()}}
+fn clicks(r:&Refs)->i32 {r.primary.as_ref().map_or(0,|v|v.count)}
+fn profile(s:&State)->String {format!("Name: {}",s.username)}
+fn edited(s:&mut State,value:String){s.report=format!("Edited {value}")}
+fn record(s:&mut State,label:String,n:i32){s.report=format!("{label} {n}")}
+fn toggle(s:&mut State){s.locked=!s.locked}
 </script>
 <template>
   <window class="theme" lang="en" dir="ltr" title="Component playground" width="540px" height="440px">
@@ -20,10 +20,10 @@ function toggle() { locked.value = !locked.value }
         <template #icon><text class="icon">+</text></template>
         <text>Save</text>
       </Action>
-      <Action label="Lock" @pressed="toggle"/>
+      <Action label="Lock" @pressed="toggle()"/>
     </div>
     <text>{{ report }}</text>
-    <text>{{ primary.count }}</text>
+    <text>{{ clicks }}</text>
     <Picker/>
     <Picker/>
   </window>

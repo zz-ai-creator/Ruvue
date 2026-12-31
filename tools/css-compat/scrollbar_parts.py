@@ -20,7 +20,7 @@ body {margin:0}
 .bottom {background:#186bcc}
 .stage:has(:checked) .pane::-webkit-scrollbar {display:none}
 """
-    script = ('<script setup lang="ts">const toggle=ref(false)</script>' if ("--script" in options)
+    script = ('<script lang="rust">struct State {toggle:bool} fn init()->State {State{toggle:false}} impl State {}</script>' if ("--script" in options)
               else '<script lang="rust">type State=bool;</script>')
     native = markup.replace('<input ', '<input v-model="' + ("toggle" if ("--script" in options) else "state") + '" ').replace('<div class="pane"', '<div scrollbars="auto" class="pane"')
     (out/"App.rv").write_text('<template><window width="320px" height="160px">' + native + '</window></template>' + script + '<style>' + css + '</style>', encoding="utf8")

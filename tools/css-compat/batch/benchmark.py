@@ -26,7 +26,7 @@ def main():
     parser.add_argument("--browser", type=Path, required=True)
     parser.add_argument("--out", type=Path, default=ROOT / "target/css-batch")
     parser.add_argument("--case", action="append")
-    parser.add_argument("--engine", choices=("v8", "quickjs"), default="v8")
+    parser.add_argument("--engine", choices=("native",), default="native")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)

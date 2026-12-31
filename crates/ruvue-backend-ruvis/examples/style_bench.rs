@@ -12,9 +12,7 @@ fn main() {
             let start = Instant::now();
             let program =
                 ruvue_backend_ruvis::compile_development(Path::new(&arg), false, None).unwrap();
-            let ir = program
-                .development_ir("quickjs", "software", "embed")
-                .unwrap();
+            let ir = program.development_ir("software", "embed").unwrap();
             size = serde_json::to_vec(&ir).unwrap().len();
             samples.push(start.elapsed().as_micros());
         }
@@ -59,7 +57,7 @@ fn edits() {
     let compile = || {
         let doc = ruvue_backend_ruvis::compile_development(&dir.join("App.rv"), false, None)
             .unwrap()
-            .development_ir("quickjs", "software", "embed")
+            .development_ir("software", "embed")
             .unwrap();
         let bytes = serde_json::to_vec(&doc).unwrap().len();
         (doc, bytes)

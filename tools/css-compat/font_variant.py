@@ -14,7 +14,7 @@ def prepare(browser, out, options):
 <text class="reset">111111 08088</text>
 <text class="plain">111111 08088</text>
 </div></window></template>
-<script lang="rust">type State=();</script>
+<script lang="rust">type State=bool;</script>
 <style>
 .stage {display:flex;flex-direction:column;width:360px;height:240px;background:white;
         font-family:"Segoe UI",system-ui;font-size:32px;font-variant:proportional-nums}

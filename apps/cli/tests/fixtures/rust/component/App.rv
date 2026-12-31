@@ -1,0 +1,17 @@
+<template>
+  <window width="340px" height="260px">
+    <div>
+      <ClearField label="Name" @cleared="remember"/>
+      <text>{{ caption }}</text>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::ClearField;
+#[derive(Default)]
+struct State { previous: String }
+impl State {
+    fn caption(&self) -> String { format!("Previous {}", self.previous) }
+    fn remember(&mut self, value: String) { self.previous = value }
+}
+</script>

@@ -15,7 +15,7 @@ fn revision_transaction(){
     let pending=Arc::new(std::sync::Mutex::new(None));
     let (tx,rx)=std::sync::mpsc::channel();
     let mut state=WindowState{
-        watch:Some(ViewUpdates{pending:pending.clone(),revisions:0,snapshot_required:false,last:None,session:"test".into()}),
+        watch:Some(ViewUpdates{probe:Default::default(),expiry:None,pending:pending.clone(),revisions:0,audit_present:None,snapshot_required:false,last:None,session:"test".into()}),
         bridge:Bridge::start(false, move||{let _=tx.send(());}).unwrap(), live:Live::new(),
         frame_trace:None,clipboard:None,watchdog:None,release_until:Default::default(),
         clocks:Default::default(),failure:None,
@@ -33,7 +33,8 @@ fn revision_transaction(){
     flush(&mut state,&mut scene);
     assert!(gaps(&state,&scene,10.)>0);
     assert_eq!(gaps(&state,&scene,11.),0);
-    let h=state.live.mounted[&state.live.editors[0]].handle;
+    let editor=if include_str!("mode")=="keyed"{state.live.editors.last().unwrap()}else{&state.live.editors[0]};
+    let h=state.live.mounted[editor].handle;
     scene.focus_preserving_modality(h).unwrap();
     scene.edit(Edit::Type("abc".into()));
     observe(&mut state,&mut scene);
@@ -41,6 +42,34 @@ fn revision_transaction(){
     assert_eq!(scene.editor(h).unwrap().text(),"abc");
     scene.edit(Edit::Left(true));
     assert_eq!(scene.editor(h).unwrap().selected(),"c");
+    if include_str!("mode")=="keyed" {
+        // Keep real v-for instances, a focused editor and repeated pure leaves
+        // in one document. A suffix splice must leave the complete Key intact.
+        let base=document().nodes.len();
+        let handles=state.live.mounted.iter().map(|(k,m)|(k.clone(),m.handle)).collect::<Vec<_>>();
+        assert!(handles.iter().any(|(k,_)|k.1.is_some()));
+        let mut retired=None;
+        for (from,to) in [(base,base+2),(base+2,base),(base,base+2)] {
+            let payload=serde_json::to_string(&(from,to,base-1)).unwrap();
+            assert!(state.apply_run(&mut scene,&payload).unwrap());
+            flush(&mut state,&mut scene);
+            for (k,handle) in &handles {
+                let mut shifted=k.clone();
+                if k.0==base-1{shifted.0=to-1;}
+                assert_eq!(state.live.mounted.get(&shifted).map(|m|m.handle),Some(*handle));
+            }
+            assert_eq!(scene.focused(),Some(h));
+            assert_eq!(scene.editor(h).unwrap().selected(),"c");
+            if to==base {
+                assert!(scene.properties(retired.unwrap()).is_err());
+            }else{
+                let extra=state.live.mounted[&Key(base-1,None)].handle;
+                assert_ne!(retired,Some(extra));
+                retired=Some(extra);
+            }
+        }
+        return;
+    }
     // Differential check on the existing fixture, also covering duplicate ACKs,
     // gaps across later syncs, editor state and the snapshot fallback barrier.
     let (key,m)=state.live.mounted.iter().find(|(_,m)|scene.properties(m.handle).unwrap().1.gap.height==length(10.)).unwrap();
@@ -150,6 +179,11 @@ def run_case(cli, out, mode):
     shutil.copytree(root / "examples/rust-tasks", out / "fixture", ignore=shutil.ignore_patterns("target"))
     entry = out / "fixture/App.rv"
     component = out / "fixture/Entry.rv"
+    if mode == "keyed":
+        source = entry.read_text(encoding="utf8").replace(
+            "tasks: vec![]", 'tasks: vec![Task { id: 1, title: "First".into(), done: false }]')
+        source = source.replace("</window>", '<div/><div/><div/><input aria-label="Suffix" v-model="draft"/></window>')
+        entry.write_text(source, encoding="utf8")
     def flatten_entry():
         body = component.read_text(encoding="utf8")
         before = ".entry { display: flex; flex-direction: column; gap: 6px; }"
@@ -185,7 +219,7 @@ def run_case(cli, out, mode):
 
 
 def main(cli, out):
-    for mode in ("ordinary", "contents", "reparent"):
+    for mode in ("keyed", "ordinary", "contents", "reparent"):
         print(mode, flush=True)
         run_case(cli, out / mode, mode)
 

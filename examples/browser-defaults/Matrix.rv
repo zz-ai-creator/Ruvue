@@ -1,7 +1,14 @@
-<script setup>
-const first = ref(false)
-const second = ref(false)
-const locked = ref(false)
+<script lang="rust">
+struct State {
+    first: bool,
+    second: bool,
+    locked: bool,
+}
+fn init() -> State { State {
+    first: false,
+    second: false,
+    locked: false,
+} }
 </script>
 <template>
   <window class="matrix" width="640px" height="384px">

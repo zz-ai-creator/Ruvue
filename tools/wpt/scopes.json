@@ -1,6 +1,0 @@
-[
-  {"click":"Left"},{"assertVisible":"Left:1"},{"assertVisible":"Right:0"},
-  {"click":"Toggle"},{"assertHidden":"Left"},{"click":"Right"},{"assertVisible":"Right:1"},
-  {"click":"Toggle"},{"assertVisible":"Left:0"},{"click":"Left"},{"assertVisible":"Left:1"},
-  {"assertVisible":"Right:1"}
-]

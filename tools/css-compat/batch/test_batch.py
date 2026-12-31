@@ -59,7 +59,7 @@ class BatchTests(unittest.TestCase):
         generated = [item["id"] for group in jobs.values() for _, target, chunk in group
                      if target for item in chunk]
         self.assertCountEqual(generated, list(cases))
-        self.assertEqual(jobs["preview"][0], ("v8", None, inputs))
+        self.assertEqual(jobs["preview"][0], ("native", None, inputs))
         self.assertTrue(all(0 < len(chunk) <= 8 for group in jobs.values()
                             for _, target, chunk in group if target))
         self.assertTrue(all(jobs.values()))
@@ -105,9 +105,9 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(len(isolated), 10)
         self.assertEqual(len(cases), 168)
         rust = [c for c in cases.values() if c["behavior"] == "rust"]
-        self.assertEqual((len(rust), sum(c["steps"] for c in rust)), (105, 1079))
+        self.assertEqual((len(rust), sum(c["steps"] for c in rust)), (151, 1726))
         self.assertEqual(sum(c["steps"] for c in cases.values()), 1889)
-        self.assertEqual(sum(c["behavior"] == "script" for c in cases.values()), 46)
+        self.assertEqual(sum(c["behavior"] == "static" for c in cases.values()), 17)
         self.assertEqual(len(inventory(None, None, ROOT, False)), 113)
         self.assertEqual(len(run.plan(["relations"])[0]), 32)
         self.assertEqual(list(run.plan(["grid_lines", "relations/focus"])[0]),
@@ -227,7 +227,7 @@ def check_cli(cli):
         def submit(inputs):
             return subprocess.run([cli, "--json"], capture_output=True, timeout=900,
                 input=json.dumps(dict(slot=str(slot), cases=inputs)).encode(),
-                env=dict(os.environ, RUVUE_DEV_HOST="required", RUVUE_PREPARE_OFFLINE="v8"))
+                env=dict(os.environ, RUVUE_DEV_HOST="required", RUVUE_PREPARE_OFFLINE="native"))
         result = submit(cases)
         if result.returncode:
             raise RuntimeError((result.stdout[:600], result.stderr[-600:]))

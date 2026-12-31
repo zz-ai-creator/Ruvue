@@ -1,0 +1,69 @@
+# Native host API
+
+[简体中文](native-host.zh-CN.md) · [Docs](../README.md) · [Web API](../web-api.md)
+
+Accept `&mut Tasks<Self>` in an action to access the current window. Query mounted elements through `tasks.host().document()`. Handle `None` when an element has unmounted or layout data is unavailable. Window commands are queued. A read immediately after a command may still see the previous layout.
+
+## Selection, undo and delayed saves
+
+In `A🙂B` the emoji occupies two UTF-16 code units. Replace the range `1..3`, then choose Undo to restore it. Schedule waits for available bounds before scheduling a save. Scheduling another save with the same key restarts the delay.
+
+[App.rv](../../examples/host-api/App.rv)
+
+```vue
+<template>
+  <window title="Native host" width="400px" height="260px">
+    <input id="note" aria-label="Note" v-model="note"/>
+    <button @click="edit()">Replace emoji</button>
+    <button @click="undo()">Undo</button>
+    <button @click="schedule()">Schedule</button>
+    <text>Value {{ note }}</text>
+    <text>{{ status }}</text>
+  </window>
+</template>
+
+<script lang="rust">
+struct State { note: String, status: String }
+fn init() -> State { State { note: "A🙂B".into(), status: "Ready".into() } }
+impl State {
+    fn edit(&mut self, tasks: &mut Tasks<Self>) {
+        let host = tasks.host();
+        host.window(app::Window::Title(format!("Notes on {}", app::PLATFORM)));
+        if let Some(note)=host.document().get_element_by_id("note") {
+            note.focus();
+            note.set_selection_range(1,3,app::SelectionDirection::Backward);
+            note.insert_text("x".into());
+        }
+    }
+    fn undo(&mut self, tasks: &mut Tasks<Self>) {
+        if let Some(note)=tasks.host().document().get_element_by_id("note") {
+            note.focus();
+            note.undo();
+        }
+    }
+    fn schedule(&mut self, tasks: &mut Tasks<Self>) {
+        if tasks.host().document().get_element_by_id("note").is_some_and(|e| e.get_bounding_client_rect().is_some()) {
+            self.status = "Waiting".into();
+            let _ = tasks.debounce("save", 100, |s| s.status = "Saved".into());
+        }
+    }
+}
+</script>
+```
+
+```sh
+ruvue test examples/host-api/App.rv --scenario examples/host-api/smoke.json
+ruvue capabilities --json
+```
+
+## Desktop extensions
+
+- [Child windows, messages and close requests](../../examples/host-api/Windows.rv)
+
+- [Input, drawing, motion and frame reports](../../examples/host-api/Studio.rv)
+
+- [Virtual rows](../../examples/host-api/Rows.rv)
+
+- [Collection navigation](../../examples/host-api/Collections.rv)
+
+- [Scoped element queries](../../examples/host-api/Scoped.rv)

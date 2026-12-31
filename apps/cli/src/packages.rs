@@ -298,36 +298,23 @@ impl Commands for Project {
                     .compile_source(file, &fs::read_to_string(file)?)
                     .map_err(|e| e.message)?
                     .public_api();
-                let mut entry = export_info(alias, key, "component", component_contract(&api));
-                if api.rust_abi.is_some() && !key.contains('/') {
-                    let dep = owner
+                let prefix = if owner.root == p.root {
+                    "crate".to_owned()
+                } else {
+                    owner
                         .rust_names
                         .get(alias)
                         .cloned()
-                        .unwrap_or_else(|| alias.replace('-', "_"));
-                    let prefix = if owner.root == p.root {
-                        "crate"
-                    } else {
-                        dep.as_str()
-                    };
-                    entry["import"] = json!(format!("use {prefix}::views::{key};"));
-                }
+                        .unwrap_or_else(|| alias.replace('-', "_"))
+                };
+                let entry = json!({
+                    "name":key, "module":alias, "kind":"component", "api":component_contract(&api),
+                    "import":format!("use {prefix}::views::{key};")
+                });
                 entries.push(entry);
             }
-            for (key, (file, item)) in &p.symbols {
-                ruvue_compiler::validate_symbol(file, item, &self.resolver())?;
-                let (kind, api) = if file.extension().is_some_and(|e| e == "rs") {
-                    (
-                        "native",
-                        json!(ruvue_compiler::native::Native::parse(file)?.functions[item]),
-                    )
-                } else {
-                    ("script", json!(ruvue_compiler::script_api(file, item)?))
-                };
-                entries.push(export_info(alias, key, kind, api));
-            }
             return Ok(
-                json!({"ok":true,"package":alias,"version":p.version,"exports":entries,"scripts":p.config.scripts.keys().collect::<Vec<_>>(),"styles":p.config.styles.keys().collect::<Vec<_>>(),"images":p.config.images.keys().collect::<Vec<_>>() }),
+                json!({"ok":true,"package":alias,"version":p.version,"exports":entries,"styles":p.config.styles.keys().collect::<Vec<_>>(),"images":p.config.images.keys().collect::<Vec<_>>() }),
             );
         }
         if base.command == "inspect"
@@ -358,7 +345,7 @@ impl Commands for Project {
             o.ruvis_path = c.ruvis_path.as_ref().map(|s| p.root.join(s))
         }
         if o.engine.is_empty() {
-            o.engine = c.runtime.engine.clone().unwrap_or_else(|| "quickjs".into())
+            o.engine = c.runtime.engine.clone().unwrap_or_else(|| "native".into())
         }
         if o.renderer.is_empty() {
             o.renderer = if matches!(o.command.as_str(), "build" | "run" | "prepare") || o.ui {
@@ -443,7 +430,7 @@ impl Commands for Project {
             }
             seen = self.validate_resources()?;
             for file in p.exports.values() {
-                self.validate_export(file, &mut seen, &mut Vec::new())?
+                self.validate_export(file, &mut seen)?
             }
         }
         if o.entry.as_os_str().is_empty() {
@@ -522,11 +509,6 @@ fn checked(o: &Options, run: impl FnOnce() -> Result<Value>) -> Result<Value> {
 }
 
 pub fn dispatch(mut o: Options) -> Result<Value> {
-    if o.command == "exports" && o.tag.as_deref() == Some("ruvue/bridge") {
-        return Ok(
-            json!({"ok":true,"package":"ruvue/bridge","exports":[{"name":"on","kind":"script","import":"import { on } from \"ruvue/bridge\"","api":"(name: string, callback: (value: unknown) => void) => () => void"}],"native":{"marker":"#[ruvue::export]","module":"./adapter.rs","context":"Optionally declare ctx: &ruvue::Context or ctx: ruvue::Context first. JS omits it.","window":"ctx.window() -> Result<&ruvue::ruvis::desktop::Wake, String> after first desktop presentation","events":"ctx.emit(name, value)","async":"async fn returns a Promise","handle":"ruvue::Handle<T> with dispose()","limits":{"tasks":32,"handles":4096,"queue":256,"messageBytes":1048576}}}),
-        );
-    }
     if matches!(o.command.as_str(), "new" | "init") {
         return project::create_ruvis(&o);
     }
@@ -581,7 +563,7 @@ pub fn dispatch(mut o: Options) -> Result<Value> {
             .ok_or("Expected a Ruvue Cargo package or an entry file")?;
     }
     if o.engine.is_empty() {
-        o.engine = "quickjs".into()
+        o.engine = "native".into()
     }
     if o.renderer.is_empty() {
         o.renderer = "software".into()
@@ -828,16 +810,6 @@ pub fn merge_native(manifest: &mut String, extra: toml::Table) -> Result<String>
     }
     *manifest = toml::to_string(&doc)?;
     Ok(aliases)
-}
-
-fn export_info(alias: &str, key: &str, kind: &str, api: Value) -> Value {
-    let (sub, name) = key.rsplit_once('/').unwrap_or(("", key));
-    let module = if sub.is_empty() {
-        alias.to_owned()
-    } else {
-        format!("{alias}/{sub}")
-    };
-    json!({"name":name,"module":module,"kind":kind,"api":api,"import":format!("import {{ {name} }} from {module:?}")})
 }
 
 #[cfg(test)]

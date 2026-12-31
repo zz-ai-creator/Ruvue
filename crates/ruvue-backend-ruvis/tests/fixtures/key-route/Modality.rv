@@ -1,10 +1,13 @@
-<script setup>
-const selected = ref(false)
-function toggle() { selected.value = !selected.value }
+<script lang="rust">
+struct State { selected: bool }
+fn init() -> State { State { selected: false } }
+impl State {
+    fn toggle(&mut self) { self.selected = !self.selected }
+}
 </script>
 <template>
   <window width="240px" height="120px">
-    <button class="action" :class="{ selected }" :aria-pressed="selected" @click="toggle">First</button>
+    <button class="action" :class="{ selected }" :aria-pressed="selected" @click="toggle()">First</button>
     <button>Second</button>
   </window>
 </template>

@@ -1,8 +1,0 @@
-[
-  {"click":"Native"},
-  {"assertVisible":"RustT!"},{"assertVisible":"ScriptCB!"},
-  {"click":"Verify"},{"assertVisible":"ScriptCBR!"},
-  {"click":"Native"},
-  {"assertVisible":"RustTC!"},{"assertVisible":"ScriptCBRC!"},
-  {"click":"Verify"},{"assertVisible":"ScriptCBRCR!"}
-]

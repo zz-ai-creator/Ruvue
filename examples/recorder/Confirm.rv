@@ -1,6 +1,8 @@
-<script setup lang="ts">
-const emit = defineEmits<{ accepted: [] }>()
-function close() { emit('accepted') }
+<script lang="rust">
+#[derive(Default)]
+struct State {}
+enum Emit { Accepted }
+fn close() -> Emit { Emit::Accepted }
 </script>
-<template><div class="close" aria-label="Close" @click="close"><text>Close</text></div></template>
+<template><div class="close" aria-label="Close" @click="close()"><text>Close</text></div></template>
 <style scoped>.close { display: flex; padding: 9px 20px; background: #5142bc; color: #fff; border-radius: 8px; }</style>

@@ -1,4 +1,5 @@
 [
+  {"advanceMs":16},
   {"assertVisible":"1 8/8/80/24"},
   {"assertVisible":"Child 120"},
   {"advanceMs":100},

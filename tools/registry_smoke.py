@@ -21,10 +21,10 @@ def main():
     parser.add_argument("root", type=Path)
     parser.add_argument("--public", action="store_true", help="Install only an already published CLI")
     args = parser.parse_args()
-    official = next(p for p in tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
-                    if p["name"] == "ruvis")
-    check(official.get("source") == "registry+https://github.com/rust-lang/crates.io-index"
-          and official["version"] == "0.2.6", "Expected a published renderer before registry rehearsal")
+    facade = tomllib.loads((ROOT / "crates/ruvue/Cargo.toml").read_text(encoding="utf8"))
+    requirement = facade["dependencies"]["ruvis"]["version"]
+    check(requirement.startswith("="), "Expected an exact renderer version")
+    official = dict(version=requirement[1:], source="registry+https://github.com/rust-lang/crates.io-index")
     lab = args.root.resolve()
     check(not lab.is_relative_to(ROOT), "Use a fresh path outside the checkout")
     home = lab / "home"
@@ -34,7 +34,7 @@ def main():
     dest = lab / "trials"
     dest.mkdir(exist_ok=False, parents=True)
     env = dict(os.environ, CARGO_HOME=str(home), CARGO_TARGET_DIR=str(lab / "build"),
-               RUVUE_CACHE_DIR=str(lab / "hosts"), RUVUE_V8_TARGET_DIR=str(lab / "v8"))
+               RUVUE_CACHE_DIR=str(lab / "hosts"))
     for key in ["RUVIS_PATH", "RUVUE_OUTPUT_DIR", "RUVUE_DEV_ROOT", "CARGO_INSTALL_ROOT"]:
         env.pop(key, None)
 
@@ -54,21 +54,18 @@ def main():
     check(json.loads(run(cli, "schema", "--json")), "Empty schema")
     check(json.loads((ROOT / "docs/ruvue.schema.json").read_bytes()) ==
           json.loads((ROOT / "apps/cli/ruvue.schema.json").read_bytes()), "Outdated packaged schema")
-    for name, lang, engine in [("nativeapp", "rust", "native"), ("typescript", "ts", "quickjs"),
-                                ("javascript", "js", "quickjs"), ("alternate", "ts", "v8")]:
-        run(cli, "new", name, "--lang", lang, "--engine", engine)
-        app = dest / name
-        manifest = tomllib.loads((app / "Cargo.toml").read_text())
-        check(manifest["dependencies"]["ruvue"]["version"] == "=" + VERSION, "Unexpected source")
-        check(json.loads(run(cli, "check", "--json", cwd=app))["ok"], name)
-        result = test(app, "test")
-        check(result["requiresVm"] == (engine != "native") and result["engine"] == engine, name)
-        if lang == "rust":
-            run(cli, "prepare", cwd=app)
-            tree = run("cargo", "tree", "-e", "normal,build", "--prefix", "none", cwd=app)
-            check(not any(b"quickjs" in x or x.startswith((b"v8 ", b"ruvue-v8 "))
-                          for x in tree.splitlines()), "Unexpected VM")
-        run("cargo", "build", cwd=app)
+    app = dest / "nativeapp"
+    run(cli, "new", app.name)
+    manifest = tomllib.loads((app / "Cargo.toml").read_text())
+    check(manifest["dependencies"]["ruvue"]["version"] == "=" + VERSION, "Unexpected source")
+    check(json.loads(run(cli, "check", "--json", cwd=app))["ok"], app.name)
+    result = test(app, "test")
+    check(result["requiresVm"] is False and result["engine"] == "native", app.name)
+    run(cli, "prepare", cwd=app)
+    tree = run("cargo", "tree", "-e", "normal,build", "--prefix", "none", cwd=app)
+    check(not any(b"quickjs" in x or x.startswith((b"v8 ", b"ruvue-v8 "))
+                  for x in tree.splitlines()), "Unexpected VM")
+    run("cargo", "build", cwd=app)
     embedded = dest / "embedded"
     (embedded / "src").mkdir(parents=True)
     (embedded / "Cargo.toml").write_text(f'''[package]
@@ -89,10 +86,11 @@ ruvue-build = "={VERSION}"
     (embedded / "build.rs").write_text("fn main() { ruvue_build::compile_rust().unwrap(); }\n")
     (embedded / "src/main.rs").write_text("ruvue::app!();\n")
     run("cargo", "build", cwd=embedded)
-    mixed = dest / "mixed"
-    shutil.copytree(ROOT / "apps/cli/tests/fixtures/rust/mixed", mixed)
-    for engine in ["quickjs", "v8"]:
-        test(mixed, "test", "App.rv", "--engine", engine, "--scenario", "test.json")
+    component = dest / "component"
+    component.mkdir()
+    for name in ("App.rv", "ClearField.rv", "test.json"):
+        shutil.copyfile(ROOT / "apps/cli/tests/fixtures/rust/component" / name, component / name)
+    test(component, "test", "App.rv", "--scenario", "test.json")
     for app in ("dashboard", "studio"):
         copy = dest / app
         shutil.copytree(ROOT / "examples" / app, copy)

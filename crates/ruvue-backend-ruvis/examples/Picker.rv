@@ -1,0 +1,15 @@
+<script lang="rust">
+#[derive(Default)]
+struct State {open:bool}
+fn toggle(s:&mut State){s.open=!s.open}
+</script>
+<template>
+  <div class="picker">
+    <div class="trigger" @click="toggle()"><text>Options</text></div>
+    <text v-if="open">Expanded</text>
+  </div>
+</template>
+<style scoped>
+.picker { display: flex; gap: 14px; align-items: center; }
+.trigger { display: flex; background: #dbeae9; border-radius: 6px; padding: 8px 16px; }
+</style>

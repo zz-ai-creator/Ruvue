@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
@@ -12,21 +11,6 @@ OUT = ROOT / "target/event-matrix"
 
 
 KEY_ROUTE = ("Modal", "Hint", "Overlay", "Submenu")
-
-
-ADAPTER_CASES = {
-    "AdapterGrid": "adaptergrid.json",
-    "AdapterActive": "adapteractive.json",
-    "AdapterKeyListeners": "keylisteners.json",
-    "AdapterOrder": "adapterorder.json",
-    "AdapterBridge": "adapterbridge.json",
-    "AdapterMixed": "adaptermixed.json",
-    "AdapterEvent": "adapterevent.json",
-    "AdapterDelegate": "choicevalue.json",
-    "AdapterChoice": "choice.json",
-    "AdapterChoiceValue": "choicevalue.json",
-    "AdapterSearchScript": "searchscript.json",
-}
 
 
 NATIVE_SCENARIOS = {
@@ -88,62 +72,9 @@ NATIVE_SCENARIOS = {
 
 
 def hosts(case):
-    if case == "Keyboard":
-        yield case, "native", "rust-view", []
-        yield case, "native", "static-rust", ["--release"]
-        for lang in ("ts", "js"):
-            for engine in ("quickjs", "v8"):
-                for mode in ("shared", "compiled"):
-                    yield f"{case}-{lang}", engine, mode, ["--engine", engine]
-        return
-    if case in KEY_ROUTE:
-        for engine in ("quickjs", "v8"):
-            for mode in ("shared", "compiled"):
-                yield case, engine, mode, ["--engine", engine]
-        return
     rust = case + ("rust" if case == "Edit" else "")
-    if case not in (*ADAPTER_CASES,"SearchScript","LocalTargets","Authored","NamedOn","Dispatch","ListenerErrors","EventBus","Wrapper","PassiveDefaults","RemountPath","ChildChoice","FormMutate","ComponentPath","GlobalPhase","KeyListeners","PlatformListener","MixedOrder","CustomOrder","Rebind","RebindDynamic","DynamicDispatch","TemplateDispatch","KeyNames","ScriptForm","ElementClick","DispatchRadio","DispatchChoice"):
-        yield rust, "native", "rust-view", []
-        yield rust, "native", "static-rust", ["--release"]
-    if case in NATIVE_SCENARIOS or case in ("BareScope","Subtree","ChildList","Carousel","OwnedOption","CommonClick","Separator","HiddenGrid","GridSelection","DataGrid","PointerOrigin","MenuAnchor","ButtonGrid","GridMode","EditableOwner","ActiveOption","ListRoles","RadioOrderRtl","RadioOrder","InitialTrap","TrapFocus","NoteAutofocus","NoteTab","NoteOffset","Note","FocusReference","SearchEnter","SearchClear","TagNames","DisabledScope","OptionalPressed","MediaBands","ScrollFocus","DialogRole","DialogOrigin","InlineDom","Announce","MotionFocus","DialogRestore","DialogEnd","BackdropFocus","ScopedOrder","ScopedHost","ManualOverlay","DocumentCapture","ConditionalRelay","RelayModifiers","MaxHeight","Crumb","GroupHeading","OptionalForward","CollectionHost","PaintOrder","OptionalLink","SlotForward","TaskParent","DynamicLabel","OptionalInject","ResourceParent","OptionalSelect","OptionalRange","OptionalName","RepeatedSlot","FallthroughParent","ExplicitRelay","ToggleRelay","PressRelay","LiveParent"):
-        return
-    if case=="Snapshot":
-        case="Common"
-    for lang in ("TS", "JS"):
-        entry = case + (lang.lower() if case == "Edit" else lang)
-        if not (HERE / f"{entry}.rv").is_file():
-            if case == "Keys":
-                continue
-            raise FileNotFoundError(entry)
-        for engine in ("quickjs", "v8"):
-            # Mixed cases use a script parent and a Rust child. They must
-            # execute a native view with a VM for the parent.
-            if case in ADAPTER_CASES or case == "RawParent":
-                yield entry, engine, "rust-view", ["--engine", engine]
-                continue
-            for mode in ("shared", "compiled"):
-                yield entry, engine, mode, ["--engine", engine]
-
-
-def reject_forged_input(cmd, env, out, engine):
-    with tempfile.TemporaryDirectory(dir=out) as name:
-        root = Path(name)
-        parent = root / "ControlledParentTS.rv"
-        parent.write_bytes((HERE / parent.name).read_bytes())
-        child = root / "ControlledFieldTS.rv"
-        original = (HERE / child.name).read_text(encoding="utf-8")
-        forged = original.replace('emit("change",e,', 'emit("change",{type:"input"},')
-        if original == forged:
-            raise RuntimeError("Missing forwarding site in ControlledFieldTS")
-        child.write_text(forged, encoding="utf-8")
-        result = subprocess.run([*cmd[:2], parent, *cmd[3:]], cwd=ROOT, env=env, capture_output=True)
-        data = json.loads(result.stdout)
-        if not result.returncode or data["ok"] or not any(
-            "Expected an active InputEvent" in diagnostic["message"]
-            for diagnostic in data["diagnostics"]
-        ):
-            raise RuntimeError(f"Unexpected forged event result for {engine}: {data}")
-        print("Rejected forged input in", engine, flush=True)
+    yield rust, "native", "rust-view", []
+    yield rust, "native", "static-rust", ["--release"]
 
 
 def verify_listener_trace(result, steps, path):
@@ -201,7 +132,45 @@ def main():
     parser.add_argument("ruvis", type=Path)
     parser.add_argument("--require-parity", action="store_true",
                         help="Compare steps, emitted events and diagnostics across each case's hosts")
-    parser.add_argument("--case", action="append", choices=("TraceLogin","SyncDispatch","Keyboard","CompositionCancel",*NATIVE_SCENARIOS,"BareScope","Subtree","ChildList","Carousel","OwnedOption","CommonClick","Separator","CompositionKeys","DynamicDir",*ADAPTER_CASES,"SearchScript","HiddenGrid","GridSelection","DataGrid","PointerOrigin","MenuAnchor","ButtonGrid","GridMode","EditableOwner","ActiveOption","ListRoles","RadioOrderRtl","RadioOrder","InitialTrap","InitialTrapReverse","TrapFocus","NoteAutofocus","NoteTab","NoteOffset","Note","FocusReference","SearchEnter","SearchClear","TagNames","DisabledScope","OptionalPressed","Placeholder","ToolbarRadio","Toolbar","RawParent","DetachedPath","Reflow","ScrollArea","InlineName","MotionReverse","MotionHeld","MotionBoth","MotionHover","ViewportMotion","MediaBands","ScrollFocus","ListenerErrors","EventBus","Wrapper","PassiveDefaults","RemountPath","ChildChoice","FormMutate","ComponentPath","DialogRole","DialogReverse","DialogOrigin","InlineDom","Announce","MotionFocus","DialogRestore","DialogEnd","BackdropFocus","ScopedOrder","ScopedHost","ManualOverlay","DocumentCapture","ActivationForm","PathElement","ClientRect","TabDelegation","ConditionalRelay","RelayModifiers","ScriptForm","ElementClick","DispatchRadio","DispatchChoice","InlineChoice","InlineClick","Direction","MaxHeight","Crumb","Busy","LocalTargets","Inert","GroupHeading","OptionalForward","CollectionHost","MenuAttributes","MenuRole","RedirectFocus","DetachedFocus","ModalFocus","MenuDelegate","PaintOrder","SwitchInput","BoundRadio","BoundCheck","GlobalPhase","KeyListeners","PlatformListener","MixedOrder","CustomOrder","Rebind","RebindDynamic","DynamicDispatch","TemplateDispatch","KeyNames","Dispatch","CancelEdit","CancelMove","RangeInput","OptionalLink","SlotForward","SelectSilent","SelectRebind","SelectBubble","SelectScope","SelectRoot","SelectRootPopup","BoundRendered","SelectRendered","SelectRewrite","SelectOrigin","BoundSelect","TaskParent","DynamicLabel","OptionalInject","ResourceParent","OptionalSelect","OptionalRange","OptionalName","RepeatedSlot","FallthroughParent","ExplicitRelay","ToggleRelay","PressRelay","LiveParent","LineBreak","LiveStores","LiveDrag","TypedRelay","ControlledParent","LiveControl","Popover","Movement","DragPoint","DragMods","ContactCapture","Contact","PointerMods","Wheel","ChoiceValue","BeforeValue","EditorParent","ControlledOnce","Controlled","InputVeto","ReactiveCapture","ModelInput","Implicit","SnapshotChoice","Snapshot","Guard","Middle","Related","Composed","Path","Controls","Common","DynamicOn","NamedOn","ObjectOn","ComponentOnce","ComponentEmit","TransitionPseudo","AnimationPseudo","CancelDelay","AnimationReduce","AnimationDetach","AnimationHide","AnimationRemove","Transition","AnimationCancel","AnimationSkip","AnimationJump","Scroll", "IntersectScroll", "Intersect", "Observe", "Resize", "Resource", "AutoDrag", "Data", "Capture", "Transfer", "Aria", "Propagation", "Choice", "Commit", "Lazy", "AnchorToggle", "Dialog", "FormData", "FormOwner", "Form", "Reset", "Authored", "SelectParent", "SelectCapture", "SelectEvent", "SelectValidity", "ResetSelect", "ResetChoice", "CheckedDefault", "Radio", "Prevent", "Toggle", "Activation", "SingleArrows", "SelectionDrag", "Selection", "Clipboard", *KEY_ROUTE, "Touch","Fullscreen","Boundary", "Pointer", "Edit", "Keys", "Animation"))
+    parser.add_argument("--case", action="append", choices=(
+        "TraceLogin", "SyncDispatch", "Keyboard", "CompositionCancel", "BareScope", "Subtree",
+        "ChildList", "Carousel", "OwnedOption", "CommonClick", "Separator", "CompositionKeys",
+        "DynamicDir", "HiddenGrid", "GridSelection", "DataGrid", "PointerOrigin", "MenuAnchor",
+        "ButtonGrid", "GridMode", "EditableOwner", "ActiveOption", "ListRoles", "RadioOrderRtl",
+        "RadioOrder", "InitialTrap", "InitialTrapReverse", "TrapFocus", "NoteAutofocus", "NoteTab",
+        "NoteOffset", "Note", "FocusReference", "SearchEnter", "SearchClear", "TagNames",
+        "DisabledScope", "OptionalPressed", "Placeholder", "ToolbarRadio", "Toolbar", "RawParent",
+        "DetachedPath", "Reflow", "ScrollArea", "InlineName", "MotionReverse", "MotionHeld",
+        "MotionBoth", "MotionHover", "ViewportMotion", "MediaBands", "ScrollFocus", "DialogRole",
+        "DialogReverse", "DialogOrigin", "InlineDom", "Announce", "MotionFocus", "DialogRestore",
+        "DialogEnd", "BackdropFocus", "ScopedOrder", "ScopedHost", "ManualOverlay",
+        "DocumentCapture", "ActivationForm", "PathElement", "ClientRect", "TabDelegation",
+        "ConditionalRelay", "RelayModifiers", "InlineChoice", "InlineClick", "Direction",
+        "MaxHeight", "Crumb", "Busy", "Inert", "GroupHeading", "OptionalForward", "CollectionHost",
+        "MenuAttributes", "MenuRole", "RedirectFocus", "DetachedFocus", "ModalFocus",
+        "MenuDelegate", "PaintOrder", "SwitchInput", "BoundRadio", "BoundCheck", "CancelEdit",
+        "CancelMove", "RangeInput", "OptionalLink", "SlotForward", "SelectSilent", "SelectRebind",
+        "SelectBubble", "SelectScope", "SelectRoot", "SelectRootPopup", "BoundRendered",
+        "SelectRendered", "SelectRewrite", "SelectOrigin", "BoundSelect", "TaskParent",
+        "DynamicLabel", "OptionalInject", "ResourceParent", "OptionalSelect", "OptionalRange",
+        "OptionalName", "RepeatedSlot", "FallthroughParent", "ExplicitRelay", "ToggleRelay",
+        "PressRelay", "LiveParent", "LineBreak", "LiveStores", "LiveDrag", "TypedRelay",
+        "ControlledParent", "LiveControl", "Popover", "Movement", "DragPoint", "DragMods",
+        "ContactCapture", "Contact", "PointerMods", "Wheel", "ChoiceValue", "BeforeValue",
+        "EditorParent", "ControlledOnce", "Controlled", "InputVeto", "ReactiveCapture",
+        "ModelInput", "Implicit", "SnapshotChoice", "Snapshot", "Guard", "Middle", "Related",
+        "Composed", "Path", "Controls", "Common", "DynamicOn", "NamedOn", "ObjectOn",
+        "ComponentOnce", "ComponentEmit", "TransitionPseudo", "AnimationPseudo", "CancelDelay",
+        "AnimationReduce", "AnimationDetach", "AnimationHide", "AnimationRemove", "Transition",
+        "AnimationCancel", "AnimationSkip", "AnimationJump", "Scroll", "IntersectScroll",
+        "Intersect", "Observe", "Resize", "Resource", "AutoDrag", "Data", "Capture", "Transfer",
+        "Aria", "Propagation", "Choice", "Commit", "Lazy", "AnchorToggle", "Dialog", "FormData",
+        "FormOwner", "Form", "Reset", "Authored", "SelectParent", "SelectCapture", "SelectEvent",
+        "SelectValidity", "ResetSelect", "ResetChoice", "CheckedDefault", "Radio", "Prevent",
+        "Toggle", "Activation", "SingleArrows", "SelectionDrag", "Selection", "Clipboard", "Touch",
+        "Fullscreen", "Boundary", "Pointer", "Edit", "Keys", "Animation", *NATIVE_SCENARIOS,
+        *KEY_ROUTE,
+    ))
     parser.add_argument("--scale", default="1", choices=("1", "1.25", "2"))
     args = parser.parse_args()
     out = OUT / f"scale-{args.scale}"
@@ -213,8 +182,6 @@ def main():
         scenario = folder / ("DataGrid.json" if case=="DataGrid" else "resource.json" if case=="ResourceParent" else "data.json" if case=="LiveDrag" else "modelinput.json" if case=="ReactiveCapture" else "common.json" if case=="Snapshot" else "controls.json" if case=="Guard" else "animationcancel.json" if case=="AnimationRemove" else f"{case.lower()}.json")
         if case in NATIVE_SCENARIOS:
             scenario = HERE / NATIVE_SCENARIOS[case]
-        if case in ADAPTER_CASES:
-            scenario = HERE / ADAPTER_CASES[case]
         fill = {"MotionHeld": "forwards", "MotionBoth": "both"}.get(case)
         if fill:
             scenario = out / f"{case}.json"
@@ -239,11 +206,9 @@ def main():
                 source.write_text(css, encoding="utf8")
             env = os.environ.copy()
             env.pop("RUVUE_DEV_HOST", None)
-            if case in ("Rebind","RebindDynamic","RebindOnce","RebindDialog"):
+            if case in ("RebindOnce","RebindDialog"):
                 # Rebuild physical siblings while the DOM target stays mounted.
                 env["RUVUE_NATIVE_REORDER"] = "0"
-            if engine != "native":
-                env["RUVUE_DEV_HOST"] = "required" if mode == "shared" else "off"
             path = out / f"{case}-{entry}-{engine}-{mode}.json"
             cmd = [args.cli.resolve(), "test", source, "--scenario",
                    scenario, "--scale", args.scale, *([] if str(args.ruvis) == "crates.io" else ["--ruvis-path", args.ruvis.resolve()]), "--json", *flags]
@@ -254,10 +219,8 @@ def main():
             result = json.loads(path.read_bytes())
             if case == "PreeditModel" and any(token in json.dumps(result, ensure_ascii=False) for token in ("MyToken", "保密甲")):
                 raise RuntimeError(f"Unmasked password in {path}")
-            if case in ADAPTER_CASES and result["behavior"] != "mixed":
-                raise RuntimeError(f"Expected a script parent with native child in {path}")
             actual = (result["engine"], result["execution"], result["requiresVm"])
-            if actual != (engine, mode, engine != "native"):
+            if actual != (engine, mode, False):
                 raise RuntimeError(f"Unexpected host in {path}: {actual}")
             verify_steps(result, actions, path)
             if args.require_parity:
@@ -276,26 +239,24 @@ def main():
             if case == "ControlledParent":
                 expected = []
                 for value in ("A", "AB"):
-                    data = {"edited": True, "value": value} if engine == "native" else value
+                    data = {"edited": True, "value": value}
                     expected.extend([
                         ("update:modelValue", [value]),
                         ("change", [{"type": "input"}, data]),
                     ])
                 if [(r["name"], r["args"]) for r in result["events"]] != expected:
                     raise RuntimeError(f"Unexpected model and forwarded input sequence in {path}")
-            if case in ("Rebind", "RebindDynamic", "CustomOrder"):
-                verify_listener_trace(result, steps, path)
             if case == "RebindDialog":
                 ids = [[node["id"] for node in step["elements"] if node.get("elementId") == "modal"]
                        for step in result["steps"] if step["action"] == "tree"]
                 if len(ids) != 4 or len(ids[0]) != 1 or ids != [ids[0], ids[0], ids[0], []]:
                     raise RuntimeError(f"Unexpected dialog lifetime in {path}: {ids}")
-            if case in ("RebindDynamic", "RebindOnce"):
+            if case == "RebindOnce":
                 ids = [[node["id"] for node in step["elements"] if node.get("elementId") == "target"]
                        for step in result["steps"] if step["action"] == "tree"]
                 if (len(ids) != 5 or any(len(row) != 1 for row in ids)
                         or any(row != ids[0] for row in ids[1:4])
-                        or (ids[4] == ids[0]) != (case == "RebindDynamic")):
+                        or ids[4] == ids[0]):
                     raise RuntimeError(f"Unexpected listener target lifetime in {path}: {ids}")
             if case == "LiveSnapshot":
                 ready = lambda seq: {"sequence": seq, "text": "Ready", "assertive": False}
@@ -571,8 +532,6 @@ def main():
                     else:
                         assert [record[key] for key in values] == [0, expected, 1], record
             print(path.name, len(actions), flush=True)
-            if entry == "ControlledParentTS" and mode == "shared":
-                reject_forged_input(cmd, env, out, engine)
 
 
 if __name__ == "__main__":

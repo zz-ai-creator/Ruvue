@@ -25,8 +25,7 @@ def inventory(report, suite, batch):
     return dict(stages=[s["name"] for s in report["stages"]],
                 tests={k: sorted(v) for k, v in sorted(tests.items())},
                 css=sorted(suite["passed"]), groups=sorted(suite["batch"]["groups"]),
-                cases={k: [v["behavior"], len(v["results"]), v["scenario"]] for k, v in sorted(batch["inputs"].items())},
-                quickjs=sorted(batch["quickjs"]["inputs"]))
+                cases={k: [v["behavior"], len(v["results"]), v["scenario"]] for k, v in sorted(batch["inputs"].items())})
 
 
 def require(condition, message):
@@ -74,18 +73,41 @@ def check_plan(baseline, plan):
     groups = {name.split("/", 1)[0] for name in cases}
     require(set(baseline["css"]) <= groups.union(plan["isolated"]), "Missing frozen CSS group")
     require(set(baseline["groups"]) <= groups, "Missing frozen batch group")
-    require(set(baseline["quickjs"]) == {name for name, spec in baseline["cases"].items()
-                                       if spec[0] == "script"}, "QuickJS inventory drift")
     for name, (behavior, steps, digest) in baseline["cases"].items():
         item = cases.get(name)
         require(item and item["behavior"] == behavior and item["steps"] >= steps > 0
                 and re.fullmatch("[0-9a-f]{64}", digest), f"Missing or reduced CSS plan: {name}")
 
 
+def native_inventory(root):
+    cases = read(root / "tools/offline-cases.json")
+    rows = []
+    seen = set()
+    for source, scenario in cases:
+        paths = [(root / name).resolve(strict=True) for name in (source, scenario)]
+        require(all(p.is_relative_to(root.resolve()) for p in paths), "External native fixture")
+        entry, steps_file = paths
+        require(entry not in seen, f"Duplicate native entry: {source}")
+        seen.add(entry)
+        scripts = re.findall(r"<script\b[^>]*>", entry.read_text(encoding="utf8"), re.I)
+        require(len(scripts) == 1 and re.search(r"""\slang\s*=\s*(['"])rust\1""", scripts[0]),
+                f"Expected Rust component: {source}")
+        steps = read(steps_file)
+        require(isinstance(steps, list) and steps and all(isinstance(s, dict) and len(s)==1 for s in steps),
+                f"Invalid steps: {scenario}")
+        rows.append([source, scenario, steps])
+    payload = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
+    return dict(cases=len(rows), steps=sum(len(row[2]) for row in rows),
+                digest=hashlib.sha256(payload).hexdigest())
+
+
 def preflight():
     import subprocess
 
     baseline = frozen_baseline()
+    native = native_inventory(ROOT)
+    require(native == baseline["native"], f"Native fixture inventory changed: {native}")
+    print(f"Checked {native['cases']} native cases and {native['steps']} steps")
     paths = subprocess.check_output(["git", "ls-files", "-z", "--", "apps", "crates", "examples", "tools"],
                                     cwd=ROOT).decode().split("\0")
     check_sources(baseline, (ROOT / name for name in paths if name))
@@ -108,7 +130,7 @@ def check(report, desktop, batch, baseline, revision, level):
     require(desktop["lifecycle"] == baseline["lifecycle"] and desktop["probes"] == baseline["probes"],
             "Incomplete independent desktop probes")
     require(batch["dirty"] is False, "Dirty batch")
-    require(batch["mode"] == "seal" and batch["engine"] == "v8" and batch["status"] == "passed",
+    require(batch["mode"] == "seal" and batch["engine"] == "native" and batch["status"] == "passed",
             "Incomplete batch")
     actual = inventory(report, suite, batch)
     stages = baseline["stages"].copy()
@@ -127,11 +149,11 @@ def check(report, desktop, batch, baseline, revision, level):
             reuse = True
         else:
             require(row["status"] == "passed", f"Incomplete {row['name']}")
-    for name in ("css", "groups", "quickjs"):
+    for name in ("css", "groups"):
         missing = set(baseline[name]) - set(actual[name])
         require(not missing, f"Missing {name} {sorted(missing)}")
     for case, (behavior, steps, scenario) in baseline["cases"].items():
-        for run in [batch, batch["generated"]] + ([batch["quickjs"]] if behavior == "script" else []):
+        for run in [batch, batch["generated"]]:
             data = run["inputs"][case]
             require(data["scenario"] == scenario and data["behavior"] == behavior and len(data["results"]) >= steps and
                     all(step["ok"] is True for step in data["results"]), f"Reduced batch case {case}")
@@ -153,7 +175,7 @@ def visual_receipts(batch, goldens):
             and batch["chrome"] == goldens["chromeVersion"], "Wrong visual environment")
     require(len(goldens["cases"]) >= 5, "Missing visual references")
     for name, expected in goldens["cases"].items():
-        for run in [batch, batch["generated"]] + ([batch["quickjs"]] if name in batch["quickjs"]["inputs"] else []):
+        for run in [batch, batch["generated"]]:
             record = run["inputs"][name]
             for key in ("files", "scenario", "pixels", "chrome"):
                 require(record[key] and record[key] == expected[key], f"Visual drift in {name} {key}")
@@ -170,8 +192,6 @@ def paired_pixels(batch):
                 f"Missing or invalid screenshot evidence in {name}")
         if record["pixels"] != expected:
             mismatches.append(f"IR/generated screenshot mismatch in {name}")
-        if record["behavior"] == "script" and batch["quickjs"]["inputs"][name]["pixels"] != expected:
-            mismatches.append(f"QuickJS/generated screenshot mismatch in {name}")
     require(not mismatches, "\n".join(mismatches))
 
 

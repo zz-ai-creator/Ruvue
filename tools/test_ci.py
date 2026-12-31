@@ -35,19 +35,17 @@ class BaselinePreflight(unittest.TestCase):
                 frozen_baseline()
 
     def test_batch_coverage(self):
-        base = dict(css=["isolated", "group"], groups=["group"], quickjs=["group/item"],
-                    cases={"group/item": ["script", 3, "a" * 64]})
-        item = dict(behavior="script", steps=3)
+        base = dict(css=["isolated", "group"], groups=["group"],
+                    cases={"group/item": ["rust", 3, "a" * 64]})
+        item = dict(behavior="rust", steps=3)
         plan = dict(cases={"group/item": item}, isolated=["isolated"])
         check_plan(base, plan)
-        for change in [dict(steps=2), dict(behavior="rust")]:
+        for change in [dict(steps=2), dict(behavior="static")]:
             with self.assertRaisesRegex(ValueError, "group/item"):
                 check_plan(base, dict(plan, cases={"group/item": item | change}))
         for change in [dict(isolated=[]), dict(cases={})]:
             with self.assertRaises(ValueError):
                 check_plan(base, plan | change)
-        with self.assertRaisesRegex(ValueError, "QuickJS"):
-            check_plan(dict(base, quickjs=[]), plan)
 
 
 class RendererSnapshot(unittest.TestCase):
@@ -140,11 +138,12 @@ class InspectorEvidence(unittest.TestCase):
             main = root / "main.rs"
             manifest.write_text('[dependencies]\nruvis={features=["inspector-live"]}')
             main.write_text('scene.start_inspector()')
-            report = dict(ok=True, executable=str(exe), engine="quickjs")
+            report = dict(ok=True, executable=str(exe), engine="native")
             with self.assertRaisesRegex(ValueError, "Uninstrumented"):
-                inspector_host(report, "quickjs")
+                inspector_host(report, "native")
             main.write_text('scene.start_inspector(); scene.set_inspector_provider("ruvue",Some(data))')
-            inspector_host(report, "quickjs")
+            report["engine"] = "invalid"
+
             with self.assertRaisesRegex(ValueError, "native"):
                 inspector_host(report, "native")
             report.update(engine="native", execution="rust-view", view=str(view))
@@ -200,9 +199,9 @@ class Evidence(unittest.TestCase):
                           batch=dict(cli="debug", groups=["group"]))
         self.desktop = dict(**ids, lifecycle=["web"], probes=[["cli"]], core=False, suite=self.suite, cli_sha256="cli")
         def inputs():
-            return {"case": dict(behavior="script", scenario="actions", results=[dict(ok=True)])}
-        self.batch = dict(**ids, dirty=False, mode="seal", engine="v8", cli="debug", releaseCli="cli",
-                          status="passed", inputs=inputs(), quickjs=dict(inputs=inputs()),
+            return {"case": dict(behavior="rust", scenario="actions", results=[dict(ok=True)])}
+        self.batch = dict(**ids, dirty=False, mode="seal", engine="native", cli="debug", releaseCli="cli",
+                          status="passed", inputs=inputs(),
                           generated=dict(inputs=inputs()))
         self.baseline = dict(renderer="pin", lifecycle=["web"], probes=[["cli"]], **inventory(self.report, self.suite, self.batch))
 
@@ -235,9 +234,9 @@ class Evidence(unittest.TestCase):
             (self.desktop, "probes", []), (self.desktop, "lifecycle", []),
             (self.batch, "dirty", True), (self.batch["inputs"]["case"], "scenario", "replacement"),
             (self.desktop, "renderer", "other"), (self.suite, "passed", []),
-            (self.batch, "engine", "quickjs"), (self.batch, "releaseCli", "other"),
+            (self.batch, "engine", "invalid"), (self.batch, "releaseCli", "other"),
             (self.batch["generated"]["inputs"]["case"], "results", []),
-            (self.batch["quickjs"]["inputs"]["case"], "results", [dict(ok=False)]),
+            (self.batch["inputs"]["case"], "results", [dict(ok=False)]),
         ]:
             with self.subTest(key=key):
                 old, obj[key] = obj[key], value
@@ -253,13 +252,13 @@ class VisualReceipts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "visual environment"):
             visual_receipts(batch, baseline)
 
-    def test_each_engine_is_independent(self):
+    def test_each_host_is_independent(self):
         def run():
-            return {"inputs": {"example": {"behavior": "script", "results": [{"action": "screenshot"}],
+            return {"inputs": {"example": {"behavior": "rust", "results": [{"action": "screenshot"}],
                                            "pixels": {"frame.png": "a" * 64}}}}
-        batch = dict(**run(), generated=run(), quickjs=run())
+        batch = dict(**run(), generated=run())
         paired_pixels(batch)
-        for engine in (batch, batch["generated"], batch["quickjs"]):
+        for engine in (batch, batch["generated"]):
             row = engine["inputs"]["example"]
             original = row["pixels"]
             for altered in ({"frame.png": "b" * 64}, {}):
@@ -268,7 +267,7 @@ class VisualReceipts(unittest.TestCase):
                     paired_pixels(batch)
             row["pixels"] = original
         for altered in ({}, {"frame.png": "invalid"}):
-            for engine in (batch, batch["generated"], batch["quickjs"]):
+            for engine in (batch, batch["generated"]):
                 engine["inputs"]["example"]["pixels"] = altered
             with self.assertRaisesRegex(ValueError, "screenshot evidence"):
                 paired_pixels(batch)

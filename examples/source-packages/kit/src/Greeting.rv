@@ -1,5 +1,7 @@
-<script setup>
-import { Caption } from "base"
+<script lang="rust">
+use base::views::Caption;
+#[derive(Default)]
+struct State {}
 </script>
 <template>
   <div class="flexLayout"><Caption /></div>

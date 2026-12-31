@@ -14,7 +14,7 @@ from visual_policy import compare
 def native_source(markup, css, scripted=False, external=False):
     script = '<script lang="rust">type State=bool;</script>'
     if scripted:
-        script = '<script setup lang="ts">const state=ref(false)</script>'
+        script = '<script lang="rust">struct State {state:bool} fn init()->State {State{state:false}} impl State {}</script>'
     style = '<style src="style.css"></style>' if external else '<style>' + css + '</style>'
     return (
         '<template><window width="320px" height="140px">' +

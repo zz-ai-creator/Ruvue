@@ -43,13 +43,7 @@ impl State {
 }
 </script>"""
     if ("--script" in options):
-        script = """<script setup lang="ts">
-const native=ref(false)
-const amount=ref(0)
-const limit=ref(0)
-function advance(){amount.value+=1}
-function resize(){limit.value=4}
-</script>"""
+        script = """<script lang="rust">struct State {native:bool,amount:i32,limit:i32} fn init()->State {State{native:false,amount:0,limit:0}} impl State {fn advance(&mut self){self.amount+=1;} fn resize(&mut self){self.limit=4;}}</script>"""
     native_css = css.replace("::-webkit-progress-value", "::-moz-progress-bar" if ("--moz" in options) else "::-ms-fill") if ("--moz" in options) or ("--ms" in options) else css
     (out/"App.rv").write_text('<template><window width="320px" height="240px">'+markup+
                              '</window></template>'+script+'<style>'+native_css+'</style>',encoding="utf8")

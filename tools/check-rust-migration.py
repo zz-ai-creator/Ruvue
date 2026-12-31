@@ -1,4 +1,5 @@
-"""Exercise engine migration, script fallback and paired native artifact recovery."""
+"""Verify native artifact upgrades and recovery of matching view pairs."""
+
 import argparse
 from hashlib import sha256
 import json
@@ -12,11 +13,6 @@ TEMPLATE = """<template><window width="240px" height="120px">
 <div><text>Count {{ state }}</text><button @click="add()">Add</button></div>
 </window></template>
 <style scoped>button { width: 80px; height: 32px; }</style>
-"""
-SCRIPT = """<script setup lang="LANG">
-const state = ref(0)
-function add() { state.value += 1 }
-</script>
 """
 NATIVE = """<script lang="rust">
 type State = i32;
@@ -66,12 +62,8 @@ def main():
         native = engine == "native"
         ctx = call(tag + "-context", cli, "context", entry, *flags)
         assert ctx["requiresVm"] == (not native) and ctx["engine"] == engine
-        assert ctx["behavior"] == ("rust" if native else "script")
-        assert bool(ctx["vmSources"]) == (not native)
-        if not native:
-            assert any(Path(s).name == entry.name for s in ctx["vmSources"])
-            call(tag + "-reject", cli, "context", entry, "--engine", "native", "--json",
-                 reject="requires quickjs or v8")
+        assert ctx["behavior"] == "rust"
+
         for theme in ("light", "dark"):
             for scale in ("1", "2"):
                 key = f"{tag}-{theme}-{scale}"
@@ -109,19 +101,6 @@ def main():
         folder, hashes, exe, _ = bundle
         assert {file.name: digest(file) for file in folder.iterdir()} == hashes
         call(tag, folder / exe, "--smoke")
-
-    for lang in ("ts", "js"):
-        entry.write_text(TEMPLATE + SCRIPT.replace("LANG", lang), encoding="utf-8")
-        original = entry.read_bytes()
-        for vm in ("quickjs", "v8"):
-            run(lang + "-" + vm, vm, "auto")
-        entry.write_text(TEMPLATE + NATIVE, encoding="utf-8")
-        run(lang + "-native", "native", "auto")
-        entry.write_bytes(original)
-        for vm in ("quickjs", "v8"):
-            run(lang + "-rollback-" + vm, vm, "off")
-            run(lang + "-resume-" + vm, vm, "auto")
-        assert entry.read_bytes() == original
 
     entry.write_text(TEMPLATE + NATIVE, encoding="utf-8")
     first = freeze("version1")

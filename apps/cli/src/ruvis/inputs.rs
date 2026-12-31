@@ -9,7 +9,7 @@ use std::{
 
 fn kind(path: &Path) -> Option<ResourceKind> {
     use ResourceKind::*;
-    [Component, Script, Native, Style, Image]
+    [Component, Native, Style, Image]
         .into_iter()
         .find(|kind| kind.accepts(path))
 }
@@ -92,7 +92,6 @@ impl Inputs {
                 match kind(path) {
                     Some(Style) => "style",
                     Some(Component) => "component",
-                    Some(Script) => "script",
                     Some(Image) => "image",
                     Some(Native) => {
                         changes.reset = true;
@@ -212,8 +211,8 @@ fn edits_and_missing_dependencies() {
     let root = std::env::temp_dir().join(format!("ruvue-watch-inputs-{}", std::process::id()));
     fs::create_dir_all(&root).unwrap();
     let css = root.join("a.css");
-    let index = root.join("index.ts");
-    let script = root.join("leaf.js");
+    let index = root.join("Cargo.toml");
+    let native = root.join("leaf.rs");
     fs::write(&css, "a").unwrap();
     fs::write(&index, "x").unwrap();
     let mut inputs = Inputs::new(&[css.clone(), css.clone()], std::slice::from_ref(&index));
@@ -230,13 +229,13 @@ fn edits_and_missing_dependencies() {
     assert!(inputs.scan(false).unwrap().causes.contains("style"));
     inputs.retry_indexes();
     assert!(inputs.scan(true).unwrap().indexes);
-    inputs.accept(std::slice::from_ref(&script), false);
+    inputs.accept(std::slice::from_ref(&native), false);
     assert!(inputs.rescan && inputs.scan(false).unwrap().reset);
     fs::write(&css, "ignored").unwrap();
     assert!(inputs.scan(false).is_none());
-    fs::write(&script, "new").unwrap();
-    assert!(inputs.scan(false).unwrap().causes.contains("script"));
-    for path in [css, index, script] {
+    fs::write(&native, "new").unwrap();
+    assert!(inputs.scan(false).unwrap().causes.contains("native"));
+    for path in [css, index, native] {
         fs::remove_file(path).unwrap();
     }
     fs::remove_dir(root).unwrap();

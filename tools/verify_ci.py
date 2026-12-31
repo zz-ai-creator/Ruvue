@@ -10,7 +10,7 @@ from ruvis_snapshot import LOCAL, verify_snapshot
 GROUPS = {
     "syntax": {"ruvue-parser", "ruvue-compiler", "ruvue-css"},
     "renderer": {"ruvue-backend-ruvis", "ruvue-build"},
-    "runtime": {"ruvue-runtime", "ruvue-web", "ruvue-view", "ruvue-quickjs"},
+    "runtime": {"ruvue-runtime", "ruvue-web", "ruvue-view"},
     "application": {"ruvue", "ruvue-cli"},
 }
 
@@ -164,8 +164,7 @@ if __name__ == "__main__":
     elif sys.argv[1] == "renderer":
         renderer(sys.argv[2])
     elif sys.argv[1] == "inspector":
-        for file, engine in (("build.json", "native"), ("ts.json", "quickjs")):
-            inspector_host(json.loads((Path(sys.argv[2]) / file).read_bytes()), engine)
+        inspector_host(json.loads((Path(sys.argv[2]) / "build.json").read_bytes()), "native")
     elif sys.argv[1] == "summary":
         summary(*sys.argv[2:])
     else:

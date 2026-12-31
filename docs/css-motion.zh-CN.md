@@ -32,12 +32,6 @@ impl State {
 </style>
 ```
 
-```html
-<script setup lang="ts">
-const active = ref(false)
-function toggle() { active.value = !active.value }
-</script>
-```
 
 ## 运行条件
 
@@ -50,7 +44,7 @@ ruvue render examples/motion/Tracks.rv --advance-ms 500 --output tracks.png
 
 ## 同一元素的定位与动画
 
-用 `transform: translate3d(12px, 0, 0)` 设置基础位置，独立动画只改变 `translate`。前两个坐标沿用 `translate()` 的长度与百分比。第三个坐标只接受零或零长度，不支持百分比或非零深度。即使位移为零也保留三维操作类型。父层变换只属于父层，`will-change` 保持独立提示，具体栅格缓存与合成层由渲染器决定。切换至 RVUI v11 时需一起重新生成宿主和视图。
+用 `transform: translate3d(12px, 0, 0)` 设置基础位置，独立动画只改变 `translate`。前两个坐标沿用 `translate()` 的长度与百分比。第三个坐标只接受零或零长度，不支持百分比或非零深度。即使位移为零也保留三维操作类型。父层变换只属于父层，`will-change` 保持独立提示，具体栅格缓存与合成层由渲染器决定。切换至 RVUI v12 时需一起重新生成宿主和视图。
 
 ```css
 .panel {

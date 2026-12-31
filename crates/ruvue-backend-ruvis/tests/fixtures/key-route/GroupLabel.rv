@@ -1,16 +1,19 @@
-<script setup>
-import OptionalFlag from './OptionalFlag.rv'
-const target = ref("entry")
-function move() { target.value = "group" }
-function choose() {}
+<script lang="rust">
+use crate::views::OptionalFlag;
+struct State { target: String, entry: String }
+fn init() -> State { State { target: "entry".into(), entry: String::new() } }
+impl State {
+    fn retarget(&mut self) { self.target = "group".into() }
+    fn choose(&mut self) {  }
+}
 </script>
 <template>
   <window width="320px" height="320px" class="page">
     <label id="caption" :for="target" class="caption"><text>Format</text></label>
-    <input id="entry" aria-label="Entry"/>
-    <button @click="move">Move</button>
+    <input v-model="entry" id="entry" aria-label="Entry"/>
+    <button @click="retarget()">Move</button>
     <div role="radiogroup" id="group" aria-labelledby="caption" aria-describedby="hint">
-      <div role="radio" aria-label="Plain" aria-checked="true" @click="choose"><text>Plain</text></div>
+      <div role="radio" aria-label="Plain" aria-checked="true" @click="choose()"><text>Plain</text></div>
     </div>
     <text id="hint">Choose one</text>
     <OptionalFlag/>

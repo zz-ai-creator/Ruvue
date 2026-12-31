@@ -1,5 +1,6 @@
-<script setup>
-import Provider from './Provider.rv'
+<script lang="rust">
+use crate::views::Provider;
+type State=i32;
 </script>
 <template>
   <div class="flexLayout">

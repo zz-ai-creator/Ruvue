@@ -34,7 +34,7 @@ SHARDS = {
     "rust": {"format", "workspace-tree", "runtime-tree", "features", "lint", "default-lint",
              "workspace", "cli-artifacts", "cli", "packaging", "release"},
     **{k: {"hosts"} for k in HOSTS},
-    "runtime": {"v8", "runtime-probes", "joint-default", "joint-full"},
+    "runtime": {"runtime-probes", "joint-default", "joint-full"},
     "images": {"network-images"},
     "warm": {"warm-view"},
     "web": {"desktop"},

@@ -1,0 +1,10 @@
+<script lang="rust">
+struct Models { model_value:String }
+struct Props { locked:Option<bool> }
+</script>
+<template>
+  <input v-model="model_value" :disabled="locked" accessible-label="User name" class="field"/>
+</template>
+<style scoped>
+.field { box-sizing: border-box; height: 36px; background: #fff; border: 1px solid #acc0ca; border-radius: 6px; padding: 6px; }
+</style>

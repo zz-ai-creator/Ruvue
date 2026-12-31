@@ -1,30 +1,30 @@
-<script setup>
-const optionalId = ref("")
-const first = ref(true)
-const second = computed<boolean>(() => !first.value)
-const daily = ref(true)
-const weekly = computed<boolean>(() => !daily.value)
-const amount = ref(25)
-const checked = computed<string>(() => amount.value === 100 ? "true" : "mixed")
-function home() { first.value = true }
-function info() { first.value = false }
-function day() { daily.value = true }
-function week() { daily.value = false }
-function finish() { amount.value = 100 }
+<script lang="rust">
+struct State { optional_id: String, first: bool, daily: bool, amount: i32 }
+fn init() -> State { State { optional_id: String::new(), first: true, daily: true, amount: 25 } }
+impl State {
+    fn second(&self) -> bool { !self.first }
+    fn weekly(&self) -> bool { !self.daily }
+    fn checked(&self) -> String { if self.amount == 100 { "true" } else { "mixed" }.into() }
+    fn home(&mut self) { self.first = true }
+    fn info(&mut self) { self.first = false }
+    fn day(&mut self) { self.daily = true }
+    fn week(&mut self) { self.daily = false }
+    fn finish(&mut self) { self.amount = 100 }
+}
 </script>
 <template>
   <window tab-boundary="cycle" width="320px" height="340px">
     <div class="flexLayout" role="tablist" aria-label="Pages">
-      <div :tabindex="first ? 0 : -1" class="flexLayout" :id="optionalId" role="tab" aria-label="Home" :aria-selected="first" @click="home"><text>Home</text></div>
-      <div tabindex="0" class="flexLayout" role="tab" aria-label="Disabled" aria-selected="false" disabled @click="home"><text>Disabled</text></div>
-      <div :tabindex="second ? 0 : -1" class="flexLayout" :id="optionalId" role="tab" aria-label="Info" :aria-selected="second" @click="info" @keydown.enter.prevent="info"><text>Info</text></div>
+      <div :tabindex="first ? 0 : -1" class="flexLayout" :id="optional_id" role="tab" aria-label="Home" :aria-selected="first" @click="home()"><text>Home</text></div>
+      <div tabindex="0" class="flexLayout" role="tab" aria-label="Disabled" aria-selected="false" disabled @click="home()"><text>Disabled</text></div>
+      <div :tabindex="second ? 0 : -1" class="flexLayout" :id="optional_id" role="tab" aria-label="Info" :aria-selected="second" @click="info()" @keydown.enter.prevent="info()"><text>Info</text></div>
     </div>
     <div class="flexLayout" role="radiogroup" aria-label="Schedule">
-      <div :tabindex="daily ? 0 : -1" class="flexLayout" role="radio" aria-label="Daily" :aria-checked="daily" @click="day" @focus="day"><text>Daily</text></div>
-      <div :tabindex="weekly ? 0 : -1" class="flexLayout" role="radio" aria-label="Weekly" :aria-checked="weekly" @click="week" @focus="week"><text>Weekly</text></div>
+      <div :tabindex="daily ? 0 : -1" class="flexLayout" role="radio" aria-label="Daily" :aria-checked="daily" @click="day()" @focus="day()"><text>Daily</text></div>
+      <div :tabindex="weekly ? 0 : -1" class="flexLayout" role="radio" aria-label="Weekly" :aria-checked="weekly" @click="week()" @focus="week()"><text>Weekly</text></div>
     </div>
     <div class="flexLayout" role="progressbar" aria-label="Progress" :aria-valuenow="amount"><text>Progress</text></div>
-    <div class="flexLayout" role="checkbox" aria-label="All" tabindex="-1" :aria-checked="checked" @click="finish" @keyup.space.prevent="finish"><text>All</text></div>
+    <div class="flexLayout" role="checkbox" aria-label="All" tabindex="-1" :aria-checked="checked" @click="finish()" @keyup.space.prevent="finish()"><text>All</text></div>
   </window>
 </template>
 

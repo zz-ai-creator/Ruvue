@@ -17,12 +17,8 @@ def build(cli, out, renderer):
         manifest.write_text(manifest.read_text().replace("../../../crates/", (ROOT/"crates").as_posix()+"/"))
     subprocess.run([cli, "prepare"], cwd=ws/"kit", check=True)
     entry = ws / "desk/src/App.rv"
-    original = entry.read_text()
-    parent = runpy.run_path(str(ROOT / "tools/check-rust-workbench.py"))["SCRIPT"]
-    for lang, vm in [("rust", "native"), ("ts", "quickjs"), ("js", "quickjs"), ("ts", "v8"), ("js", "v8")]:
-        if lang != "rust":
-            script = parent if lang == "ts" else parent.replace('"ts"', '"js"').replace(": string", "")
-            entry.write_text(original.split("<script")[0] + script + original.split("</script>")[1])
+    for lang, vm in [("rust", "native")]:
+
         folder = out / f"{lang}-{vm}"
         folder.mkdir()
         shutil.copy2(entry, folder / "App.rv")

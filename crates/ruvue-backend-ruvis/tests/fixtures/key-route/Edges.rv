@@ -1,15 +1,23 @@
-<script setup>
-import EdgeBox from './EdgeBox.rv'
-const rows = ref([{ id: 'a', title: 'Alpha' }, { id: 'b', title: 'Beta' }])
-const extra = ref(false)
-function toggle() { extra.value = !extra.value; rows.value = [...rows.value].reverse() }
+<script lang="rust">
+use crate::views::EdgeBox;
+struct Row { id: String, title: String }
+struct State { rows: Vec<Row>, extra: bool }
+fn init() -> State {
+    State { extra: false, rows: vec![
+        Row { id: "a".into(), title: "Alpha".into() },
+        Row { id: "b".into(), title: "Beta".into() },
+    ] }
+}
+impl State {
+    fn toggle(&mut self) { self.extra = !self.extra; self.rows.reverse() }
+}
 </script>
 <template>
   <window width="300px" height="300px">
     <div>
       <EdgeBox>
         <div v-if="extra"/>
-        <button class="edge" aria-label="Preview" @click="toggle">Preview</button>
+        <button class="edge" aria-label="Preview" @click="toggle()">Preview</button>
         <button v-if="extra" aria-label="Tail">Tail</button>
       </EdgeBox>
       <EdgeBox>

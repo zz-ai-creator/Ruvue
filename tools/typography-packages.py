@@ -30,7 +30,8 @@ name="type-kit"
 version="0.1.0"
 edition="2024"
 [package.metadata.ruvue]
-exports="src/index.ts"
+[package.metadata.ruvue.components]
+""" + "\n".join(f'{p.stem}="src/{p.name}"' for p in sorted((lib/"src").glob("*.rv"))) + """
 [package.metadata.ruvue.styles]
 "overrides.css"="src/overrides.css"
 """)
@@ -46,11 +47,10 @@ for mode, dep in (("path", f'path="{lib.as_posix()}"'),
     (app / "src").mkdir(parents=True)
     (app / "src/lib.rs").write_text("")
     source = (fixture / "App.rv").read_text()
-    names = re.findall(r"import (\w+) from", source)
-    source = re.sub(r"import .*?\n", "", source)
-    source = source.replace("<script setup>", "<script setup>\nimport { " + ", ".join(names) + " } from 'kit'")
-    # Exercise a live value that must yield to an important rule, then recover.
-    source = source.replace("const selected", "const width = ref('320px')\nconst selected")
+    names = re.findall(r"use crate::views::(\w+);", source)
+    assert names
+    source = source.replace("use crate::views::", "use kit::views::")
+    source = source.replace("fn toggle", 'fn width(_state: &State)->String{"320px".into()}\nfn toggle')
     source = source.replace('<Caption2 ', '<Caption2 :style="{ width: width }" ')
     source += '<style scoped>.page :deep(.selected) { width: 400px !important; }</style>'
     checks=json.loads((fixture / "test.json").read_text())
@@ -71,11 +71,11 @@ entry="src/App.rv"
 """)
     run("cargo", "metadata", "--format-version", "1", cwd=app, CARGO_NET_OFFLINE="false")
     for host in ("required", "off"):
-        for engine in ("quickjs", "v8"):
+        for engine in ("native",):
             env = dict(cwd=app, RUVUE_DEV_HOST=host, CARGO_NET_OFFLINE="true")
             tree = json.loads(run(cli, "tree", "--engine", engine, "--json", **env))
             assert [n["label"] for n in tree["elements"] if n["type"] == "text"] == names
-            assert (tree["execution"] == "shared") == (host == "required")
+            assert tree["execution"] == "rust-view"
             result = json.loads(run(cli, "test", "--scenario", app / "test.json",
                                     "--engine", engine, "--json", **env))
             assert result["ok"] and all(step["ok"] for step in result["steps"])

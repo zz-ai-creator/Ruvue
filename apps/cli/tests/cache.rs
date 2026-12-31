@@ -130,46 +130,6 @@ fn preserve_unrecognized_files_and_independent_cargo_artifacts() {
     assert!(a.exists() && !b.exists() && shared.exists() && !exe.exists());
 }
 #[test]
-fn legacy_requires_matching_dep_info() {
-    let f = Fixture::new();
-    let target = f.0.join("pool/v8-cargo/debug");
-    fs::create_dir_all(&target).unwrap();
-    for id in [&A[..16], &B[..16]] {
-        let name = format!("ruvue-{id}");
-        let suffix = std::env::consts::EXE_SUFFIX;
-        fs::write(target.join(format!("{name}{suffix}")), "binary").unwrap();
-        fs::write(
-            target.join(format!("{name}.d")),
-            format!(
-                "/debug/{name}{suffix}: /ruvis-preview-Test-v8-{}/main.rs",
-                &A[..16]
-            ),
-        )
-        .unwrap();
-    }
-    let fresh = f.invoke(&["cache", "prune", "--legacy", "--dry-run"], true);
-    assert!(fresh["selected"].as_array().unwrap().is_empty());
-    for id in [&A[..16], &B[..16]] {
-        fs::OpenOptions::new()
-            .write(true)
-            .open(target.join(format!("ruvue-{id}.d")))
-            .unwrap()
-            .set_modified(SystemTime::now() - std::time::Duration::from_secs(3600))
-            .unwrap();
-    }
-    for dry in [true, false] {
-        let mut args = vec!["cache", "prune", "--legacy"];
-        if dry {
-            args.push("--dry-run");
-        }
-        let v = f.invoke(&args, true);
-        assert_eq!(v["selected"].as_array().unwrap().len(), 1);
-        assert_eq!(v["skipped"].as_array().unwrap().len(), 1);
-        assert_eq!(target.join(format!("ruvue-{}.d", &A[..16])).exists(), dry);
-        assert!(target.join(format!("ruvue-{}.d", &B[..16])).exists());
-    }
-}
-#[test]
 #[ignore = "Compiles real Ruvis hosts"]
 fn shared_host_and_invalidation() {
     let f = Fixture::new();

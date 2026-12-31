@@ -1,8 +1,6 @@
-# Rust 与 TypeScript 语法对照
+# Rust 组件语法
 
 [English](syntax.md) · [文档](../README.zh-CN.md) · [JSON](capabilities.json)
-
-以下写法从实际工程提取。每组只展示一次模板，沿用 Rust 版本的组件名。点击源码链接查看对应的导入、样式和父组件。
 
 ## 状态与点击
 
@@ -27,17 +25,6 @@ impl State {
     fn add(&mut self) {
         self.count += 1;
     }
-}
-</script>
-```
-
-**[TypeScript](../../examples/languages/TypeScript.rv)**
-
-```vue
-<script setup lang="ts">
-const count = ref(0)
-function add(): void {
-    count.value++
 }
 </script>
 ```
@@ -80,16 +67,6 @@ impl State {
 </script>
 ```
 
-**[TypeScript](../../examples/hello-world/App.rv)**
-
-```vue
-<script setup lang="ts">
-const name = ref('Ruvue')
-const greeting = computed<string>(() => 'Hello, ' + name.value + '!')
-function reset() { name.value = 'Ruvue' }
-</script>
-```
-
 ## 布尔模型和动态类
 
 ```vue
@@ -126,25 +103,6 @@ impl State {
     fn increment(&mut self) {
         self.count = self.count.saturating_add(1);
     }
-}
-</script>
-```
-
-**[TypeScript](../../examples/counter/Counter.rv)**
-
-```vue
-<script setup lang="ts">
-const count = ref(0)
-const enabled = ref(false)
-const history = []
-const doubled = computed<number>(() => count.value * 2)
-const summary = computed<string>(() => {
-  const value = enabled.value ? doubled.value : count.value
-  return `Value: ${value}`
-})
-function increment() {
-  history.push(1)
-  count.value = history.reduce((a, b) => a + b, 0)
 }
 </script>
 ```
@@ -194,24 +152,6 @@ impl State {
 </script>
 ```
 
-**[TypeScript](../../examples/bindings/Bindings.rv)**
-
-```vue
-<script setup lang="ts">
-import Snapshot from './Snapshot.rv'
-const title = ref('Ruvue')
-const level = ref(40.0)
-const copies = ref(2)
-function reset() {
-  title.value = 'Ruvue'
-  level.value = 40.0
-  copies.value = 2
-}
-function raise() { level.value = Math.min(100, level.value + 10) }
-function add() { copies.value++ }
-</script>
-```
-
 ## 属性
 
 ```vue
@@ -234,15 +174,6 @@ struct State {}
 fn summary(p: &Props) -> String {
     format!("{} · {}% · {} copies", p.title, p.level, p.copies)
 }
-</script>
-```
-
-**[TypeScript](../../examples/bindings/Snapshot.rv)**
-
-```vue
-<script setup lang="ts">
-const props = defineProps<{ title: string; level: number; copies: number }>()
-const summary = computed<string>(() => props.title + ' · ' + props.level + '% · ' + props.copies + ' copies')
 </script>
 ```
 
@@ -283,19 +214,6 @@ impl State {
     fn submit(&mut self) -> Emit { Emit::Submitted(self.title.clone(), self.copies) }
     fn add(&mut self) { self.copies += 1; }
 }
-</script>
-```
-
-**[TypeScript](../../examples/events/Draft.rv)**
-
-```vue
-<script setup lang="ts">
-const title = ref('Ruvue')
-const copies = ref(2)
-const emit = defineEmits<{ confirmed: [text: string]; submitted: [label: string, quantity: number] }>()
-function confirm() { emit('confirmed', title.value) }
-function submit() { emit('submitted', title.value, copies.value) }
-function add() { copies.value++ }
 </script>
 ```
 
@@ -351,26 +269,6 @@ impl State {
 </script>
 ```
 
-**[TypeScript](../../examples/events/Events.rv)**
-
-```vue
-<script setup lang="ts">
-import Draft from './Draft.rv'
-const name = ref('No submission yet')
-const amount = ref(0)
-const total = ref(0)
-const preview = ref('Press Enter in the name field or click Submit')
-function show(text: string) {
-  preview.value = 'Confirmed · ' + text
-}
-function save(label: string, quantity: number) {
-  name.value = label
-  amount.value = quantity
-  total.value++
-}
-</script>
-```
-
 ## 导入与插槽
 
 ```vue
@@ -402,15 +300,5 @@ struct State {
 fn init() -> State {
     State { name: "Hello Ruvue".into(), save: false }
 }
-</script>
-```
-
-**[TypeScript](../../examples/registry/RegistryDemo.rv)**
-
-```vue
-<script setup lang="ts">
-import Panel from './Panel.rv'
-const name = ref('Hello Ruvue')
-const save = ref(false)
 </script>
 ```

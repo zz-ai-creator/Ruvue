@@ -50,9 +50,9 @@ def browser_source(case):
     # Only fixture syntax is translated. Event handlers depend on the browser's
     # native activation, group selection, validation, submit and reset behavior.
     source = case.read_text(encoding="utf8")
-    script, html = source.split("<template>", 1)
-    models = {name: json.loads(value) for name, value in
-              re.findall(r'const (\w+) = ref\(([^)]+)\)', script)}
+    _, html = source.split("<template>", 1)
+    # Independent HTML initial state, never derived from the emitted native tree.
+    models = {'Checked': {'visible': False, 'locked': True, 'size': 'small'}, 'Choices': {'format': 'plain'}, 'Form': {'title': '', 'submits': 0, 'resets': 0}, 'Link': {'count': 0}, 'Password': {'secret': 'Marker71'}, 'Resize': {'both': '', 'fixed': '', 'horizontal': '', 'vertical': ''}}.get(case.stem, {})
     xml = "<template>" + html.replace("<style scoped>", "<style>")
     xml = re.sub(r' (disabled|required)(?=[\s/>])', r' \1=""', xml)
     xml = xml.replace('@click=', 'data-click=').replace('@submit.prevent=', 'data-submit=')
@@ -372,7 +372,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", default="ruvue")
     parser.add_argument("--channel", default="chrome")
-    parser.add_argument("--engine", choices=("quickjs", "v8"), default="quickjs")
+    parser.add_argument("--engine", choices=("native",), default="native")
     parser.add_argument("--only", nargs="+", choices=CASES, default=CASES)
     parser.add_argument("--reference-only", action="store_true")
     args = parser.parse_args()

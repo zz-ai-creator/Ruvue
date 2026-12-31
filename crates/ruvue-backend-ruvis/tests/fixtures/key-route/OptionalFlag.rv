@@ -1,5 +1,11 @@
-<script setup lang="ts">
-const props = withDefaults(defineProps<{ disabled?: boolean }>(), { disabled: undefined })
-const status = computed<string>(() => (props.disabled ?? true) ? "Inherited" : "Override")
+<script lang="rust">
+struct Props { disabled: Option<bool> }
+#[derive(Default)]
+struct State {}
+impl State {
+    fn status(&self, props: &Props) -> String {
+        if props.disabled.unwrap_or(true) { "Inherited" } else { "Override" }.into()
+    }
+}
 </script>
 <template><text>{{ status }}</text></template>

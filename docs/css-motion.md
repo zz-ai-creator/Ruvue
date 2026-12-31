@@ -8,7 +8,7 @@ Keep the returned handle while the effect is needed. `finish()` seeks just that 
 `play()` restarts a finished effect, and cancellation or dropping the handle restores the base style.
 The default fill is `None`. This API requires Ruvis `motion-finish` revision 1.
 
-Keep state in the component and express timing in CSS. Reverse at 80ms and the tile returns from 8px in 80ms. To use TypeScript, replace only the Rust script with the second block.
+Keep state in the component and express timing in CSS. Reverse at 80ms and the tile returns from 8px in 80ms.
 
 ```html
 <script lang="rust">
@@ -34,12 +34,6 @@ impl State {
 </style>
 ```
 
-```html
-<script setup lang="ts">
-const active = ref(false)
-function toggle() { active.value = !active.value }
-</script>
-```
 
 ## Requirements
 
@@ -52,7 +46,7 @@ ruvue render examples/motion/Tracks.rv --advance-ms 500 --output tracks.png
 
 ## Position and motion on the same element
 
-Use `transform: translate3d(12px, 0, 0)` for the base position and animate `translate` independently. The first two coordinates accept the same lengths and percentages as `translate()`. The third accepts zero or a zero length. Percentages and nonzero depth are unsupported. The operation remains distinct even at the identity. A transform on the parent belongs to that parent. `will-change` remains a separate hint. No particular raster cache or GPU layer is guaranteed. Regenerate the host and view together for RVUI v11.
+Use `transform: translate3d(12px, 0, 0)` for the base position and animate `translate` independently. The first two coordinates accept the same lengths and percentages as `translate()`. The third accepts zero or a zero length. Percentages and nonzero depth are unsupported. The operation remains distinct even at the identity. A transform on the parent belongs to that parent. `will-change` remains a separate hint. No particular raster cache or GPU layer is guaranteed. Regenerate the host and view together for RVUI v12.
 
 ```css
 .panel {

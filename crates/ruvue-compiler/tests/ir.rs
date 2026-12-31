@@ -17,45 +17,12 @@ impl Backend for Count {
 }
 
 #[test]
-fn script_prop_descriptors_validate_scalar_defaults() {
-    let parse = |field: &str| {
-        compile(
-            &format!(
-                r#"<template><div/></template>
-<script setup lang="js">const props=defineProps({{field:{{{field}}}}})</script>"#
-            ),
-            Path::new("."),
-        )
-    };
-    let ir = parse("type: Boolean, default: undefined").unwrap();
-    assert!(!ir.interface.properties["field"].required);
-    assert_eq!(ir.setup.defaults["field"], "undefined");
-    assert!(
-        parse("type: String, required: true")
-            .unwrap()
-            .interface
-            .properties["field"]
-            .required
-    );
-    for bad in [
-        "type: Boolean, default: 1",
-        "type: String, default: undefined",
-        "type: Number, default: '2'",
-        "type: Boolean, required: 'true'",
-        "type: Number, validator: check",
-        "default: 1",
-    ] {
-        assert!(parse(bad).is_err(), "{bad}");
-    }
-}
-
-#[test]
 fn portable_component() {
-    let src = r#"<script setup>
-defineProps({ label: String })
-const active=defineModel<boolean>('active')
-const emit=defineEmits<{ done: [string, int] }>()
-function toggle(){ active.value=!active.value }
+    let src = r#"<script lang="rust">
+struct Props { label: String }
+struct Models { active: bool }
+enum Emit { UpdateActive(bool), Done(String,i32) }
+fn toggle(models: &Models) -> Emit { Emit::UpdateActive(!models.active) }
 </script>
 <template><Column class="panel"><slot/><Toggle v-model="active" @click="toggle"/><text v-if="active">{{ label }}</text></Column></template>
 <style scoped>.panel{display:flex;gap:4px 8px;padding:1px 2px; color:var(--accent);}</style>"#;
@@ -114,59 +81,34 @@ fn directives_and_errors() {
 }
 
 #[test]
-fn native_surface_watch_reports_host_requirement_after_validating_setup() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/bitmap");
-    let resolver = Resolver::standalone(&dir);
-    let parse = |source: &str| {
-        let src = format!(
-            r#"<script setup lang="ts">
-import {{ make, preview }} from "./frames.rs"
-const feed = make()
-const picture = preview(feed)
-let variable = picture
-const visible = ref(true)
-</script>
-<template><window><surface v-bind:source="{source}"/></window></template>"#
-        );
-        let component = compile_with_resolver(&src, &dir, &resolver).unwrap();
-        (component, src.find("v-bind:source").unwrap())
-    };
-    for source in ["picture", "visible ? picture : null"] {
-        let (mut component, offset) = parse(source);
-        let mut watch = component.clone();
-        let error = rust::adapt_watch_root(&mut watch, &dir, &resolver).unwrap_err();
-        assert_eq!(error.offset, offset);
-        assert!(error.message.contains("compiled host"), "{error:?}");
-        rust::adapt_parent(&mut component, &dir, &resolver).unwrap();
-        lower_bindings(&mut component, |_, _| None).unwrap();
-        assert!(component.setup.code.contains("__rvSurfaceId("));
-    }
-    for source in [
-        "preview(feed)",
-        "variable",
-        "visible",
-        "picture ? picture : null",
+fn script_languages_are_rejected_at_the_component_boundary() {
+    for attrs in [
+        "setup",
+        "setup lang='ts'",
+        "setup lang='js'",
+        "lang='javascript'",
     ] {
-        let (mut component, offset) = parse(source);
-        let mut watch = component.clone();
-        let error = rust::adapt_watch_root(&mut watch, &dir, &resolver).unwrap_err();
-        let normal = lower_bindings(&mut component, |_, _| None).unwrap_err();
-        assert_eq!(error.offset, offset);
-        assert_eq!(error.message, normal.message, "{source}");
+        let src = format!("<script {attrs}>const n=1</script><template><window/></template>");
+        let dir = std::path::Path::new(".");
+        let e = compile_with_resolver(&src, dir, &Resolver::standalone(dir))
+            .err()
+            .unwrap();
+        assert!(e.message.contains("Only <script"), "{e:?}");
+        assert_eq!(e.offset, src.find("const n").unwrap());
     }
 }
 
 #[test]
 fn examples_without_backend() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ruvue-backend-ruvis/examples");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     for file in [
-        "Hello",
-        "Layout",
-        "Settings",
-        "Styles",
-        "Recorder",
-        "Components",
-        "Instances",
+        "counter/Rust",
+        "settings/Settings",
+        "people/Rust",
+        "motion/App",
+        "rust-tasks/App",
+        "browser-defaults/App",
+        "rust-counter/Counter",
     ] {
         let path = dir.join(format!("{file}.rv"));
         let ui = compile(
@@ -208,7 +150,7 @@ fn built_in_aliases_do_not_rewrite_component_props_or_case_sensitive_values() {
 fn bound_data_state_selectors_keep_each_equality_operand() {
     let mut ui = compile(
         r#"<template><div class="item" :data-tone="tone"/></template>
-        <script setup lang="ts">const tone = ref("cool")</script>
+        <script lang="rust">#[derive(Default)] struct State { tone: String }</script>
         <style>
         .item[data-tone="warm"] { color: red }
         .item[data-tone="cool"]:hover { color: blue }
@@ -243,8 +185,9 @@ fn named_custom_listeners_keep_their_dom_type_and_modifiers() {
         let mut component = compile(
             &format!(
                 r#"<template><div @notice.capture.once="take"/></template>
-<script setup lang="ts">
-function take(e: {ty}) {{ console.log(e.type) }}
+<script lang="rust">
+#[derive(Default)] struct State {{}}
+impl State {{ fn take(&mut self, e: {ty}) {{}} }}
 </script>"#
             ),
             Path::new("."),
@@ -252,39 +195,31 @@ function take(e: {ty}) {{ console.log(e.type) }}
         lower_bindings(&mut component, |_, _| None)?;
         Ok::<_, Error>(component)
     };
-    for ty in [
-        "Event",
-        "CustomEvent",
-        "CustomEvent<string>",
-        "CustomEvent<{id: number}>",
-    ] {
+    {
+        let ty = "Event";
         let component = parse(ty).unwrap();
         let attr = &component.root.attributes[0];
         assert_eq!(attr.role, Role::NativeListener);
         assert_eq!(attr.name, "$custom:notice.capture.once");
     }
-    for ty in [
-        "MouseEvent",
-        "CustomEvent<string> | MouseEvent",
-        "CustomEvent<number, string>",
-    ] {
+    for ty in ["MouseEvent", "UnknownEvent"] {
         assert!(parse(ty).is_err(), "{ty}");
     }
 }
 
 #[test]
 fn custom_dom_listener_does_not_capture_component_notifications() {
-    let mut component = compile(
+    let component = compile(
         r#"<template><Child @notice="take"/></template>
-<script setup lang="ts">
-import Child from "./Child.rv"
-function take(payload: string) { console.log(payload) }
+<script lang="rust">
+use crate::views::Child;
+type State = ();
+fn take(state: &mut State, payload: String) {}
 </script>"#,
         Path::new("."),
     )
     .unwrap();
     assert!(component.root.imported);
-    lower_bindings(&mut component, |_, _| None).unwrap();
     let listener = &component.root.attributes[0];
     assert_eq!(listener.name, "notice");
     assert_eq!(listener.role, Role::Event);

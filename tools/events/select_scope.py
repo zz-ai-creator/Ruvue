@@ -12,8 +12,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 
 def fixture(name):
-    source = (here / (name + "JS.rv")).read_text(encoding="utf8")
-    script = source.split('<script setup lang="js">')[1].split('</script>')[0]
+    source = (here / (name + ".browser.html")).read_text(encoding="utf8")
+    script = source.split('<script>')[1].split('</script>')[0]
     script = "\n".join(line for line in script.splitlines() if not line.startswith("import "))
     template = source.split("<template>")[1].split("</template>")[0]
     return script, template.replace("<window ", "<div ").replace("</window>", "</div>")

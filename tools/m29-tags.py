@@ -29,14 +29,6 @@ impl State {
     fn limit(&self) -> i32 { 10 }
 }
 </script>"""
-script = """
-<script setup lang="LANG">
-const mode = ref("")
-const count = ref(0)
-const limit = ref(10)
-function tick() { count.value++ }
-function changed(_value) { count.value++ }
-</script>"""
 
 
 def check(name, expected, **fields):
@@ -66,7 +58,8 @@ steps = [
 def run(name, lang, engine, content, scenario):
     prefix = root / f"{name}-{lang}-{engine}"
     source = prefix.with_suffix(".rv")
-    code = rust if lang == "rust" else script.replace("LANG", lang)
+    code = rust
+
     styles = "<style scoped>b { font-weight: 500 }</style>" if name == "blocks" else ""
     source.write_text(f"<template><window>{content}</window></template>{code}{styles}", encoding="utf8")
     path = prefix.with_suffix(".json")
@@ -81,8 +74,8 @@ def run(name, lang, engine, content, scenario):
     print(prefix.name, len(scenario), flush=True)
 
 
-for lang, engine in [("rust", "native"), ("ts", "quickjs"), ("js", "quickjs"),
-                     ("ts", "v8"), ("js", "v8")]:
+for lang, engine in [("rust", "native")]:
+
     run("choices", lang, engine, body, steps)
     blocks = """
 <nav aria-label="Routes"><button @click="tick()">Go</button></nav>

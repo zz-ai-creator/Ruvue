@@ -101,10 +101,6 @@ function parseComponent(source, file) {
       for (const [, name, alias] of script.matchAll(/^\s*use\s+crate::views::(\w+)(?:\s+as\s+(\w+))?\s*;/gm)) {
         refs.set((alias || name).toLowerCase(), './' + name + '.rv')
       }
-    } else {
-      for (const [, name, , src] of script.matchAll(/(?:^|;)[ \t]*import\s+([\w$]+)\s+from\s*(["'])((?:\.{1,2}|@)\/[^"'\r\n]+\.(?:rv|ruvue|vue))\2/gm)) {
-        refs.set(name.toLowerCase(), src)
-      }
     }
   }
   return { file, template, styles, css, refs, imports: new Map(), size: source.length }

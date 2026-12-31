@@ -31,18 +31,6 @@ pub struct NativeProfile {
     pub projection_ns: u64,
     pub component_events: usize,
     pub component_listeners: usize,
-    pub vm_calls: usize,
-    /// Inclusive elapsed time in engine.call, including nested Rust callbacks.
-    pub vm_elapsed_ns: u64,
-    pub vm_jobs_ns: u64,
-    pub host_callbacks: usize,
-    pub host_elapsed_ns: u64,
-    /// Logical scalar payload, excluding function names, tags and engine overhead.
-    pub vm_argument_bytes: usize,
-    /// Jobs drains, not the number of individual promise reactions.
-    pub vm_job_checkpoints: usize,
-    pub vm_response_bytes: usize,
-    pub vm_packets: usize,
 }
 impl std::ops::AddAssign for NativeProfile {
     fn add_assign(&mut self, rhs: Self) {
@@ -64,15 +52,6 @@ impl std::ops::AddAssign for NativeProfile {
         self.projection_ns += rhs.projection_ns;
         self.component_events += rhs.component_events;
         self.component_listeners += rhs.component_listeners;
-        self.vm_calls += rhs.vm_calls;
-        self.vm_elapsed_ns += rhs.vm_elapsed_ns;
-        self.vm_jobs_ns += rhs.vm_jobs_ns;
-        self.host_callbacks += rhs.host_callbacks;
-        self.host_elapsed_ns += rhs.host_elapsed_ns;
-        self.vm_argument_bytes += rhs.vm_argument_bytes;
-        self.vm_job_checkpoints += rhs.vm_job_checkpoints;
-        self.vm_response_bytes += rhs.vm_response_bytes;
-        self.vm_packets += rhs.vm_packets;
     }
 }
 #[derive(Default, Clone)]
@@ -90,26 +69,6 @@ impl Profiler {
         self.record(|p| record(p, nanos));
         result
     }
-    pub fn register(
-        &self,
-        engine: &mut dyn crate::ScriptEngine,
-        name: &str,
-        f: crate::HostFunction,
-    ) -> Result<()> {
-        let profile = self.clone();
-        engine.register(
-            name,
-            Box::new(move |args| {
-                profile.timed(
-                    || f(args),
-                    |p, ns| {
-                        p.host_callbacks += 1;
-                        p.host_elapsed_ns += ns;
-                    },
-                )
-            }),
-        )
-    }
     fn record(&self, update: impl FnOnce(&mut NativeProfile)) {
         if let Some(mut p) = self.0.get() {
             update(&mut p);
@@ -119,12 +78,9 @@ impl Profiler {
 }
 
 mod dependencies;
-mod script;
-pub use script::{ScriptEvents, ScriptRoot, ScriptSession};
 pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(String, Vec<Scalar>)>;
-pub type BoundEngine = Box<dyn FnOnce(Profiler) -> Result<Box<dyn crate::ScriptEngine>>>;
 #[doc(hidden)]
 pub type ListenerState<'a> = (&'a mut dyn std::any::Any, &'a mut dyn std::any::Any);
 pub trait Component {
@@ -132,6 +88,18 @@ pub trait Component {
     fn listener_state(&mut self, _owner: &Arc<(String, String)>) -> Option<ListenerState<'_>> {
         None
     }
+    /// Compare plain generated fields against the retained, ordered locals.
+    /// None requests normal reconciliation (including key validation).
+    #[doc(hidden)]
+    fn sparse_rows(
+        &self,
+        _field: usize,
+        _key: usize,
+        _previous: &mut dyn ExactSizeIterator<Item = &[Scalar]>,
+    ) -> Option<Vec<usize>> {
+        None
+    }
+
     /// Immutable list projection. Check all keys once, then clone only the requested slice.
     fn window_rows(
         &self,
@@ -149,31 +117,7 @@ pub trait Component {
     fn resume_event(&mut self) -> Result<Emissions> {
         Err(Error::Unsupported("No suspended action"))
     }
-    fn refresh_script(&mut self) -> Result<()> {
-        Ok(())
-    }
-    fn script_id(&self) -> Option<u64> {
-        None
-    }
-    fn bind_projection(&mut self, _eager: String) -> Result<bool> {
-        Ok(false)
-    }
-    fn bind_listeners(&mut self, _payloads: &BTreeMap<String, Vec<Type>>) -> Result<()> {
-        Ok(())
-    }
     fn bind_host(&mut self, _host: &crate::app::Host) {}
-    fn bind_factory(&mut self, _factory: &crate::view::ScriptFactory, _trial: bool) {}
-    fn bind_script(
-        &mut self,
-        _session: &mut Option<Rc<ScriptSession>>,
-        _factory: &mut Option<BoundEngine>,
-        _profile: &Profiler,
-        _parent: Option<u64>,
-        _context: &[String],
-        _cancel: Option<&crate::ScriptCancellation>,
-    ) -> Result<()> {
-        Ok(())
-    }
     fn expose(&self) -> Result<Vec<Scalar>> {
         Err(Error::Closed)
     }
@@ -480,10 +424,6 @@ pub struct NativeView {
     retained_rows: BTreeSet<Key>,
     demand: Option<(usize, std::ops::Range<usize>)>,
     audit_instances: bool,
-    cancellation: Option<crate::ScriptCancellation>,
-    scripts: Option<Rc<ScriptSession>>,
-    script_factory: Option<BoundEngine>,
-    projections: script::Projections,
     event_depth: usize,
     remaining_events: usize,
     refs: Snapshots,
@@ -496,6 +436,7 @@ pub struct NativeView {
     full: bool,
     deps: Vec<Dependency>,
     root_reads: Vec<Vec<usize>>,
+    sparse_text: bool,
     dirty: Changes,
     last: Vec<Scalar>,
     serial: u64,
@@ -531,8 +472,6 @@ impl NativeView {
             full,
             !full,
             tasks,
-            None,
-            None,
             false,
         )
     }
@@ -543,8 +482,7 @@ impl NativeView {
         factories: &'static [Factory],
         full: bool,
         tasks: TaskPort,
-        inputs: crate::Inputs,
-        factory: Option<BoundEngine>,
+        _inputs: crate::Inputs,
         window: bool,
     ) -> Result<(Self, Patch)> {
         Self::with_mode(
@@ -553,8 +491,6 @@ impl NativeView {
             full,
             !full,
             tasks,
-            Some(inputs.into_script_cancellation()),
-            factory,
             window,
         )
     }
@@ -563,7 +499,7 @@ impl NativeView {
         factories: &'static [Factory],
         full: bool,
         tasks: TaskPort,
-        inputs: crate::Inputs,
+        _inputs: crate::Inputs,
         window: bool,
     ) -> Result<(Self, Patch)> {
         Self::with_mode(
@@ -572,8 +508,6 @@ impl NativeView {
             full,
             !full,
             tasks,
-            Some(inputs.into_script_cancellation()),
-            None,
             window,
         )
     }
@@ -582,7 +516,7 @@ impl NativeView {
         factories: &'static [Factory],
         full: bool,
         tasks: TaskPort,
-        inputs: crate::Inputs,
+        _inputs: crate::Inputs,
     ) -> Result<(Self, Patch)> {
         Self::with_mode(
             BindingPlan::snapshot(plan),
@@ -590,28 +524,6 @@ impl NativeView {
             full,
             !full,
             tasks,
-            Some(inputs.into_script_cancellation()),
-            None,
-            false,
-        )
-    }
-    /// Keep native bindings on this worker and create its VM only on demand.
-    pub fn mount_with_engine(
-        plan: &Plan,
-        factories: &'static [Factory],
-        full: bool,
-        tasks: TaskPort,
-        inputs: crate::Inputs,
-        factory: BoundEngine,
-    ) -> Result<(Self, Patch)> {
-        Self::with_mode(
-            BindingPlan::snapshot(plan),
-            factories,
-            full,
-            !full,
-            tasks,
-            Some(inputs.into_script_cancellation()),
-            Some(factory),
             false,
         )
     }
@@ -622,8 +534,6 @@ impl NativeView {
             false,
             false,
             TaskPort::default(),
-            None,
-            None,
             false,
         )
     }
@@ -635,18 +545,12 @@ impl NativeView {
         full: bool,
         deltas: bool,
         tasks: TaskPort,
-        cancellation: Option<crate::ScriptCancellation>,
-        script_factory: Option<BoundEngine>,
         window: bool,
     ) -> Result<(Self, Patch)> {
         let mut view = Self {
             retained_rows: Default::default(),
             demand: None,
-            cancellation,
-            scripts: None,
             audit_instances: std::env::var("RUVUE_INSTANCE_AUDIT").as_deref() == Ok("1"),
-            script_factory,
-            projections: Default::default(),
             event_depth: 0,
             remaining_events: crate::MAX_EVENTS,
             refs: Snapshots::new(),
@@ -659,6 +563,7 @@ impl NativeView {
             full,
             deps: dependencies(&plan),
             root_reads: repeated_root_reads(&plan, deltas && !full),
+            sparse_text: deltas && !full && sparse_text_plan(&plan),
             dirty: Changes::default(),
             last: vec![],
             serial: 0,
@@ -698,68 +603,20 @@ impl NativeView {
             view.demand = Some((0, 0..64));
         }
         let patch = view.settle()?;
-        view.audit_sessions("mount");
         Ok((view, patch))
     }
-    fn audit_sessions(&self, phase: &str) {
-        if std::env::var("RUVUE_VM_AUDIT").as_deref() == Ok("1") {
-            // A native view shares at most one lazy session across all its sites.
-            eprintln!("ruvue-vm {phase} {}", usize::from(self.scripts.is_some()));
-        }
-    }
-    // Explicit diagnostics only. Query the VM's actual live map, independently
-    // of the host owner table. The extra observation must not enter benchmarks.
     fn trace_instances(&self, phase: &str, target: Option<Key>) -> Result<()> {
-        let mut owners = Vec::new();
-        let mut live = Vec::new();
-        if let Some(session) = &self.scripts {
-            owners.extend(
-                session
-                    .owners
-                    .borrow()
-                    .iter()
-                    .map(|(id, (_, key))| (*id, key.clone())),
-            );
-            live = session.live_ids()?;
-        }
         let instances = self
             .instances
             .iter()
-            .map(|((site, row), instance)| {
-                (site, row, instance.born, instance.component.script_id())
-            })
+            .map(|((site, row), instance)| (site, row, instance.born))
             .collect::<Vec<_>>();
         eprintln!(
             "ruvue-instances {}",
             serde_json::json!({
-                "phase": phase, "target": target, "instances": instances, "owners": owners, "live": live
+                "phase": phase, "target": target, "instances": instances
             })
         );
-        Ok(())
-    }
-    fn script_updates(&self) -> bool {
-        self.scripts
-            .as_ref()
-            .is_some_and(|s| !s.dirty.borrow().is_empty())
-    }
-    fn refresh_scripts(&mut self) -> Result<()> {
-        let Some(session) = self.scripts.clone() else {
-            return Ok(());
-        };
-        for id in session.dirty.take() {
-            let Some((site, key)) = session.owners.borrow().get(&id).cloned() else {
-                continue;
-            };
-            if let Some(instance) = self.instances.get_mut(&key) {
-                if instance.component.script_id() != Some(id) {
-                    continue;
-                }
-                instance.component.refresh_script()?;
-                instance.cache.clear();
-                let events = instance.component.take_events();
-                self.complete_instance(site, key, events)?;
-            }
-        }
         Ok(())
     }
     fn charge_events(&mut self, events: &Emissions, suspended: bool) -> Result<()> {
@@ -811,28 +668,12 @@ impl NativeView {
         let key = self.key(site, row)?;
         self.active.insert(key.clone());
         if let Some(instance) = self.instances.get_mut(&key) {
-            // A new view can replace listeners without changing the component
-            // or any input. Rebind before the fast path, also during rollback.
-            if self.last.is_empty() {
-                instance.restore_props |=
-                    self.projections
-                        .bind(instance.component.as_mut(), &self.plan, site)?;
-                instance
-                    .component
-                    .bind_listeners(&self.plan.sites[site].script_payloads)?;
-            }
             if !self.full && !instance.restore_props && instance.props == props {
                 return Ok(());
             }
             instance.cache.clear();
             let mut effective = std::borrow::Cow::Borrowed(props);
             for (&field, &port) in &self.plan.sites[site].local_models {
-                // Script models track presence independently of their local value.
-                if instance.component.script_id().is_some()
-                    && matches!(props.get(port), Some(Scalar::Absent(_)))
-                {
-                    continue;
-                }
                 if instance.props.get(port) == props.get(port) {
                     *effective
                         .to_mut()
@@ -857,34 +698,8 @@ impl NativeView {
                 .ok_or_else(|| error("Missing component factory"))?;
             self.dirty.mark(site, key.clone(), None);
             let mut component = create(props)?;
-            let parent = self.plan.sites[site]
-                .script_parent
-                .map(|host| {
-                    self.instance(host, row)?
-                        .component
-                        .script_id()
-                        .ok_or_else(|| error("Missing script context parent"))
-                })
-                .transpose()?;
-            self.projections
-                .bind(component.as_mut(), &self.plan, site)?;
-            if let Some(Some(factory)) = self.plan.script_factories.get(module) {
-                component.bind_factory(factory, self.previous.is_some());
-            }
-            component.bind_listeners(&self.plan.sites[site].script_payloads)?;
             component.bind_host(self.tasks.host());
-            component.bind_script(
-                &mut self.scripts,
-                &mut self.script_factory,
-                &self.profile,
-                parent,
-                &self.plan.sites[site].script_context,
-                self.cancellation.as_ref(),
-            )?;
             component.bind_tasks(&self.tasks, &key)?;
-            if let (Some(session), Some(id)) = (&self.scripts, component.script_id()) {
-                session.owners.borrow_mut().insert(id, (site, key.clone()));
-            }
             if component.has_hooks() {
                 self.hooks.insert(key.clone());
             }
@@ -1063,14 +878,6 @@ impl NativeView {
         if self.event_depth >= 64 {
             return Err(error("Component event nesting exceeds 64"));
         }
-        let outer = self
-            .scripts
-            .as_ref()
-            .filter(|_| self.event_depth == 0)
-            .cloned();
-        if let Some(session) = &outer {
-            session.set_action_start(Some(std::time::Instant::now()))?;
-        }
         self.event_depth += 1;
         let result = self.invoke_one(handler, row, params);
         // Only an action can mutate a demand-mounted leaf. Preserve its local
@@ -1081,9 +888,6 @@ impl NativeView {
             self.retained_rows.insert(key);
         }
         self.event_depth -= 1;
-        if let Some(session) = outer {
-            session.set_action_start(None)?;
-        }
         result
     }
     fn invoke_one(&mut self, handler: &str, row: &Row, params: &[Scalar]) -> Result<()> {
@@ -1114,16 +918,7 @@ impl NativeView {
             self.trace_instances("action", Some(self.key(event.site, row)?))?;
         }
         let instance = self.instance(event.site, row)?;
-        let args = if handler.starts_with("rvOnScriptDynamic") {
-            if instance.component.script_id().is_none()
-                || !event.name.starts_with("__rvDynamicListener")
-                || !event.args.is_empty()
-                || params.len() < ruvue_view::event_binding::COMMON.len()
-            {
-                return Err(error("Invalid dynamic script listener"));
-            }
-            locals.split_off(count)
-        } else {
+        let args = {
             event
                 .args
                 .iter()
@@ -1526,9 +1321,10 @@ impl NativeView {
                 .collect(),
             None => vec![Arc::new(Row::default())],
         };
-        let previous = self.rows.remove(&index);
-        let empty = Table::default();
-        let old = previous.as_ref().unwrap_or(&empty);
+        let mut previous = self.rows.remove(&index);
+        let mut empty = Table::default();
+        let validate = previous.is_none();
+        let old = previous.as_mut().unwrap_or(&mut empty);
         let mut table = Table::default();
         let mut retained = 0;
         for parent in parents {
@@ -1543,7 +1339,6 @@ impl NativeView {
                     let slice = if let Some((_slot, range)) =
                         self.demand.clone().filter(|(slot, _)| *slot == index)
                     {
-                        let validate = previous.is_none();
                         let res = self.instance(site, &parent)?.component.window_rows(
                             *id,
                             each.key,
@@ -1605,6 +1400,24 @@ impl NativeView {
                 if id.is_empty() || table.keyed.contains_key(&key) {
                     return Err(Error::Type(format!("Missing or duplicate key {id}")));
                 }
+                // Publication compares the old cells, generation and order, never locals.
+                // Move the uniquely owned buffer for a pure flat move. A dependency
+                // on the missing final index deliberately fails same_inputs below.
+                let ordinal = Scalar::Int(i32::try_from(i).map_err(|_| Error::Busy)?);
+                let moved = if parent.locals.is_empty()
+                    && let Some(prev) = old.keyed.get_mut(&key).and_then(Arc::get_mut)
+                    && prev.locals.len() == columns.len() + 1
+                    && prev.locals.last() != Some(&ordinal)
+                    && columns
+                        .iter()
+                        .all(|v| matches!(v, Scalar::Int(_) | Scalar::String(_) | Scalar::Bool(_)))
+                    && prev.locals[..columns.len()] == columns[..]
+                {
+                    let same = self.deps[index].columns.same_inputs(&prev.locals, columns);
+                    Some((std::mem::take(&mut prev.locals), same))
+                } else {
+                    None
+                };
                 let previous_row = old.keyed.get(&key);
                 let born = previous_row.map_or(self.serial, |prev| prev.born.max(parent.born));
                 // Intermediate projections may retire and recreate a key before
@@ -1621,15 +1434,23 @@ impl NativeView {
                     born,
                     recreated,
                     levels: Vec::with_capacity(parent.levels.len() + 1),
-                    locals: Vec::with_capacity(parent.locals.len() + columns.len() + 1),
+                    locals: Vec::new(),
                     flags: Vec::with_capacity(each.columns.len()),
                     ..Row::default()
                 };
                 row.levels.extend_from_slice(&parent.levels);
-                row.locals.extend_from_slice(&parent.locals);
-                row.locals.extend_from_slice(columns);
-                row.locals
-                    .push(Scalar::Int(i32::try_from(i).map_err(|_| Error::Busy)?));
+                let moved_inputs = if let Some((mut locals, same)) = moved {
+                    *locals.last_mut().unwrap() = ordinal;
+                    row.locals = locals;
+                    Some(same)
+                } else {
+                    row.locals
+                        .reserve_exact(parent.locals.len() + columns.len() + 1);
+                    row.locals.extend_from_slice(&parent.locals);
+                    row.locals.extend_from_slice(columns);
+                    row.locals.push(ordinal);
+                    None
+                };
                 row.levels.push(Level {
                     list: index,
                     id,
@@ -1655,9 +1476,11 @@ impl NativeView {
                             .in_row(&self.dirty, &self.plan, &row))
                     && let Some(prev) = previous_row
                     && prev.born == row.born
-                    && self.deps[index]
-                        .columns
-                        .same_inputs(&prev.locals, &row.locals)
+                    && moved_inputs.unwrap_or_else(|| {
+                        self.deps[index]
+                            .columns
+                            .same_inputs(&prev.locals, &row.locals)
+                    })
                 {
                     self.active.extend(prev.mounted.iter().cloned());
                     table.mounted.extend(prev.mounted.iter().cloned());
@@ -1754,7 +1577,7 @@ impl Behavior for NativeView {
         crate::events::dom::Event::current().ok()?.take_dispatch()
     }
     fn pending_commit(&self) -> bool {
-        self.staged_refs.is_some() || !self.hooks.is_empty() || self.script_updates()
+        self.staged_refs.is_some() || !self.hooks.is_empty()
     }
     fn after_commit(&mut self) -> Result<()> {
         if let Some(next) = self.staged_refs.take() {
@@ -1836,7 +1659,6 @@ impl Behavior for NativeView {
         {
             return result.and(Err(err));
         }
-        self.audit_sessions("unmount");
         result
     }
     fn publication(&self) -> u64 {
@@ -1866,38 +1688,6 @@ impl Behavior for NativeView {
         }
         let mut unstable = ambiguous(&self.plan);
         unstable.extend(ambiguous(plan));
-        // A projected child can keep its lexical parent and key while its
-        // render ancestor changes. Its setup closure still holds the old refs.
-        let old_sites: BTreeMap<_, _> = self
-            .plan
-            .sites
-            .iter()
-            .map(|s| (s.identity.as_str(), s))
-            .collect();
-        for site in &plan.sites {
-            let parent = site.script_parent.map(|i| plan.sites[i].identity.as_str());
-            if parent.is_some_and(|id| unstable.contains(id))
-                || old_sites.get(site.identity.as_str()).is_some_and(|old| {
-                    self.plan
-                        .script_factories
-                        .get(old.module)
-                        .and_then(Option::as_ref)
-                        .map(|m| &m.revision)
-                        != plan
-                            .script_factories
-                            .get(site.module)
-                            .and_then(Option::as_ref)
-                            .map(|m| &m.revision)
-                        || old.script_context != site.script_context
-                        || old
-                            .script_parent
-                            .map(|i| self.plan.sites[i].identity.as_str())
-                            != parent
-                })
-            {
-                unstable.insert(site.identity.as_str());
-            }
-        }
         let mut detached = BTreeMap::new();
         if !unstable.is_empty() {
             for (key, instance) in std::mem::take(&mut self.instances) {
@@ -1930,17 +1720,10 @@ impl Behavior for NativeView {
             active: std::mem::take(&mut self.active),
             version: self.version,
         });
-        if let Some(session) = &self.scripts {
-            session.revision_budget(true)?;
-        }
-        let result = self.reset_projection().and_then(|()| {
+        self.reset_projection().and_then(|()| {
             self.version = self.serial + 1;
             self.settle()
-        });
-        if let Some(session) = &self.scripts {
-            session.revision_budget(false)?;
-        }
-        result
+        })
     }
     fn finish_reproject(&mut self, commit: bool) -> Result<()> {
         let _paused = self.tasks.host().suspend_requests();
@@ -1966,7 +1749,6 @@ impl Behavior for NativeView {
             let detached = Self::dispose(previous.detached.into_values().rev());
             detached.and(self.retire())?;
         }
-        self.check_release()?;
         if self.audit_instances {
             self.trace_instances(if commit { "accepted" } else { "rejected" }, None)?;
         }
@@ -1976,6 +1758,16 @@ impl Behavior for NativeView {
         // A model write can synchronously invoke a listener before action().
         self.remaining_events = crate::MAX_EVENTS;
         let slot = &self.plan.slots[i];
+        // Worker stages even a read-only edit in its mirror. Republish the
+        // authoritative flat projection at the next settlement.
+        if slot.write.is_none() {
+            if !self.rows.is_empty() {
+                // Keep accepted list revisions while bypassing the sparse path.
+                self.dirty.lists.extend(self.rows.keys().copied());
+            } else if self.sparse_text || !self.root_reads.is_empty() {
+                self.last.clear();
+            }
+        }
         if let Some(field) = slot.write
             && self.current(slot.site, &Row::default())?
         {
@@ -2044,20 +1836,10 @@ impl Behavior for NativeView {
                     Value::Number(n) if n.is_finite() => Ok(Scalar::F64(*n)),
                     Value::Bool(b) => Ok(Scalar::Bool(*b)),
                     Value::String(s) => Ok(Scalar::String(s.clone())),
-                    Value::Null if event.starts_with("rvOnScriptDynamic") => {
-                        Ok(Scalar::Absent(Type::String))
-                    }
                     _ => Err(error("Invalid event field")),
                 })
                 .collect::<Result<Vec<_>>>()?;
             return self.invoke(event, key, &values);
-        }
-        if matches!(name, "__rvNativeDeliver" | "__rvWebEvent") {
-            self.scripts
-                .as_ref()
-                .ok_or(Error::Closed)?
-                .deliver(name, args)?;
-            return self.refresh_scripts();
         }
         if matches!(
             name,
@@ -2158,12 +1940,6 @@ impl NativeView {
         }
         result
     }
-    fn check_release(&self) -> Result<()> {
-        self.scripts
-            .as_ref()
-            .and_then(|s| s.release_failure.take())
-            .map_or(Ok(()), Err)
-    }
     fn retire(&mut self) -> Result<()> {
         // Child identities extend their parent's path. Reverse order disposes children first.
         let retired = self
@@ -2173,22 +1949,18 @@ impl NativeView {
             })
             .map(|(_, instance)| instance)
             .collect::<Vec<_>>();
-        Self::dispose(retired.into_iter().rev()).and(self.check_release())
+        Self::dispose(retired.into_iter().rev())
     }
     fn reset_projection(&mut self) -> Result<()> {
         self.pending.clear();
-        self.projections = Default::default();
         self.deps = dependencies(&self.plan);
         self.root_reads = repeated_root_reads(&self.plan, self.deltas && !self.full);
+        self.sparse_text = self.deltas && !self.full && sparse_text_plan(&self.plan);
         self.has_refs = self.plan.sites.iter().any(|s| s.reference.is_some());
         self.last.clear();
         self.dirty = Changes::default();
         for instance in self.instances.values_mut() {
             instance.cache.clear();
-        }
-        // The root has no mount slot to rebind its projection on view edits.
-        if self.scripts.is_some() {
-            self.ensure(0, &Row::default(), &[])?;
         }
         Ok(())
     }
@@ -2274,18 +2046,59 @@ impl NativeView {
         Ok(patch)
     }
 
+    // Only the first complete settlement establishes the cache. Keep the old
+    // values intact until every affected expression has evaluated successfully.
+    fn project_sparse_text(&mut self) -> Result<Patch> {
+        let key = self.key(0, &Row::default())?;
+        let instance = self.instances.get_mut(&key).ok_or(Error::Closed)?;
+        let mut changes = Vec::new();
+        for (index, dep) in self.deps.iter().enumerate() {
+            if !dep.source.affected(&self.dirty) {
+                continue;
+            }
+            let value = instance.eval(&self.plan.slots[index].expr, &[])?;
+            if value.ty() != Type::String {
+                return Err(error("Native projection type mismatch"));
+            }
+            if self.last[index] != value {
+                changes.push((index, value));
+            }
+        }
+        let mut patch = Patch::default();
+        for (index, value) in changes {
+            patch.entries.push((index, output(value.clone())?));
+            self.last[index] = value;
+        }
+        self.profile
+            .record(|p| p.instance_visits += self.dirty.instances.len());
+        self.dirty = Changes::default();
+        Ok(patch)
+    }
+
     fn project_inner(&mut self, publish: bool) -> Result<Patch> {
         self.profile.record(|p| p.settlements += 1);
         self.serial = self.serial.checked_add(1).ok_or(Error::Busy)?;
-        if !self.root_reads.is_empty()
+        if (self.sparse_text || !self.root_reads.is_empty())
             && !self.last.is_empty()
             && self.previous.is_none()
             && !self.audit_instances
-            && self.scripts.is_none()
             && self.hooks.is_empty()
             && self.instances.len() == 1
         {
-            return self.project_root_reads();
+            if !self.root_reads.is_empty() {
+                return self.project_root_reads();
+            }
+            // Keep dense settlements on the original path. Stop counting as
+            // soon as half the slots are affected, before evaluating any getters.
+            if self
+                .deps
+                .iter()
+                .filter(|dep| dep.source.affected(&self.dirty))
+                .nth(self.deps.len().div_ceil(2) - 1)
+                .is_none()
+            {
+                return self.project_sparse_text();
+            }
         }
         // A clean native settlement has neither changed inputs nor a staged list.
         if !self.full
@@ -2294,7 +2107,6 @@ impl NativeView {
             && self.previous.is_none()
             && !self.has_refs
             && self.refs.is_empty()
-            && self.scripts.is_none()
             && !self.audit_instances
             && self.pending.is_empty()
             && self.dirty.instances.is_empty()
@@ -2314,21 +2126,8 @@ impl NativeView {
         if self.full {
             self.instance(0, &root)?.cache.clear();
         }
-        let mut passes = 0;
-        let values = loop {
-            self.refresh_scripts()?;
-            let plan = self.plan.clone();
-            let values = self.evaluate(&plan.slots, &root, &[])?;
-            if !self.script_updates() {
-                break values;
-            }
-            passes += 1;
-            if passes >= 64 {
-                return Err(error("Unstable script context"));
-            }
-            self.active.clear();
-            self.active.insert(self.key(0, &root)?);
-        };
+        let plan = self.plan.clone();
+        let values = self.evaluate(&plan.slots, &root, &[])?;
         if publish {
             self.stage_references()?;
         }
@@ -2382,6 +2181,20 @@ impl NativeView {
         self.dirty = Changes::default();
         Ok(patch)
     }
+}
+
+fn sparse_text_plan(plan: &Plan) -> bool {
+    plan.slots.len() >= 64
+        && plan.sites.len() == 1
+        && plan.sites[0].reference.is_none()
+        && plan.slots.iter().all(|slot| {
+            slot.site == 0
+                && slot.ty == Type::String
+                && slot.guard.is_none()
+                && slot.mount.is_none()
+                && slot.each.is_none()
+                && slot.write.is_none()
+        })
 }
 
 // A read-only root may bind the same field to many independent slots. Do

@@ -1,6 +1,7 @@
-<script setup lang="ts">
-import Choice from './Choice.rv'
-const ready = ref(true)
+<script lang="rust">
+use crate::views::Choice;
+struct State { ready: bool }
+fn init() -> State { State { ready: true } }
 </script>
 <template>
   <window width="400px" height="200px">

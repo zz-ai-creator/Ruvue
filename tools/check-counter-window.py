@@ -45,8 +45,6 @@ def frozen(cli, root, release, renderer):
 
 def configurations():
     cases = [("rust", "native", "native")]
-    cases.extend((lang, path, engine) for lang in ("js", "ts")
-                 for path in ("legacy", "mixed") for engine in ("quickjs", "v8"))
     return cases
 
 
@@ -55,11 +53,10 @@ def prepare(cli, root, release, renderer):
     for lang, path, engine in configurations():
         folder = root / f"{lang}-{path}-{engine}"
         folder.mkdir()
-        script = source["RUST"] if lang == "rust" else source["SCRIPT"].replace("LANG", lang)
+        script = source["RUST"]
         (folder / "App.rv").write_text(source["VIEW"] + script)
         child = source["CAPTION"]
-        if path != "legacy":
-            child += '\n<script lang="rust">type State = i32;</script>'
+        child += '\n<script lang="rust">type State = i32;</script>'
         (folder / "Caption.rv").write_text(child)
         env = dict(os.environ, RUVUE_DEV_HOST="off", RUVUE_DESKTOP_PROBE="counter",
                    RUVUE_OUTPUT_DIR=str(folder))
@@ -69,11 +66,11 @@ def prepare(cli, root, release, renderer):
         data, _ = source["run"](folder, "build", cmd, env)
         assert data["requestedRenderer"] == renderer
         assert data["desktopProbe"] and data["engine"] == engine
-        assert data["execution"] == ("compiled" if path == "legacy" else "rust-view")
+        assert data["execution"] == "rust-view"
         host = Path(data["executable"])
         assert folder in host.parents
         manifest[folder.name] = dict(binary=digest(host), bytes=host.stat().st_size,
-                                     view=digest(Path(data["view"])) if path != "legacy" else None,
+                                     view=digest(Path(data["view"])),
                                      app=digest(folder / "App.rv"), caption=digest(folder / "Caption.rv"))
         print(folder.name, manifest[folder.name]["binary"], flush=True)
     (root / "hosts.json").write_text(json.dumps(dict(cli=digest(cli), release=release, requestedRenderer=renderer, hosts=manifest), indent=2))

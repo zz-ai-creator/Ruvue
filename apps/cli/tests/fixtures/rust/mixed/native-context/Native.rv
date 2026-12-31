@@ -1,4 +1,0 @@
-<template><text>Native {{ title }} {{ accent }}</text></template>
-<script lang="rust">
-struct Inject { title: String, accent: bool }
-</script>

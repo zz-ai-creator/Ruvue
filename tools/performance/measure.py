@@ -201,7 +201,7 @@ def main():
     source.add_argument("--candidate", type=Path, help="Prebuilt Release preview")
     parser.add_argument("--baseline", type=Path, help="Alternate with a prebuilt baseline")
     parser.add_argument("--entry", type=Path, default=Path(__file__).with_name("App.rv"))
-    parser.add_argument("--engine", choices=["quickjs", "v8"], required=True)
+    parser.add_argument("--engine", choices=["native"], required=True)
     parser.add_argument("--workload", choices=["base", "fluent"])
     parser.add_argument("--runs", type=int, help="Fresh processes per binary")
     parser.add_argument("--rows", type=int, choices=[100, 1000], default=100)

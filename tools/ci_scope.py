@@ -17,16 +17,15 @@ MEDIA_SUFFIXES = {".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif",
 EXAMPLES = {
     "dashboard": ("App", "test"),
     "rust-tasks": ("App", "test"),
-    "counter": ("Counter", "smoke"),
-    "bindings": ("Bindings", "smoke"),
-    "hello-world": ("App", "smoke"),
-    "events": ("Events", "smoke"),
-    "layouts": ("LayoutDemo", "smoke"),
-    "people": ("People", "smoke"),
+    "counter": ("Rust", "smoke"),
+    "bindings": ("Rust", "smoke"),
+    "hello-world": ("Rust", "smoke"),
+    "events": ("Rust", "smoke"),
+    "layouts": ("Rust", "smoke"),
+    "people": ("Rust", "smoke"),
     "locale-switch": ("App", "test"),
-    "registry": ("RegistryDemo", "smoke"),
+    "registry": ("Rust", "smoke"),
 }
-NATIVE_ONLY = {"dashboard", "rust-tasks", "locale-switch"}
 MODULES = {
     "ruvue-css": "css", "ruvue-parser": "template", "ruvue-compiler": "template",
     "ruvue-runtime": "runtime", "ruvue-web": "web",
@@ -45,7 +44,7 @@ def select(files, metadata=None):
     for path in sorted(files):
         if path.startswith("docs/reference/") or path in {
                 "docs/guide/templates.md", "docs/guide/templates.zh-CN.md",
-                "docs/script-api.md", "docs/script-api.zh-CN.md",
+                "docs/web-api.md", "docs/web-api.zh-CN.md",
                 "tools/docs.py", "tools/doc_query.py"}:
             jobs.add("generated")
         elif path.startswith("docs/media/") and Path(path).suffix.lower() in MEDIA_SUFFIXES:
@@ -55,12 +54,7 @@ def select(files, metadata=None):
         elif path in {"README.md", "README.zh-CN.md", "AGENTS.md"} or (
                 path.startswith(("docs/", "examples/", "tools/")) and path.endswith(".md")):
             jobs.add("markdown")
-        elif path in {"tools/wpt/" + name for name in (
-                "Probe.rv", "GlobalsTS.rv", "Scopes.rv", "globals.json", "scopes.json",
-                "globals.js", "image-data.js", "canvas-batch.js", "interaction.js", "manifest.json",
-                "differences.json", "Commands.rv", "Pixels.rv")}:
-            domains.add("web")
-        elif path.startswith("types/") and path.endswith(".d.ts"):
+        elif path in {"tools/wpt/Canvas.rv", "tools/wpt/canvas.json"}:
             domains.add("web")
         elif match := re.fullmatch(r"crates/([^/]+)/(src|tests)/.+\.(rs|js|inc)", path):
             domain = MODULES.get(match[1])
@@ -79,8 +73,6 @@ def select(files, metadata=None):
             allowed = {stem + ".rv", scenario + ".json"}
             if name == "rust-tasks":
                 allowed.add("Entry.rv")
-            elif name not in NATIVE_ONLY:
-                allowed.add("Rust.rv")
             if item not in allowed:
                 return full("Unmapped fixture or example dependency")
             examples.add(name)
@@ -90,7 +82,6 @@ def select(files, metadata=None):
     if domains:
         jobs.update(("contracts", "editor", "affected", "portable", "projection"))
         if domains & {"runtime", "web"}:
-            # Shared runtime includes the standalone V8 project outside Cargo's workspace.
             domains.add("web")
         else:
             if metadata is None:
@@ -258,14 +249,12 @@ def run_affected(result):
     for name in result["examples"]:
         stem, scenario = EXAMPLES[name]
         folder = Path("examples") / name
-        native = name in NATIVE_ONLY
-        for engine in (["native"] if native else ["native", "quickjs", "v8"]):
-            entry = stem if native or engine != "native" else "Rust"
-            steps = folder / (scenario + ".json")
-            report = run_case(cli, folder / (entry + ".rv"), steps, engine)
-            receipt = Path("target/verification") / f"{name}-{engine}.json"
-            receipt.parent.mkdir(exist_ok=True, parents=True)
-            receipt.write_text(json.dumps(report), encoding="utf8")
+        engine = "native"
+        steps = folder / (scenario + ".json")
+        report = run_case(cli, folder / (stem + ".rv"), steps, engine)
+        receipt = Path("target/verification") / f"{name}-{engine}.json"
+        receipt.parent.mkdir(exist_ok=True, parents=True)
+        receipt.write_text(json.dumps(report), encoding="utf8")
 
 
 if __name__ == "__main__":

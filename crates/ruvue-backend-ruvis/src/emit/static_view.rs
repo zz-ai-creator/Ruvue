@@ -68,9 +68,6 @@ record!(
     parent,
     props,
     context,
-    script_context,
-    script_payloads,
-    script_parent,
     reference,
     listeners,
     models,
@@ -355,7 +352,7 @@ fn binding_plan()->&'static ruvue_runtime::view::Plan {{
  use ruvue_runtime::view::*;
  {defs}
  static PLAN:std::sync::OnceLock<Plan>=std::sync::OnceLock::new();
- PLAN.get_or_init(||Plan{{slots:vec![{slot_rows}],events:std::collections::BTreeMap::from([{event_rows}]),sites:{},script_factories:Vec::new()}})
+ PLAN.get_or_init(||Plan{{slots:vec![{slot_rows}],events:std::collections::BTreeMap::from([{event_rows}]),sites:{}}})
 }}
 "#,
         plan.sites.emit()

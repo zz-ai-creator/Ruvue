@@ -9,20 +9,21 @@ from statistics import median
 import subprocess as sp
 import time
 
+from ruvis_snapshot import source_revision
 from offline_batch import batch, digest, encode, expected, require, run, thread_growth
 
 
-def capture(cli, source, scenario, engine):
-    cmd = [cli, "test", source, "--scenario", scenario, "--engine", engine, "--json"]
-    if Path(source).stem == "AnimationJumpTS":
+def capture(cli, source, scenario):
+    cmd = [cli, "test", source, "--scenario", scenario, "--json"]
+    if Path(source).stem == "AnimationJump":
         cmd.extend(["--motion", "no-preference"])
     raw, err, seconds = run(cmd, timeout=900, env=dict(os.environ, RUVUE_CAPTURE_OFFLINE="1",
                                                       RUVUE_DEV_HOST="required"))
     data = json.loads(raw)
-    require(not err and data["ok"] and data["engine"] == engine, (source, err))
-    require(data["requiresVm"] == (engine != "native"), source)
+    require(not err and data["ok"] and data["engine"] == "native", (source, err))
+    require(data["requiresVm"] is False, source)
     case = data["offline"]
-    require(case["view"]["engine"] == engine, case["view"]["engine"])
+    require(case["view"]["engine"] == "native", case["view"]["engine"])
     steps = json.loads(Path(scenario).read_bytes())
     require([next(iter(step)) for step in steps] ==
             [step["action"] for step in data["steps"] if step["ok"]], source)
@@ -34,43 +35,24 @@ def capture(cli, source, scenario, engine):
 
 
 def prepare(args, folder, report):
-    engine = "native" if args.group == "rust" else args.engine
     events = Path("tools/events")
-    fixtures = Path("apps/cli/tests/fixtures/rust/mixed/lazy")
-    if args.group == "script":
-        pairs = json.loads(Path("tools/offline-cases.json").read_bytes())
-        require(len(pairs) == len(set(p[0] for p in pairs)) == 82, "fixture inventory")
-    elif args.group == "mixed":
-        path = folder / "App.rv"
-        path.write_bytes((fixtures / "App.rv").read_bytes())
-        (folder / "Panel.rv").write_bytes((fixtures / "Panel.rv").read_bytes())
-        pairs = [(path, fixtures / "test.json")]
-    else:
-        path = folder / "Activation.rv"
-        path.write_bytes((events / "Activation.rv").read_bytes())
-        pairs = [(path, events / "activation.json")]
-    entries = []
-    for source, scenario in pairs:
-        exe, case, row = capture(args.cli, source, scenario, engine)
-        if entries:
-            require(binary == exe and entries[0]["host"] == case["host"], ("incompatible", source))
-        binary = exe
-        entries.append(case)
-        report["inputs"].append(row)
-    if args.group == "script":
-        require(sum(r["steps"] for r in report["inputs"]) == 992, "missing steps")
-    if args.group in ("rust", "mixed"):
-        body = path.read_text(encoding="utf8")
-        path.write_text(body.replace("240px", "375px").replace("420px", "475px").replace("</window>",
-                        "<text>Independent second view</text></window>").replace("#3388cc", "#881122"),
-                        encoding="utf8")
-        other, case, row = capture(args.cli, path, scenario, engine)
-        path.write_text(body, encoding="utf8")
-        require(other == binary and case["host"] == entries[0]["host"], "template caused rebuild")
-        require(case["view"]["size"] != entries[0]["view"]["size"] and
-                len(case["view"]["nodes"]) != len(entries[0]["view"]["nodes"]), "unchanged tree")
-        entries.append(case)
-        report["inputs"].append(row)
+    path = folder / "Activation.rv"
+    path.write_bytes((events / "Activation.rv").read_bytes())
+    scenario = events / "activation.json"
+    binary, first, row = capture(args.cli, path, scenario)
+    entries = [first]
+    report["inputs"].append(row)
+    body = path.read_text(encoding="utf8")
+    path.write_text(body.replace("240px", "375px").replace("420px", "475px").replace("</window>",
+                    "<text>Independent second view</text></window>").replace("#3388cc", "#881122"),
+                    encoding="utf8")
+    other, case, row = capture(args.cli, path, scenario)
+    path.write_text(body, encoding="utf8")
+    require(other == binary and case["host"] == entries[0]["host"], "template caused rebuild")
+    require(case["view"]["size"] != entries[0]["view"]["size"] and
+            len(case["view"]["nodes"]) != len(entries[0]["view"]["nodes"]), "unchanged tree")
+    entries.append(case)
+    report["inputs"].append(row)
     return binary, entries
 
 
@@ -81,7 +63,7 @@ def implementation_control(cli, folder, old):
     require(changed != body, "missing implementation change")
     try:
         path.write_text(changed, encoding="utf8")
-        exe, new, _ = capture(cli, path, old["options"]["scenario"], "native")
+        exe, new, _ = capture(cli, path, old["options"]["scenario"])
         require(old["host"] != new["host"] and old["view"]["bridge"]["catalog"] ==
                 new["view"]["bridge"]["catalog"], "implementation collision")
         failure = sp.run([exe, "--offline-batch"], input=encode(dict(old, generation=1)) + b"\n",
@@ -92,30 +74,16 @@ def implementation_control(cli, folder, old):
         path.write_text(body, encoding="utf8")
 
 
-def churn(exe, frame, traces):
-    # Deliberately different data, identifiers and valid handler names on each mount.
-    # Keep the allocated live set to a single case on the host.
-    frames = []
-    for i in range(180):
-        case = copy.deepcopy(frame)
-        view = case["view"]
-        bindings = view["nodes"][1]["bindings"]
-        name = bindings["standard"][0][1]
-        key = "listener" + str(i) + "x" * 2048
-        view["script"] = view["script"].replace(name, key)
-        view["script"] += "\n// fixture " + str(i) + "a" * 100000
-        view["script"] += "\nif(globalThis.__prior)throw Error('stale VM');globalThis.__prior=true;"
-        view["script"] += "new Promise(()=>{}); void 0;"
-        bindings["standard"][0][1] = key
-        bindings["element_id"] = [False, "elem" + key]
-        view["title"] = key
-        frames.append(case)
-    oracle = [expected(exe, case) for case in frames]
-    require(all(item[0] == oracle[0][0] for item in oracle), "changed fixture behavior")
-    row = batch(exe, frames, oracle, list(range(len(frames))), traces, "dynamic")
-    row["source_bytes"] = sum(len(f["view"]["script"].encode()) for f in frames)
-    require(row["source_bytes"] > 16 << 20, "insufficient source churn")
-    return row
+def inventory(cli, trace):
+    cases = json.loads(Path("tools/offline-cases.json").read_bytes())
+    require(len(cases) == len({p for p, _ in cases}) == 82, "fixture inventory")
+    count = 0
+    for source, scenario in cases:
+        exe, frame, record = capture(cli, source, scenario)
+        reference = expected(exe, frame)
+        batch(exe, [frame], [reference], [0, 0], trace, "test")
+        count += record["steps"]
+    require(count == 995, "incomplete scenario inventory")
 
 
 def failures(exe, frame):
@@ -128,23 +96,13 @@ def failures(exe, frame):
         bad = copy.deepcopy(frame)
         bad["view"]["bridge"]["catalog"] = "invalid"
         tests["catalog"] = bad
-    if frame["view"].get("script"):
-        for name, text in (("setup", "throw Error('bad setup')"),
-                           ("interrupt", "while (true) {}"),
-                           ("jobs", "function spin(){Promise.resolve().then(spin)} spin();"),
-                           ("unmount", "\nglobalThis.__rvDisposeSession=()=>{throw Error('bad cleanup')};void 0;")):
-            bad = copy.deepcopy(frame)
-            bad["view"]["script"] = text if name == "setup" else bad["view"]["script"] + text
-            tests[name] = bad
     tests["host"] = dict(frame, host="unrelated")
-    tests["scenario"] = dict(frame, options=dict(command="test", scenario="missing-script-test.json"))
+    tests["scenario"] = dict(frame, options=dict(command="test", scenario="missing-scenario.json"))
     results = {}
     for name, case in dict(tests, corrupt=None).items():
         data = (encode(dict(case, generation=1)) if case else b"{") + b"\n" + encode(dict(frame, generation=2)) + b"\n"
         child = sp.run([exe, "--offline-batch"], input=data, capture_output=True, timeout=15)
         require(child.returncode == 2 and not child.stdout and child.stderr, (name, child.returncode, child.stdout))
-        if name == "unmount":
-            require(b"bad cleanup" in child.stderr, child.stderr)
         results[name] = child.stderr.decode(errors="replace")[-300:]
     return results
 
@@ -152,17 +110,16 @@ def failures(exe, frame):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
-    parser.add_argument("--group", choices=("rust", "script", "mixed"), default="rust")
-    parser.add_argument("--engine", choices=("v8", "quickjs"), default="v8")
+    parser.add_argument("--inventory", action="store_true", help="Replay all native application fixtures")
     parser.add_argument("--count", type=int, default=1000)
     parser.add_argument("--out", type=Path, default=Path("target/offline"))
     args = parser.parse_args()
-    root = args.out / (args.group if args.group == "rust" else args.group + "-" + args.engine)
+    root = args.out / "rust"
     root.mkdir(exist_ok=True, parents=True)
     require(os.environ.get("RUVIS_PATH"), "Set RUVIS_PATH to a pinned checkout")
     report = dict(status="running", inputs=[], runs=[],
                   platform=run(["rustc", "-vV"])[0].decode(),
-                  renderer=run(["git","-C",os.environ["RUVIS_PATH"],"rev-parse","HEAD"])[0].decode().strip(),
+                  renderer=source_revision(Path(os.environ["RUVIS_PATH"])),
                   git=run(["git", "rev-parse", "HEAD"])[0].decode().strip(),
                   lock=digest(Path("Cargo.lock").read_bytes()), cli=digest(args.cli.read_bytes()))
     begin = time.perf_counter()
@@ -183,41 +140,41 @@ def main():
                 return item["seconds"]
 
             replay([0, len(frames) - 1, 0], "ABA")
-            if args.group == "rust":
-                renders = [dict(frame, options=dict(command="render", output=str(root / f"sample-{i}.png")))
-                           for i, frame in enumerate(frames)]
-                pixels = [expected(exe, f) for f in renders]
-                paths = [Path(f["options"]["output"]) for f in renders]
-                reference = [digest(p.read_bytes()) for p in paths]
-                require(len(set(reference)) == len(renders), "identical visual variants")
-                for file in paths:
-                    file.unlink()
-                batch(exe, renders, pixels, [0, 1, 0], trace, "render")
-                require([digest(p.read_bytes()) for p in paths] == reference, "frame mismatch")
-                report["renders"] = reference
-            if args.group == "script":
-                report["churn"] = churn(exe, frames[0], trace)
+            renders = [dict(frame, options=dict(command="render", output=str(root / f"sample-{i}.png")))
+                       for i, frame in enumerate(frames)]
+            pixels = [expected(exe, f) for f in renders]
+            paths = [Path(f["options"]["output"]) for f in renders]
+            reference = [digest(p.read_bytes()) for p in paths]
+            require(len(set(reference)) == len(renders), "identical visual variants")
+            for file in paths:
+                file.unlink()
+            batch(exe, renders, pixels, [0, 1, 0], trace, "render")
+            require([digest(p.read_bytes()) for p in paths] == reference, "frame mismatch")
+            report["renders"] = reference
             for label in ("forward", "reverse", "seed42"):
                 order = list(range(len(frames)))
                 if label == "reverse":
                     order.reverse()
-                elif label == "seed42":
-                    random.Random(42).shuffle(order)
-                replay([order[i % len(order)] for i in range(args.count)], label)
+                sequence = [order[i % len(order)] for i in range(args.count)]
+                if label == "seed42":
+                    random.Random(42).shuffle(sequence)
+                replay(sequence, label)
             fresh, warm = [], []
             order = list(range(len(frames))) * max(1, 12 // len(frames))
             for trial in range(3):
                 start = time.perf_counter()
                 for idx in order:
-                    # Same admission, VM creation, teardown, validation and reporting on both sides.
+                    # Same admission, mount, teardown, validation and reporting on both sides.
                     batch(exe, frames, oracle, [idx], trace, f"single-{trial}")
                 fresh.append(time.perf_counter() - start)
                 warm.append(replay(order, f"paired-{trial}"))
             report["timing"] = dict(count=len(order), fresh=fresh, batch=warm,
                                     medians=[median(fresh), median(warm)])
         require(digest(exe.read_bytes()) == report["binary"], "host changed during replay")
-        if args.group == "rust":
-            report["implementation_control"] = implementation_control(args.cli, root, frames[0])
+        if args.inventory:
+            with (root / "inventory.jsonl").open("wb") as audit:
+                inventory(args.cli, audit)
+        report["implementation_control"] = implementation_control(args.cli, root, frames[0])
         for item in report["runs"][1:4]:
             samples = item["samples"]
             if args.count >= 1000:
@@ -232,6 +189,7 @@ def main():
                     item.setdefault("drift", {})[k] = drift
                     require(drift <= {"threads": 1, "handles": 2, "private": 8 << 20,
                                       "rss": 12 << 20}[k], ("growth", k, series))
+        require(report["renderer"] == source_revision(Path(os.environ["RUVIS_PATH"])), "renderer changed")
         require(report["git"] == run(["git", "rev-parse", "HEAD"])[0].decode().strip(), "revision changed")
         report["status"] = "measured" if args.count >= 1000 else "smoke"
     except BaseException as error:

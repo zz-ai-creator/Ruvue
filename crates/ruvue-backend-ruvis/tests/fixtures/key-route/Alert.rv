@@ -1,9 +1,10 @@
-<script setup>
-const message = ref("Invalid")
-const error = ref(true)
-function toggle() { error.value = !error.value }
-const value = ref("")
-function change() { message.value = "Required" }
+<script lang="rust">
+struct State { message: String, error: bool, value: String }
+fn init() -> State { State { message: "Invalid".into(), error: true, value: "".into() } }
+impl State {
+    fn toggle(&mut self) { self.error = !self.error }
+    fn change(&mut self) { self.message = "Required".into() }
+}
 </script>
 <template>
   <window width="260px" height="160px">
@@ -13,7 +14,7 @@ function change() { message.value = "Required" }
     </div>
     <div v-if="!error" id="problem"><text>Optional</text></div>
     <input aria-label="Name" aria-describedby="problem" v-model="value"/>
-    <button @click="change">Change</button>
-    <button @click="toggle">Toggle</button>
+    <button @click="change()">Change</button>
+    <button @click="toggle()">Toggle</button>
   </window>
 </template>

@@ -175,18 +175,9 @@ pub(super) fn read(path: &Path) -> Result<(String, Component), Diagnostic> {
     )
 }
 fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Diagnostic> {
-    read_source(path, resolver, SourceKind::Entry)
+    read_source(path, resolver)
 }
-enum SourceKind {
-    Child(bool),
-    Entry,
-    Watch,
-}
-fn read_source(
-    path: &Path,
-    resolver: &Resolver,
-    entry: SourceKind,
-) -> Result<(String, Component), Diagnostic> {
+fn read_source(path: &Path, resolver: &Resolver) -> Result<(String, Component), Diagnostic> {
     let src = fs::read_to_string(path).map_err(|e| Diagnostic::new(path, "", 0, e.to_string()))?;
     let dir = path.parent().unwrap_or(Path::new("."));
     let diagnostic = |e: ruvue_compiler::Error| match e.file {
@@ -208,23 +199,8 @@ fn read_source(
         }
     }
     mark(&mut c.root, path);
-    match entry {
-        SourceKind::Child(_) => (),
-        SourceKind::Entry => {
-            ruvue_compiler::rust::adapt_parent(&mut c, dir, resolver).map_err(diagnostic)?
-        }
-        SourceKind::Watch => {
-            ruvue_compiler::rust::adapt_watch_root(&mut c, dir, resolver).map_err(diagnostic)?
-        }
-    }
     for node in c.root.descendants() {
-        if matches!(node.tag.as_str(), "Window" | "Text")
-            && !c
-                .setup
-                .component_imports
-                .iter()
-                .any(|site| site.alias.as_deref() == Some(node.tag.as_str()))
-        {
+        if matches!(node.tag.as_str(), "Window" | "Text") && !node.imported {
             return Err(Diagnostic::new(
                 path,
                 &src,
@@ -260,15 +236,24 @@ fn read_source(
     }
     if c.rust.is_some() {
         ruvue_compiler::rust::load_children(&mut c, path, resolver).map_err(diagnostic)?;
-        form::entries(&mut c.root);
-        choices::native_styles(&mut c);
-    } else {
-        form::entries(&mut c.root);
-        choices::prepare_models(&mut c)
-            .map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
-        form::normalize(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
-        choices::normalize(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
+    } else if let Some(node) = c.root.descendants().into_iter().find(|n| {
+        !n.imported
+            && (matches!(n.tag.as_str(), "textarea" | "select" | "details")
+                || n.tag == "input"
+                    && matches!(
+                        n.attribute("type"),
+                        None | Some("text" | "password" | "range" | "radio" | "checkbox")
+                    ))
+    }) {
+        return Err(Diagnostic::new(
+            path,
+            &src,
+            node.byte,
+            "Interactive controls require a Rust root".into(),
+        ));
     }
+    form::entries(&mut c.root);
+    choices::native_styles(&mut c);
     let imports = c.setup.imports.clone();
     let mut contracts = BTreeMap::new();
     let resolve = |tag: &str| {
@@ -283,12 +268,7 @@ fn read_source(
         }
         contracts.get(tag).cloned()
     };
-    if matches!(entry, SourceKind::Child(true)) {
-        ruvue_compiler::lower_delegated_bindings(&mut c, resolve)
-    } else {
-        ruvue_compiler::lower_component_bindings(&mut c, resolve)
-    }
-    .map_err(diagnostic)?;
+    ruvue_compiler::lower_component_bindings(&mut c, resolve).map_err(diagnostic)?;
     choices::native_controls(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
     choices::disclosures(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
     // Classify all projected children before inspecting mixed inline content.
@@ -2516,13 +2496,9 @@ pub struct Program {
     #[serde(skip)]
     pub rust: String,
     #[serde(skip)]
-    pub script: Option<String>,
-    #[serde(skip)]
     pub behavior: Option<ruvue_compiler::rust::Module>,
     #[serde(skip)]
-    pub script_chain: Vec<PathBuf>,
-    #[serde(skip)]
-    script_data: serde_json::Value,
+    bridge_data: serde_json::Value,
     #[serde(skip)]
     deferred: bool,
     pub sources: Vec<PathBuf>,
@@ -2626,7 +2602,7 @@ impl WatchRevision {
 fn compile_inner(
     path: &Path,
     explicit: Option<&[&str]>,
-    trace: bool,
+    _trace: bool,
     resolver: Option<Resolver>,
     deferred: bool,
     watch: bool,
@@ -2637,7 +2613,7 @@ fn compile_inner(
     let resolver =
         resolver.unwrap_or_else(|| Resolver::standalone(path.parent().unwrap_or(Path::new("."))));
     let (src, mut c) = if watch {
-        read_source(path, &resolver, SourceKind::Watch)?
+        read_source(path, &resolver)?
     } else {
         read_with(path, &resolver)?
     };
@@ -2649,7 +2625,7 @@ fn compile_inner(
             "Rust scripts require a view document and behavior host".into(),
         ));
     }
-    let graph = components::Graph::expand(path, &src, &mut c, resolver.clone())?;
+    let style_sources = components::prepare_styles(&mut c, src.len() + 1);
     let detected: Vec<String> = c
         .root
         .descendants()
@@ -2702,25 +2678,6 @@ fn compile_inner(
     // Floating roots paint separately. Keep their source position for sequential focus.
     super::document_boxes(&mut c);
     pass.visit(&mut c.root, None, &BTreeMap::new(), Link::default())?;
-    for link in &mut pass.links {
-        for (_, event, version) in &mut link.standard {
-            if let Some((site, _)) = graph.handlers.get(event) {
-                *version = graph.generations.get(site).cloned();
-            }
-        }
-        if let Some((site, _)) = &link.model_owner {
-            link.generation = graph.generations.get(site).cloned();
-        }
-        if let Some((site, _)) = link
-            .click
-            .as_ref()
-            .or(link.close.as_ref())
-            .or(link.editor_input.as_ref())
-            .and_then(|e| graph.handlers.get(e))
-        {
-            link.generation = graph.generations.get(site).cloned();
-        }
-    }
     let mut popups = BTreeSet::new();
     for link in &pass.links {
         if let Some((id, ..)) = &link.popup
@@ -2940,7 +2897,7 @@ fn compile_inner(
     }
 
     let diagnostic = |at, message| {
-        if let Some((&base, (file, source))) = graph.style_sources.range(..=at).next_back() {
+        if let Some((&base, (file, source))) = style_sources.range(..=at).next_back() {
             return Diagnostic::new(file, source, at - base, message);
         }
         Diagnostic::new(path, &src, at, message)
@@ -3030,21 +2987,20 @@ fn compile_inner(
             )
         })
         .collect();
-    let mut script_data = serde_json::Value::Null;
+    let mut bridge_data = serde_json::Value::Null;
     let deferred = deferred || c.rust.is_some();
-    let mut out = if deferred {
+    let out = if deferred {
         String::new()
     } else {
         generate(&ui, &pass.links)
     };
     let mut sources = vec![path.to_owned()];
-    sources.extend(graph.sources.iter().cloned());
+    sources.extend(c.imported_apis.keys().cloned());
     sources.extend(pass.inputs);
     sources.extend(c.setup.files.iter().cloned());
-    let mut source = None;
     let count = pass.links.len();
     if let Some(module) = &c.rust {
-        if !c.setup.code.trim().is_empty() || !graph.native.is_empty() || !switches.is_empty() {
+        if !switches.is_empty() {
             return Err(Diagnostic::new(
                 path,
                 &src,
@@ -3061,35 +3017,14 @@ fn compile_inner(
             .zip(&slots)
             .filter_map(|(s, n)| s.each.as_ref().map(|_| n))
             .collect();
-        script_data = serde_json::json!({"slots":slots,"arrays":arrays,"flags":[],"kinds":kinds,"plan":plan,"catalog":module.catalog(),"adapter":development::script_adapter(module)});
-    } else if !c.setup.code.trim().is_empty() {
-        let (script, js, metadata) = script_module(&c, &pass.links, switches, &graph, trace)
-            .map_err(|message| Diagnostic::new(path, &src, c.setup_byte, message))?;
-        script_data = metadata;
-        source = Some(js);
-        out.push_str(&script);
-        out.push_str(&development::worker_source(false, false));
-        if pass.links.iter().any(|l| l.surface.is_some()) {
-            if c.setup.native.is_empty() && graph.native.is_empty() {
-                return Err(Diagnostic::new(
-                    path,
-                    &src,
-                    c.setup_byte,
-                    "surface requires a native SurfaceSource export".into(),
-                ));
-            }
-            out = out.replace(
-                "// @surface_publish",
-                "self.model.surface_port=Some(self.native.port());",
-            );
-        }
+        bridge_data = serde_json::json!({"slots":slots,"arrays":arrays,"flags":[],"kinds":kinds,"plan":plan,"catalog":module.catalog()});
     }
     pass.links.truncate(count);
     if explicit.is_none()
-        && source.is_none()
         && c.rust.is_none()
         && let Some(link) = pass.links.iter().find(|l| {
-            !l.standard.is_empty()
+            l.editor.is_some()
+                || !l.standard.is_empty()
                 || !l.inline.is_empty()
                 || l.list.is_some()
                 || l.text.is_some()
@@ -3104,16 +3039,10 @@ fn compile_inner(
             path,
             &src,
             link.byte,
-            "State bindings and script handlers require a root script".into(),
+            "State bindings and event handlers require a Rust root".into(),
         ));
     }
-    let mut native: ruvue_compiler::native::Imports =
-        graph.native.union(&c.setup.native).cloned().collect();
-    if let Some(root) = &c.rust {
-        for module in root.declarations() {
-            native.extend(module.script_native.iter().cloned());
-        }
-    }
+    let native = c.setup.native;
     if let Some(r) = revision {
         r.next.timings.frontend_us = (lowering - start).as_micros();
         r.next.timings.styles_us = (finish - lowering).as_micros();
@@ -3123,14 +3052,12 @@ fn compile_inner(
         layout_warnings,
         rust: out,
         behavior: c.rust,
-        script_chain: graph.script_chain,
         ui,
         sources,
         native,
-        contracts: graph.contracts,
+        contracts: c.imported_apis,
         links: pass.links,
-        script: source,
-        script_data,
+        bridge_data,
         deferred,
     })
 }
@@ -3728,266 +3655,12 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     out.push_str("DATA}\n");
 }
 
-fn script_module(
-    c: &Component,
-    links: &[Link],
-    switches: &[&str],
-    graph: &components::Graph,
-    trace: bool,
-) -> Result<(String, String, serde_json::Value), String> {
-    let props = &c.setup.interface.properties;
-    let lists: BTreeSet<_> = links
-        .iter()
-        .filter_map(|l| l.list.as_deref())
-        .chain(graph.lists.values().map(String::as_str))
-        .collect();
-    let mut kinds = vec![];
-    let mut ids = vec![];
-    // Scalar-array models stay in the script engine. Only keyed row lists
-    // require the native JSON row protocol.
-    let mut slots = vec![];
-    let mut vectors = BTreeMap::new();
-    for (key, p) in props {
-        if !name(key) {
-            return Err(format!("Invalid binding name {key}"));
-        }
-        if let ValueType::List(item) = &p.ty {
-            if !lists.contains(key.as_str()) {
-                let ty = components::binding_type(&p.ty)
-                    .ok_or_else(|| format!("Expected a scalar array for {key}"))?;
-                vectors.insert(key, ty);
-                continue;
-            }
-            if !matches!(**item, ValueType::Inferred | ValueType::Record(_)) {
-                return Err(format!("A keyed list requires object rows for {key}"));
-            }
-        }
-        ids.push(format!("{key:?}:{}", slots.len()));
-        slots.push(key.as_str());
-        let kind = match p.ty {
-            ValueType::Int => "Int",
-            ValueType::Float => "Float",
-            ValueType::Bool => "Bool",
-            ValueType::String => "String",
-            _ if lists.contains(key.as_str()) => "String",
-            _ => return Err(format!("Declare a scalar type for {key}")),
-        };
-        kinds.push(format!("Kind::{kind}"));
-    }
-    let mut exports = String::new();
-    let inputs = links
-        .iter()
-        .filter_map(|l| l.editor_input.as_ref())
-        .collect::<BTreeSet<_>>();
-    if !inputs.is_empty() {
-        exports.push_str("globalThis.__rvEditorInput=((listeners)=>(name,key,version,text)=>listeners[name]({type:'input',target:{value:text}},key,version))({\n");
-        for name in inputs {
-            if let Some((site, method)) = graph.handlers.get(name) {
-                writeln!(exports, "[{name:?}]:(text,key,version)=>__dispatchComponent({site},{method:?},key,version,undefined,text),").unwrap();
-            } else if c.setup.functions.contains_key(name) {
-                writeln!(exports, "[{name:?}]:(text)=>{name}(text),").unwrap();
-            } else {
-                return Err(format!("Missing input handler {name}"));
-            }
-        }
-        exports.push_str("});\n");
-    }
-    for l in links {
-        for (_, field) in l.runs.iter().filter(|(kind, _)| *kind == 1) {
-            if !field.starts_with('.') && !props.contains_key(field) {
-                return Err(format!("Unknown inline text field {field}"));
-            }
-        }
-        for field in [&l.list, &l.condition, &l.text, &l.label_field]
-            .into_iter()
-            .flatten()
-        {
-            if !field.starts_with('.') && !props.contains_key(field) {
-                return Err(format!("Unknown script field {field}"));
-            }
-        }
-        for event in l
-            .click
-            .iter()
-            .chain(
-                l.standard
-                    .iter()
-                    .filter(|(_, handler, _)| !ruvue_view::event_binding::host_action(handler))
-                    .map(|entry| &entry.1),
-            )
-            .chain(l.close.iter())
-            .chain(l.reset_action.iter())
-            .chain(l.selection.iter().flat_map(|s| s[1..].iter()))
-            .filter(|e| !e.contains('.'))
-        {
-            if !c.setup.functions.contains_key(event) {
-                return Err(format!("Missing handler {event}"));
-            }
-            writeln!(
-                exports,
-                "globalThis.__rvEvent_{event} = (...args)=>{{ {event}(...args); }};"
-            )
-            .unwrap();
-        }
-    }
-    let vectors = serde_json::to_string(&vectors).unwrap();
-    let root_emit = if let Some(name) = &c.setup.emitter {
-        let mut events = vec![];
-        for (event, params) in &c.setup.interface.events {
-            let types = params
-                .iter()
-                .map(|ty| {
-                    components::event_type(ty)
-                        .ok_or("Expected an event, scalar or scalar array payload")
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            events.push(format!("{event:?}:{types:?}"));
-        }
-        let events = events.join(",");
-        format!(
-            r#"const {name}=(event,...args)=>{{
-            const types=({{__proto__:null,{events}}})[event];
-            if(!types)throw TypeError("Unknown component event "+event);
-            if(args.length!==types.length)throw TypeError("Invalid event arity: "+event);
-            args.forEach((v,i)=>__rvCheckEvent(types[i],v,__checkValue));
-            __rvRecordEmission?.(event,args,0,"");
-        }};"#
-        )
-    } else {
-        String::new()
-    };
-    let trace_init = if trace && (!graph.sites.is_empty() || c.setup.emitter.is_some()) {
-        if props.contains_key("__rvTrace") {
-            return Err("Reserved test field __rvTrace".into());
-        }
-        ids.push(format!("\"__rvTrace\":{}", slots.len()));
-        slots.push("__rvTrace");
-        kinds.push("Kind::String".into());
-        let redact = links.iter().any(|link| link.password);
-        include_str!("trace.js").replace(
-            "/* @protected */false",
-            if redact { "true" } else { "false" },
-        )
-    } else {
-        String::new()
-    };
-    let flags = switches
-        .iter()
-        .map(|s| {
-            slots
-                .iter()
-                .position(|k| *k == *s && props[*s].ty == ValueType::Bool)
-                .ok_or_else(|| format!("Expected boolean switch {s}"))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let arrays: Vec<_> = lists.into_iter().collect();
-    let mut bootstrap = graph.bootstrap();
-    let mut init = String::from("const __clock=null;");
-    if graph.timers {
-        bootstrap.push_str(&web_binding());
-        let imports = c.setup.timers.iter().cloned().collect::<Vec<_>>().join(",");
-        init = format!(
-            "const __clock=__newTimers(),__plan=__rv.ref('__rvSchedule','[[],0]');const {{{imports}}}=__clock.rootScope();"
-        );
-        exports.push_str("\n;__derivations.push(()=>{__plan.value=__clock.snapshot()});");
-    }
-    let source = format!(
-        "{}\n{bootstrap}\n((__rv)=>{{\nconst __refs=__references();\nconst __rootContext=__context(null),{{provide,inject}}=__rootContext;\n{trace_init}\n{root_emit}\n{init}\n{}\n{}\n}})(__scope({{{}}},{arrays:?},[],{vectors}));",
-        format_args!(
-            "{}\n{}",
-            ruvue_compiler::SETUP_RUNTIME,
-            include_str!("components.js")
-        ),
-        c.setup.code,
-        exports,
-        ids.join(",")
-    );
-    let mut events = String::new();
-    for e in links
-        .iter()
-        .flat_map(|l| {
-            l.click
-                .as_deref()
-                .into_iter()
-                .chain(
-                    l.standard
-                        .iter()
-                        .filter(|(_, handler, _)| !ruvue_view::event_binding::host_action(handler))
-                        .map(|entry| entry.1.as_str()),
-                )
-                .chain(l.close.as_deref())
-                .chain(l.reset_action.as_deref())
-                .chain(
-                    l.selection
-                        .iter()
-                        .flat_map(|s| s[1..].iter().map(String::as_str)),
-                )
-        })
-        .filter(|e| !e.contains('.'))
-        .collect::<BTreeSet<_>>()
-    {
-        writeln!(events, "{e:?}=>\"__rvEvent_{e}\",").unwrap();
-    }
-    Ok((
-        format!(
-            r#"
-const SCRIPT:&str={source:?};
-const KINDS:&[Kind]=&[{}];
-const SLOTS:&[&str]=&{slots:?};
-const ARRAYS:&[&str]=&{arrays:?};
-const FLAGS:&[usize]=&{flags:?};
-fn handler(name:&str)->&'static str{{match name{{{events}_=>unreachable!()}}}}
-"#,
-            kinds.join(",")
-        ),
-        source,
-        serde_json::json!({"slots":slots,"arrays":arrays,"flags":flags,"kinds":kinds.iter().map(|k|k.trim_start_matches("Kind::")).collect::<Vec<_>>()}),
-    ))
-}
-
 #[path = "delta.rs"]
 pub(super) mod delta;
 #[path = "development.rs"]
 mod development;
 pub use delta::{WatchFrame, WatchState};
 
-fn web_binding() -> String {
-    let source = include_str!("web/scheduler.js");
-    let local_steps = format!(
-        "const localPropagation={},documentOnlyEvent={},defaultPassiveTypes={},exceptionCodes={};",
-        serde_json::to_string(&ruvue_compiler::events::local_steps()).unwrap(),
-        serde_json::to_string(ruvue_compiler::events::DOCUMENT_ONLY_EVENT).unwrap(),
-        serde_json::to_string(&ruvue_compiler::events::DEFAULT_PASSIVE_TYPES).unwrap(),
-        serde_json::to_string(ruvue_compiler::events::DomException::CODES).unwrap()
-    );
-    let platform = ruvue_compiler::web_event_adapter();
-    let mut out = String::with_capacity(source.len());
-    for part in source.split_inclusive('\n') {
-        out.push_str(match part.trim() {
-            "/*WEB_LOCAL_PROPAGATION*/" => &local_steps,
-            "/*WEB_CONSTANTS*/" => ruvue_view::web::SCRIPT,
-            "/*WEB:exception*/" => include_str!("web/exception.js"),
-            "/*WEB:signals*/" => include_str!("web/signals.js"),
-            "/*WEB:gradient*/" => include_str!("web/gradient.js"),
-            "/*WEB:geometry*/" => include_str!("web/geometry.js"),
-            "/*WEB:abort*/" => include_str!("web/abort.js"),
-            "/*WEB_PLATFORM*/" => &platform,
-            "/*WEB:synthetic*/" => include_str!("web/synthetic.js"),
-            "/*WEB:events*/" => include_str!("web/events.js"),
-            "/*WEB:collections*/" => include_str!("web/collections.js"),
-            "/*WEB:observers*/" => include_str!("web/observers.js"),
-            "/*WEB:clipboard*/" => include_str!("web/clipboard.js"),
-            "/*WEB:environment*/" => include_str!("web/environment.js"),
-            "/*WEB:performance*/" => include_str!("web/performance.js"),
-            "/*WEB:window*/" => include_str!("web/window.js"),
-            "/*WEB:canvas*/" => include_str!("web/canvas.js"),
-            "/*WEB:element*/" => include_str!("web/element.js"),
-            "/*WEB:document*/" => include_str!("web/document.js"),
-            _ => part,
-        });
-    }
-    out
-}
 const INLINE_STYLE_KEYS: &[&str] = &[
     "transform",
     "border-radius",
@@ -4176,7 +3849,7 @@ impl Live {
             )
             .replace(
                 "// @surface_state",
-                "surface_ids: BTreeMap<Key,(u64,usize)>, bitmap_readers:BTreeMap<Key,ruvue_runtime::surface::BitmapReader>,",
+                "surface_ids: BTreeMap<Key,((u64,u64),ruvue_runtime::graphics::SurfaceLease)>, bitmap_readers:BTreeMap<Key,ruvue_runtime::surface::BitmapReader>,",
             )
             .replace("// @surface_init", "surface_ids:Default::default(),bitmap_readers:Default::default(),")
             .replace("/* @has_bitmaps */ false", "!self.bitmap_readers.is_empty()")

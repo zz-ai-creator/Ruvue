@@ -1,7 +1,6 @@
 use super::*;
 use crate::{
-    Each, Event, Expr, ListSource, Op, Scalar, ScriptFactory, SelectAction, Selection, Site, Slot,
-    Target, Type,
+    Each, Event, Expr, ListSource, Op, Scalar, SelectAction, Selection, Site, Slot, Target, Type,
 };
 use motion::*;
 use scalar::{CssScalar, CssStep};
@@ -396,7 +395,6 @@ record!(Bridge {
     flags,
     kinds,
     catalog,
-    adapter,
     plan
 });
 record!(Image { literal, paths });
@@ -875,15 +873,7 @@ impl Wire for CssPlan {
     }
 }
 
-record!(ScriptFactory {
-    source,
-    revision,
-    types,
-    events,
-    exposed
-});
 record!(Plan {
-    script_factories,
     slots,
     events,
     sites
@@ -931,9 +921,6 @@ record!(Site {
     parent,
     props,
     context,
-    script_context,
-    script_payloads,
-    script_parent,
     reference,
     listeners,
     models,
@@ -1383,7 +1370,6 @@ impl<'a> Archive<'a> {
             },
             breakpoints: r.get()?,
             strings: r.get()?,
-            script: r.get()?,
             bridge: r.get()?,
             nodes: Vec::new(),
             styles: Vec::new(),
@@ -1614,7 +1600,6 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
     }
     view.breakpoints.put(&mut w);
     view.strings.put(&mut w);
-    view.script.put(&mut w);
     view.bridge.put(&mut w);
     let base = w.bytes.len();
     w.patch(16, base);
@@ -1811,6 +1796,7 @@ mod tests {
         unbound.bindings.text = None;
         encode(View {
             version: IR_VERSION,
+            engine: "native".into(),
             size: (40, 20),
             nodes: vec![
                 row(None, 4, "label", false),
@@ -1927,9 +1913,9 @@ mod tests {
     fn shared_rows_still_validate_their_own_source_tags() {
         let mut bytes = shared_fixture();
         // The second row shares the first row's dynamic dialog binding.
-        // Change its source tag to the empty engine name and reseal the file.
+        // Change its source tag to the empty renderer name and reseal the file.
         let second = word(&bytes, 16) + NODE;
-        bytes[second + 8..second + 12].copy_from_slice(&0u32.to_le_bytes());
+        bytes[second + 8..second + 12].copy_from_slice(&1u32.to_le_bytes());
         let crc = crc32fast::hash(&bytes[16..]);
         bytes[12..16].copy_from_slice(&crc.to_le_bytes());
         let archive = Archive::open(&bytes).unwrap();

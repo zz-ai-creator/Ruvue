@@ -1,14 +1,11 @@
-<script setup lang="ts">
-const selected = defineModel<string[]>({ default: ["default"] })
-const optional = defineModel<string[]>("optional")
-const state = computed<string>(() => "Local " + selected.value.join() + (optional.value === undefined ? " absent" : " present"))
-function clear() {
-  selected.value = []
-  optional.value = []
-}
+<script lang="rust">
+struct Models {model_value:Option<Vec<String>>,optional:Option<Vec<String>>}
+enum Emit {UpdateModelValue(Vec<String>),UpdateOptional(Vec<String>)}
+fn display(m:&Models)->String{format!("Local {} {}",m.model_value.as_ref().map(|v|v.join(",")).unwrap_or("default".into()),if m.optional.is_some(){"present"}else{"absent"})}
+fn clear()->Vec<Emit>{vec![Emit::UpdateModelValue(vec![]),Emit::UpdateOptional(vec![])]}
 </script>
 <template>
-  <button class="flexLayout" @click="clear" aria-label="Clear">{{ state }}</button>
+  <button class="flexLayout" @click="clear()" aria-label="Clear">{{ display }}</button>
 </template>
 
 <style scoped>

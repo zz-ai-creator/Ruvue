@@ -1,0 +1,34 @@
+<template>
+  <window width="440px" height="450px">
+    <button @click="check()">Check</button>
+    <button @click="edit()">Edit</button>
+    <button @click="reverse()">Reverse</button>
+    <div class="part" v-for="row in rows" :key="row.id">{{ row.title }}</div>
+    <div class="part">Middle</div>
+    <div class="part" v-for="item in others" :key="item.id">{{ item.title }}</div>
+    <text>Checks {{ checks }}</text>
+  </window>
+</template>
+<script lang="rust">
+struct Row { id: i32, title: String }
+struct State { rows: Vec<Row>, others: Vec<Row>, checks: i32 }
+fn init() -> State {
+    State {
+        rows: (0..8).map(|id| Row { id, title: format!("A{id}") }).collect(),
+        others: (0..2).map(|id| Row { id, title: format!("B{id}") }).collect(),
+        checks: 0,
+    }
+}
+impl State {
+    fn edit(&mut self) { self.rows[0].title.push('x'); }
+    fn reverse(&mut self) { self.rows.reverse(); self.others.reverse(); }
+    fn check(&mut self, tasks: &mut Tasks<Self>) {
+        let nodes = tasks.host().document().query_selector_all(".part").unwrap();
+        let actual: Vec<_> = nodes.iter().map(|n| n.text_content()).collect();
+        let expected: Vec<_> = self.rows.iter().map(|r| r.title.as_str())
+            .chain(["Middle"]).chain(self.others.iter().map(|r| r.title.as_str())).collect();
+        assert_eq!(actual, expected);
+        self.checks += 1;
+    }
+}
+</script>

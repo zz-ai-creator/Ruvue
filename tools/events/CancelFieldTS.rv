@@ -1,4 +1,0 @@
-<script setup lang="ts">
-const title=ref("")
-</script>
-<template><input v-model="title"/></template>

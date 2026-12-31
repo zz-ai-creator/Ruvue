@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from PIL import Image, ImageChops
+from fixed_actions import fixed_actions
 
 if not __debug__:
     raise RuntimeError("Projection assertions must be enabled")
@@ -176,18 +177,7 @@ if "--memory" in sys.argv:
     import threading
     reports = []
     for n in (100, 1000, 10000, 100000):
-        actions = [{"wheel":{"at":[30,80],"deltaY":10000000}},
-            {"assertVisible":f"Row {n-1} value 0"},
-            {"click": f"Row {n-1} value 0"},
-            {"assertVisible": f"Row {n-1} value 1"},
-            {"wheel": {"at": [30,80], "deltaY": -10000000}},
-            {"assertVisible": "Row 0 value 0"},
-            {"wheel": {"at": [30,80], "deltaY": 10000000}},
-            {"assertVisible": f"Row {n-1} value 1"},
-        ]
-        for value in range(1, 12):
-            actions.extend([{"click": f"Row {n-1} value {value}"},
-                            {"assertVisible": f"Row {n-1} value {value+1}"}])
+        actions = fixed_actions(n)
         command = json.dumps({"command":"measure","theme":"light","scale":1})
         with subprocess.Popen([data["executable"], command], env=dict(env,RUVUE_TEST_ROWS=str(n),
                 RUVUE_TRACE="1",RUVUE_VIEW_WATCH="1"), stdin=subprocess.PIPE,
@@ -219,13 +209,13 @@ if "--memory" in sys.argv:
         assert len(frames) == len(actions)
         native = frames[2]["trace"]["worker"]["native"]
         assert native["listDeltas"] == 1 and native["listSnapshots"] == 0
-        assert native["rows"] == 1 and native["vmCalls"] == 0
+        assert native["rows"] == 1
         assert all(f["trace"]["sceneRowRoots"] == 10 for f in frames)
         clicks = [frames[2], *frames[8::2]]
         for frame in clicks:
             trace = frame["trace"]["worker"]["native"]
             assert trace["rows"] == trace["listDeltas"] == 1
-            assert trace["listSnapshots"] == trace["vmCalls"] == 0
+            assert trace["listSnapshots"] == 0
         report = dict(projectionNs=[f["trace"]["worker"]["native"]["projectionNs"] for f in clicks],
                       clicksMs=[f["ms"] for f in clicks], rows=n, samples=len(memory), peakRSS=max(x for x,_ in memory),
                       peakPrivate=max((v for _,v in memory if v is not None),default=None),
@@ -274,7 +264,7 @@ if "--memory" in sys.argv:
     for i in (0, 3):
         stats = frames[i]["trace"]["worker"]["native"]
         assert stats["instanceVisits"] == stats["rows"] == stats["listDeltas"] == 1
-        assert stats["listSnapshots"] == stats["vmCalls"] == 0
+        assert stats["listSnapshots"] == 0
     (out / "million.json").write_text(json.dumps(frames))
 
 if "--font-matrix" in sys.argv:

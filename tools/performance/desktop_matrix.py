@@ -51,7 +51,7 @@ def main():
     env = build_environment(root)
     hosts = []
     for workload, entry in [("fluent", args.library.resolve()), ("base", HERE / "App.rv")]:
-        for engine in ("quickjs", "v8"):
+        for engine in ("native",):
             for renderer in args.renderer:
                 name = f"{workload}-{engine}-{renderer}"
                 started = time.perf_counter()

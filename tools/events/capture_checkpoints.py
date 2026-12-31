@@ -7,7 +7,7 @@ from boundary import OUT, VUE, sync_playwright
 
 
 def sample(browser, keyboard, *, render_log=True):
-    source = Path(__file__).with_name("ReactiveCaptureJS.rv").read_text(encoding="utf8")
+    source = Path(__file__).with_name("ReactiveCapture.browser.html").read_text(encoding="utf8")
     script = source.split("</script>")[0].split(">", 1)[1]
     template = source.split("<template>")[1].split("</template>")[0]
     if not render_log:

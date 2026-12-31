@@ -1,0 +1,15 @@
+<script lang="rust">
+struct Props {label:String}
+#[derive(Default)]
+struct State { count:i32 }
+struct Exposed { count:i32 }
+fn expose(s:&State)->Exposed { Exposed{count:s.count} }
+fn add(s:&mut State){s.count+=1}
+</script>
+<template>
+  <button class="flexLayout" @click="add()" :aria-label="label">{{ label + ' ' + count }}</button>
+</template>
+
+<style scoped>
+.flexLayout { display: flex; }
+</style>

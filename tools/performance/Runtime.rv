@@ -1,0 +1,46 @@
+<template>
+  <window width="800px" height="600px">
+    <div class="actions">
+      <button @click="one()">Single</button>
+      <button @click="dense()">Dense</button>
+      <button @click="reverse()">Reverse</button>
+      <button @click="resize()">Resize</button>
+      <button @click="toggle()">Color</button>
+      <button @click="tick()">Text</button>
+    </div>
+    <div :class="{ active: active }">Tick {{ count }}</div>
+    <div class="list">
+      <div class="row" v-for="row in rows" :key="row.id">{{ row.title }}</div>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+struct Row { id: i32, title: String }
+struct State { rows: Vec<Row>, active: bool, count: i32, extra: bool }
+fn init() -> State {
+    let n = std::env::var("RO_ROWS").unwrap().parse::<i32>().unwrap();
+    assert!(matches!(n, 100 | 1000 | 10000));
+    State { rows: (0..n).map(|id|Row{id,title:format!("Row {id:05}")}).collect(),
+            active:false, count:0, extra:false }
+}
+impl State {
+    fn one(&mut self) { self.rows[0].title.push('x'); if self.rows[0].title.len()>10 { self.rows[0].title.truncate(9); } }
+    fn dense(&mut self) {
+        let prefix=if self.rows[0].title.starts_with("Row") {"New"} else {"Row"};
+        for row in &mut self.rows { row.title=format!("{prefix} {:05}",row.id); }
+    }
+    fn reverse(&mut self) { self.rows.reverse(); }
+    fn resize(&mut self) {
+        if self.extra { self.rows.remove(0); } else { self.rows.insert(0,Row{id:-1,title:"Extra".into()}); }
+        self.extra=!self.extra;
+    }
+    fn toggle(&mut self) { self.active=!self.active; }
+    fn tick(&mut self) { self.count+=1; }
+}
+</script>
+<style>
+.actions { display:flex; flex-direction:row; height:40px; flex:none; }
+.active { background-color:#bbeeff; }
+.list { display:flex; flex-direction:column; flex:1; min-height:0; overflow-y:auto; }
+.row { height:24px; flex:none; }
+</style>

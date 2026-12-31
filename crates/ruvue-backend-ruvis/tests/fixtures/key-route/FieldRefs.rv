@@ -1,17 +1,15 @@
-<script setup lang="ts">
-const value = ref("A")
-const note = ref("")
-const mandatory = ref(true)
-const title = ref("Address")
-const hint = ref("Use a valid email")
-const described = ref("hint warning hint")
-function change() {
-  mandatory.value = !mandatory.value
-  title.value = mandatory.value ? "Address" : "Contact"
-  hint.value = mandatory.value ? "Use a valid email" : "Optional"
+<script lang="rust">
+struct State {
+    value: String, note: String, mandatory: bool, described: String,
 }
-function clear() {
-  described.value = ""
+fn init() -> State {
+    State { value: "A".into(), note: String::new(), mandatory: true, described: "hint warning hint".into() }
+}
+impl State {
+    fn title(&self) -> String { if self.mandatory { "Address" } else { "Contact" }.into() }
+    fn hint(&self) -> String { if self.mandatory { "Use a valid email" } else { "Optional" }.into() }
+    fn change(&mut self) { self.mandatory = !self.mandatory }
+    fn clear(&mut self) { self.described.clear() }
 }
 </script>
 <template>
@@ -22,18 +20,18 @@ function clear() {
     <text id="kind">Email</text>
     <text v-if="mandatory" id="warning">Required</text>
     <div class="flexLayout" id="hint"><text>{{ hint }}</text></div>
-    <div class="field flexLayout" role="combobox" aria-label="Mode" @click="change" :aria-required="mandatory">
+    <div class="field flexLayout" role="combobox" aria-label="Mode" @click="change()" :aria-required="mandatory">
       <text>Toggle</text>
     </div>
     <div class="field flexLayout" role="checkbox" aria-checked="false" aria-label="Accept"
-      :aria-invalid="mandatory" aria-required="true" @click="change"/>
+      :aria-invalid="mandatory" aria-required="true" @click="change()"/>
     <div class="flexLayout" role="radiogroup" aria-label="Group" :aria-invalid="mandatory">
       <div class="field flexLayout" role="radio" aria-label="Option" aria-checked="true"
-        :aria-invalid="mandatory" @click="change"/>
+        :aria-invalid="mandatory" @click="change()"/>
     </div>
     <label for="note"><text>Notes</text></label>
     <input class="field" id="note" v-model="note" required />
-    <div class="field flexLayout" aria-label="Clear" @click="clear"><text>Clear</text></div>
+    <div class="field flexLayout" aria-label="Clear" @click="clear()"><text>Clear</text></div>
   </window>
 </template>
 <style scoped>

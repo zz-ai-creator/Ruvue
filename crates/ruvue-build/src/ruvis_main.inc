@@ -8,7 +8,7 @@ fn main() {
             .unwrap_or(default)
     };
     let size = (dim("--width", SIZE.0), dim("--height", SIZE.1));
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     {
         // Avoid tearing down the native target while the initial frame's
         // observer registrations are in flight. Do not wait for animations
@@ -27,6 +27,6 @@ fn main() {
             }
         });
     }
-    #[cfg(not(feature = "script"))]
+    #[cfg(not(feature = "native-view"))]
     native_desktop(size, smoke);
 }

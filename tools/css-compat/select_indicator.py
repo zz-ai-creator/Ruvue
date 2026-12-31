@@ -23,10 +23,7 @@ select::picker-icon {display:block}
 struct State { mode:String, hide:bool }
 </script>"""
     if ("--script" in options):
-        script = """<script setup lang="ts">
-const mode=ref("")
-const hide=ref(false)
-</script>"""
+        script = """<script lang="rust">struct State {mode:String,hide:bool} fn init()->State {State{mode:"".into(),hide:false}} impl State {}</script>"""
     native = markup.replace("<select ", '<select v-model="mode" ').replace("<input ", '<input v-model="hide" ')
     native_css = css.replace("::picker-icon", "::-ms-expand") if ("--ms" in options) else css
     (out/"App.rv").write_text('<template><window width="320px" height="240px">' + native +

@@ -1,14 +1,14 @@
 # 命令行工作流
 
-用 `ruvue api --json` 列出挂载 API，用 `ruvue api querySelector --json` 查询单项的 Rust、JS 和 TS 入口、支持范围和错误。无需项目。已知但未实现的浏览器接口会返回 `unsupported`，未知名称返回诊断。详见[脚本 API](script-api.zh-CN.md)。
+用 `ruvue api --json` 列出挂载 API，用 `ruvue api querySelector --json` 查询单项的 Rust 入口、支持范围和错误。无需项目。已知但未实现的浏览器接口会返回 `unsupported`，未知名称返回诊断。详见[脚本 API](web-api.zh-CN.md)。
 
 新组件使用 `.rv`，兼容 `.vue` 与旧版 `.ruvue`。参阅[原生 Rust 视图、组件与热更新](native-views.zh-CN.md)，或运行 `ruvue run examples/rust-tasks/App.rv --watch`。
 
 [English](cli.md) · 简体中文
 
-[事件接口](reference/events.zh-CN.md) · [Rust 视图](native-views.zh-CN.md) · [宿主 API](guide/script-host.zh-CN.md)
+[事件接口](reference/events.zh-CN.md) · [Rust 视图](native-views.zh-CN.md) · [宿主 API](guide/native-host.zh-CN.md)
 
-`ruvue new desk` 默认创建不带脚本引擎的 Rust 计数器。使用 `ruvue new desk --lang ts` 或 `--lang js` 选择 QuickJS，追加 `--engine v8` 可选择 V8。用 `--git URL` 从 Git 获取 Ruvue 依赖，提交 Cargo.lock 锁定版本。直接用 Cargo 构建 Rust 示例时，首次运行 `cargo run` 前和每次修改源码后先执行 `ruvue prepare`。已有项目保留原脚本语言。
+用 `--git URL` 从 Git 获取 Ruvue 依赖，提交 Cargo.lock 锁定版本。直接用 Cargo 构建 Rust 示例时，首次运行 `cargo run` 前和每次修改源码后先执行 `ruvue prepare`。已有项目保留原脚本语言。
 
 运行 `ruvue inspect project --json`，查看 `rustHosts` 中应用的 Cargo 直接依赖名和原生 Rust 预览宿主转发的依赖名。预览宿主通过项目声明的 Ruvue 名称或别名导出运行时。视图可以直接写 `ruvue::ruvue_runtime::tasks::WebSource`，无需额外添加运行时依赖。离屏渲染不提供桌面窗口接口。对照 `application.rendererManifests` 与 `preview.rendererManifest` 可以核实各自使用的 Ruvis 来源。预览快照校验失败时，`preview.rendererError` 会说明原因，渲染仍须通过校验。
 
@@ -44,7 +44,6 @@ Rust 监听函数应按 `api.rustAbi.handlerArguments` 的顺序接收参数。�
 用场景测试核对动态名称、隐藏、卸载、列表引用与样式。
 
 ```sh
-ruvue test crates/ruvue-backend-ruvis/examples/Bindings.rv --engine quickjs --scenario crates/ruvue-backend-ruvis/examples/bindings.json --json
 ```
 
 [Ruvue 语言与组件](language.zh-CN.md) · `ruvue capabilities --json` · `ruvue context FILE --json`
@@ -65,12 +64,11 @@ ruvue test --scenario smoke.json --json
 
 当前快照支持 `skia-gpu`，但缺少逐帧硬件加速证明。请使用默认的 `software`。严格 GPU 请求会报错。
 
-Rust 和无脚本界面直接运行原生代码。JS 和 TS 由工作线程执行。`run` 和 `preview` 都会打开交互窗口，加 `--smoke` 在首帧后退出。使用 `ruvue run --watch` 热更新 Rust 组件的模板与 CSS。
+Rust 和无脚本界面直接运行原生代码。`run` 和 `preview` 都会打开交互窗口，加 `--smoke` 在首帧后退出。使用 `ruvue run --watch` 热更新 Rust 组件的模板与 CSS。
 
 `tree`、`render` 和 `test` 无需打开窗口。用 `--motion reduce|no-preference|system` 指定运动偏好。`tree` 和 `render` 支持 `--advance-ms 750`，在采样前推进虚拟时钟，包含脚本定时器。默认值为零，上限为 3600000 毫秒。`--theme light` 和 `--theme dark` 注入外观并同步已有的 dark 开关。用 `{"clickAt":[150,200]}` 按窗口逻辑坐标点击。所有场景动作及参数示例见 capabilities 的 scenario.examples。通过 `{"assertStyle":{"label":"Progress bar","width":96}}` 验证逻辑宽度，或用 `background` 验证 RGB 面板颜色。步骤失败时返回非零退出码。在仓库根目录可执行 Recorder 场景。
 
 ```sh
-ruvue test crates/ruvue-backend-ruvis/examples/Recorder.rv --engine v8 --scenario crates/ruvue-backend-ruvis/examples/recorder.json --json
 ```
 
 ## 项目与诊断

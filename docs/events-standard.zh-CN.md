@@ -42,13 +42,13 @@
 
 ## E12 实际派发核验
 
-[跨引擎派发检查](../tools/events/README.md#listener-delivery)从实测 CLI 与 TypeScript 的交集生成监听器。普通场景由 48 步宿主操作覆盖 73 项，包括全屏请求被拒绝时的 `fullscreenerror`。另 4 步由图片传输实现主动取消和窗口状态回报覆盖 `abort`、`fullscreenchange`。进入、重复进入、退出只应收到两次全屏变化。两组均以监听器实际读出的类型为依据，不通过主动调用 `dispatchEvent` 计数。
+普通场景由 48 步宿主操作覆盖 73 项，包括全屏请求被拒绝时的 `fullscreenerror`。另 4 步由图片传输实现主动取消和窗口状态回报覆盖 `abort`、`fullscreenchange`。进入、重复进入、退出只应收到两次全屏变化。两组均以监听器实际读出的类型为依据，不通过主动调用 `dispatchEvent` 计数。
 
-Rust、QuickJS 和 V8 各自核对事件集合，两个脚本引擎分别运行 JavaScript 和 TypeScript。每次生成的 `delivery.json` 关联事件名、宿主、步骤、原始结果摘要和依赖版本。单独运行默认共十组 260 步。桌面验收使用 `--extended`，包含静态 Rust 和独立脚本宿主，共 16 组 504 步。涉及原生子组件的宿主回调组由 Rust 视图加载脚本父组件。同一个版本和配置可加 `--verify-only` 复核已保存的场景、轨迹、宿主及锁文件，缺失或不一致即报错。结果只证明从指定输入到监听器的路径可达，真实设备、系统窗口切换、全部字段和默认动作仍需按各自条件验证。
+每次生成的 `delivery.json` 关联事件名、宿主、步骤、原始结果摘要和依赖版本。扩展验收覆盖开发与发布两种 Rust 宿主，共 104 步，核对 75 种事件。同一个版本和配置可加 `--verify-only` 复核已保存的场景、轨迹、宿主及锁文件，缺失或不一致即报错。结果只证明从指定输入到监听器的路径可达，真实设备、系统窗口切换、全部字段和默认动作仍需按各自条件验证。
 
 ## HTMLElementEventMap 未实现项
 
-以 TypeScript 5.9.3 的 `HTMLElementEventMap` 为基准，107 个名称中已注册 75 个（70.09%）。另有 `search` 扩展，不计入分子。以下 32 个名称均保留在原始缺口清单中。分类只用于决定后续工作，不代表已实现或已通过行为验证。
+另有 `search` 扩展，不计入分子。以下 32 个名称均保留在原始缺口清单中。分类只用于决定后续工作，不代表已实现或已通过行为验证。
 
 ### 保留待条件具备后评估（27 项）
 
@@ -78,7 +78,7 @@ Rust、QuickJS 和 V8 各自核对事件集合，两个脚本引擎分别运行 
 - 鼠标、指针和拖放提供 clientX/Y、screenX/Y、pageX/Y、offsetX/Y、button、buttons、ctrlKey、shiftKey、altKey、metaKey 等适用字段。客户区坐标为 CSS 像素，DPI 只换算一次。按接口保留精度，仅 PointerEvent 支持分数时，click、auxclick、contextmenu 坐标向下取整，覆盖负值。movementX/Y 按相邻事件定义，不代表累计位移。x/y 仅按 MouseEvent 标准别名处理。不得虚构屏幕位置或未采集的修饰键。
 - 指针另含 pointerId、pointerType、isPrimary、pressure、width、height 等。按规范提供 setPointerCapture、releasePointerCapture、hasPointerCapture。捕获改变后续目标，按规范处理隐式释放、取消、失焦和元素移除。pointer-events、touch-action、user-select 分别负责命中、直接操纵和选区。
 - 默认动作遵守对应 HTML 算法，包括 checkbox 的预激活及取消回滚、label 转发、链接导航、表单提交、焦点和滚动。不能统一延后到派发末尾才改状态。区分 disabled、readonly、inert、hidden、aria-disabled 和 tabindex，ARIA 不自动实现行为。
-- Rust 核心持有路由、同步取消和默认动作。JS/TS 使用同一事件描述。声明式修饰符可预编译到同步路径。脚本内动态取消必须在默认动作决定前生效，异步通知无法履约时阻止该能力发布。不得阻塞 UI 线程等待依赖 UI 的回调。纯 Rust 无 VM 依赖。
+- Rust 核心持有路由、同步取消和默认动作。声明式修饰符可预编译到同步路径。脚本内动态取消必须在默认动作决定前生效，异步通知无法履约时阻止该能力发布。不得阻塞 UI 线程等待依赖 UI 的回调。
 
 ## Vue 模板层
 
@@ -87,7 +87,7 @@ Rust、QuickJS 和 V8 各自核对事件集合，两个脚本引擎分别运行 
 - `v-model` 按元素类型展开。文本和 textarea 用 value/input，.lazy 用 change，组合期间不提前提交。checkbox、radio 使用 checked/change，select 使用 value/change，保留数组、多选、修饰符和选项值语义。程序写入不伪造用户 input/change。文件输入禁止 v-model，通过 files 读取，value 只能赋空字符串清空且不发用户事件，非空赋值触发 InvalidStateError。组件使用 modelValue 和 update:modelValue 或具名模型。组件 emit 传业务参数，不沿 DOM 冒泡，未声明监听按 Vue 根元素透传规则处理。
 - `v-if` 控制挂载，`v-show` 控制 display，`:hidden` 是 HTML 属性绑定。原生布尔属性按存在性解释，ARIA 的 false 是字符串值。保留原标签及 CSS、可访问树语义。
 
-以下两段以相同模板表达相同意图。Rust 采用投影后的强类型实参，TS 保留原始事件类型。函数片段仅说明接口形状。
+以下两段以相同模板表达相同意图。函数片段仅说明接口形状。
 
 ~~~html
 <input :value="draft" @input="edit($event.target.value)">
@@ -100,25 +100,22 @@ Rust、QuickJS 和 V8 各自核对事件集合，两个脚本引擎分别运行 
 <script lang="rust">
 fn edit(state: &mut State, value: String) { state.draft = value; }
 </script>
-<script lang="ts">
-function edit(value: string) { draft.value = value }
-</script>
 ~~~
 
-两种脚本择一。begin 通过 currentTarget 捕获 pointerId，保存起点。finish 清空活动指针并提交一次，cancel 只回滚仍活动的框选。不能在正常释放后的 lostpointercapture 撤销已完成操作。
+begin 捕获指针并保存起点。finish 提交一次，cancel 只回滚仍活动的框选。
 
 ## 常用绑定
 
 - 元素方法引用 `@input="edit"` 接收事件。只需要文本时使用 `@input="edit($event.target.value)"`。复选框的勾选状态读取 `checked`。
 - 右键菜单使用 `@contextmenu.prevent="menu(item.id, $event.clientX, $event.clientY)"`，坐标相对视口。
 - 滚动变化使用 `scroll`，尺寸和相交状态见[布局观察](layout-events.md)。观察器无法提供虚拟列表的精确挂载行数。
-- 桌面命令和图形拾取使用[宿主 API](guide/script-host.zh-CN.md)。
+- 桌面命令和图形拾取使用[宿主 API](guide/native-host.zh-CN.md)。
 
 ## 事件实现与验证
 
 以[事件参考](reference/events.zh-CN.md)查询宿主支持范围、默认行为和传参规则。无参 Rust 动作显式调用，例如 @click="increment()"。捕获、目标、冒泡和默认操作按同一逻辑树验证。
 
-先用独立 HTML + 浏览器真实输入记录顺序、目标、阶段、字段、默认动作前后状态，再用 Vue 3 验证模板展开。不能只用 dispatchEvent 验收真实激活。对照 Rust 静态与 RVUI、TS/JS 各 QuickJS/V8，覆盖 1×、1.25×、2× 和窗口失焦。模板和 CSS 热更新验证不重新编译 Rust、不链接、不重启，监听不重复且过期引用失效。旧写法凡与标准同名者只断言新语义，其余负例必须诊断。未通过不列为支持。
+先用独立 HTML + 浏览器真实输入记录顺序、目标、阶段、字段、默认动作前后状态，再用 Vue 3 验证模板展开。不能只用 dispatchEvent 验收真实激活。模板和 CSS 热更新验证不重新编译 Rust、不链接、不重启，监听不重复且过期引用失效。旧写法凡与标准同名者只断言新语义，其余负例必须诊断。未通过不列为支持。
 
 ### 在模板监听器里读取同步派发结果
 
@@ -222,7 +219,7 @@ DOM 的同步派发契约要求调用返回前完成监听器和取消判断。�
 
 表单按挂载顺序收集有名称的字符串控件。显式 form 关联优先于祖先关系。只读值参与提交，禁用项、未选中的复选框和单选框不参与，多个提交按钮中只收集本次激活的按钮。表单校验失败或 submit 被取消时不会触发 formdata。浏览器对照、命令和样例见 [表单专项](../tools/events/README.md#form-data)。
 
-Rust 路由中的 FormData 按顺序保留重名条目。模板使用 [Rust](../tools/events/FormData.rv) 的 `collect($event.formData)` 或 [TS](../tools/events/FormDataTS.rv) 的方法监听。同步派发期间，[JS](../tools/events/FormMutateJS.rv) 和 [TS](../tools/events/FormMutateTS.rv) 监听器可用 `append`、`set` 和 `delete` 修改字符串条目。同一次派发的后续监听器能读到修改，下一次提交重新收集控件值。回调结束后保留的脚本对象不能继续写回。尚未覆盖动态名称、文件和网络提交。
+Rust 路由中的 FormData 按顺序保留重名条目。模板通过 [FormData](../tools/events/FormData.rv) 中的 `collect($event.formData)` 读取表单数据。动态名称、文件和网络提交不在本项覆盖范围。
 
 ## 依据
 

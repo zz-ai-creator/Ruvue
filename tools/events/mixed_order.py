@@ -9,8 +9,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--browser", required=True)
 args = parser.parse_args()
 here = Path(__file__).parent
-fixture = (here / "MixedOrderJS.rv").read_text(encoding="utf8")
-script = fixture.split('from "ruvue/host"', 1)[1].split("</script>", 1)[0]
+fixture = (here / "MixedOrder.browser.html").read_text(encoding="utf8")
+script = fixture.split('<script>', 1)[1].split("</script>", 1)[0]
 buttons = fixture.split('<window', 1)[1].split('>', 1)[1].split('<text>', 1)[0]
 scenario = json.loads((here / "mixedorder.json").read_text(encoding="utf8"))
 OUT.mkdir(exist_ok=True, parents=True)

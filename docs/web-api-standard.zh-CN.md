@@ -1,12 +1,12 @@
 # Ruvue Web API 标准化规范
 
-本文规定新接口的设计和验收门槛。已交付范围以同版本 `ruvue capabilities --json` 的 `scriptHost`、[挂载 API](script-api.zh-CN.md) 和[事件规范](events-standard.zh-CN.md) 为准。目标接口未通过验收时不得写入可用列表。
+本文规定新接口的设计和验收门槛。已交付范围以同版本 `ruvue capabilities --json`、[挂载 API](web-api.zh-CN.md) 和[事件规范](events-standard.zh-CN.md) 为准。目标接口未通过验收时不得写入可用列表。
 
 ## 标准和分层
 
 - [DOM](https://dom.spec.whatwg.org/) 定义节点身份、查询、监听和派发。[HTML](https://html.spec.whatwg.org/) 定义元素行为、焦点、编辑控件和激活。[Selectors](https://www.w3.org/TR/selectors-4/) 定义匹配。[CSSOM View](https://drafts.csswg.org/cssom-view/) 和 [Geometry Interfaces](https://drafts.fxtf.org/geometry/) 定义坐标、滚动和矩形。Vue 负责模板语法、响应式更新与组件生命周期。
 - Ruvue 实现逻辑树、默认行为、路由和宿主适配。Ruvis 保持现有自由接口。窗口、显示器、GPU、Drawing、Surface、虚拟网格、诊断和 Tasks 留在原生扩展。
-- 纯 Rust 路径不启动 VM。Rust 采用 snake_case、具名结构体、枚举、Option 和 Result。JS、可擦除 TS 绑定同一 Rust 算法，共用执行路径。语言转换必须记录数值范围、缺失值和错误映射。禁止为某个脚本引擎单独实现选择器或传播算法。
+Rust 采用 snake_case、具名结构体、枚举、Option 和 Result。语言转换必须记录数值范围、缺失值和错误映射。
 
 ## 兼容等级与发布
 
@@ -26,4 +26,4 @@
 2. DOMRect 使用逻辑 CSS 像素，x/y/width/height 与四条边一致，负尺寸取最小和最大端点。getBoundingClientRect 要求当前视口坐标、变换后边框盒并集、滚动和空盒规则。上一帧、变换前或依赖可见性的记录仅作为布局快照，缺失不得伪造零矩形。
 3. focus、blur 与 activeElement 必须满足同步可观察性并遵循 HTML 焦点步骤。滚动区分绝对位置、相对位移、对齐、边界及平滑时序。文本选区按照 UTF-16、方向、裁剪和控件适用性验收。原生异步队列必须显式返回票据，拒绝、取消和完成分开处理。
 4. EventTarget 以目标、事件类型、回调身份和 capture 判重与解绑。once 在回调前移除，passive 不允许取消默认行为。按阶段快照，移除立即生效。验证嵌套派发、停止传播、卸载及默认行为。工作线程收到的副本不能事后取消 UI 线程事件。
-5. 浏览器对照使用同一场景记录顺序、结果和异常。原生 Rust、QuickJS、V8 分别记录实际结果，未运行项必须标注。同步读写、缩放、滚动、变换、虚拟化和重新挂载均须包含反例。
+5. 浏览器对照使用同一场景记录顺序、结果和异常。同步读写、缩放、滚动、变换、虚拟化和重新挂载均须包含反例。

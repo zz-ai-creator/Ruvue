@@ -19,9 +19,9 @@ Repeat `ruvue prepare` after source changes before building directly with Cargo.
 
 This snapshot exposes `skia-gpu` but lacks per-frame hardware evidence. Use the default `software` renderer. Strict GPU requests return an error.
 
-## Script applications
+## Native example
 
-The [sample reader](../examples/source-packages/reader/Cargo.toml) enables `ruvue/quickjs` and imports `sample-kit` as `kit`. Its build script calls `ruvue_build::compile()` and its executable calls `ruvue::run!()`. The [runtime crate](../crates/ruvue/Cargo.toml) has no engine enabled by default. Choose the engine explicitly in a hand-written manifest. Run the sample from the repository root.
+Call `ruvue_build::compile_rust()` in build.rs and `ruvue::app!()` at the crate root.
 
 ```sh
 cargo run --locked --manifest-path examples/source-packages/Cargo.toml -p sample-reader -- --smoke

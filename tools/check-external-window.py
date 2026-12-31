@@ -65,5 +65,5 @@ if __name__ == "__main__":
     parser.add_argument("--renderer", choices=["software", "gpu"], default="software")
     args = parser.parse_args()
     args.output.mkdir(parents=True)
-    for vm in ("quickjs", "v8"):
+    for vm in ("native",):
         verify(args.cli.resolve(), args.output, args.renderer, vm)

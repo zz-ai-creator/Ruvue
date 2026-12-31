@@ -38,8 +38,6 @@
         "path": "./syntaxes/ruvue.tmLanguage.json",
         "embeddedLanguages": {
           "meta.embedded.block.rust": "rust",
-          "meta.embedded.block.ts": "typescript",
-          "meta.embedded.block.js": "javascript",
           "meta.embedded.block.css": "css",
           "meta.embedded.inline.ruvue": "javascript"
         }

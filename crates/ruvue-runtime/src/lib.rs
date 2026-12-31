@@ -1,4 +1,4 @@
-//! Owned scalar ABI. Each engine instance belongs to its creating thread.
+//! Owned scalar ABI. Shared by native components and the UI worker.
 pub mod events;
 pub use ruvue_web::range;
 #[doc(hidden)]
@@ -29,7 +29,6 @@ impl std::fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 pub type Result<T> = std::result::Result<T, Error>;
-pub type HostFunction = Box<dyn Fn(&[Value]) -> Result<Value>>;
 pub mod app;
 mod host;
 pub use host::{HostSession, UiHost};
@@ -42,32 +41,8 @@ pub mod teardown;
 mod worker;
 pub use worker::{
     Behavior, Inputs, InstanceId, Interrupt, ListenerDispatch, ListenerPort, MAX_BYTES, MAX_EVENTS,
-    Policy, ScriptCancellation, Worker, WorkerProfile,
+    Policy, Worker, WorkerProfile,
 };
-pub trait ScriptEngine {
-    /// Share an engine's execution budget across all calls in one synchronous
-    /// component action, including continuations after parent callbacks.
-    fn set_action_start(&mut self, _start: Option<std::time::Instant>) {}
-    /// A recoverable development transaction. Cancellation of a worker is permanent.
-    fn revision_budget(&mut self, active: bool) -> Result<()> {
-        self.set_action_start(active.then(std::time::Instant::now));
-        Ok(())
-    }
-    fn interrupt(&self) -> Option<Interrupt> {
-        None
-    }
-    fn eval(&mut self, source: &str) -> Result<Value>;
-    fn call(&mut self, name: &str, args: &[Value]) -> Result<Value>;
-    fn get(&mut self, name: &str) -> Result<Value>;
-    fn set(&mut self, name: &str, value: Value) -> Result<()>;
-    fn register(&mut self, name: &str, f: HostFunction) -> Result<()>;
-    /// Worker-local binary channel. Never expose VM storage to the UI queue.
-    #[doc(hidden)]
-    fn register_canvas(&mut self, port: app::CanvasPort) -> Result<()>;
-    fn jobs(&mut self) -> Result<()> {
-        Ok(())
-    }
-}
 pub trait Scalar: Sized {
     fn encode(&self) -> Value;
     fn decode(v: Value) -> Result<Self>;
@@ -130,4 +105,4 @@ mod native;
 pub mod surface;
 pub use native::{Handle, NativeContext, NativeHub, NativePort, block_on};
 mod session;
-pub use session::{Kind, Mode, Patch, Session};
+pub use session::{Kind, Mode, Patch};

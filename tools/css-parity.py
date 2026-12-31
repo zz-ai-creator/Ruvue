@@ -321,7 +321,7 @@ def controls(browser, cli, scale):
 
 def text_direction(browser, cli, scale, direction):
     entry = SOURCE.with_name("Editor.rv")
-    sample = entry.read_text(encoding="utf-8").replace('ref("MMMM")', 'ref("HHHH")')
+    sample = entry.read_text(encoding="utf-8").replace('"MMMM"', '"HHHH"')
     sample = sample.replace(".page {", ".page { direction: " + direction + ";")
     css = sample.split("<style scoped>")[1].split("</style>")[0]
     stem = f"editor-{scale}-{direction}"

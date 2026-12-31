@@ -1,13 +1,10 @@
-<script setup lang="ts">
-const state = defineModel<boolean>()
-const emit = defineEmits<{ change: [value: boolean] }>()
-function changed(e: Event) {
-  if (!e.target || !("checked" in e.target)) return
-  const value = !!e.target.checked
-  state.value = value
-  emit('change', value)
+<script lang="rust">
+struct Models { model_value: bool }
+enum Emit { UpdateModelValue(bool), Change(bool) }
+fn changed(models: &Models) -> Vec<Emit> {
+    vec![Emit::UpdateModelValue(!models.model_value), Emit::Change(!models.model_value)]
 }
 </script>
 <template>
-  <input type="checkbox" role="switch" :checked="state" aria-label="Locked" @change="changed"/>
+  <input type="checkbox" role="switch" :checked="model_value" aria-label="Locked" @change="changed()"/>
 </template>

@@ -8459,9 +8459,7 @@
     ],
     "documentOnlyEvent": "load",
     "engines": {
-      "quickjs": "partial",
-      "rust": "partial",
-      "v8": "partial"
+      "rust": "partial"
     },
     "events": [
       {
@@ -12483,473 +12481,7 @@
     ],
     "singleCharacter": true
   },
-  "modules": {
-    "ruvue/bridge": [
-      "on"
-    ],
-    "ruvue/host": [
-      "platform",
-      "arch",
-      "family",
-      "debug",
-      "currentWindow",
-      "windowInfo",
-      "windowState",
-      "queryWindow",
-      "requestClose",
-      "resolveClose",
-      "guardClose",
-      "openWindow",
-      "takeWindowEvents",
-      "postWindow",
-      "viewport",
-      "document",
-      "getComputedStyle",
-      "Event",
-      "CustomEvent",
-      "navigator",
-      "takeWebError",
-      "takeResult"
-    ],
-    "ruvue/timers": [
-      "setInterval",
-      "clearInterval",
-      "setTimeout",
-      "clearTimeout",
-      "debounce",
-      "throttle",
-      "watchHost",
-      "cancel"
-    ]
-  },
-  "rustView": {
-    "bindingShorthand": true,
-    "check": {
-      "modes": [
-        "full",
-        "fast",
-        "ui",
-        "mount",
-        "scenario"
-      ],
-      "strict": "--strict",
-      "warningCodes": [
-        "RV9101",
-        "RV9102"
-      ]
-    },
-    "classBindings": {
-      "forms": [
-        "string",
-        "object",
-        "array",
-        "conditional"
-      ],
-      "localConditionLimit": 8,
-      "scopedStringTokens": true
-    },
-    "clickModifiers": {
-      "fields": [
-        "$event.shiftKey",
-        "$event.ctrlKey",
-        "$event.altKey",
-        "$event.metaKey"
-      ],
-      "requires": "activation-modifiers 1",
-      "scenario": {
-        "click": {
-          "ctrl": true,
-          "label": "Second"
-        }
-      }
-    },
-    "componentContracts": {
-      "finiteFloats": true,
-      "names": "lowerCamelCase",
-      "optionalInputs": "Option<T>",
-      "templateAliases": [
-        "kebab-case",
-        "lowerCamelCase"
-      ],
-      "version": 1
-    },
-    "componentRoot": {
-      "attributes": [
-        "id",
-        "lang",
-        "dir",
-        "role",
-        "tabindex",
-        "for",
-        "accessible-label",
-        "aria-*",
-        "disabled",
-        "readonly",
-        "required",
-        "placeholder",
-        "title",
-        "data-*"
-      ],
-      "class": true,
-      "declaredPropsAndEventsFirst": true,
-      "duplicateRootListeners": false,
-      "independentNativeListeners": true,
-      "listeners": [
-        "click",
-        "focus",
-        "blur",
-        "pointerenter",
-        "pointerleave",
-        "keydown.*",
-        "keyup.*",
-        "beforeinput",
-        "input",
-        "change",
-        "search"
-      ],
-      "style": true,
-      "synchronousModifiers": [
-        "prevent",
-        "stop",
-        "once"
-      ],
-      "vShow": true
-    },
-    "components": [
-      "Props",
-      "Models",
-      "Emit",
-      "slot"
-    ],
-    "controlledModels": {
-      "actions": [
-        "Emit",
-        "Vec<Emit>"
-      ],
-      "bindings": [
-        "v-model",
-        "v-model:name",
-        ":model-value + @update:modelValue",
-        ":name + @update:name"
-      ],
-      "directBindingObserver": "afterWrite",
-      "editorHistory": "reconcile",
-      "seedOnly": true,
-      "values": [
-        "String",
-        "bool",
-        "i32",
-        "f32",
-        "f64"
-      ]
-    },
-    "customPropertyBindings": {
-      "form": "style object",
-      "math": [
-        "calc",
-        "min",
-        "max",
-        "clamp"
-      ],
-      "targets": [
-        "width",
-        "height",
-        "min-width",
-        "min-height",
-        "max-width",
-        "max-height",
-        "margin-left",
-        "margin-right",
-        "margin-top",
-        "margin-bottom",
-        "padding-left",
-        "padding-right",
-        "padding-top",
-        "padding-bottom",
-        "left",
-        "right",
-        "top",
-        "bottom",
-        "row-gap",
-        "column-gap",
-        "flex-grow",
-        "flex-shrink",
-        "flex-basis"
-      ],
-      "values": [
-        "number",
-        "px",
-        "percent"
-      ]
-    },
-    "directives": [
-      "v-if",
-      "v-else-if",
-      "v-else",
-      "v-show",
-      "v-text",
-      "v-bind",
-      "v-on",
-      "v-model",
-      "v-for",
-      "v-slot"
-    ],
-    "dragSource": {
-      "attribute": "draggable",
-      "auto": [
-        "a[href]",
-        "img[src]"
-      ],
-      "binding": ":draggable",
-      "events": [
-        "dragstart",
-        "drag",
-        "dragend"
-      ],
-      "forwardedSourceModifiers": "drag-source-modifiers 1",
-      "inlineWrites": [
-        "setData",
-        "clearData",
-        "effectAllowed",
-        "dropEffect"
-      ],
-      "multiFormat": "drag-effects 1",
-      "operations": [
-        "copy",
-        "move",
-        "link",
-        "none"
-      ],
-      "queuedRead": "DataTransfer snapshot, no native paths",
-      "requires": "drag-events 1",
-      "writes": "literal operands during dispatch"
-    },
-    "eventArguments": true,
-    "externalRows": {
-      "aliases": true,
-      "macro": "view_columns!",
-      "readOnly": true,
-      "types": "scalar"
-    },
-    "fragments": [
-      "v-if",
-      "v-else-if",
-      "v-else",
-      "v-for"
-    ],
-    "graphics": {
-      "canvas": "CanvasSource",
-      "canvas2d": 2,
-      "drawing": "DrawingSource",
-      "drawingApi": 2,
-      "drawingHit": "Action::Pick",
-      "pathSubmission": 1
-    },
-    "lang": "rust",
-    "lifecycle": {
-      "commitLimit": 64,
-      "hooks": [
-        "mounted",
-        "props_changed",
-        "unmounted"
-      ],
-      "mountOrder": "childrenFirst"
-    },
-    "limits": {
-      "automaticUpdateEvents": true,
-      "componentRefs": true,
-      "crossPackageRust": true,
-      "dynamicSlotNames": false,
-      "mixedScripts": true,
-      "modelModifiers": {
-        "lazy": [
-          "text",
-          "search",
-          "url",
-          "tel",
-          "email",
-          "textarea"
-        ]
-      },
-      "slotProps": true
-    },
-    "listSources": [
-      "Vec<scalar>",
-      "Vec<record>",
-      "row.vector",
-      "i32 range"
-    ],
-    "loop": true,
-    "loopSeparators": [
-      "in",
-      "of"
-    ],
-    "mixedWatch": {
-      "changedScriptState": "remount",
-      "engines": [
-        "quickjs",
-        "v8"
-      ],
-      "languages": [
-        "ts",
-        "js"
-      ],
-      "preserveRustState": true,
-      "requiresStableNativeHost": true
-    },
-    "model": true,
-    "nestedLoops": true,
-    "pointerCoordinates": {
-      "contextmenu": [
-        "$event.clientX",
-        "$event.clientY"
-      ],
-      "dblclick": [
-        "$event.clientX",
-        "$event.clientY"
-      ],
-      "drag": [
-        "$event.clientX",
-        "$event.clientY"
-      ],
-      "dragend": [
-        "$event.clientX",
-        "$event.clientY"
-      ],
-      "pointPopover": {
-        "bindings": [
-          ":anchor-x",
-          ":anchor-y"
-        ],
-        "requires": "overlay-point 1"
-      },
-      "unit": "logical client px"
-    },
-    "radio": {
-      "binding": [
-        "String",
-        "i32"
-      ],
-      "groupBy": "model owner",
-      "literal": "String"
-    },
-    "rangeRowLimit": 65536,
-    "release": {
-      "console": "--console",
-      "debugView": "emit --json",
-      "dynamic": "--dynamic-view",
-      "native": "static",
-      "size": "--size",
-      "staticCrt": "--static-crt",
-      "viewFormat": "rvui-binary-v11",
-      "viewFormats": [
-        "rvui-binary-v11"
-      ]
-    },
-    "scalars": [
-      "i32",
-      "bool",
-      "String",
-      "f32",
-      "f64"
-    ],
-    "scriptAdapter": {
-      "componentRefs": "scalarSnapshots",
-      "directions": [
-        "rustToScript",
-        "scriptToRust"
-      ],
-      "engines": [
-        "quickjs",
-        "v8"
-      ],
-      "languages": [
-        "ts",
-        "js"
-      ],
-      "mixedPrepare": true,
-      "nativeExports": true,
-      "pureRustRequiresVm": false,
-      "scriptRefCollections": false,
-      "synchronousActions": [
-        "directEmit",
-        "declaredAlias",
-        "modelWrite",
-        "localHelper"
-      ]
-    },
-    "scriptWatch": {
-      "engines": [
-        "quickjs",
-        "v8"
-      ],
-      "entry": [
-        "ts",
-        "js"
-      ],
-      "optIn": "--watch",
-      "scriptState": "remount"
-    },
-    "slotData": {
-      "patterns": [
-        "flat",
-        "alias"
-      ],
-      "privateProviderState": false,
-      "readOnly": true,
-      "values": [
-        "literal",
-        "row",
-        "rowField",
-        "index",
-        "suppliedScalarProp"
-      ]
-    },
-    "slotPresence": true,
-    "stableKeysRequired": true,
-    "state": [
-      "alias",
-      "struct",
-      "enum"
-    ],
-    "staticObjectBindings": [
-      "v-bind",
-      "v-on"
-    ],
-    "tasks": {
-      "checkpoint": "awaitTasks",
-      "methods": [
-        "debounce",
-        "throttle",
-        "after",
-        "every",
-        "ordered",
-        "latest",
-        "cancel",
-        "pending",
-        "on_notify",
-        "after_frame"
-      ],
-      "parameter": "&mut Tasks<State>"
-    },
-    "templateLiterals": true,
-    "uiCheck": {
-      "command": "check --ui --json",
-      "compare": "--expect-host",
-      "field": "hostFingerprint",
-      "nativeChecked": false
-    },
-    "viewDocument": true,
-    "viewEdits": {
-      "linking": false,
-      "requiresRegisteredBehavior": true,
-      "requiresSameBuildConfiguration": true,
-      "rustCompilation": false
-    },
-    "watch": true
-  },
-  "schemaVersion": 1,
-  "scriptHost": {
+  "nativeHost": {
     "clipboard": {
       "desktopOnly": true,
       "explicit": true,
@@ -13016,15 +12548,9 @@
       "cancellation": {
         "AbortController": "listener group",
         "AbortSignal": [
-          "abort",
           "aborted",
-          "addEventListener",
-          "any",
-          "onabort",
           "reason",
-          "removeEventListener",
-          "throwIfAborted",
-          "timeout"
+          "throwIfAborted"
         ],
         "rust": "AbortController::abort, Subscription drop or remove_event_listener"
       },
@@ -13183,7 +12709,7 @@
           "click",
           "dispatchEvent"
         ],
-        "nativeInput": "synchronous script listeners on the Rust Router; passive only when requested",
+        "nativeInput": "Rust Router and Subscription::drain",
         "registryAvailable": false,
         "requires": [
           "raw-input",
@@ -13428,7 +12954,6 @@
       ],
       "members": {
         "AbortController": {
-          "jsTs": "document.defaultView.AbortController",
           "kind": "constructor",
           "level": "partial",
           "name": "AbortController",
@@ -13436,7 +12961,6 @@
           "rust": "AbortController::new"
         },
         "AbortController.abort": {
-          "jsTs": "AbortController.abort",
           "kind": "method",
           "level": "partial",
           "name": "AbortController.abort",
@@ -13445,7 +12969,6 @@
           "rustOverload": "AbortController::abort_with_reason"
         },
         "AbortController.signal": {
-          "jsTs": "AbortController.signal",
           "kind": "property",
           "level": "partial",
           "name": "AbortController.signal",
@@ -13453,87 +12976,34 @@
           "rust": "AbortController::signal"
         },
         "AbortSignal": {
-          "jsTs": "document.defaultView.AbortSignal",
           "kind": "interface",
           "level": "partial",
           "name": "AbortSignal",
           "owner": "Window",
-          "rust": null
-        },
-        "AbortSignal.abort": {
-          "jsTs": "document.defaultView.AbortSignal.abort",
-          "kind": "static",
-          "level": "partial",
-          "name": "AbortSignal.abort",
-          "owner": "AbortSignal",
-          "rust": null
+          "rust": "AbortSignal"
         },
         "AbortSignal.aborted": {
-          "jsTs": "AbortSignal.aborted",
           "kind": "property",
           "level": "partial",
           "name": "AbortSignal.aborted",
           "owner": "AbortSignal",
           "rust": "AbortSignal::aborted"
         },
-        "AbortSignal.addEventListener": {
-          "jsTs": "AbortSignal.addEventListener",
-          "kind": "method",
-          "level": "partial",
-          "name": "AbortSignal.addEventListener",
-          "owner": "AbortSignal",
-          "rust": null
-        },
-        "AbortSignal.any": {
-          "jsTs": "document.defaultView.AbortSignal.any",
-          "kind": "static",
-          "level": "partial",
-          "name": "AbortSignal.any",
-          "owner": "AbortSignal",
-          "rust": null
-        },
-        "AbortSignal.onabort": {
-          "jsTs": "AbortSignal.onabort",
-          "kind": "property",
-          "level": "partial",
-          "name": "AbortSignal.onabort",
-          "owner": "AbortSignal",
-          "rust": null
-        },
         "AbortSignal.reason": {
-          "jsTs": "AbortSignal.reason",
           "kind": "property",
           "level": "partial",
           "name": "AbortSignal.reason",
           "owner": "AbortSignal",
           "rust": "AbortSignal::reason"
         },
-        "AbortSignal.removeEventListener": {
-          "jsTs": "AbortSignal.removeEventListener",
-          "kind": "method",
-          "level": "partial",
-          "name": "AbortSignal.removeEventListener",
-          "owner": "AbortSignal",
-          "rust": null
-        },
         "AbortSignal.throwIfAborted": {
-          "jsTs": "AbortSignal.throwIfAborted",
           "kind": "method",
           "level": "partial",
           "name": "AbortSignal.throwIfAborted",
           "owner": "AbortSignal",
           "rust": "AbortSignal::throw_if_aborted"
         },
-        "AbortSignal.timeout": {
-          "jsTs": "document.defaultView.AbortSignal.timeout",
-          "kind": "static",
-          "level": "partial",
-          "name": "AbortSignal.timeout",
-          "owner": "AbortSignal",
-          "rust": null
-        },
         "CanvasGradient.addColorStop": {
-          "jsTs": "CanvasGradient.addColorStop",
           "kind": "method",
           "level": "partial",
           "name": "CanvasGradient.addColorStop",
@@ -13541,7 +13011,6 @@
           "rust": "CanvasGradient::add_color_stop"
         },
         "DOMException": {
-          "jsTs": "document.defaultView.DOMException",
           "kind": "constructor",
           "level": "partial",
           "name": "DOMException",
@@ -13549,7 +13018,6 @@
           "rust": "DomException::new"
         },
         "DOMException.code": {
-          "jsTs": "DOMException.code",
           "kind": "property",
           "level": "partial",
           "name": "DOMException.code",
@@ -13557,7 +13025,6 @@
           "rust": "DomException::code"
         },
         "DOMException.message": {
-          "jsTs": "DOMException.message",
           "kind": "property",
           "level": "partial",
           "name": "DOMException.message",
@@ -13565,7 +13032,6 @@
           "rust": "DomException::message"
         },
         "DOMException.name": {
-          "jsTs": "DOMException.name",
           "kind": "property",
           "level": "partial",
           "name": "DOMException.name",
@@ -13573,7 +13039,6 @@
           "rust": "DomException::name"
         },
         "DOMMatrix": {
-          "jsTs": "document.defaultView.DOMMatrix",
           "kind": "constructor",
           "level": "partial",
           "name": "DOMMatrix",
@@ -13581,7 +13046,6 @@
           "rust": "DomMatrix::new"
         },
         "DOMMatrix.a": {
-          "jsTs": "DOMMatrix.a",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrix.a",
@@ -13591,7 +13055,6 @@
           "writable": true
         },
         "DOMMatrix.b": {
-          "jsTs": "DOMMatrix.b",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrix.b",
@@ -13601,7 +13064,6 @@
           "writable": true
         },
         "DOMMatrix.c": {
-          "jsTs": "DOMMatrix.c",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrix.c",
@@ -13611,7 +13073,6 @@
           "writable": true
         },
         "DOMMatrix.d": {
-          "jsTs": "DOMMatrix.d",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrix.d",
@@ -13621,7 +13082,6 @@
           "writable": true
         },
         "DOMMatrix.e": {
-          "jsTs": "DOMMatrix.e",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrix.e",
@@ -13631,7 +13091,6 @@
           "writable": true
         },
         "DOMMatrix.f": {
-          "jsTs": "DOMMatrix.f",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrix.f",
@@ -13641,7 +13100,6 @@
           "writable": true
         },
         "DOMMatrix.flipX": {
-          "jsTs": "DOMMatrix.flipX",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.flipX",
@@ -13649,7 +13107,6 @@
           "rust": "DomMatrix::flip_x"
         },
         "DOMMatrix.flipY": {
-          "jsTs": "DOMMatrix.flipY",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.flipY",
@@ -13657,7 +13114,6 @@
           "rust": "DomMatrix::flip_y"
         },
         "DOMMatrix.fromMatrix": {
-          "jsTs": "document.defaultView.DOMMatrix.fromMatrix",
           "kind": "static",
           "level": "partial",
           "name": "DOMMatrix.fromMatrix",
@@ -13665,7 +13121,6 @@
           "rust": "DomMatrix::new"
         },
         "DOMMatrix.inverse": {
-          "jsTs": "DOMMatrix.inverse",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.inverse",
@@ -13673,7 +13128,6 @@
           "rust": "DomMatrix::inverse"
         },
         "DOMMatrix.invertSelf": {
-          "jsTs": "DOMMatrix.invertSelf",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.invertSelf",
@@ -13681,7 +13135,6 @@
           "rust": "DomMatrix::invert_self"
         },
         "DOMMatrix.is2D": {
-          "jsTs": "DOMMatrix.is2D",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrix.is2D",
@@ -13689,7 +13142,6 @@
           "rust": "DomMatrix::is_2d"
         },
         "DOMMatrix.isIdentity": {
-          "jsTs": "DOMMatrix.isIdentity",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrix.isIdentity",
@@ -13697,7 +13149,6 @@
           "rust": "DomMatrix::is_identity"
         },
         "DOMMatrix.multiply": {
-          "jsTs": "DOMMatrix.multiply",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.multiply",
@@ -13705,7 +13156,6 @@
           "rust": "DomMatrix::multiply"
         },
         "DOMMatrix.multiplySelf": {
-          "jsTs": "DOMMatrix.multiplySelf",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.multiplySelf",
@@ -13713,7 +13163,6 @@
           "rust": "DomMatrix::multiply_self"
         },
         "DOMMatrix.preMultiplySelf": {
-          "jsTs": "DOMMatrix.preMultiplySelf",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.preMultiplySelf",
@@ -13721,7 +13170,6 @@
           "rust": "DomMatrix::pre_multiply_self"
         },
         "DOMMatrix.rotate": {
-          "jsTs": "DOMMatrix.rotate",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.rotate",
@@ -13729,7 +13177,6 @@
           "rust": "DomMatrix::rotate"
         },
         "DOMMatrix.rotateSelf": {
-          "jsTs": "DOMMatrix.rotateSelf",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.rotateSelf",
@@ -13737,7 +13184,6 @@
           "rust": "DomMatrix::rotate_self"
         },
         "DOMMatrix.scale": {
-          "jsTs": "DOMMatrix.scale",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.scale",
@@ -13746,7 +13192,6 @@
           "rustOverload": "DomMatrix::scale_at"
         },
         "DOMMatrix.scaleSelf": {
-          "jsTs": "DOMMatrix.scaleSelf",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.scaleSelf",
@@ -13754,7 +13199,6 @@
           "rust": "DomMatrix::scale_self"
         },
         "DOMMatrix.skewX": {
-          "jsTs": "DOMMatrix.skewX",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.skewX",
@@ -13762,7 +13206,6 @@
           "rust": "DomMatrix::skew_x"
         },
         "DOMMatrix.skewXSelf": {
-          "jsTs": "DOMMatrix.skewXSelf",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.skewXSelf",
@@ -13770,7 +13213,6 @@
           "rust": "DomMatrix::skew_x_self"
         },
         "DOMMatrix.skewY": {
-          "jsTs": "DOMMatrix.skewY",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.skewY",
@@ -13778,7 +13220,6 @@
           "rust": "DomMatrix::skew_y"
         },
         "DOMMatrix.skewYSelf": {
-          "jsTs": "DOMMatrix.skewYSelf",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.skewYSelf",
@@ -13786,7 +13227,6 @@
           "rust": "DomMatrix::skew_y_self"
         },
         "DOMMatrix.toFloat32Array": {
-          "jsTs": "DOMMatrix.toFloat32Array",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.toFloat32Array",
@@ -13794,7 +13234,6 @@
           "rust": "DomMatrix::to_float32_array"
         },
         "DOMMatrix.toFloat64Array": {
-          "jsTs": "DOMMatrix.toFloat64Array",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.toFloat64Array",
@@ -13802,7 +13241,6 @@
           "rust": "DomMatrix::to_float64_array"
         },
         "DOMMatrix.transformPoint": {
-          "jsTs": "DOMMatrix.transformPoint",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.transformPoint",
@@ -13810,7 +13248,6 @@
           "rust": "DomMatrix::transform_point"
         },
         "DOMMatrix.translate": {
-          "jsTs": "DOMMatrix.translate",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.translate",
@@ -13818,7 +13255,6 @@
           "rust": "DomMatrix::translate"
         },
         "DOMMatrix.translateSelf": {
-          "jsTs": "DOMMatrix.translateSelf",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrix.translateSelf",
@@ -13826,7 +13262,6 @@
           "rust": "DomMatrix::translate_self"
         },
         "DOMMatrixReadOnly": {
-          "jsTs": "document.defaultView.DOMMatrixReadOnly",
           "kind": "constructor",
           "level": "partial",
           "name": "DOMMatrixReadOnly",
@@ -13834,7 +13269,6 @@
           "rust": "DomMatrix::new"
         },
         "DOMMatrixReadOnly.a": {
-          "jsTs": "DOMMatrixReadOnly.a",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrixReadOnly.a",
@@ -13844,7 +13278,6 @@
           "writable": false
         },
         "DOMMatrixReadOnly.b": {
-          "jsTs": "DOMMatrixReadOnly.b",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrixReadOnly.b",
@@ -13854,7 +13287,6 @@
           "writable": false
         },
         "DOMMatrixReadOnly.c": {
-          "jsTs": "DOMMatrixReadOnly.c",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrixReadOnly.c",
@@ -13864,7 +13296,6 @@
           "writable": false
         },
         "DOMMatrixReadOnly.d": {
-          "jsTs": "DOMMatrixReadOnly.d",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrixReadOnly.d",
@@ -13874,7 +13305,6 @@
           "writable": false
         },
         "DOMMatrixReadOnly.e": {
-          "jsTs": "DOMMatrixReadOnly.e",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrixReadOnly.e",
@@ -13884,7 +13314,6 @@
           "writable": false
         },
         "DOMMatrixReadOnly.f": {
-          "jsTs": "DOMMatrixReadOnly.f",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrixReadOnly.f",
@@ -13894,7 +13323,6 @@
           "writable": false
         },
         "DOMMatrixReadOnly.flipX": {
-          "jsTs": "DOMMatrixReadOnly.flipX",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrixReadOnly.flipX",
@@ -13902,7 +13330,6 @@
           "rust": "DomMatrix::flip_x"
         },
         "DOMMatrixReadOnly.flipY": {
-          "jsTs": "DOMMatrixReadOnly.flipY",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrixReadOnly.flipY",
@@ -13910,7 +13337,6 @@
           "rust": "DomMatrix::flip_y"
         },
         "DOMMatrixReadOnly.fromMatrix": {
-          "jsTs": "document.defaultView.DOMMatrixReadOnly.fromMatrix",
           "kind": "static",
           "level": "partial",
           "name": "DOMMatrixReadOnly.fromMatrix",
@@ -13918,7 +13344,6 @@
           "rust": "DomMatrix::new"
         },
         "DOMMatrixReadOnly.inverse": {
-          "jsTs": "DOMMatrixReadOnly.inverse",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrixReadOnly.inverse",
@@ -13926,7 +13351,6 @@
           "rust": "DomMatrix::inverse"
         },
         "DOMMatrixReadOnly.is2D": {
-          "jsTs": "DOMMatrixReadOnly.is2D",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrixReadOnly.is2D",
@@ -13934,7 +13358,6 @@
           "rust": "DomMatrix::is_2d"
         },
         "DOMMatrixReadOnly.isIdentity": {
-          "jsTs": "DOMMatrixReadOnly.isIdentity",
           "kind": "property",
           "level": "partial",
           "name": "DOMMatrixReadOnly.isIdentity",
@@ -13942,7 +13365,6 @@
           "rust": "DomMatrix::is_identity"
         },
         "DOMMatrixReadOnly.multiply": {
-          "jsTs": "DOMMatrixReadOnly.multiply",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrixReadOnly.multiply",
@@ -13950,7 +13372,6 @@
           "rust": "DomMatrix::multiply"
         },
         "DOMMatrixReadOnly.rotate": {
-          "jsTs": "DOMMatrixReadOnly.rotate",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrixReadOnly.rotate",
@@ -13958,7 +13379,6 @@
           "rust": "DomMatrix::rotate"
         },
         "DOMMatrixReadOnly.scale": {
-          "jsTs": "DOMMatrixReadOnly.scale",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrixReadOnly.scale",
@@ -13967,7 +13387,6 @@
           "rustOverload": "DomMatrix::scale_at"
         },
         "DOMMatrixReadOnly.skewX": {
-          "jsTs": "DOMMatrixReadOnly.skewX",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrixReadOnly.skewX",
@@ -13975,7 +13394,6 @@
           "rust": "DomMatrix::skew_x"
         },
         "DOMMatrixReadOnly.skewY": {
-          "jsTs": "DOMMatrixReadOnly.skewY",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrixReadOnly.skewY",
@@ -13983,7 +13401,6 @@
           "rust": "DomMatrix::skew_y"
         },
         "DOMMatrixReadOnly.toFloat32Array": {
-          "jsTs": "DOMMatrixReadOnly.toFloat32Array",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrixReadOnly.toFloat32Array",
@@ -13991,7 +13408,6 @@
           "rust": "DomMatrix::to_float32_array"
         },
         "DOMMatrixReadOnly.toFloat64Array": {
-          "jsTs": "DOMMatrixReadOnly.toFloat64Array",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrixReadOnly.toFloat64Array",
@@ -13999,7 +13415,6 @@
           "rust": "DomMatrix::to_float64_array"
         },
         "DOMMatrixReadOnly.transformPoint": {
-          "jsTs": "DOMMatrixReadOnly.transformPoint",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrixReadOnly.transformPoint",
@@ -14007,7 +13422,6 @@
           "rust": "DomMatrix::transform_point"
         },
         "DOMMatrixReadOnly.translate": {
-          "jsTs": "DOMMatrixReadOnly.translate",
           "kind": "method",
           "level": "partial",
           "name": "DOMMatrixReadOnly.translate",
@@ -14015,7 +13429,6 @@
           "rust": "DomMatrix::translate"
         },
         "DOMPoint": {
-          "jsTs": "document.defaultView.DOMPoint",
           "kind": "constructor",
           "level": "partial",
           "name": "DOMPoint",
@@ -14023,7 +13436,6 @@
           "rust": "DomPoint::new"
         },
         "DOMPoint.fromPoint": {
-          "jsTs": "document.defaultView.DOMPoint.fromPoint",
           "kind": "static",
           "level": "partial",
           "name": "DOMPoint.fromPoint",
@@ -14031,7 +13443,6 @@
           "rust": "DomPoint::new"
         },
         "DOMPoint.matrixTransform": {
-          "jsTs": "DOMPoint.matrixTransform",
           "kind": "method",
           "level": "partial",
           "name": "DOMPoint.matrixTransform",
@@ -14039,7 +13450,6 @@
           "rust": "DomPoint::matrix_transform"
         },
         "DOMPoint.toJSON": {
-          "jsTs": "DOMPoint.toJSON",
           "kind": "method",
           "level": "partial",
           "name": "DOMPoint.toJSON",
@@ -14047,7 +13457,6 @@
           "rust": "serde::Serialize"
         },
         "DOMPoint.w": {
-          "jsTs": "DOMPoint.w",
           "kind": "property",
           "level": "partial",
           "name": "DOMPoint.w",
@@ -14057,7 +13466,6 @@
           "writable": true
         },
         "DOMPoint.x": {
-          "jsTs": "DOMPoint.x",
           "kind": "property",
           "level": "partial",
           "name": "DOMPoint.x",
@@ -14067,7 +13475,6 @@
           "writable": true
         },
         "DOMPoint.y": {
-          "jsTs": "DOMPoint.y",
           "kind": "property",
           "level": "partial",
           "name": "DOMPoint.y",
@@ -14077,7 +13484,6 @@
           "writable": true
         },
         "DOMPoint.z": {
-          "jsTs": "DOMPoint.z",
           "kind": "property",
           "level": "partial",
           "name": "DOMPoint.z",
@@ -14087,7 +13493,6 @@
           "writable": true
         },
         "DOMPointReadOnly": {
-          "jsTs": "document.defaultView.DOMPointReadOnly",
           "kind": "constructor",
           "level": "partial",
           "name": "DOMPointReadOnly",
@@ -14095,7 +13500,6 @@
           "rust": "DomPoint::new"
         },
         "DOMPointReadOnly.fromPoint": {
-          "jsTs": "document.defaultView.DOMPointReadOnly.fromPoint",
           "kind": "static",
           "level": "partial",
           "name": "DOMPointReadOnly.fromPoint",
@@ -14103,7 +13507,6 @@
           "rust": "DomPoint::new"
         },
         "DOMPointReadOnly.matrixTransform": {
-          "jsTs": "DOMPointReadOnly.matrixTransform",
           "kind": "method",
           "level": "partial",
           "name": "DOMPointReadOnly.matrixTransform",
@@ -14111,7 +13514,6 @@
           "rust": "DomPoint::matrix_transform"
         },
         "DOMPointReadOnly.toJSON": {
-          "jsTs": "DOMPointReadOnly.toJSON",
           "kind": "method",
           "level": "partial",
           "name": "DOMPointReadOnly.toJSON",
@@ -14119,7 +13521,6 @@
           "rust": "serde::Serialize"
         },
         "DOMPointReadOnly.w": {
-          "jsTs": "DOMPointReadOnly.w",
           "kind": "property",
           "level": "partial",
           "name": "DOMPointReadOnly.w",
@@ -14129,7 +13530,6 @@
           "writable": false
         },
         "DOMPointReadOnly.x": {
-          "jsTs": "DOMPointReadOnly.x",
           "kind": "property",
           "level": "partial",
           "name": "DOMPointReadOnly.x",
@@ -14139,7 +13539,6 @@
           "writable": false
         },
         "DOMPointReadOnly.y": {
-          "jsTs": "DOMPointReadOnly.y",
           "kind": "property",
           "level": "partial",
           "name": "DOMPointReadOnly.y",
@@ -14149,7 +13548,6 @@
           "writable": false
         },
         "DOMPointReadOnly.z": {
-          "jsTs": "DOMPointReadOnly.z",
           "kind": "property",
           "level": "partial",
           "name": "DOMPointReadOnly.z",
@@ -14159,7 +13557,6 @@
           "writable": false
         },
         "DOMRect": {
-          "jsTs": "document.defaultView.DOMRect",
           "kind": "constructor",
           "level": "partial",
           "name": "DOMRect",
@@ -14167,7 +13564,6 @@
           "rust": "DomRect::new"
         },
         "DOMRect.bottom": {
-          "jsTs": "DOMRect.bottom",
           "kind": "property",
           "level": "partial",
           "name": "DOMRect.bottom",
@@ -14177,7 +13573,6 @@
           "writable": false
         },
         "DOMRect.fromRect": {
-          "jsTs": "document.defaultView.DOMRect.fromRect",
           "kind": "static",
           "level": "partial",
           "name": "DOMRect.fromRect",
@@ -14185,7 +13580,6 @@
           "rust": "DomRect::new"
         },
         "DOMRect.height": {
-          "jsTs": "DOMRect.height",
           "kind": "property",
           "level": "partial",
           "name": "DOMRect.height",
@@ -14195,7 +13589,6 @@
           "writable": true
         },
         "DOMRect.left": {
-          "jsTs": "DOMRect.left",
           "kind": "property",
           "level": "partial",
           "name": "DOMRect.left",
@@ -14205,7 +13598,6 @@
           "writable": false
         },
         "DOMRect.right": {
-          "jsTs": "DOMRect.right",
           "kind": "property",
           "level": "partial",
           "name": "DOMRect.right",
@@ -14215,7 +13607,6 @@
           "writable": false
         },
         "DOMRect.toJSON": {
-          "jsTs": "DOMRect.toJSON",
           "kind": "method",
           "level": "partial",
           "name": "DOMRect.toJSON",
@@ -14223,7 +13614,6 @@
           "rust": "serde::Serialize"
         },
         "DOMRect.top": {
-          "jsTs": "DOMRect.top",
           "kind": "property",
           "level": "partial",
           "name": "DOMRect.top",
@@ -14233,7 +13623,6 @@
           "writable": false
         },
         "DOMRect.width": {
-          "jsTs": "DOMRect.width",
           "kind": "property",
           "level": "partial",
           "name": "DOMRect.width",
@@ -14243,7 +13632,6 @@
           "writable": true
         },
         "DOMRect.x": {
-          "jsTs": "DOMRect.x",
           "kind": "property",
           "level": "partial",
           "name": "DOMRect.x",
@@ -14253,7 +13641,6 @@
           "writable": true
         },
         "DOMRect.y": {
-          "jsTs": "DOMRect.y",
           "kind": "property",
           "level": "partial",
           "name": "DOMRect.y",
@@ -14263,7 +13650,6 @@
           "writable": true
         },
         "DOMRectReadOnly": {
-          "jsTs": "document.defaultView.DOMRectReadOnly",
           "kind": "constructor",
           "level": "partial",
           "name": "DOMRectReadOnly",
@@ -14271,7 +13657,6 @@
           "rust": "DomRect::new"
         },
         "DOMRectReadOnly.bottom": {
-          "jsTs": "DOMRectReadOnly.bottom",
           "kind": "property",
           "level": "partial",
           "name": "DOMRectReadOnly.bottom",
@@ -14281,7 +13666,6 @@
           "writable": false
         },
         "DOMRectReadOnly.fromRect": {
-          "jsTs": "document.defaultView.DOMRectReadOnly.fromRect",
           "kind": "static",
           "level": "partial",
           "name": "DOMRectReadOnly.fromRect",
@@ -14289,7 +13673,6 @@
           "rust": "DomRect::new"
         },
         "DOMRectReadOnly.height": {
-          "jsTs": "DOMRectReadOnly.height",
           "kind": "property",
           "level": "partial",
           "name": "DOMRectReadOnly.height",
@@ -14299,7 +13682,6 @@
           "writable": false
         },
         "DOMRectReadOnly.left": {
-          "jsTs": "DOMRectReadOnly.left",
           "kind": "property",
           "level": "partial",
           "name": "DOMRectReadOnly.left",
@@ -14309,7 +13691,6 @@
           "writable": false
         },
         "DOMRectReadOnly.right": {
-          "jsTs": "DOMRectReadOnly.right",
           "kind": "property",
           "level": "partial",
           "name": "DOMRectReadOnly.right",
@@ -14319,7 +13700,6 @@
           "writable": false
         },
         "DOMRectReadOnly.toJSON": {
-          "jsTs": "DOMRectReadOnly.toJSON",
           "kind": "method",
           "level": "partial",
           "name": "DOMRectReadOnly.toJSON",
@@ -14327,7 +13707,6 @@
           "rust": "serde::Serialize"
         },
         "DOMRectReadOnly.top": {
-          "jsTs": "DOMRectReadOnly.top",
           "kind": "property",
           "level": "partial",
           "name": "DOMRectReadOnly.top",
@@ -14337,7 +13716,6 @@
           "writable": false
         },
         "DOMRectReadOnly.width": {
-          "jsTs": "DOMRectReadOnly.width",
           "kind": "property",
           "level": "partial",
           "name": "DOMRectReadOnly.width",
@@ -14347,7 +13725,6 @@
           "writable": false
         },
         "DOMRectReadOnly.x": {
-          "jsTs": "DOMRectReadOnly.x",
           "kind": "property",
           "level": "partial",
           "name": "DOMRectReadOnly.x",
@@ -14357,7 +13734,6 @@
           "writable": false
         },
         "DOMRectReadOnly.y": {
-          "jsTs": "DOMRectReadOnly.y",
           "kind": "property",
           "level": "partial",
           "name": "DOMRectReadOnly.y",
@@ -14367,7 +13743,6 @@
           "writable": false
         },
         "HTMLCollection.namedItem": {
-          "jsTs": "HTMLCollection.namedItem",
           "kind": "method",
           "level": "partial",
           "name": "HTMLCollection.namedItem",
@@ -14375,7 +13750,6 @@
           "rust": "HtmlCollection::named_item"
         },
         "IntersectionObserver.takeRecords": {
-          "jsTs": "IntersectionObserver.takeRecords",
           "kind": "method",
           "level": "partial",
           "name": "IntersectionObserver.takeRecords",
@@ -14383,7 +13757,6 @@
           "rust": "LayoutObserver::take_record"
         },
         "NodeList.entries": {
-          "jsTs": "NodeList.entries",
           "kind": "method",
           "level": "partial",
           "name": "NodeList.entries",
@@ -14391,7 +13764,6 @@
           "rust": "slice::iter"
         },
         "NodeList.forEach": {
-          "jsTs": "NodeList.forEach",
           "kind": "method",
           "level": "partial",
           "name": "NodeList.forEach",
@@ -14399,7 +13771,6 @@
           "rust": "slice::iter"
         },
         "NodeList.item": {
-          "jsTs": "NodeList.item",
           "kind": "method",
           "level": "partial",
           "name": "NodeList.item",
@@ -14407,7 +13778,6 @@
           "rust": "slice::get"
         },
         "NodeList.keys": {
-          "jsTs": "NodeList.keys",
           "kind": "method",
           "level": "partial",
           "name": "NodeList.keys",
@@ -14415,7 +13785,6 @@
           "rust": "slice::iter"
         },
         "NodeList.values": {
-          "jsTs": "NodeList.values",
           "kind": "method",
           "level": "partial",
           "name": "NodeList.values",
@@ -14423,7 +13792,6 @@
           "rust": "slice::iter"
         },
         "Path2D": {
-          "jsTs": "document.defaultView.Path2D",
           "kind": "constructor",
           "level": "partial",
           "name": "Path2D",
@@ -14431,7 +13799,6 @@
           "rust": "WebWindow::new_path_2d"
         },
         "Path2D.bezierCurveTo": {
-          "jsTs": "Path2D.bezierCurveTo",
           "kind": "method",
           "level": "partial",
           "name": "Path2D.bezierCurveTo",
@@ -14439,7 +13806,6 @@
           "rust": "Path2D::bezier_curve_to"
         },
         "Path2D.closePath": {
-          "jsTs": "Path2D.closePath",
           "kind": "method",
           "level": "partial",
           "name": "Path2D.closePath",
@@ -14447,7 +13813,6 @@
           "rust": "Path2D::close_path"
         },
         "Path2D.lineTo": {
-          "jsTs": "Path2D.lineTo",
           "kind": "method",
           "level": "partial",
           "name": "Path2D.lineTo",
@@ -14455,7 +13820,6 @@
           "rust": "Path2D::line_to"
         },
         "Path2D.moveTo": {
-          "jsTs": "Path2D.moveTo",
           "kind": "method",
           "level": "partial",
           "name": "Path2D.moveTo",
@@ -14463,7 +13827,6 @@
           "rust": "Path2D::move_to"
         },
         "Path2D.quadraticCurveTo": {
-          "jsTs": "Path2D.quadraticCurveTo",
           "kind": "method",
           "level": "partial",
           "name": "Path2D.quadraticCurveTo",
@@ -14471,7 +13834,6 @@
           "rust": "Path2D::quadratic_curve_to"
         },
         "Path2D.rect": {
-          "jsTs": "Path2D.rect",
           "kind": "method",
           "level": "partial",
           "name": "Path2D.rect",
@@ -14479,7 +13841,6 @@
           "rust": "Path2D::rect"
         },
         "PerformanceObserver.supportedEntryTypes": {
-          "jsTs": "document.defaultView.PerformanceObserver.supportedEntryTypes",
           "kind": "staticProperty",
           "level": "partial",
           "name": "PerformanceObserver.supportedEntryTypes",
@@ -14504,7 +13865,6 @@
         "selectedText",
         "id",
         "className",
-        "type",
         "disabled",
         "placeholder",
         "value",
@@ -14529,7 +13889,7 @@
       ],
       "returns": "synchronous boolean",
       "selection": "UTF-16 offsets, explicit direction retained while endpoints match",
-      "selectorError": "Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
+      "selectorError": "UnsupportedSelector",
       "selectors": "ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
       "source": "UI thread Live / Scene",
       "style": [
@@ -14537,7 +13897,6 @@
         "getComputedStyle"
       ],
       "timers": {
-        "jsTs": "ruvue/timers",
         "rust": [
           "Tasks::after",
           "Tasks::every",
@@ -14616,10 +13975,10 @@
       "batchLimit": 4096,
       "canvas": "full frame",
       "contextBatch": {
-        "commands": "CanvasStep",
+        "commands": "Vec<Paint>",
         "limit": 128,
-        "method": "native.submitCanvas",
-        "result": "boolean"
+        "method": "WebElement::submit_canvas",
+        "result": "bool"
       },
       "drawing": "retained",
       "export": "png up to 512x512",
@@ -14669,21 +14028,22 @@
       ]
     },
     "native": {
-      "announce": "[string,boolean]",
-      "canvas": "Paint[]",
+      "announce": "(String, bool)",
       "collection": "Collection",
       "copy": null,
       "cut": null,
-      "drawing": "Draw[]",
+      "draw": "Vec<Draw>",
       "listen": "Listener",
-      "measure": "number | null",
+      "measure": "Option<f32>",
       "motion": "Motion",
-      "nextFrame": null,
+      "next_frame": null,
+      "paint": "Vec<Paint>",
       "paste": null,
-      "pick": "Pair",
-      "profile": "boolean",
+      "pick": "[f32; 2]",
+      "profile": "bool",
       "report": null
     },
+    "nativeResult": "Option<u64>",
     "rendererVersion": "0.2.6",
     "results": [
       "pick",
@@ -14699,9 +14059,7 @@
     ],
     "revision": 10,
     "runtime": [
-      "native",
-      "quickjs",
-      "v8"
+      "native"
     ],
     "rust": "Tasks::host",
     "rustTasks": [
@@ -14723,107 +14081,9 @@
       "latest",
       "ordered"
     ],
-    "scriptDispatch": {
-      "activation": {
-        "choice": true,
-        "event": "click",
-        "form": true,
-        "interfaces": [
-          "MouseEvent",
-          "PointerEvent"
-        ]
-      },
-      "activationMethod": "click",
-      "constructors": [
-        "Event",
-        "CustomEvent"
-      ],
-      "defaultViewConstructors": [
-        "AnimationEvent",
-        "ClipboardEvent",
-        "CompositionEvent",
-        "CustomEvent",
-        "DragEvent",
-        "Event",
-        "FocusEvent",
-        "FormDataEvent",
-        "InputEvent",
-        "KeyboardEvent",
-        "MediaQueryListEvent",
-        "MouseEvent",
-        "PointerEvent",
-        "SubmitEvent",
-        "ToggleEvent",
-        "TouchEvent",
-        "TransitionEvent",
-        "UIEvent",
-        "WheelEvent"
-      ],
-      "listeners": "worker addEventListener",
-      "method": "dispatchEvent",
-      "platformDefaultActions": false,
-      "platformListeners": "synchronous",
-      "route": "logical ancestors",
-      "rustSubscription": "deferred notice",
-      "synchronous": true,
-      "target": "WebElement",
-      "trusted": false
-    },
     "snapshotClock": "last presented frame",
     "snapshots": [
       "viewport"
-    ],
-    "webGlobals": [
-      "AbortController",
-      "AbortSignal",
-      "AnimationEvent",
-      "ClipboardEvent",
-      "CompositionEvent",
-      "CustomEvent",
-      "DOMException",
-      "DOMMatrix",
-      "DOMMatrixReadOnly",
-      "DOMPoint",
-      "DOMPointReadOnly",
-      "DOMRect",
-      "DOMRectReadOnly",
-      "DragEvent",
-      "Event",
-      "EventTarget",
-      "FocusEvent",
-      "FormDataEvent",
-      "InputEvent",
-      "IntersectionObserver",
-      "KeyboardEvent",
-      "MediaQueryListEvent",
-      "MouseEvent",
-      "Path2D",
-      "PerformanceObserver",
-      "PointerEvent",
-      "ResizeObserver",
-      "SubmitEvent",
-      "ToggleEvent",
-      "Touch",
-      "TouchEvent",
-      "TouchList",
-      "TransitionEvent",
-      "UIEvent",
-      "WheelEvent",
-      "addEventListener",
-      "cancelAnimationFrame",
-      "clearInterval",
-      "clearTimeout",
-      "dispatchEvent",
-      "document",
-      "getComputedStyle",
-      "matchMedia",
-      "performance",
-      "removeEventListener",
-      "requestAnimationFrame",
-      "self",
-      "setInterval",
-      "setTimeout",
-      "window"
     ],
     "window": {
       "commands": [
@@ -14847,5 +14107,381 @@
       "desktopOnly": true,
       "returns": "queued"
     }
-  }
+  },
+  "rustView": {
+    "bindingShorthand": true,
+    "check": {
+      "modes": [
+        "full",
+        "fast",
+        "ui",
+        "mount",
+        "scenario"
+      ],
+      "strict": "--strict",
+      "warningCodes": [
+        "RV9101",
+        "RV9102"
+      ]
+    },
+    "classBindings": {
+      "forms": [
+        "string",
+        "object",
+        "array",
+        "conditional"
+      ],
+      "localConditionLimit": 8,
+      "scopedStringTokens": true
+    },
+    "clickModifiers": {
+      "fields": [
+        "$event.shiftKey",
+        "$event.ctrlKey",
+        "$event.altKey",
+        "$event.metaKey"
+      ],
+      "requires": "activation-modifiers 1",
+      "scenario": {
+        "click": {
+          "ctrl": true,
+          "label": "Second"
+        }
+      }
+    },
+    "componentContracts": {
+      "finiteFloats": true,
+      "names": "lowerCamelCase",
+      "optionalInputs": "Option<T>",
+      "templateAliases": [
+        "kebab-case",
+        "lowerCamelCase"
+      ],
+      "version": 1
+    },
+    "componentRoot": {
+      "attributes": [
+        "id",
+        "lang",
+        "dir",
+        "role",
+        "tabindex",
+        "for",
+        "accessible-label",
+        "aria-*",
+        "disabled",
+        "readonly",
+        "required",
+        "placeholder",
+        "title",
+        "data-*"
+      ],
+      "class": true,
+      "declaredPropsAndEventsFirst": true,
+      "duplicateRootListeners": false,
+      "independentNativeListeners": true,
+      "listeners": [
+        "click",
+        "focus",
+        "blur",
+        "pointerenter",
+        "pointerleave",
+        "keydown.*",
+        "keyup.*",
+        "beforeinput",
+        "input",
+        "change",
+        "search"
+      ],
+      "style": true,
+      "synchronousModifiers": [
+        "prevent",
+        "stop",
+        "once"
+      ],
+      "vShow": true
+    },
+    "components": [
+      "Props",
+      "Models",
+      "Emit",
+      "slot"
+    ],
+    "controlledModels": {
+      "actions": [
+        "Emit",
+        "Vec<Emit>"
+      ],
+      "bindings": [
+        "v-model",
+        "v-model:name",
+        ":model-value + @update:modelValue",
+        ":name + @update:name"
+      ],
+      "directBindingObserver": "afterWrite",
+      "editorHistory": "reconcile",
+      "seedOnly": true,
+      "values": [
+        "String",
+        "bool",
+        "i32",
+        "f32",
+        "f64"
+      ]
+    },
+    "customPropertyBindings": {
+      "form": "style object",
+      "math": [
+        "calc",
+        "min",
+        "max",
+        "clamp"
+      ],
+      "targets": [
+        "width",
+        "height",
+        "min-width",
+        "min-height",
+        "max-width",
+        "max-height",
+        "margin-left",
+        "margin-right",
+        "margin-top",
+        "margin-bottom",
+        "padding-left",
+        "padding-right",
+        "padding-top",
+        "padding-bottom",
+        "left",
+        "right",
+        "top",
+        "bottom",
+        "row-gap",
+        "column-gap",
+        "flex-grow",
+        "flex-shrink",
+        "flex-basis"
+      ],
+      "values": [
+        "number",
+        "px",
+        "percent"
+      ]
+    },
+    "directives": [
+      "v-if",
+      "v-else-if",
+      "v-else",
+      "v-show",
+      "v-text",
+      "v-bind",
+      "v-on",
+      "v-model",
+      "v-for",
+      "v-slot"
+    ],
+    "dragSource": {
+      "attribute": "draggable",
+      "auto": [
+        "a[href]",
+        "img[src]"
+      ],
+      "binding": ":draggable",
+      "events": [
+        "dragstart",
+        "drag",
+        "dragend"
+      ],
+      "forwardedSourceModifiers": "drag-source-modifiers 1",
+      "inlineWrites": [
+        "setData",
+        "clearData",
+        "effectAllowed",
+        "dropEffect"
+      ],
+      "multiFormat": "drag-effects 1",
+      "operations": [
+        "copy",
+        "move",
+        "link",
+        "none"
+      ],
+      "queuedRead": "DataTransfer snapshot, no native paths",
+      "requires": "drag-events 1",
+      "writes": "literal operands during dispatch"
+    },
+    "eventArguments": true,
+    "externalRows": {
+      "aliases": true,
+      "macro": "view_columns!",
+      "readOnly": true,
+      "types": "scalar"
+    },
+    "fragments": [
+      "v-if",
+      "v-else-if",
+      "v-else",
+      "v-for"
+    ],
+    "graphics": {
+      "canvas": "CanvasSource",
+      "canvas2d": 2,
+      "drawing": "DrawingSource",
+      "drawingApi": 2,
+      "drawingHit": "Action::Pick",
+      "pathSubmission": 1
+    },
+    "lang": "rust",
+    "lifecycle": {
+      "commitLimit": 64,
+      "hooks": [
+        "mounted",
+        "props_changed",
+        "unmounted"
+      ],
+      "mountOrder": "childrenFirst"
+    },
+    "limits": {
+      "automaticUpdateEvents": true,
+      "componentRefs": true,
+      "crossPackageRust": true,
+      "dynamicSlotNames": false,
+      "modelModifiers": {
+        "lazy": [
+          "text",
+          "search",
+          "url",
+          "tel",
+          "email",
+          "textarea"
+        ]
+      },
+      "slotProps": true
+    },
+    "listSources": [
+      "Vec<scalar>",
+      "Vec<record>",
+      "row.vector",
+      "i32 range"
+    ],
+    "loop": true,
+    "loopSeparators": [
+      "in",
+      "of"
+    ],
+    "model": true,
+    "nestedLoops": true,
+    "pointerCoordinates": {
+      "contextmenu": [
+        "$event.clientX",
+        "$event.clientY"
+      ],
+      "dblclick": [
+        "$event.clientX",
+        "$event.clientY"
+      ],
+      "drag": [
+        "$event.clientX",
+        "$event.clientY"
+      ],
+      "dragend": [
+        "$event.clientX",
+        "$event.clientY"
+      ],
+      "pointPopover": {
+        "bindings": [
+          ":anchor-x",
+          ":anchor-y"
+        ],
+        "requires": "overlay-point 1"
+      },
+      "unit": "logical client px"
+    },
+    "radio": {
+      "binding": [
+        "String",
+        "i32"
+      ],
+      "groupBy": "model owner",
+      "literal": "String"
+    },
+    "rangeRowLimit": 65536,
+    "release": {
+      "console": "--console",
+      "debugView": "emit --json",
+      "dynamic": "--dynamic-view",
+      "native": "static",
+      "size": "--size",
+      "staticCrt": "--static-crt",
+      "viewFormat": "rvui-binary-v12",
+      "viewFormats": [
+        "rvui-binary-v12"
+      ]
+    },
+    "scalars": [
+      "i32",
+      "bool",
+      "String",
+      "f32",
+      "f64"
+    ],
+    "slotData": {
+      "patterns": [
+        "flat",
+        "alias"
+      ],
+      "privateProviderState": false,
+      "readOnly": true,
+      "values": [
+        "literal",
+        "row",
+        "rowField",
+        "index",
+        "suppliedScalarProp"
+      ]
+    },
+    "slotPresence": true,
+    "stableKeysRequired": true,
+    "state": [
+      "alias",
+      "struct",
+      "enum"
+    ],
+    "staticObjectBindings": [
+      "v-bind",
+      "v-on"
+    ],
+    "tasks": {
+      "checkpoint": "awaitTasks",
+      "methods": [
+        "debounce",
+        "throttle",
+        "after",
+        "every",
+        "ordered",
+        "latest",
+        "cancel",
+        "pending",
+        "on_notify",
+        "after_frame"
+      ],
+      "parameter": "&mut Tasks<State>"
+    },
+    "templateLiterals": true,
+    "uiCheck": {
+      "command": "check --ui --json",
+      "compare": "--expect-host",
+      "field": "hostFingerprint",
+      "nativeChecked": false
+    },
+    "viewDocument": true,
+    "viewEdits": {
+      "linking": false,
+      "requiresRegisteredBehavior": true,
+      "requiresSameBuildConfiguration": true,
+      "rustCompilation": false
+    },
+    "watch": true
+  },
+  "schemaVersion": 1
 }

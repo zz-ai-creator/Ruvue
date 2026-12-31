@@ -42,8 +42,8 @@ def audit(*args):
 
 
 def replay():
-    for app, count in {**CASES, "Components": 17, "Contracts": 8, "Bindings": 35, "Responsive": 12, "Automation": 52, "Instances": 22}.items():
-        for engine in ("quickjs", "v8"):
+    for app, count in {**CASES, "Components": 17, "Contracts": 8, "Bindings": 35, "Responsive": 12, "Automation": 52, "Instances": 28}.items():
+        for engine in ("native",):
             scenario = EXAMPLES / (app.lower() + ".json")
             result = cli("test", app, "--engine", engine, "--scenario", scenario)
             assert result["engine"] == engine and len(result["steps"]) == count
@@ -99,7 +99,7 @@ def builds():
         data = cli("build", app, "--release")
         seconds = time.perf_counter() - start
         binary = Path(data["executable"])
-        assert data["engine"] == ("native" if app == "Hello" else "quickjs")
+        assert data["engine"] == "native"
         folder = binary.parent
         deps = audit("--manifest-path", folder / "Cargo.toml")
         assert "slint" not in (folder / "main.rs").read_text(encoding="utf-8").lower()

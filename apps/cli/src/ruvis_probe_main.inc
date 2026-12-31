@@ -1,8 +1,8 @@
 fn main() {
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     let origin = std::time::Instant::now();
     let args: Vec<_> = std::env::args().collect();
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     if args.iter().any(|a| a == "--desktop-probe") {
         return desktop_probe::run(origin);
     }
@@ -14,12 +14,12 @@ fn main() {
             .unwrap_or(default)
     };
     let size = (dim("--width", SIZE.0), dim("--height", SIZE.1));
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     run_desktop(size, move |_, _, wake, _| {
         if smoke {
             wake.close();
         }
     });
-    #[cfg(not(feature = "script"))]
+    #[cfg(not(feature = "native-view"))]
     native_desktop(size, smoke);
 }

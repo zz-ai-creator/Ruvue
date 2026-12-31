@@ -1,43 +1,46 @@
 <template>
   <window width="380px" height="480px" title="Event identity">
-    <button v-for="item in rows" :key="item.key" class="row" @click="clicked">{{ item.key }}</button>
-    <button @click="bind">Bind</button>
-    <button @click="reverse">Reverse</button>
-    <button @click="detach">Detach</button>
-    <button @click="remove">Remove</button>
-    <button @click="restore">Restore</button>
+    <button v-for="item in rows" :key="item" class="row" @click="clicked()">{{ item }}</button>
+    <button @click="bind()">Bind</button>
+    <button @click="reverse()">Reverse</button>
+    <button @click="detach()">Detach</button>
+    <button @click="remove()">Remove</button>
+    <button @click="restore()">Restore</button>
     <text>{{ status }}</text>
   </window>
 </template>
-<script setup lang="ts">
-import { document, takeWebError } from "ruvue/host"
-const rows = ref([{key:"Alpha"}, {key:"Beta"}])
-const status = ref("Idle")
-function clicked() { status.value = "Template" }
-function observe(event) {
-  const nodes = document.querySelectorAll("button.row")
-  status.value = event.currentTarget === nodes[1] ? "Moved" : "Observed"
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    rows: Vec<String>,
+    status: String,
+    subscription: Option<std::rc::Rc<std::cell::RefCell<app::Subscription>>>,
 }
-function bind() {
-  const node = document.querySelector("button.row")
-  // Arbitrary names are valid for script dispatch. They install no native input hook.
-  const name = "not-a-real-event"
-  let seen = 0
-  function custom(e) { if (e.currentTarget === node && !e.isTrusted) seen++ }
-  node.addEventListener(name, custom)
-  if (!node.dispatchEvent(new document.defaultView.Event(name)) || seen !== 1) return
-  node.removeEventListener(name, custom)
-  if (!node.dispatchEvent(new document.defaultView.Event(name)) || seen !== 1) return
-  if (takeWebError() !== null) return
-  node.addEventListener("click", observe)
-  if (takeWebError() === null) status.value = "Bound"
+fn init() -> State { State { rows: vec!["Alpha".into(), "Beta".into()], ..Default::default() } }
+impl State {
+    fn clicked(&mut self) { self.status = "Template".into(); }
+    fn bind(&mut self, tasks: &mut Tasks<Self>) {
+        let node = tasks.host().document().query_selector("button.row").unwrap().unwrap();
+        let listener = node.add_event_listener(ruvue_runtime::events::Kind::Click, Default::default()).unwrap();
+        let sub = std::rc::Rc::new(std::cell::RefCell::new(listener));
+        self.subscription = Some(sub.clone());
+        tasks.on_web_ready("observe", &[], move |s|{
+            if !sub.borrow().drain().is_empty() {
+                assert_eq!(s.rows[1], "Alpha");
+                s.status = "Moved".into();
+            }
+        }).unwrap();
+        self.status = "Bound".into();
+    }
+    fn reverse(&mut self) { self.rows.reverse(); }
+    fn detach(&mut self, tasks: &mut Tasks<Self>) {
+        let nodes = tasks.host().document().query_selector_all("button.row").unwrap();
+        let sub = self.subscription.take().unwrap();
+        assert!(nodes[1].remove_event_listener(&mut sub.borrow_mut()));
+        tasks.cancel("observe");
+        self.status = "Detached".into();
+    }
+    fn remove(&mut self) { self.rows.clear(); }
+    fn restore(&mut self) { self.rows = init().rows; }
 }
-function reverse() { rows.value = [{key:"Beta"},{key:"Alpha"}] }
-function detach() {
-  const node = document.querySelectorAll("button.row")[1]
-  node.removeEventListener("click", observe)
-  if (takeWebError() === null) status.value = "Detached"
-}
-function remove() { rows.value = [] }
-function restore() { rows.value = [{key:"Alpha"},{key:"Beta"}] }
 </script>

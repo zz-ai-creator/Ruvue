@@ -1,5 +1,5 @@
 // Diagnostic binary only. Read the submitted timeline, not the next clock tick.
-#[cfg(feature = "script")]
+#[cfg(feature = "native-view")]
 mod desktop_probe {
     use super::*;
     use std::time::Instant;

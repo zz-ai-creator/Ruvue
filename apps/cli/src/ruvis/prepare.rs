@@ -55,7 +55,6 @@ pub(super) enum Target {
     View,
     Rust,
     Static,
-    Script,
 }
 
 // A module's catalog includes its canonical path. Reuse one *empty* slot
@@ -99,11 +98,7 @@ impl OfflinePool {
         program: &Program,
         code: &str,
     ) -> Result<Value> {
-        let engine = if self.target == Target::Script {
-            "quickjs"
-        } else {
-            "native"
-        };
+        let engine = "native";
         // Renderer specialization edits unique sections in one generated host.
         // Assemble each module before joining so every fixture gets all hooks.
         let code = renderer.features.assemble(code);

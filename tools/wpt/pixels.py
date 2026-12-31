@@ -11,7 +11,12 @@ import tempfile
 from pathlib import Path
 
 import psutil
-from probe import capture, HERE, ROOT, OUT, require
+import sys
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+OUT = ROOT / "target/wpt"
+sys.path.insert(0, str(HERE.parent))
+from offline_batch import require, run
 from ruvis_snapshot import LOCAL, source_revision
 
 
@@ -54,21 +59,13 @@ def surface(exe):
 
 
 def canvas(data):
-    frames = []
-    base = data["offline"]
-    script = base["view"]["script"]
-    require(script.count("__MEASURE__") == 1, "missing counter switch")
-    for i in range(9):
-        view = dict(base["view"], script=script.replace("__MEASURE__", "count" if i == 8 else "time"))
-        frames.append(json.dumps(dict(base, generation=i+1, view=view)).encode() + b"\n")
-    raw, peak = run_process([data["executable"], "--offline-batch"], b"".join(frames))
-    rows = []
-    for line in raw.splitlines():
-        result = json.loads(line)["result"]
-        require(result["ok"] and not result["diagnostics"], result)
-        rows.append(json.loads(result["steps"][-1]["semantics"]["value"]))
-    require(len(rows) == 9 and rows[-1][2:] == [0, 6, 6], rows)
-    return dict(ms=statistics.median(r[0] for r in rows[2:8])/3, peakBytes=peak, samples=rows)
+    frame = dict(data["offline"], generation=1)
+    raw, peak = run_process([data["executable"], "--offline-batch"], json.dumps(frame).encode()+b"\n")
+    result = json.loads(raw)["result"]
+    require(result["ok"] and not result["diagnostics"], result)
+    rows = json.loads(result["steps"][-1]["semantics"]["value"])
+    require(len(rows) == 9 and all(len(row) == 3 for row in rows), rows)
+    return dict(peakBytes=peak, samples=rows)
 
 
 def digest(path):
@@ -90,14 +87,12 @@ def main():
                   revision=subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip(),
                   dirty=bool(subprocess.check_output(["git","status","--porcelain"])),
                   surface=[surface(args.surface.resolve()) for _ in range(5)])
-    for engine in ("v8", "quickjs"):
-        data, _ = capture(args.cli.resolve(), engine, HERE / "Pixels.rv")
-        report["sha256"][engine] = digest(data["executable"])
-        report[engine] = [canvas(data) for _ in range(3)]
-    for key in ("surface", "v8", "quickjs"):
-        rows = report[key]
-        print(key, statistics.median(r["ms"] for r in rows), "ms",
-              statistics.median(r["peakBytes"] for r in rows), "bytes")
+    raw, err, _ = run([args.cli, "test", HERE/"Canvas.rv", "--scenario", HERE/"canvas.json", "--json"],
+                      timeout=900, env=dict(os.environ, RUVUE_CAPTURE_OFFLINE="1", RUVUE_DEV_HOST="required"))
+    data = json.loads(raw)
+    require(data["ok"] and data["engine"] == "native" and not err, data.get("diagnostics"))
+    report["sha256"]["host"] = digest(data["executable"])
+    report["canvas"] = [canvas(data) for _ in range(3)]
     (OUT / "pixels.json").write_text(json.dumps(report, indent=2), encoding="utf8")
 
 

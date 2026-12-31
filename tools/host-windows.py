@@ -11,13 +11,9 @@ os.environ.pop("RUVIS_PATH", None)
 out = Path("target/window-acceptance")
 out.mkdir(exist_ok=True, parents=True)
 rust = Path("examples/host-api/Windows.rv")
-ts = rust.with_name("WindowsScript.rv")
-js = out / "Javascript.rv"
-js.write_text(ts.read_text().replace('lang="ts"', 'lang="js"'), encoding="utf8")
 for mode in ["registry"] + ["events"][:len(sys.argv)-2]:
-    for lang, entry, engine in [("rust", rust, "native")] + [
-        (name, path, vm) for name, path in [("ts", ts), ("js", js)] for vm in ["quickjs", "v8"]
-    ]:
+    for lang, entry, engine in [("rust", rust, "native")]:
+
         case = f"{mode}-{lang}-{engine}"
         print(case, flush=True)
         cmd = [cli, "build", entry, "--engine", engine, "--json"]

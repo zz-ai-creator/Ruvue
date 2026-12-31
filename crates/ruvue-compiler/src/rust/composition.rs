@@ -137,61 +137,6 @@ impl Module {
             value_type(ty),
         ))
     }
-    pub(crate) fn adapter_listener(
-        &mut self,
-        setup: &mut Setup,
-        wrapper: Setup,
-        symbol: String,
-        fields: Option<&'static [(&'static str, Type)]>,
-        choice: bool,
-    ) -> String {
-        let module = self.plan.sites[self.scope.site].module;
-        let script = if module == 0 {
-            &mut *self
-        } else {
-            &mut self.modules[module - 1]
-        };
-        // Use the same event projection and control hooks as standalone scripts.
-        // This wrapper lives in the setup closure of the module owning the listener.
-        script.adapter_dynamic_fields |= wrapper.dynamic_event_helper;
-        script
-            .adapter
-            .as_mut()
-            .expect("script listener owner")
-            .push_str(&wrapper.code);
-        script.script_args.insert(symbol.clone(), vec![]);
-        // The event kind is only known on dispatch. Do not freeze the operand
-        // count to the initial binding, or leak the row locals to the script.
-        let Some(fields) = fields else {
-            let key = format!("rvOnScriptDynamic{}", self.plan.events.len());
-            return self.insert_event(setup, key, symbol, vec![], None, None);
-        };
-        let locals = self.local_count();
-        let editor = fields == ruvue_view::event_binding::EDITOR_INPUT;
-        let value = matches!(fields, [("target.value", _)]);
-        let reserve_choice = choice || editor || value;
-        let extra = if reserve_choice {
-            ruvue_view::event_binding::CHOICE_FIELDS
-        } else {
-            &[]
-        };
-        let args = fields
-            .iter()
-            .chain(editor.then_some(&("isInputEvent", Type::Bool)))
-            .chain(extra)
-            .chain(reserve_choice.then_some(&("target.type", Type::String)))
-            .chain(ruvue_view::event_binding::COMMON)
-            .enumerate()
-            .map(|(i, (_, ty))| Expr::Local(locals + i, *ty))
-            .collect();
-        let previous = self
-            .scope
-            .native_fields
-            .replace(if choice { extra } else { fields });
-        let key = self.register_projection(setup, symbol, args, None, None, true);
-        self.scope.native_fields = previous;
-        key
-    }
     fn register(
         &mut self,
         setup: &mut Setup,
@@ -200,24 +145,11 @@ impl Module {
         assign: Option<Target>,
         next: Option<String>,
     ) -> String {
-        self.register_projection(setup, name, args, assign, next, false)
-    }
-    fn register_projection(
-        &mut self,
-        setup: &mut Setup,
-        name: String,
-        args: Vec<Expr>,
-        assign: Option<Target>,
-        next: Option<String>,
-        script_listener: bool,
-    ) -> String {
         // One native dispatch projects operands for the entire call sequence.
         // A serialized path also fills the live handle's reserved operand.
         let action = self.current().actions.get(&name);
         let tail = next.as_deref().unwrap_or("");
-        let prefix = if script_listener {
-            "rvOnScript"
-        } else if !self.scope.common_event
+        let prefix = if !self.scope.common_event
             || action.is_none_or(|a| {
                 a.event_path.is_some() || (a.event_index.is_some() && a.live_event.is_none())
             })
@@ -336,27 +268,7 @@ impl Module {
             }
             _ => return Err(bad()),
         };
-        let expected = if let Some(params) = self.current().script_args.get(name) {
-            params
-                .iter()
-                .enumerate()
-                .map(|(i, ty)| {
-                    Ok(Some(match ty.as_str() {
-                        "string" => Ok(Type::String),
-                        "bool" => Ok(Type::Bool),
-                        "int" => Ok(Type::Int),
-                        "float" => Ok(payload
-                            .get(i)
-                            .copied()
-                            .filter(|t| matches!(t, Type::F32 | Type::Int))
-                            .unwrap_or(Type::F64)),
-                        "_" if arguments.is_some() => return Ok(None),
-                        "_" => payload.get(i).copied().ok_or_else(bad),
-                        _ => Err(bad()),
-                    }?))
-                })
-                .collect::<Result<Vec<_>>>()?
-        } else {
+        let expected: Vec<Option<Type>> = {
             self.current()
                 .actions
                 .get(name)
@@ -449,7 +361,7 @@ impl Module {
                 .collect::<Result<Vec<_>>>()?;
             self.scope.payload = None;
             args
-        } else if self.scope.common_event && !self.current().script_args.contains_key(name) {
+        } else if self.scope.common_event {
             if snapshot != Some(0) || expected.len() != 1 {
                 return Err(Error::new(
                     at,
@@ -764,26 +676,6 @@ impl Module {
             keyed: n.attribute("key").is_some(),
             props: vec![],
             context: vec![],
-            script_context: vec![],
-            script_payloads: Default::default(),
-            script_parent: if child.adapter.is_some() {
-                self.scope
-                    .hosts
-                    .iter()
-                    .rev()
-                    .copied()
-                    .chain([0])
-                    .find(|&host| {
-                        let module = self.plan.sites[host].module;
-                        if module == 0 {
-                            self.adapter.is_some()
-                        } else {
-                            self.modules[module - 1].adapter.is_some()
-                        }
-                    })
-            } else {
-                None
-            },
             reference: None,
             models: Default::default(),
             model_events: Default::default(),
@@ -803,37 +695,13 @@ impl Module {
         };
         // Bridge only the Rust portion between this instance and the nearest
         // script ancestor. That ancestor already owns its inherited context.
-        if child.adapter.is_some() {
-            let mut keys = BTreeSet::new();
-            for (host, provider) in ancestors().take_while(|(_, p)| p.adapter.is_none()) {
-                for (index, (field, (ty, _))) in provider.reads.iter().enumerate() {
-                    if let Some(key) = field.strip_prefix("provide_")
-                        && provider.getters.contains(field)
-                        && !matches!(ty, Type::Rows | Type::Strings | Type::StringPairs)
-                        && keys.insert(key)
-                    {
-                        site.script_context.push(key.to_owned());
-                        site.context
-                            .push(ruvue_view::ContextSource::Provider(host, index));
-                    }
-                }
-            }
-        }
         for (name, ty) in &child.inject {
             let getter = format!("provide_{name}");
             let Some((host, source, field)) = ancestors().find_map(|(id, provider)| {
-                if provider.adapter.is_some() {
-                    provider
-                        .script_providers
-                        .get(name)
-                        .map(|f| (id, provider, f.as_deref()))
-                } else {
-                    provider.getters.contains(&getter).then_some((
-                        id,
-                        provider,
-                        Some(getter.as_str()),
-                    ))
-                }
+                provider
+                    .getters
+                    .contains(&getter)
+                    .then_some((id, provider, Some(getter.as_str())))
             }) else {
                 if child.optional.contains(name) {
                     site.context.push(ruvue_view::ContextSource::Absent(*ty));
@@ -909,14 +777,7 @@ impl Module {
             }
             if a.role == Role::Reference {
                 let owner = self.current();
-                if owner.adapter.is_some() {
-                    if !owner.script_refs.contains(&a.value) {
-                        return Err(Error::new(
-                            a.byte,
-                            "Declare the component ref with useTemplateRef",
-                        ));
-                    }
-                } else if !owner.refs.contains_key(&a.value) {
+                if !owner.refs.contains_key(&a.value) {
                     return Err(Error::new(a.byte, "Declare component refs in struct Refs"));
                 }
                 if owner
@@ -968,17 +829,7 @@ impl Module {
                     .emits
                     .get(&event)
                     .ok_or_else(|| Error::new(a.byte, format!("Unknown event {}", a.name)))?;
-                let mut payload = args.clone();
-                // Array-form defineEmits declares names only. A bare Rust
-                // listener supplies the scalar contract for this site, never
-                // for the compiled module or for an explicitly typed tuple.
-                if child.script_untyped_events.contains(&event)
-                    && let Some(action) = self.current().actions.get(a.value.trim())
-                    && !action.args.is_empty()
-                {
-                    payload.clone_from(&action.args);
-                    site.script_payloads.insert(event.clone(), payload.clone());
-                }
+                let payload = args.clone();
                 handlers.push((a, event, payload));
                 continue;
             }
@@ -1277,6 +1128,7 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
     };
     root.path = path.to_owned();
     identify_module(root, resolver)?;
+    let mut parents = vec![0usize];
     let mut files = BTreeMap::from([(path.to_owned(), 0usize)]);
     let mut pending = root
         .imports
@@ -1290,14 +1142,7 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
             &root.modules[owner - 1]
         };
         let dir = parent.path.parent().unwrap_or(Path::new("."));
-        let (file, library) = if parent.adapter.is_some() && !name.contains("::") {
-            (
-                resolver
-                    .resolve(dir, ResourceKind::Component, &name)
-                    .map_err(|e| Error::new(parent.offset, e))?,
-                String::new(),
-            )
-        } else if let Some((dep, public)) = name.split_once("::") {
+        let (file, library) = if let Some((dep, public)) = name.split_once("::") {
             let package = resolver
                 .package(dir)
                 .map_err(|e| Error::new(parent.offset, e))?;
@@ -1352,28 +1197,24 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
         let src =
             std::fs::read_to_string(&file).map_err(|e| Error::new(root.offset, e.to_string()))?;
         let mut component = compile_with_resolver(&src, dir, resolver).map_err(|mut e| {
+            let mut at = owner;
+            let mut chain = vec![file.display().to_string()];
+            while at != 0 {
+                chain.push(root.modules[at - 1].path.display().to_string());
+                at = parents[at];
+            }
+            chain.push(path.display().to_string());
+            chain.reverse();
+            e.message
+                .push_str(&format!(" (imported through {})", chain.join(" -> ")));
             if e.file.is_none() {
                 e.file = Some(file.clone())
             }
             e
         })?;
-        if component.rust.is_none()
-            && (!component.setup.code.trim().is_empty()
-                || !component.setup.component_imports.is_empty()
-                || !component.setup.interface.properties.is_empty())
-        {
-            super::adapter::adapt(&mut component, dir, resolver, true).map_err(|mut e| {
-                e.file = Some(file.clone());
-                e
-            })?;
-        }
         let mut m = match component.rust.take() {
             Some(m) => m,
-            None if component.setup.code.trim().is_empty()
-                && component.setup.component_imports.is_empty() =>
-            {
-                Module::default()
-            }
+            None if component.setup.component_imports.is_empty() => Module::default(),
             _ => {
                 return Err(Error::new(
                     root.offset,
@@ -1381,6 +1222,7 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
                 ));
             }
         };
+        parents.push(owner);
         pending.extend(m.imports.values().map(|n| (id, n.clone())));
         c.setup.files.extend(component.setup.files);
         c.setup.files.push(file.clone());

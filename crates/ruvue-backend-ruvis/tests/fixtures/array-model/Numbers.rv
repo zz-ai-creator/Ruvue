@@ -1,13 +1,14 @@
-<script setup lang="ts">
-const values = defineModel<Array<number>>("values")
-const flags = defineModel<boolean[]>("flags")
-function append() {
-  values.value = [...values.value, 1.25]
-  flags.value = [...flags.value, true]
+<script lang="rust">
+struct Models { values:f64,flags:bool }
+enum Emit {UpdateValues(f64),UpdateFlags(bool)}
+fn append(m:&Models)->Vec<Emit>{
+    let values=m.values+1.25;
+    let flags=!m.flags;
+    vec![Emit::UpdateValues(values),Emit::UpdateFlags(flags)]
 }
 </script>
 <template>
-  <div class="flexLayout" @click="append"><text>Append</text></div>
+  <div class="flexLayout" @click="append()"><text>Append</text></div>
 </template>
 
 <style scoped>

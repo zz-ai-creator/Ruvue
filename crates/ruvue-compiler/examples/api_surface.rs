@@ -108,7 +108,7 @@ fn contract_changes() {
     for (source, before, after) in [
         ("pub struct ImageData { pub data: Vec<u8> }", "u8", "u16"),
         (
-            "pub trait ScriptEngine { fn register_canvas(&self, x: Port); }",
+            "pub trait Renderer { fn register_canvas(&self, x: Port); }",
             "Port",
             "Other",
         ),

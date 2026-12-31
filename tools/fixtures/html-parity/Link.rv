@@ -1,10 +1,11 @@
-<script setup>
-const count = ref(0)
-function activate() { count.value++ }
+<script lang="rust">
+struct State { count: i32 }
+fn init() -> State { State { count: 0 } }
+fn activate(s:&mut State) { s.count += 1; }
 </script>
 <template>
   <window class="page" width="238px" height="106px">
-    <a id="jump" class="link" href="#target" @click="activate">Open details</a>
+    <a id="jump" class="link" href="#target" @click="activate()">Open details</a>
     <div id="target" class="value">{{ count }}</div>
   </window>
 </template>

@@ -1,4 +1,4 @@
-"""Check observable listener delivery from host actions in one view per engine."""
+"""Check observable listener delivery from host actions in one view per native host."""
 import argparse
 import hashlib
 import json
@@ -30,23 +30,6 @@ impl State {
     fn swap(&mut self){self.source = if self.source == "./shape.svg" {"./missing.png"}else{"./shape.svg"}.into();}
     fn enter(&mut self, tasks:&mut Tasks<Self>){tasks.host().window(app::Window::Fullscreen(true));}
 }
-</script>
-"""
-SCRIPT = """<script setup lang="js">
-import { currentWindow } from "ruvue/host"
-const log = ref("")
-const draft = ref("")
-const flipped = ref(false)
-const opened = ref(false)
-const source = ref("")
-function record(e) {
-    if (!log.value.split(" ").includes(e.type)) log.value += " " + e.type
-}
-function accept(){}
-function flip(){flipped.value = !flipped.value}
-function open(){opened.value = true}
-function swap(){source.value = source.value === "./shape.svg" ? "./missing.png" : "./shape.svg"}
-function enter(){currentWindow({fullscreen:true})}
 </script>
 """
 VIEW = """<template>
@@ -123,12 +106,6 @@ impl State {
 }
 </script>
 """
-SCRIPT_BOUNDARY = """<script setup lang="js">
-import DeliveryDriver from "./DeliveryDriver.rv"
-const log = ref("")
-function record(e) { log.value += " " + e.type }
-</script>
-"""
 OBSERVE = [{"advanceMs":10},{"click":"Observe"},{"advanceMs":10},{"tree":True}]
 
 def sha(path):
@@ -147,21 +124,20 @@ def artifact(path, expected, verify):
         path.write_bytes(expected)
 
 
-def prepare(cli, typescript, folder, verify):
+def prepare(cli, folder, verify):
     caps = folder / "capabilities.json"
     artifact(caps, subprocess.check_output([cli, "capabilities", "--json"]), verify)
-    coverage = subprocess.check_output([
-        "node", HERE / "name_coverage.cjs", typescript, caps, "--check-policy",
-    ])
-    artifact(folder / "coverage.json", coverage, verify)
-    inventory = json.loads(coverage)
-    html = inventory["maps"]["HTMLElementEventMap"]
-    names = [n for n in inventory["events"] if n not in html["extra"]]
-    if len(names) != html["shared"] or len(names) < 75 or inventory["routerOnly"]:
-        raise RuntimeError(f"Check the supported HTML event inventory: {html}")
+    events = json.loads(caps.read_bytes())["eventContract"]["events"]
+    actual = sorted(event["name"] for event in events)
+    # HTML event map captured from the last audited DOM declarations.
+    inventory = json.loads((HERE / "html-events.json").read_bytes())
+    names = inventory["events"]
+    if actual != sorted(names + inventory["extensions"]) or len(set(names)) != 75:
+        raise RuntimeError("Review the native listener inventory against the HTML event map")
+    artifact(folder / "coverage.json", json.dumps(inventory, indent=2), verify)
     for name in ("shape.svg", "DeliveryDriver.rv"):
         artifact(folder / name, (HERE / name).read_bytes(), verify)
-    return names, html, inventory["typescript"]
+    return names, inventory
 
 
 def verify_delivery(data, path, names, boundary):
@@ -181,27 +157,20 @@ def verify_delivery(data, path, names, boundary):
 
 
 def run(cli, folder, names, engine, lang, boundary, mode, revision, verify):
-    native = engine == "native"
     prefix = "Observe" if boundary else "Delivery"
-    entry = folder / (prefix + ("" if native else lang.upper()) + ".rv")
+    entry = folder / (prefix + ".rv")
     scenario = folder / ("observe.json" if boundary else "drive.json")
     actions = OBSERVE if boundary else STEPS
     artifact(scenario, json.dumps(actions), verify)
     if boundary:
-        source = (RUST_BOUNDARY if native else SCRIPT_BOUNDARY) + BOUNDARY
+        source = RUST_BOUNDARY + BOUNDARY
     else:
         listeners = "\n      ".join(f'@{name}.capture="record"' for name in names)
-        source = (RUST if native else SCRIPT) + VIEW.replace("LISTENERS", listeners)
-    if lang == "ts":
-        source = source.replace('lang="js"', 'lang="ts"').replace("record(e)", "record(e: Event)")
+        source = RUST + VIEW.replace("LISTENERS", listeners)
     artifact(entry, source, verify)
     env = os.environ.copy()
     env.pop("RUVUE_DEV_HOST", None)
     cmd = [cli, "test", entry, "--scenario", scenario, "--json", "--motion", "no-preference"]
-    if not native:
-        cmd += ["--engine", engine]
-        if not boundary:
-            env["RUVUE_DEV_HOST"] = "required" if mode == "shared" else "off"
     if mode == "static-rust":
         cmd.append("--release")
     path = folder / f"{prefix}-{lang}-{engine}-{mode}.json"
@@ -212,7 +181,7 @@ def run(cli, folder, names, engine, lang, boundary, mode, revision, verify):
             raise RuntimeError(f"Failed {path}: {path.read_text(encoding='utf8')[:1200]}")
     data = json.loads(path.read_bytes())
     actual = (data["engine"], data["execution"], data["requiresVm"])
-    if actual != (engine, mode, not native) or data["diagnostics"] or Path(data["entry"]).resolve() != entry:
+    if actual != (engine, mode, False) or data["diagnostics"] or Path(data["entry"]).resolve() != entry:
         raise RuntimeError(f"Unexpected host or diagnostics in {path}: {actual}")
     verify_steps(data, [next(iter(a)) for a in actions], path)
     exe = Path(data["executable"])
@@ -234,9 +203,8 @@ def run(cli, folder, names, engine, lang, boundary, mode, revision, verify):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
-    parser.add_argument("typescript", type=Path, help="TypeScript package directory")
     parser.add_argument("--out", type=Path, default=HERE.parents[1] / "target/event-delivery")
-    parser.add_argument("--extended", action="store_true", help="Also run static Rust and compiled scripts")
+    parser.add_argument("--extended", action="store_true", help="Also run static Rust generation")
     parser.add_argument("--verify-only", action="store_true",
                         help="Recheck saved inputs, traces and host hashes without a build or replay")
     args = parser.parse_args()
@@ -245,17 +213,12 @@ def main():
     if not args.verify_only:
         folder.mkdir(parents=True, exist_ok=True)
     revision = SNAPSHOT["verify_snapshot"](SNAPSHOT["LOCAL"])
-    names, html, version = prepare(cli, args.typescript.resolve(), folder, args.verify_only)
+    names, html = prepare(cli, folder, args.verify_only)
     rows = []
     for boundary in (False, True):
         hosts = [("native", "rust", "rust-view")]
         if args.extended:
             hosts.append(("native", "rust", "static-rust"))
-        for engine in ("quickjs", "v8"):
-            for lang in ("js", "ts"):
-                hosts.append((engine, lang, "rust-view" if boundary else "shared"))
-                if args.extended and not boundary:
-                    hosts.append((engine, lang, "compiled"))
         reference = None
         for engine, lang, mode in hosts:
             row = run(cli, folder, names, engine, lang, boundary, mode, revision, args.verify_only)
@@ -265,7 +228,7 @@ def main():
                 raise RuntimeError(f"First listener order diverged in {row['trace']}")
             reference = row["events"]
     evidence = {n: [r["trace"] for r in rows if n in r["events"]] for n in names}
-    report = dict(cli=sha(cli), ruvis=revision, typescript=version, html=html,
+    report = dict(cli=sha(cli), ruvis=revision, html=html,
                   standardDelivered=len(evidence), steps=sum(row["steps"] for row in rows),
                   driver=sha(folder / "DeliveryDriver.rv"),
                   coverage=sha(folder / "coverage.json"), groups=rows, evidence=evidence)

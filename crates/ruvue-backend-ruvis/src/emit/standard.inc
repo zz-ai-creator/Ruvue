@@ -146,19 +146,6 @@ fn dispatch_model(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::even
     let result=port.invoke(router.listener_frame(ctx),handler(event),args);
     queue.borrow_mut().push(RoutedCall::Listener(result.map(|_|())));
 }
-fn register_script(reg:&mut ruvue_runtime::app::Registration,passive:bool,id:u64,
-    bridge:std::rc::Weak<std::cell::RefCell<Option<ruvue_runtime::ListenerPort>>>,
-    queue:std::rc::Weak<std::cell::RefCell<Vec<RoutedCall>>>) {
-    reg.script_listener(passive,move|router,ctx|{
-        let (Some(port),Some(queue))=(bridge.upgrade().and_then(|p|p.borrow().clone()),queue.upgrade()) else{return};
-        let mut args=vec![ruvue_runtime::Value::String(id.to_string())];
-        if !project_native_fields(router,ctx,None,&mut args){return}
-        router.project_script_listener(ctx,&mut args,true);
-        let result=port.invoke(router.listener_frame(ctx),"__rvWebEvent",args);
-        if let Ok(decision)=&result{decision.apply(ctx);}
-        queue.borrow_mut().push(RoutedCall::Listener(result.map(|_|())));
-    });
-}
 struct RequiredControl {
     handle:Handle, instance:u64, editor:bool, missing:bool,
 }
@@ -377,7 +364,7 @@ impl Template {
 impl NativeEvents {
     // Only patch data that does not change the event tree, control state or
     // listener bindings. A later mismatch still rebuilds the complete snapshot.
-    fn patch_element(&mut self,switches:usize,t:&Template,prev:Option<&Mounted>,m:&Mounted)->bool{
+    fn patch_element(&mut self,switches:usize,t:&Template,prev:Option<&Mounted>,m:&Mounted,owner:impl FnOnce()->Option<u64>)->bool{
         let Some(p)=prev else{return false};
         if p.handle!=m.handle || p.instance!=m.instance || p.parent!=m.parent
             || p.versions!=m.versions || p.generation!=m.generation
@@ -389,6 +376,14 @@ impl NativeEvents {
             || t.html_rtl[p.variant]!=t.html_rtl[m.variant]
             || t.interaction[p.variant].1!=t.interaction[m.variant].1 {return false}
         if p.classes==m.classes && p.text==m.text {return true}
+        // Anonymous text is appended to its logical owner. Only replace a
+        // complete nonempty leaf. Mixed content and element children fall back.
+        if t.source_tag.is_empty() && t.editor.is_none() && p.classes==m.classes
+            && let (Some(before),Some(after))=(p.text.as_deref(),m.text.as_deref())
+            && !before.is_empty() && !after.is_empty() && let Some(key)=owner()
+        {
+            return self.document.borrow_mut().replace_leaf_text(key,before,after)
+        }
         t.source_element() && Self::write_content(&mut self.document.borrow_mut(),switches,t,p,m.classes,m.text.as_deref())
     }
     fn write_content(doc:&mut ruvue_runtime::app::ListenerDocument,switches:usize,t:&Template,p:&Mounted,classes:usize,text:Option<&str>)->bool{
@@ -472,6 +467,31 @@ fn dispatch_form(tree:&standard_input::InputTree,h:Handle,kind:ruvue_runtime::ev
         let event=Event::new(kind,data,kind!=Kind::Invalid,true).expect("form event flags");
         !tree.router.dispatch(el,&event).is_ok_and(|o|o.target_alive&&!o.default_prevented)
     }
+// A flat repeat is emitted one template at a time. Verify each column
+// against the root keys before walking the rectangle in document order.
+// Store one range per repeat, never a second set of rows or parent links.
+fn document_blocks(order:&[Key],specs:&[Template],flat:&FlatRows)->Option<Vec<(usize,usize,usize)>> {
+    let mut blocks=Vec::new();
+    let mut i=0;
+    while i<order.len() {
+        let root=order[i].0;
+        if order[i].row().is_empty(){i+=1;continue}
+        let width=*flat.widths.get(specs[root].list?)?;
+        let count=order[i..].iter().take_while(|k|k.0==root).count();
+        let end=i.checked_add(count.checked_mul(width)?)?;
+        let columns=order.get(i..end)?;
+        if width==0 || columns[..count].iter().any(|k|k.row().is_empty()){return None}
+        for (c,column) in columns.chunks_exact(count).enumerate().skip(1) {
+            // Only direct children are known to be in source order here.
+            if specs.get(root+c)?.parent!=Some(root) || column.iter().zip(columns).any(|(k,p)|
+                k.0!=root+c || k.1!=p.1) {return None}
+        }
+        blocks.push((i,count,width));
+        i=end;
+    }
+    Some(blocks)
+}
+
 impl Live {
     fn form_event(&self,h:Handle,kind:ruvue_runtime::events::Kind,submitter:Option<Handle>)->bool{
         self.native_events.ready && dispatch_form(&self.native_events.tree,h,kind,submitter)
@@ -650,7 +670,45 @@ impl Live {
             let mut spins=state.spin_attrs.borrow_mut();
             spins.clear();
             state.inline_document=false;
-            for (key,m) in ordered() {
+            // Repeated templates can be mounted column first. The document
+            // closes text ranges in preorder, so visit a row's descendants
+            // before the next row. Keep the original listener binding order.
+            let mut heads=HashMap::<Option<&Key>,usize>::new();
+            let mut links=Vec::new();
+            let repeats=order.iter().any(|k|!k.row().is_empty());
+            let blocks=self.flat.as_ref().filter(|_|repeats)
+                .and_then(|flat|document_blocks(order,&self.specs,flat));
+            if repeats && blocks.is_none() {
+                links.reserve(order.len());
+                for key in order.iter().rev() {
+                    let node=&mounted[key];
+                    links.push((key,node,heads.insert(node.parent.as_ref(),links.len())));
+                }
+            }
+            let mut pending=Vec::new();
+            let mut cursor=heads.remove(&None);
+            let mut direct=ordered();
+            let mut offset=0;
+            let mut ranges=blocks.as_deref().unwrap_or_default();
+            let preorder=std::iter::from_fn(||{
+                if blocks.is_some(){
+                    let mut pos=offset;
+                    if let Some(&(start,count,width))=ranges.first() && offset>=start {
+                        let n=offset-start;
+                        pos=start+(n%width)*count+n/width;
+                        if n+1==count*width {ranges=&ranges[1..];}
+                    }
+                    let key=order.get(pos)?;
+                    offset+=1;
+                    return Some((key,&mounted[key]))
+                }
+                if links.is_empty(){return direct.next()}
+                let (key,node,sibling)=links[cursor.take()?];
+                pending.extend(sibling);
+                cursor=heads.remove(&Some(key)).or_else(||pending.pop());
+                Some((key,node))
+            });
+            for (key,m) in preorder {
                 let spec=&self.specs[key.0];
                 let parent=m.logical_parent(&self.mounted,&self.specs)
                     .filter(|(k,_)|self.specs[k.0].source_element()).map(|(_,m)|m.instance);
@@ -730,6 +788,7 @@ impl Live {
             for target in forms.values_mut(){
                 if target.validate && let Some(group)=constrained.get(&target.owner){target.controls=group.clone();}
             }
+            if !heads.is_empty(){return Err("Unreachable document parent".into())}
             document.finish();
         }
         // @range_cleanup
@@ -754,7 +813,7 @@ impl Live {
             let radio=spec.source_tag=="input" && spec.role==Some("radio");
             let blocked=m.semantics.inert || m.hidden || (m.disabled && !m.semantics.focusable_disabled) || /* @focus_blocked */ false;
             let associate=|el|{
-                state.document.borrow_mut().associate(&tree.router,m.instance,el,blocked);
+                state.document.borrow_mut().associate(m.instance,el,blocked);
             };
             let sync_disabled=|el|tree.router.set_disabled_control(el,m.html_disabled(spec.source_tag)).map_err(|e|format!("Disabled state: {e:?}"));
             let sync_choice=|el|->Result<(),String>{
@@ -817,10 +876,6 @@ impl Live {
             if checkbox || radio {
                 sync_choice(el)?;
 
-                if state.port.is_some() {
-                    let model=spec.event.map(|name|handler(name).to_string()).unwrap_or_default();
-                    state.document.borrow_mut().register_choice(m.instance,tree.router.script_choice(el,&model,key.row()).with_generation(m.generation.clone()));
-                }
                 // Vue installs the choice model on change, ahead of user bubble listeners.
                 if let Some(action)=spec.event {
                     let action=action.to_owned();
@@ -892,7 +947,6 @@ impl Live {
                 let form_click=template_form_click(spec,m.instance,&state.forms,tree,&self.navigation,&action);
                 let focus_tree=std::rc::Rc::downgrade(tree);
                 let pending_focus=state.focus_requests.clone();
-                // @static_script_binding
                 site.install(&tree.router,el,plan,move|router,ctx|{
                     let event=action.as_str();
                     if event.starts_with("__rvTextModel") && standard_input::provisional(ctx.event){return}
@@ -921,7 +975,6 @@ impl Live {
                     dispatch_listener(router,ctx,&queue,port.as_ref(),event,&row,notification,values,editor_slots);
                     if let Some(tree)=focus_tree.upgrade(){tree.publish_focus(&pending_focus,ctx.event.kind());}
                 }).map_err(|e|format!("Listener: {e:?}"))?;
-                // @script_site
             }
             state.hooks.template(tree,scene,m,el,false,drop_target)?;
             if fresh && spec.popup.is_some_and(|(..,anchored)|anchored) && spec.close.is_none(){
@@ -978,8 +1031,6 @@ impl Live {
                     if let Some(tree)=focus_tree.upgrade(){tree.publish_focus(&pending_focus,ctx.event.kind());}
                 }).map_err(|e|format!("Dynamic listener at byte {}: {}",e.byte,e.reason))?;
                 if kind==Kind::Resize && state.resize.is_none(){state.resize=Some((el,None));}
-                // @dynamic_script_binding
-                // @script_site
                 previous.clone_from(ty);
             }
             state.hooks.template(tree,scene,m,el,false,drop_target)?;

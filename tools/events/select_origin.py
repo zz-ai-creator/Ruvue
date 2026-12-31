@@ -8,8 +8,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--browser", required=True)
 args = parser.parse_args()
 here = Path(__file__).parent
-fixture = (here / "SelectRenderedJS.rv").read_text(encoding="utf8")
-script = fixture.split('<script setup lang="js">')[1].split('</script>')[0]
+fixture = (here / "SelectRendered.browser.html").read_text(encoding="utf8")
+script = fixture.split('<script>')[1].split('</script>')[0]
 template = fixture.split('<template>')[1].split('</template>')[0]
 steps = json.loads((here / "selectorigin.json").read_bytes())
 OUT.mkdir(parents=True, exist_ok=True)

@@ -11,6 +11,9 @@ struct Delta {
     len: usize,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     remove: Vec<String>,
+    // One insertion or deletion shifts a stable suffix implicitly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    splice: Option<usize>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     insert: Vec<(usize, Cells)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -258,6 +261,34 @@ impl Table {
             len: old.order.len(),
             ..Default::default()
         };
+        if self.order.len().abs_diff(old.order.len()) == 1 {
+            let adding = self.order.len() > old.order.len();
+            let (long, short) = if adding { (self, old) } else { (old, self) };
+            let at = long
+                .order
+                .iter()
+                .zip(&short.order)
+                .take_while(|(a, b)| a == b)
+                .count();
+            let key = &long.order[at];
+            if !short.keyed.contains_key(key)
+                && short.order.iter().enumerate().all(|(i, k)| {
+                    let row = &short.keyed[k];
+                    long.order[i + usize::from(i >= at)] == *k
+                        && long.keyed.get(k).is_some_and(|other| {
+                            row.born == other.born && Arc::ptr_eq(&row.cells, &other.cells)
+                        })
+                })
+            {
+                changes.splice = Some(at);
+                if adding {
+                    changes.insert.push((at, (*self.keyed[key].cells).clone()));
+                } else {
+                    changes.remove.push(key.clone());
+                }
+                return Some(changes);
+            }
+        }
         for key in &old.order {
             if !self.keyed.contains_key(key) {
                 changes.remove.push(key.clone());
@@ -385,7 +416,12 @@ impl NativeView {
     // A root Vec may be mutated anywhere in user code. Check every key and
     // local against the last publication, but keep the table and unchanged
     // rows in place. Structural edits still go through the normal reconciler.
-    fn stable_source_patch(&mut self, list: usize, publish: bool) -> Result<Option<Patch>> {
+    fn stable_source_patch(
+        &mut self,
+        list: usize,
+        publish: bool,
+        mixed: bool,
+    ) -> Result<Option<Patch>> {
         let plan = self.plan.clone();
         let slot = &plan.slots[list];
         let Some(each) = &slot.each else {
@@ -418,39 +454,99 @@ impl NativeView {
         };
         let root = self.key(0, &Row::default())?;
         let instance = self.instances.get_mut(&root).ok_or(Error::Closed)?;
-        let Scalar::Rows(source) = instance.cached_value(field)? else {
-            return Ok(None);
-        };
-        if table.page.is_some() || table.order.len() != source.len() {
+        if table.page.is_some() {
             return Ok(None);
         }
-        let mut edits = Vec::new();
-        for (i, (columns, key)) in source.iter().zip(&table.order).enumerate() {
-            let prev = &table.keyed[key];
-            let Some(id) = columns.get(each.key) else {
+        let len = table.order.len();
+        // An arbitrary Rust action can write any element. Compare plain
+        // borrowed fields, then materialize only the changed rows.
+        let sparse = if len >= 8 && Self::string_locals(&each.columns).is_some() {
+            let mut locals = table.order.iter().map(|k| {
+                let row = &table.keyed[k];
+                if row.recreated {
+                    &[][..]
+                } else {
+                    row.locals.as_slice()
+                }
+            });
+            instance.component.sparse_rows(field, each.key, &mut locals)
+        } else {
+            None
+        };
+        // Only a complete comparison proves that the pending publication is
+        // clean. The legacy intermediate loop below compares keys alone.
+        let unchanged = sparse.as_ref().is_some_and(Vec::is_empty);
+        let mut windows = BTreeMap::new();
+        let (source, edits) = if let Some(edits) = sparse {
+            if publish {
+                for &i in &edits {
+                    if i >= len {
+                        return Ok(None);
+                    }
+                    let Some((n, Scalar::Rows(one))) =
+                        instance
+                            .component
+                            .window_rows(field, each.key, i..i + 1, false)?
+                    else {
+                        return Ok(None);
+                    };
+                    let prev = &table.keyed[&table.order[i]];
+                    if n != len
+                        || one.len() != 1
+                        || prev.locals.len() != one[0].len() + 1
+                        || prev.locals.get(each.key) != one[0].get(each.key)
+                        || windows.insert(i, one).is_some()
+                    {
+                        return Ok(None);
+                    }
+                }
+            }
+            (None, edits)
+        } else {
+            if mixed {
+                return Ok(None);
+            }
+            let Scalar::Rows(source) = instance.cached_value(field)? else {
                 return Ok(None);
             };
-            if prev.locals.len() != columns.len() + 1
-                || prev.locals.get(each.key) != Some(id)
-                || matches!(id, Scalar::F32(_) | Scalar::F64(_))
-                || prev.recreated
-            {
+            if len != source.len() {
                 return Ok(None);
             }
-            if publish && prev.locals[..columns.len()] != columns[..] {
-                edits.push(i);
+            let mut edits = Vec::new();
+            for (i, (columns, key)) in source.iter().zip(&table.order).enumerate() {
+                let prev = &table.keyed[key];
+                let Some(id) = columns.get(each.key) else {
+                    return Ok(None);
+                };
+                if prev.locals.len() != columns.len() + 1
+                    || prev.locals.get(each.key) != Some(id)
+                    || matches!(id, Scalar::F32(_) | Scalar::F64(_))
+                    || prev.recreated
+                {
+                    return Ok(None);
+                }
+                if publish && prev.locals[..columns.len()] != columns[..] {
+                    edits.push(i);
+                }
             }
-        }
+            (Some(source), edits)
+        };
+        let input_at = |i: usize| -> &[Scalar] {
+            match source {
+                Some(all) => &all[i],
+                None => &windows[&i][0],
+            }
+        };
         // Intermediate settlements still check removals, moves and key reuse.
         // Without row-scoped actions there is no reader of the new locals until
         // publication. Keep the dirty source and only project the last write.
-        if !publish {
+        if !publish && !unchanged {
             return Ok(Some(Patch::default()));
         }
         let mut delta = Delta {
             base: table.revision,
             revision: self.serial,
-            len: source.len(),
+            len,
             ..Default::default()
         };
         let mut bytes = table.snapshot_bytes;
@@ -481,7 +577,7 @@ impl NativeView {
             if edits.iter().any(|&i| {
                 locals
                     .iter()
-                    .any(|&k| !matches!(source[i].get(k), Some(Scalar::String(_))))
+                    .any(|&k| !matches!(input_at(i).get(k), Some(Scalar::String(_))))
             }) {
                 return Ok(None);
             }
@@ -489,7 +585,7 @@ impl NativeView {
             for i in edits {
                 let key = &table.order[i];
                 let row = Arc::make_mut(table.keyed.get_mut(key).unwrap());
-                let input = &source[i];
+                let input = input_at(i);
                 let project = !self.deps[list].columns.same_inputs(&row.locals, input);
                 for (prev, next) in row.locals.iter_mut().zip(input) {
                     if prev != next {
@@ -520,8 +616,8 @@ impl NativeView {
             let pending = edits
                 .into_iter()
                 .map(|i| {
-                    let mut locals = Vec::with_capacity(source[i].len() + 1);
-                    locals.extend_from_slice(&source[i]);
+                    let mut locals = Vec::with_capacity(input_at(i).len() + 1);
+                    locals.extend_from_slice(input_at(i));
                     locals.push(Scalar::Int(i as i32));
                     (i, locals)
                 })
@@ -594,7 +690,6 @@ impl NativeView {
             || self.previous.is_some()
             || self.has_refs
             || !self.refs.is_empty()
-            || self.scripts.is_some()
             || self.audit_instances
             || !self.pending.is_empty()
             || self.dirty.instances.len() != 1
@@ -611,13 +706,46 @@ impl NativeView {
             return Ok(None);
         };
         if affected.next().is_some() {
-            return Ok(None);
+            // Preserve the normal evaluation order. Only a final root list
+            // with independent scalar siblings can publish in place here.
+            let Some((tail, siblings)) = plan.slots.split_last() else {
+                return Ok(None);
+            };
+            let index = siblings.len();
+            if tail.each.is_none()
+                || !self.hooks.is_empty()
+                || self.instances.len() != 1
+                || !self.deps[index].source.affected(&self.dirty)
+                || self.deps[index].columns.affected(&self.dirty)
+                || siblings.iter().any(|s| {
+                    s.site != 0
+                        || s.guard.is_some()
+                        || s.mount.is_some()
+                        || s.each.is_some()
+                        || !matches!(s.ty, Type::Bool | Type::Int | Type::String)
+                })
+            {
+                return Ok(None);
+            }
+            let values = self.evaluate(siblings, &Row::default(), &[])?;
+            let Some(mut patch) = self.stable_source_patch(index, publish, true)? else {
+                return Ok(None);
+            };
+            let list_entry = patch.entries.pop();
+            // Input drafts may already have changed Mirror even when the
+            // handler restored the previous value. Let Mirror do the filtering.
+            for (i, v) in values.into_iter().enumerate() {
+                patch.entries.push((i, output(v.clone())?));
+                self.last[i] = v;
+            }
+            patch.entries.extend(list_entry);
+            return Ok(Some(patch));
         }
         if dependency.source.affected(&self.dirty) {
             if dependency.columns.affected(&self.dirty) {
                 return Ok(None);
             }
-            return self.stable_source_patch(list, publish);
+            return self.stable_source_patch(list, publish, false);
         }
         let slot = &plan.slots[list];
         let Some(each) = &slot.each else {
@@ -734,9 +862,17 @@ impl NativeView {
 
 impl Delta {
     fn structural(&self) -> bool {
-        !(self.insert.is_empty() && self.moves.is_empty() && self.remove.is_empty())
+        self.splice.is_some()
+            || !(self.insert.is_empty() && self.moves.is_empty() && self.remove.is_empty())
     }
-    fn reorder(&self, rows: &[Cells]) -> Result<Vec<Cells>> {
+    fn source<'a>(&'a self, rows: &'a [Cells], i: usize) -> &'a Cells {
+        if i < rows.len() {
+            &rows[i]
+        } else {
+            &self.insert[i - rows.len()].1
+        }
+    }
+    fn reorder(&self, rows: &[Cells]) -> Result<Vec<usize>> {
         let mut indexes = BTreeMap::new();
         for (i, row) in rows.iter().enumerate() {
             let key = row.get("rvKey").ok_or(Error::Closed)?;
@@ -744,7 +880,7 @@ impl Delta {
                 return Err(error("Invalid list keys"));
             }
         }
-        let mut ordered: Vec<_> = rows.iter().map(Some).collect();
+        let mut ordered: Vec<_> = (0..rows.len()).map(Some).collect();
         for key in &self.remove {
             let i = indexes.remove(key).ok_or(Error::Closed)?;
             ordered[i] = None;
@@ -763,17 +899,17 @@ impl Delta {
             if ordered
                 .get_mut(*i)
                 .ok_or(Error::Closed)?
-                .replace(&rows[source])
+                .replace(source)
                 .is_some()
             {
                 return Err(error("Duplicate list position"));
             }
         }
-        for (i, row) in &self.insert {
+        for (offset, (i, _)) in self.insert.iter().enumerate() {
             if ordered
                 .get_mut(*i)
                 .ok_or(Error::Closed)?
-                .replace(row)
+                .replace(rows.len() + offset)
                 .is_some()
             {
                 return Err(error("Duplicate list insertion"));
@@ -783,12 +919,13 @@ impl Delta {
         ordered
             .into_iter()
             .map(|entry| {
-                let row = entry.ok_or(Error::Closed)?;
+                let source = entry.ok_or(Error::Closed)?;
+                let row = self.source(rows, source);
                 let key = row.get("rvKey").ok_or(Error::Closed)?;
                 if key.is_empty() || !keys.insert(key) {
                     return Err(error("Duplicate list key"));
                 }
-                Ok(row.clone())
+                Ok(source)
             })
             .collect()
     }
@@ -827,22 +964,66 @@ pub fn apply(raw: &str, revision: &mut u64, rows: &mut Vec<Cells>) -> Result<Opt
     if *revision != delta.base || delta.revision <= delta.base || rows.len() != delta.len {
         return Err(error("Stale native list delta"));
     }
-    let mut reordered = delta
+    if let Some(at) = delta.splice {
+        // Validate the complete operation before moving any owned cells.
+        if !delta.columns.is_empty() || !delta.moves.is_empty() {
+            return Err(Error::Closed);
+        }
+        let mut keys = BTreeSet::new();
+        for row in rows.iter() {
+            let key = row.get("rvKey").ok_or(Error::Closed)?;
+            if key.is_empty() || !keys.insert(key) {
+                return Err(Error::Closed);
+            }
+        }
+        match (delta.insert.as_slice(), delta.remove.as_slice()) {
+            ([(i, row)], [])
+                if *i == at
+                    && at <= rows.len()
+                    && row
+                        .get("rvKey")
+                        .is_some_and(|k| !k.is_empty() && !keys.contains(k)) =>
+            {
+                rows.insert(at, delta.insert.into_iter().next().unwrap().1);
+            }
+            ([], [key]) if rows.get(at).and_then(|r| r.get("rvKey")) == Some(key) => {
+                rows.remove(at);
+            }
+            _ => return Err(Error::Closed),
+        }
+        *revision = delta.revision;
+        return Ok(None);
+    }
+    let order = delta
         .structural()
         .then(|| delta.reorder(rows))
         .transpose()?;
-    let target = reordered.as_mut().unwrap_or(rows);
-    let changed = validate_columns(&delta, |i| target.get(i))?;
+    let changed = validate_columns(&delta, |i| match &order {
+        Some(order) => order.get(i).map(|&source| delta.source(rows, source)),
+        None => rows.get(i),
+    })?;
+    // The permutation and all updates are now validated. Each source
+    // appears at most once, so transfer its map instead of cloning strings.
+    let structural = order.is_some();
+    if let Some(order) = order {
+        let mut inserted = delta.insert;
+        *rows = order
+            .into_iter()
+            .map(|i| {
+                let len = rows.len();
+                if i < len {
+                    std::mem::take(&mut rows[i])
+                } else {
+                    std::mem::take(&mut inserted[i - len].1)
+                }
+            })
+            .collect();
+    }
     for (i, _, values) in delta.columns {
-        target[i].extend(values);
+        rows[i].extend(values);
     }
     *revision = delta.revision;
-    if let Some(new_rows) = reordered {
-        *rows = new_rows;
-        Ok(None)
-    } else {
-        Ok(Some(changed))
-    }
+    Ok((!structural).then_some(changed))
 }
 
 #[cfg(test)]
@@ -871,6 +1052,30 @@ mod tests {
         assert_eq!(apply(raw, &mut rev, &mut rows).unwrap(), Some(vec![0, 1]));
         assert_eq!(rows[1]["v0"], "新");
         assert_eq!(rev, 1);
+    }
+    #[test]
+    fn stable_splice_moves_owned_cells_and_rejects_invalid_batches() {
+        let mut rev = 0;
+        let mut rows: Vec<Cells> =
+            serde_json::from_str(r#"[{"rvKey":"a"},{"rvKey":"b"}]"#).unwrap();
+        let ptr = rows[1]["rvKey"].as_ptr();
+        for invalid in [
+            r#""insert":[[1,{"rvKey":"a"}]]"#,
+            r#""remove":["a"]"#,
+            r#""remove":["b"],"moves":[[0,"a"]]"#,
+            r#""remove":["b"],"columns":[[0,"a",{}]]"#,
+        ] {
+            let raw = format!(r#"{{"base":0,"revision":1,"len":2,"splice":1,{invalid}}}"#);
+            assert!(apply(&raw, &mut rev, &mut rows).is_err());
+            assert_eq!((rev, rows.len()), (0, 2));
+        }
+        let add = r#"{"base":0,"revision":1,"len":2,"splice":1,"insert":[[1,{"rvKey":"x"}]]}"#;
+        assert_eq!(apply(add, &mut rev, &mut rows).unwrap(), None);
+        assert!(apply(add, &mut rev, &mut rows).is_err());
+        assert_eq!(ptr, rows[2]["rvKey"].as_ptr());
+        let del = r#"{"base":1,"revision":2,"len":3,"splice":1,"remove":["x"]}"#;
+        assert_eq!(apply(del, &mut rev, &mut rows).unwrap(), None);
+        assert_eq!(ptr, rows[1]["rvKey"].as_ptr());
     }
     #[test]
     fn page_changes_use_absolute_scene_indices() {
@@ -951,10 +1156,40 @@ mod tests {
             .collect()
     }
     #[test]
+    fn stable_suffix_uses_one_edit_and_recreated_keys_do_not() {
+        let old = table(&["a", "b", "c"]);
+        for (at, keys) in [
+            ["x", "a", "b", "c"],
+            ["a", "x", "b", "c"],
+            ["a", "b", "x", "c"],
+            ["a", "b", "c", "x"],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut new = table(&keys);
+            for (key, row) in &old.keyed {
+                new.keyed.insert(key.clone(), row.clone());
+            }
+            for (from, to) in [(&old, &new), (&new, &old)] {
+                let delta = to.difference(from, 1).unwrap();
+                assert_eq!(delta.splice, Some(at));
+                assert!(delta.moves.is_empty());
+                let mut rows = snapshot(from);
+                let mut rev = 0;
+                apply(&json(&delta).unwrap(), &mut rev, &mut rows).unwrap();
+                assert_eq!(rows, snapshot(to));
+            }
+            Arc::make_mut(new.keyed.get_mut("b").unwrap()).born += 1;
+            assert!(new.difference(&old, 1).is_none());
+        }
+    }
+    #[test]
     fn edits_reorder_delete_and_insert_are_relative_to_last_publication() {
         let original = table(&["a", "b", "c", "d"]);
         let mut rows = snapshot(&original);
         let mut revision = 0;
+        let original_key = rows[2]["rvKey"].as_ptr();
         let mut next = table(&["c", "a", "d", "e"]);
         Arc::make_mut(
             &mut Arc::get_mut(next.keyed.get_mut("c").unwrap())
@@ -969,6 +1204,7 @@ mod tests {
         assert!(raw.starts_with('{'));
         assert_eq!(apply(&raw, &mut revision, &mut rows).unwrap(), None);
         assert_eq!(rows, snapshot(&next));
+        assert_eq!(original_key, rows[0]["rvKey"].as_ptr());
         assert_eq!(revision, 7);
         assert!(apply(&raw, &mut revision, &mut rows).is_err());
         let mut last = table(&["c", "a", "d", "e"]);

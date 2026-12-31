@@ -509,18 +509,7 @@ pub const DISCLOSURE: usize = 1 << 26;
 pub const PROPOSAL: usize = 1 << 27;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct ScriptFactory {
-    pub source: String,
-    pub revision: String,
-    pub types: Vec<Type>,
-    pub events: Vec<(String, Option<Vec<Type>>)>,
-    pub exposed: Vec<usize>,
-}
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Plan {
-    /// Development-only setup expressions, indexed by module (native entries are absent).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub script_factories: Vec<Option<ScriptFactory>>,
     pub slots: Vec<Slot>,
     pub events: std::collections::BTreeMap<String, Event>,
     pub sites: Vec<Site>,
@@ -547,15 +536,6 @@ pub struct Site {
     /// Render ancestor site and registered getter for each injected input.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub context: Vec<ContextSource>,
-    /// Keys for the native inputs inserted between two script contexts.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub script_context: Vec<String>,
-    /// Per-listener scalar contracts for array-form script event declarations.
-    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub script_payloads: std::collections::BTreeMap<String, Vec<Type>>,
-    /// Nearest script render ancestor, including slot outlets.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub script_parent: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference: Option<String>,
     pub listeners: std::collections::BTreeMap<String, String>,
@@ -649,19 +629,6 @@ impl Plan {
             if s.reference.is_some() && (i == 0 || s.depth != self.sites[s.parent].depth) {
                 return Err("Invalid component reference");
             }
-            if s.script_parent
-                .is_some_and(|host| host >= i || self.sites[host].depth > s.depth)
-            {
-                return Err("Invalid script context parent");
-            }
-            if !s.script_context.is_empty() && s.script_context.len() != s.context.len() {
-                return Err("Invalid script context keys");
-            }
-            for (event, args) in &s.script_payloads {
-                if !s.observes(event) || args.is_empty() || args.contains(&Type::Rows) {
-                    return Err("Invalid script listener payload");
-                }
-            }
             for &source in &s.context {
                 if let ContextSource::SlotProp {
                     port,
@@ -671,7 +638,6 @@ impl Plan {
                 {
                     if site >= i
                         || self.sites[site].depth > s.depth
-                        || !s.script_context.is_empty()
                         || !matches!(s.props.get(port),Some(Expr::Const(Scalar::Absent(ty))) if field(site)?.get(index)==Some(ty))
                     {
                         return Err("Invalid scoped slot prop");
@@ -679,9 +645,7 @@ impl Plan {
                     continue;
                 }
                 let ContextSource::Provider(host, index) = source else {
-                    if matches!(source, ContextSource::Absent(Type::Rows))
-                        || !s.script_context.is_empty()
-                    {
+                    if matches!(source, ContextSource::Absent(Type::Rows)) {
                         return Err("Invalid absent injection");
                     }
                     continue;

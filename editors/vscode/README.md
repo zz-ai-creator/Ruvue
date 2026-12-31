@@ -46,8 +46,7 @@ For the CSS Gallery, prepare the vendor directory as described in examples/css-g
 ## Syntax highlighting
 
 Template tags, directives, slots and interpolations use theme colors.
-Scripts default to JavaScript. Put lang="rust" or lang="ts" on the opening
-script line to switch languages. CSS Lite uses the built-in CSS grammar.
+Use <script lang="rust"> for native components. CSS Lite uses the built-in CSS grammar.
 
 ## Install and develop
 

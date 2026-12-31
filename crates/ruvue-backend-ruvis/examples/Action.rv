@@ -1,0 +1,19 @@
+<script lang="rust">
+use crate::views::Surface;
+struct Props { label:String, locked:Option<bool> }
+#[derive(Default)]
+struct State { count:i32 }
+struct Exposed { count:i32 }
+enum Emit { Pressed(String,i32) }
+fn expose(s:&State)->Exposed { Exposed { count:s.count } }
+fn press(s:&mut State,p:&Props)->Emit {
+    s.count+=1;
+    Emit::Pressed(p.label.clone(),s.count)
+}
+</script>
+<template>
+  <Surface @click="press()" :locked="locked">
+    <slot name="icon"/>
+    <slot><text>{{ label }}</text></slot>
+  </Surface>
+</template>

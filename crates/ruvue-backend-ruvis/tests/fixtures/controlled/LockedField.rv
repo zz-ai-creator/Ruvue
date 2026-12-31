@@ -1,5 +1,5 @@
-<script setup lang="ts">
-const value = defineModel<string>({ default: "" })
+<script lang="rust">
+struct Models {model_value:String}
 </script>
-<template><textarea aria-label="Rejected" v-model="value" class="field"/></template>
+<template><textarea aria-label="Rejected" v-model="model_value" class="field"/></template>
 <style scoped>.field { height: 80px; }</style>

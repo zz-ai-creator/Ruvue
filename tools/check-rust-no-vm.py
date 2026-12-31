@@ -30,7 +30,7 @@ def main():
     cli, out = args.cli.resolve(), args.output.resolve()
     out.mkdir(parents=True)
     cache = args.cache.resolve() if args.cache else out / "cache"
-    env = dict(os.environ, RUVUE_CACHE_DIR=str(cache), RUVUE_VM_AUDIT="1")
+    env = dict(os.environ, RUVUE_CACHE_DIR=str(cache))
     env.pop("RUVUE_OUTPUT_DIR", None)
     env.pop("RUVUE_VIEW_STDIN", None)
     env.pop("RUVUE_VIEW_WATCH", None)
@@ -47,11 +47,6 @@ def main():
         (out / (name + ".log")).write_bytes(process.stderr)
         assert bool(process.returncode) == reject, (name, process.stderr[-500:], process.stdout[-500:])
         return process.stdout.decode()
-
-    def audit(name, expected):
-        lines = (out / (name + ".log")).read_text(encoding="utf-8").splitlines()
-        events = [line for line in lines if line.startswith("ruvue-vm ")]
-        assert events == expected, (name, events)
 
     counts = {}
     for action in ("test", "build"):
@@ -83,32 +78,15 @@ def main():
         if action == "build":
             shutil.copy2(data["view"], linked.with_suffix(".rvui"))
             run("desktop", linked, "--smoke")
-            audit("desktop", ["ruvue-vm mount 0", "ruvue-vm unmount 0"])
         else:
             wire = json.loads(run("emit", cli, "emit", entry, "--engine", "native", "--json"))["view"]
             wire["mode"] = "inspect"
             request = {"command": "test", "scenario": str(steps), "theme": "light", "scale": 1}
             actual = json.loads(run("input", linked, json.dumps(request), payload=json.dumps(wire).encode()))
             assert len(actual["steps"]) == 3 and all(step["ok"] for step in actual["steps"])
-            audit("input", ["ruvue-vm mount 0", "ruvue-vm unmount 0"])
         counts[action] = len(link)
 
-    mixed = out / "mixed"
-    shutil.copytree(ROOT / "apps/cli/tests/fixtures/rust/mixed/lazy", mixed)
-    error = run("reject", cli, "context", "App.rv", "--engine", "native", "--json",
-                cwd=mixed, reject=True)
-    diagnostic = json.loads(error)["diagnostics"][0]
-    assert diagnostic["code"] == "RV9003"
-    assert "Panel.rv requires quickjs or v8" in diagnostic["message"]
-    assert [Path(p).name for p in diagnostic["chain"]] == ["App.rv", "Panel.rv"]
-    assert Path(diagnostic["file"]).name == "Panel.rv"
-    assert diagnostic["line"] > 1 and "Rust" in diagnostic["suggestion"]
-    for vm in ("quickjs", "v8"):
-        config = json.loads(run(vm, cli, "build", "App.rv", "--engine", vm, "--json", cwd=mixed))
-        assert config["requiresVm"] and config["ok"]
-        run(vm + "-desktop", config["executable"], "--smoke")
-        audit(vm + "-desktop", ["ruvue-vm create", "ruvue-vm mount 1", "ruvue-vm unmount 1"])
-    print("No VM in native build/test, mixed controls observed", counts)
+    print("Rust dependency and link audit passed", counts)
 
 
 if __name__ == "__main__":

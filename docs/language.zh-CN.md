@@ -4,11 +4,11 @@
 
 [English](language.md) · 简体中文 · [元素语义](reference/elements.zh-CN.md)
 
-[事件接口](reference/events.zh-CN.md) · [Rust 视图](native-views.zh-CN.md) · [宿主 API](guide/script-host.zh-CN.md)
+[事件接口](reference/events.zh-CN.md) · [Rust 视图](native-views.zh-CN.md) · [宿主 API](guide/native-host.zh-CN.md)
 
 ## 组件语法
 
-从相同的计数器开始。以下两个完整组件共用一份[操作测试](../examples/languages/test.json)。更多模型、属性和事件写法见 [Rust 与 TS 语法对照](reference/syntax.zh-CN.md)。
+从 Rust 计数器开始。
 
 ### Rust
 
@@ -32,58 +32,12 @@ impl State {
 </script>
 ```
 
-### TypeScript
-
-```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
-    <button @click="add">Count {{ count }}</button>
-  </window>
-</template>
-<script setup lang="ts">
-const count = ref(0)
-function add(): void {
-    count.value++
-}
-</script>
-```
-
-## TypeScript 组件接口详解
-
-组件使用 .rv 或 .vue 文件。库、组件、脚本和样式共用[统一资源解析](stylesheets.zh-CN.md#统一资源解析)。模板和 CSS Lite 静态编译。TS/JS 脚本由 QuickJS 或 V8 执行。以下是供父组件导入的编辑器。
-
-```vue
-<script setup lang="ts">
-const props = withDefaults(defineProps<{ label: string; locked?: boolean }>(), { locked: false })
-const value = defineModel<string>({ required: true })
-const length = computed<int>(() => value.value.length)
-defineExpose({ length })
-const emit = defineEmits<{ clear: [previous: string] }>()
-function clear() {
-  const previous = value.value
-  value.value = ""
-  emit("clear", previous)
-}
-</script>
-<template>
-  <div class="field">
-    <input v-model="value" :disabled="locked" :accessible-label="label"/>
-    <div @click="clear" :disabled="locked"><slot><text>Clear</text></slot></div>
-  </div>
-</template>
-<style scoped>
-.field { display: flex; gap: 8px; }
-</style>
-```
-
 ## 组件契约
 
-- `defineProps` 声明只读属性，脚本读 `props.label`，模板直接使用 `label`。可选属性可以省略默认值。
-- `ref` 创建私有状态，`computed<T>` 创建只读派生值。脚本显式使用 `.value`。当前组件边界支持 string、boolean、number、int 和 float。
-- `defineModel<T>()` 对应父级 `v-model`。具名模型使用 `const count = defineModel<int>('count', { default: 0 })` 和 `v-model:count`。父级提供类型兼容的可写字段。
-- `defineEmits` 声明事件参数元组，父级用 `@clear="onClear"` 接收。父级通过 `ref="editor"` 和 `{{ editor.length }}` 读取显式公开的值。公开值不能用作模型。
+- 用 `State` 管理私有状态，`Props` 接收只读输入，`Models` 声明可写模型。
+- 用 `Emit` 枚举声明事件及载荷。父组件通过模板绑定处理事件。
+
 - `<slot/>` 和 `<slot name="icon"/>` 支持回退内容。父级用 `<template #icon>` 投影内容，保留父级绑定和样式作用域。主题变量、字体、语言元数据和排版方向沿视图树继承，可局部覆盖。
-- JS/TS 模板使用单层带行键的 `v-for`。[原生 Rust 视图](native-views.zh-CN.md) 还支持嵌套循环。重排保留实例，删除行或关闭 `v-if` 时调用 `onUnmounted`。
 
 ### 组件事件与原生事件同名时
 
@@ -93,45 +47,17 @@ function clear() {
 <Emitter @select="both" @select.once="first($event)" v-on:click="first($event)" />
 ```
 
-子组件发出 `select(42, true)` 时，`both` 收到两个参数，`first` 只收到 42。再次发出时只调用 `both`。每个组件实例独立记录已经调用的 `.once` 监听，`v-if` 卸载后重新挂载会重新注册。Rust 方法引用须匹配完整参数元组。若要忽略全部参数，显式写 `reset()`。JS 的 `defineEmits(['select'])` 只声明名称，TS 的 `defineEmits<{ select: [] }>()` 则要求零个参数。
-
-对照示例提供 [Rust](../tools/events/ComponentOnce.rv)、[TS](../tools/events/ComponentOnceTS.rv) 和 [JS](../tools/events/ComponentOnceJS.rv) 三种写法。
+[ComponentOnce](../tools/events/ComponentOnce.rv)
 
 ## 模板绑定和组件引用
 
-`v-bind:prop` 与 `:prop` 等价，`v-on:click` 与 `@click` 等价。模板直接写字段名，脚本用 `.value`。插值、条件、动态标签和样式支持单个 JS 表达式。编译器解析表达式并生成工作线程上的派生值和事件函数。调用、赋值和自增可用于事件，绑定中禁止赋值和自增。组件事件的第一个参数可用 `$event` 读取。原生点击不提供 DOM 事件对象。闭包、多条语句和依赖行变量的复杂计算放在脚本中。行模板可直接绑定 `row.field`。
-
-```vue
-<script setup>
-import CountButton from './parts/CountButton.rv'
-const visible = ref(true)
-const counter = useTemplateRef('counter')
-const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
-</script>
-<template>
-  <window>
-    <div v-on:click="visible = !visible" aria-label="Toggle"><text>Toggle</text></div>
-    <CountButton ref="counter" v-show="visible" label="Local"/>
-    <text>{{ report }}</text>
-  </window>
-</template>
-```
-
-- `v-show` 隐藏视图并保留实例、状态和计时任务。`v-if` 卸载实例。不可把 `v-show` 用在窗口或弹层根上。
-- 在 setup 中使用 `provide('group', { model, select })`，后代用 `const group = inject('group', fallback)` 读取。字符串或 Symbol 键从最近的渲染祖先查找，包括插槽宿主。插槽表达式仍由声明方持有。引用和回调在脚本工作线程中保留原对象，读写 ref 使用 `.value`。显式提供的 `undefined` 会遮蔽默认值。用 `inject(key, factory, true)` 延迟创建默认值。带键重排保留上下文，在 `onUnmounted` 中注销注册项。见[上下文示例](../crates/ruvue-backend-ruvis/tests/fixtures/context/App.rv)。
-- `useTemplateRef('counter')` 在组件挂载前及卸载后返回的引用值为 `null`。挂载后只读访问 `defineExpose` 公开的字段。单层带键列表提供按当前行序排列的只读数组，移除的实例不再可读。引用不提供原生句柄或 DOM。
-- `aria-label` 与 `accessible-label` 映射到同一原生无障碍名称。只选一个。动态名称必须非空。此支持范围仅含名称。
-- [绑定示例](../crates/ruvue-backend-ruvis/examples/Bindings.rv) · [场景测试](../crates/ruvue-backend-ruvis/examples/bindings.json) · [动态样式](css-scope.zh-CN.md)
+用 `:prop` 绑定字段，`@click="save()"` 调用无参方法。组件引用通过 Rust 的 `Refs` 访问。详见[原生视图](native-views.zh-CN.md)。
 
 ## 属性和模型的边界
 
-- `defineProps` 与 `withDefaults` 可使用自选的局部变量名。缺省的可选属性在脚本中为 `undefined`，布尔属性默认为 `false`，显式标量默认值优先。可选布尔属性可用 `withDefaults(defineProps<{ disabled?: boolean }>(), { disabled: undefined })` 保留缺省值。脚本中用 `props.disabled ?? inherited` 即可保留显式传入的 `false`。原生标量通道对缺省值使用空字符串、零或假。需要区分缺省和空值时，在脚本里计算显示值。
 - 布尔属性使用裸 `disabled`、`:disabled="false"` 或字段绑定。静态字符串 `disabled="false"` 会报错。组件布尔属性遵循同一规则。
-- 模型默认可省略，未绑定时使用组件本地状态。要求父级提供值时声明 `{ required: true }`。使用 `v-model` 时，子级写入先更新共享值，再通知 `@update:modelValue` 或具名的 `@update:count`。原生编辑在提交后通知。父级直接赋值不会触发子级更新事件。
-- `number` 映射为浮点。允许把 `ref(0)` 绑定到 `defineModel<number>()`。写回整数时只接受有符号 32 位整数，非法值在写入前抛出 TypeError。需要小数时使用 `ref<number>(0)`。
 - `<template #icon>` 与 `<template v-slot:icon>` 支持多个子节点。暂不支持插槽参数。旧的 `slot="icon"` 仍可读取。
 - 在导入的组件中，可在包裹元素上使用 `v-if="$slots.before"`，也可使用 `:class="{ leading: !!$slots.before, empty: !$slots.default }"`。每个调用点在投影前判断插槽是否传入。显式传入空模板算存在，只有回退内容算缺省。名称须与已声明的插槽出口一致。在 `v-if` 和对象形式的 `:class` 中，可用同一种运算符 `||` 或 `&&` 串联多个插槽判断，最多包含一个动态布尔字段或真值判断，例如 `v-if="!!label || !!$slots.default || !$slots.icon"`。暂不支持混用运算符、调用插槽函数或动态名称。按钮绑定的 `aria-label` 为空时，从内容中提取名称，包括嵌套插槽文字，并排除 `aria-hidden` 子树。仍无名称时会报错。
-- [可运行示例](../crates/ruvue-backend-ruvis/examples/Contracts.rv) · [子组件](../crates/ruvue-backend-ruvis/examples/parts/Stepper.rv)
 
 ### 受控状态和本地状态
 
@@ -188,8 +114,6 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 [Components](../crates/ruvue-backend-ruvis/examples/Components.rv) · [Instances](../crates/ruvue-backend-ruvis/examples/Instances.rv) · [Settings](../crates/ruvue-backend-ruvis/examples/Settings.rv) · [Recorder](../crates/ruvue-backend-ruvis/examples/Recorder.rv)
 
-
-
 ### 全窗口模态对话框
 
 使用 `<dialog v-model="opened" width="100%" height="100%">` 覆盖整个窗口，通过内部弹性布局将面板居中。面板使用 `role="dialog" aria-modal="true" aria-labelledby="title"`，标题可写为 `<h2 id="title">设置</h2>`。角色用于描述面板，外围模态层管理键盘导航。
@@ -220,7 +144,7 @@ Ruvue 扩展 `tab-origin="end"` 适用于视口模态框或启用 `trap-focus` �
 
 优先选择第一个能完整放入的位置。若都不合适，先在主轴能放入的候选中按交叉轴溢出排序。若主轴均放不下，则选择正溢出量之和最小的位置，同分取靠前项。最后只沿交叉轴平移，主轴边缘仍可能超出视口。
 
-布局后用 Ruvue 宿主扩展读取结果。Rust 调用 `element.selected_overlay_candidate()`，JS 和 TS 调用 `element.selectedOverlayCandidate()`。结果包含从零开始的 `index`、物理侧 `side`（`top`、`right`、`bottom`、`left`）以及平移和像素吸附前的对齐方式 `align`（`min`、`center`、`max`）。读取不会触发布局。单位置、列表更新后尚未布局或没有可见结果时返回 `None` 或 `null`。
+布局后用 Ruvue 宿主扩展读取结果。结果包含从零开始的 `index`、物理侧 `side`（`top`、`right`、`bottom`、`left`）以及平移和像素吸附前的对齐方式 `align`（`min`、`center`、`max`）。读取不会触发布局。单位置、列表更新后尚未布局或没有可见结果时返回 `None` 或 `null`。
 
 ```html
 <div role="button" aria-label="Actions" aria-haspopup="menu"
@@ -258,7 +182,7 @@ Ruvue 扩展 `tab-origin="end"` 适用于视口模态框或启用 `trap-focus` �
 
 ## 键盘与可访问状态
 
-使用 `@keydown.arrow-down.prevent="next()"` 或 `@keyup.home="reset()"` 调用无参方法。按键筛选支持方向键及 up、down、left、right 别名，另支持 home、end、page-up、page-down、enter、space、tab、escape、esc、backspace、delete。使用 `@keydown="read"` 时，方法接收一个 `KeyboardEvent`。Rust 用 `event.keyboard().key`、`event.keyboard().code`、`event.keyboard().modifiers.shift_key` 和 `event.keyboard().repeat` 读取数据。JS 和 TS 用 `event.key`、`event.code`、`event.shiftKey` 和 `event.repeat`。若方法只需要部分字段，请显式写出调用，例如 `@keydown="record($event.code, $event.shiftKey)"`。
+使用 `@keydown.arrow-down.prevent="next()"` 或 `@keyup.home="reset()"` 调用无参方法。按键筛选支持方向键及 up、down、left、right 别名，另支持 home、end、page-up、page-down、enter、space、tab、escape、esc、backspace、delete。使用 `@keydown="read"` 时，方法接收一个 `KeyboardEvent`。Rust 用 `event.keyboard().key`、`event.keyboard().code`、`event.keyboard().modifiers.shift_key` 和 `event.keyboard().repeat` 读取数据。若方法只需要部分字段，请显式写出调用，例如 `@keydown="record($event.code, $event.shiftKey)"`。
 
 监听器沿焦点目标的 DOM 路径同步执行。匹配的 `.prevent` 取消可取消的默认动作，祖先仍能收到事件并读取 `defaultPrevented`。使用 `.stop` 停止传播。处理快捷键时应先检查 `isComposing`，避免干扰输入法预编辑。
 
@@ -290,8 +214,7 @@ Rust 的 `Option<bool>` 属性和 getter 保留 `aria-pressed` 三态。`None` �
 
 工具栏上的 `aria-disabled` 向辅助技术声明禁用状态。后代继承该状态，显式 false 可中断继承，原生 `disabled` 仍然优先。仅在容器声明该属性时，Tab 导航和按钮激活仍可用。需要阻止动作时由应用处理。见 [DisabledScope](../tools/events/DisabledScope.rv) 和 [TagNames](../tools/events/TagNames.rv)。
 
-
-单行和多行编辑器可用 `:value="display"` 配合 `@input="edit"` 实现受控输入。方法收到输入事件。JS 和 TS 从 `event.target.value` 读取提议文本，Rust 从 `event.target().value` 读取。只接收字符串的方法使用 `@input="edit($event.target.value)"`。更新显示值对应的状态即可接受编辑，保持原值则恢复先前文本。这组绑定与 `v-model` 互斥。数值编辑器的可选数字属性保留缺省边界与显式零的区别。小数步进请使用 `ref<number>(2)` 和 `defineModel<number>()`。参见[受控编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.rv)。
+单行和多行编辑器可用 `:value="display"` 配合 `@input="edit"` 实现受控输入。方法收到输入事件。只接收字符串的方法使用 `@input="edit($event.target.value)"`。更新显示值对应的状态即可接受编辑，保持原值则恢复先前文本。这组绑定与 `v-model` 互斥。数值编辑器的可选数字属性保留缺省边界与显式零的区别。小数步进请使用 `ref<number>(2)` 和 `defineModel<number>()`。参见[受控编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.rv)。
 
 单行文本输入框支持 `role="spinbutton"`，可选填有限数值 `aria-valuemin`、`aria-valuemax`、`aria-valuenow` 和格式化文本 `aria-valuetext`。省略的上下限保持为空。模型保留编辑中的字符串，组件负责步进和校验。输入框或多行编辑器可用零参数 `@blur` 在移焦时提交编辑。模型更新先于失焦回调，失焦回调先于下一按钮的点击回调。参见[数值编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Spin.rv)。
 

@@ -163,7 +163,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--target", help="Rust target triple, defaulting to the compiler host")
-    parser.add_argument("--engine", choices=["native", "quickjs", "v8"], required=True)
+    parser.add_argument("--engine", choices=["native"], required=True)
     parser.add_argument("--renderer", choices=["software", "gpu"], default="software")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()

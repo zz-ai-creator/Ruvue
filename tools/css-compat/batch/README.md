@@ -4,7 +4,7 @@
 
 ## 运行
 
-从仓库根目录启动。需要 Python 3.12、Pillow、Playwright、psutil、Chrome、Rust 和项目开发环境。首次运行 relations 中的 modal 场景前，在 tools/css-compat 下按锁文件执行 npm ci。每个工作树独占可写的 Cargo 和宿主缓存目录。Windows 的 V8 构建目录与 Cargo 注册表放在同一驱动器。RUVIS_PATH 指向与对照组相同的干净工作树，RUVUE_DEV_ROOT 指向本仓库。
+从仓库根目录启动。需要 Python 3.12、Pillow、Playwright、psutil、Chrome、Rust 和项目开发环境。首次运行 relations 中的 modal 场景前，在 tools/css-compat 下按锁文件执行 npm ci。每个工作树独占可写的 Cargo 和宿主缓存目录。RUVIS_PATH 指向与对照组相同的干净工作树，RUVUE_DEV_ROOT 指向本仓库。
 
 ~~~powershell
 $env:RUVUE_BROWSER = "$env:ProgramFiles/Google/Chrome/Application/chrome.exe"
@@ -19,9 +19,8 @@ L1 同时跑 CSS 单元测试。有现成的 debug CLI 时可直接调用批跑�
 ~~~powershell
 $cli = Join-Path $env:CARGO_TARGET_DIR debug/ruvue.exe
 python tools/css-compat/batch/run.py --list
-python tools/css-compat/batch/run.py $cli --browser $env:RUVUE_BROWSER --case grid_lines --case grid_lines-script
+python tools/css-compat/batch/run.py $cli --browser $env:RUVUE_BROWSER --case grid_lines
 python tools/css-compat/batch/run.py $cli --browser $env:RUVUE_BROWSER
-python tools/css-compat/batch/run.py $cli --browser $env:RUVUE_BROWSER --engine quickjs --script-only
 python tools/css-compat/batch/run.py $cli --browser $env:RUVUE_BROWSER --static-rust
 python tools/css-compat/batch/run.py $cli --browser $env:RUVUE_BROWSER --seal ./target/release/ruvue.exe
 python tools/css-compat/batch/benchmark.py $cli --browser $env:RUVUE_BROWSER
@@ -29,8 +28,8 @@ python tools/css-compat/batch/benchmark.py $cli --browser $env:RUVUE_BROWSER
 
 ## 范围与判据
 
-- [清单](../cases.json)登记了 122 组候选验收。112 组合并为 168 个场景，共 1,889 步，含 105 个 Rust 模型、46 个脚本模型、17 个静态模板。无候选 Ruvis 路径时，完整验收沿用注册表范围。all 选择批处理场景。L3 和 L4 由 desktop 调用一次组合验收，另跑协议测试。
-- 用同一 Chrome 进程和独立浏览器上下文采集参考结果。开发宿主重放全部场景，脚本默认用 V8。再用独立 QuickJS 宿主重放 46 个脚本场景。需要比较两条原生路径的截图时，脚本以 QuickJS 为基准，其余以原生回放为基准。每轮清除前一次输出，保留参考图和验收证据。
+- [清单](../cases.json)登记了 122 组候选验收。112 组合并为 168 个场景，共 1,889 步，含 151 个 Rust 模型、17 个静态模板。无候选 Ruvis 路径时，完整验收沿用注册表范围。all 选择批处理场景。L3 和 L4 由 desktop 调用一次组合验收，另跑协议测试。
+- 同一 Chrome 进程用独立浏览器上下文采集参考结果。开发宿主逐例重置状态，重放所有场景。
 - 生成代码按编译配置分别建程序，每批最多八个 Rust 模块。逐模块装配渲染器能力。Rust 模型用 release 配置，脚本和静态模板使用原有 dev 配置。每次调用启动独立进程，按模块索引执行原始 main。禁止跨模块继承应用或 VM 状态。
 - 10 组保持独立。rust 检查库，properties、imports、candidate-properties、candidate-imports 和 warning-capabilities 检查属性、导入和诊断。visual 和 gallery 检查第三方样例，interaction 编译并执行 emit 输出，release 验证独立发布产物。视口宽度为零时仍分别检查两种 CLI 模式的退出码与诊断。
 - 对照旧版原始记录可执行 `python tools/css-compat/compare_batch.py <旧版日志目录> <本次run目录>`。完整验收前设置 `RUVUE_CSS_TRACE_RUST=1`，完成后执行 `python tools/css-compat/link_inventory.py target/css-gates`。按实际 rustc 调用分类，分别记录应用链接次数和总编译次数。首次结果需说明依赖缓存状态。

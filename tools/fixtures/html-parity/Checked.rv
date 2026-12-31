@@ -1,7 +1,6 @@
-<script setup>
-const visible = ref(false)
-const locked = ref(true)
-const size = ref("small")
+<script lang="rust">
+struct State { visible: bool, locked: bool, size: String }
+fn init() -> State { State { visible: false, locked: true, size: "small".into() } }
 </script>
 <template>
   <window class="page" width="196px" height="70px">

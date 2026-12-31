@@ -11,7 +11,6 @@
 
 ```sh
 ruvue run examples/rust-counter/Tags.rv --watch
-ruvue preview examples/languages/TypeScript.rv --engine quickjs --watch
 ```
 
 一次运行一条命令。首帧可操作后修改文字或作用域样式并保存。
@@ -21,11 +20,10 @@ ruvue preview examples/languages/TypeScript.rv --engine quickjs --watch
 | 改动 | 兼容的开发宿主如何处理 |
 |---|---|
 | CSS | 首次载入完整视图。结构、绑定和资源引用等价且样式变化可表示时提交画刷差量。共享槽位重排、结构变化或宿主拒绝差量时回退到完整视图。 |
-| 模板 | 更新视图。保留稳定身份和键有助于保留状态，移除实例或更换键可能重置状态。 |
-| JS / TS | 可重载的 setup 改动会重新挂载受影响实例。根脚本变化会重置根状态。 |
+| 模板 | 单根且槽位均为只读字符串时，可局部更新插值文本中的常量。一组连续相同、无绑定的 div 叶节点可按引用增删，支持嵌套父节点，要求后续节点的引用编号保持不变。简单文本更新可复用一个隔离试渲染场景，最后一次文本更新三秒后释放。提交前验证布局与渲染。其余变化回退完整视图。可确定增删区间时保留前后节点的句柄、行键和实例代次，相同的无绑定叶节点按区间前的顺序保留。完整快照中身份不明确的同级组仍可能重建。有状态的列表行请使用稳定、唯一的 `:key`。 |
 | Rust、Cargo 依赖、宿主注册表或引擎 | 显式重启，Cargo 按需编译和链接。使用 `ruvue::prepared!()` 时先重新执行 `ruvue prepare`。 |
 
-更新被拒绝时先修复诊断再保存。旧视图可继续使用，但外部 I/O 与共享 VM 全局写入无法回滚。普通 Cargo 运行没有监听器。设置 `RUVUE_WATCH_AUDIT=1` 可观察 `snapshot` 和 `bytes`，分别表示是否构造完整候选及传输字节数。完整视图回退与重新编译 Rust 是两个独立过程。
+更新被拒绝时先修复诊断再保存。普通 Cargo 运行没有监听器。设置 `RUVUE_WATCH_AUDIT=1` 可观察 `snapshot` 和 `bytes`，分别表示是否构造完整候选及传输字节数。完整视图回退与重新编译 Rust 是两个独立过程。
 
 [测量方法与延迟](platforms.zh-CN.md) · [原生视图边界](../native-views.zh-CN.md)
 
@@ -35,10 +33,7 @@ ruvue preview examples/languages/TypeScript.rv --engine quickjs --watch
 |---|---|
 | 计数后修改 scoped 颜色 | 兼容宿主保留计数和进程。 |
 | 破坏模板闭合标签 | 查看诊断，上一版仍可交互。恢复闭合标签再保存。 |
-| 改 TS 或 JS setup 的初始值 | 受影响实例重新挂载，检查新初值。兼容的混合宿主保留未受影响的 Rust 状态。 |
 | 修改 Rust 方法或原生依赖 | 停止后重新运行命令构建。 |
-
-可试用 [JS 录制器](../../examples/recorder-js/Recorder.rv)和 [TS 父级与 Rust 子级](../../apps/cli/tests/fixtures/rust/mixed/App.rv)。混合入口先查 `rustView.scriptAdapter` 和 `rustView.mixedWatch`，再选 QuickJS 或 V8。纯 Rust 事件直接调用原生动作，无需 JS VM。
 
 ## 先改界面，保留宿主
 

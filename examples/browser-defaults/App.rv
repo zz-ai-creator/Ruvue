@@ -1,11 +1,22 @@
-<script setup>
-const name = ref("")
-const notes = ref("")
-const checked = ref(false)
-const radio = ref("")
-const choice = ref("a")
-const enabled = ref(false)
-const secret = ref("")
+<script lang="rust">
+struct State {
+    name: String,
+    notes: String,
+    checked: bool,
+    radio: String,
+    choice: String,
+    enabled: bool,
+    secret: String,
+}
+fn init() -> State { State {
+    name: "".into(),
+    notes: "".into(),
+    checked: false,
+    radio: "".into(),
+    choice: "a".into(),
+    enabled: false,
+    secret: "".into(),
+} }
 </script>
 <template>
   <window class="gallery" width="1040px" height="1072px">

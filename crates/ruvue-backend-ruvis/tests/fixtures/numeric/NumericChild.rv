@@ -1,15 +1,16 @@
-<script setup lang="ts">
-const x = defineModel<number>()
-const status = ref('Ready')
-function tryWrites() {
-  let rejected = 0
-  for (const n of [1.25, 2147483648, -2147483649, Infinity, NaN]) {
-    try { x.value = n } catch (e) { if (e instanceof TypeError) rejected++ }
-  }
-  if (rejected === 5 && x.value === 0) status.value = 'Safe'
-  x.value = 2147483647
+<script lang="rust">
+struct Models { model_value:i32 }
+enum Emit { UpdateModelValue(i32) }
+#[derive(Default)]
+struct State { status:String }
+fn try_writes(s:&mut State, m:&Models) -> Emit {
+    assert_eq!(m.model_value,0);
+    assert!(i32::try_from(2147483648_i64).is_err());
+    assert!(i32::try_from(-2147483649_i64).is_err());
+    s.status="Safe".into();
+    Emit::UpdateModelValue(i32::MAX)
 }
-</script><template><button class="flexLayout" @click="tryWrites" aria-label="Run">{{ status }}</button></template>
+</script><template><button class="flexLayout" @click="try_writes()" aria-label="Run">{{ status }}</button></template>
 
 <style scoped>
 .flexLayout { display: flex; }

@@ -20,17 +20,15 @@ def main():
     parser.add_argument("cli", type=Path)
     parser.add_argument("label")
     parser.add_argument("--work", type=Path, required=True)
-    parser.add_argument("--engine", choices=["quickjs", "v8"], default="quickjs")
+    parser.add_argument("--engine", choices=["native"], default="native")
     args = parser.parse_args()
     root = args.work.resolve()
     root.mkdir(parents=True, exist_ok=True)
     cache = root / "cache"
     env = dict(os.environ, RUVUE_CACHE_DIR=str(cache))
-    for k in ("RUVUE_OUTPUT_DIR", "RUVUE_V8_TARGET_DIR", "RUVUE_CONFIG"):
+    for k in ("RUVUE_OUTPUT_DIR", "RUVUE_CONFIG"):
         env.pop(k, None)
-    source = (Path(__file__).resolve().parents[1]/"examples/counter/Counter.rv").read_text(encoding="utf8")
-    if args.engine == "v8" and os.name == "nt":
-        env["RUVUE_V8_TARGET_DIR"] = str(cache / "v8-cargo")
+    source = (Path(__file__).resolve().parents[1]/"examples/counter/Rust.rv").read_text(encoding="utf8")
     if args.label == "p2":
         env["RUVUE_DEV_HOST"] = "required"
     else:
@@ -38,7 +36,7 @@ def main():
     app = root/"Counter.rv"
     rows = []
     def run(label, code):
-        if label in {"template", "css", "script"} and source == code:
+        if label in {"template", "css", "rust"} and source == code:
             raise RuntimeError(f"Missing fixture edit for {label}")
         app.write_text(code, encoding="utf8")
         before = sizes(cache)
@@ -64,13 +62,15 @@ def main():
     for i in range(3):
         run("template",source.replace("Counter</text>",f"Counter {i}</text>"))
         run("css",source.replace("gap: 12px",f"gap: {14+i}px"))
-        run("script",source.replace("history.push(1)",f"history.push({2+i})"))
+        run("rust",source.replace("saturating_add(1)",f"saturating_add({2+i})"))
     summary=dict(rows=rows,bytes=sum(r["delta"] for r in rows),hosts=len(set(r["host"] for r in rows)),
                  medianMs={k:median(r["ms"] for r in rows if r["case"]==k) for k in sorted(set(r["case"] for r in rows))})
-    if args.label == "p2" and (summary["hosts"] != 1 or any(
-        row["backend"] != "shared" or not row["cached"] for row in rows[1:]
-    )):
-        raise RuntimeError("Edits did not reuse the development host")
+    if args.label == "p2":
+        for row in rows[1:]:
+            if row["backend"] != "rust-view":
+                raise RuntimeError("Expected native view execution")
+            if row["case"] != "rust" and (not row["cached"] or row["host"] != rows[0]["host"]):
+                raise RuntimeError("View edits did not reuse the native host")
     (root/(args.label+".json")).write_text(json.dumps(summary,indent=2),encoding="utf8")
     print({k:v for k,v in summary.items() if k!="rows"})
 

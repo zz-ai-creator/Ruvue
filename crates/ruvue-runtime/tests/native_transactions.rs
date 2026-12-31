@@ -74,6 +74,42 @@ impl State {
     }
 }
 impl Component for State {
+    fn sparse_rows(
+        &self,
+        field: usize,
+        key: usize,
+        previous: &mut dyn ExactSizeIterator<Item = &[Scalar]>,
+    ) -> Option<Vec<usize>> {
+        if !self.titles || field != 2 || key != 0 || previous.len() != self.items.len() {
+            return None;
+        }
+        let mut changes = Vec::new();
+        for (i, (key, row)) in self.items.iter().zip(previous).enumerate() {
+            if !matches!(row.first(),Some(Scalar::String(k)) if k==key) {
+                return None;
+            }
+            let title = if key == "a" { &self.value } else { key };
+            if !matches!(row.get(1),Some(Scalar::String(old)) if old==title) {
+                changes.push(i);
+            }
+        }
+        Some(changes)
+    }
+    fn window_rows(
+        &self,
+        field: usize,
+        _key: usize,
+        range: std::ops::Range<usize>,
+        _validate: bool,
+    ) -> Result<Option<(usize, Scalar)>> {
+        if !self.titles || field != 2 {
+            return Ok(None);
+        }
+        let Scalar::Rows(rows) = self.read(field)? else {
+            unreachable!()
+        };
+        Ok(Some((rows.len(), Scalar::Rows(rows[range].into()))))
+    }
     fn has_hooks(&self) -> bool {
         self.trace_name.is_some()
     }
@@ -301,9 +337,6 @@ fn plan() -> Plan {
             parent: 0,
             props: vec![],
             context: vec![],
-            script_context: vec![],
-            script_payloads: Default::default(),
-            script_parent: None,
             reference: None,
             models: Default::default(),
             listeners: Default::default(),
@@ -833,6 +866,12 @@ fn moves_recompute_columns_that_interpolate_the_index() {
     let p = w.take_profile().native;
     assert_eq!((p.rows, p.reused_rows, p.moved_rows), (2, 0, 2));
     assert!(matches!(entry(&out,3), Value::String(value) if value.contains("v2")));
+    queue(&mut w, "index");
+    assert_eq!(entry(&flush(&mut w), 4), &text("1"));
+    queue(&mut w, "reverse");
+    flush(&mut w);
+    queue(&mut w, "index");
+    assert_eq!(entry(&flush(&mut w), 4), &text("0"));
 }
 
 #[test]
@@ -1028,6 +1067,81 @@ fn stable_source_changes_patch_cells_and_preserve_epoch_through_structural_fallb
 }
 
 #[test]
+fn mixed_list_corrects_mirror_when_the_action_keeps_the_authoritative_value() {
+    fn records(_: &[Scalar]) -> Result<Box<dyn Component>> {
+        Ok(Box::new(State {
+            value: "A".into(),
+            items: (b'a'..=b'z').map(|c| char::from(c).to_string()).collect(),
+            titles: true,
+            ..Default::default()
+        }))
+    }
+    let mut p = plan();
+    let mut list = p.slots.remove(3);
+    list.each.as_mut().unwrap().columns = vec![slot(0, Type::String, Expr::Local(1, Type::String))];
+    let mut input = slot(0, Type::String, Expr::Read(0));
+    input.write = Some(Target::Field(0));
+    p.slots = vec![input, slot(0, Type::String, Expr::Read(0)), list];
+    p.events.retain(|name, _| name == "show");
+    // A read-only draft must not invalidate the accepted list delta base.
+    {
+        use ruvue_runtime::{Behavior, native_view::lists};
+        let (mut view, initial) =
+            NativeView::mount_host(&p, &[records, create, create], false).unwrap();
+        let Value::String(raw) = &initial.entries[2].1 else {
+            panic!()
+        };
+        let mut rows = serde_json::from_str(raw).unwrap();
+        let mut revision = 0;
+        // A verified clean settlement must not traverse the same Vec again
+        // at publication. Changed values must still reach the final patch.
+        view.begin_profile().unwrap();
+        view.action("show", &[]).unwrap();
+        let scalar = view.settle_intermediate().unwrap();
+        assert!(scalar.entries.iter().all(|(i, _)| *i != 2));
+        assert!(view.settle().unwrap().entries.is_empty());
+        assert_eq!(view.native_profile().reused_rows, 26);
+        for draft in ["b", "c"] {
+            view.edit(0, &text(draft)).unwrap();
+            view.action("show", &[]).unwrap();
+            assert!(
+                view.settle_intermediate()
+                    .unwrap()
+                    .entries
+                    .iter()
+                    .all(|(i, _)| *i != 2)
+            );
+            let patch = view.settle().unwrap();
+            let Value::String(delta) = &patch.entries.iter().find(|(i, _)| *i == 2).unwrap().1
+            else {
+                panic!()
+            };
+            assert_eq!(
+                lists::apply(delta, &mut revision, &mut rows).unwrap(),
+                Some(vec![0])
+            );
+            view.edit(1, &text("wrong")).unwrap();
+            let corrected = view.settle().unwrap();
+            assert!(corrected.entries.iter().all(|(i, _)| *i != 2));
+        }
+    }
+    let plan = Box::leak(Box::new(p));
+    let mut w = Worker::mount(
+        move |_| NativeView::mount_host(plan, &[records, create, create], false),
+        &[Kind::String, Kind::String, Kind::String],
+        vec![text(""), text(""), text("")],
+        || {},
+    )
+    .unwrap();
+    w.checkpoint(WAIT).unwrap();
+    for (i, draft) in [(0, "a"), (1, "wrong")] {
+        w.edit(i, text(draft)).unwrap();
+        queue(&mut w, "show");
+        assert_eq!(entry(&flush(&mut w), i), &text("A"));
+    }
+}
+
+#[test]
 fn repeated_root_reads_publish_only_changed_slots_in_order() {
     use ruvue_runtime::Behavior;
     let mut p = plan();
@@ -1063,4 +1177,71 @@ fn repeated_root_reads_publish_only_changed_slots_in_order() {
     );
     let (mut full, _) = NativeView::mount_host(&p, &[create], true).unwrap();
     assert_eq!(full.settle().unwrap().entries.len(), 4);
+}
+
+#[test]
+fn native_text_delta_keeps_order_and_falls_back_on_dense_and_guarded_views() {
+    use ruvue_runtime::Behavior;
+    let mut p = plan();
+    p.sites.truncate(1);
+    p.events.retain(|k, _| k == "inc" || k == "hide");
+    p.events.get_mut("inc").unwrap().site = 0;
+    let live = slot(0, Type::String, Expr::Text(vec![Expr::Read(0)]));
+    let fixed = slot(0, Type::String, Expr::Const(Scalar::String("fixed".into())));
+    p.slots = vec![fixed.clone(); 128];
+    p.slots[3] = live.clone();
+    p.slots[127] = live.clone();
+    let copy = p.clone();
+    let mut worker = Worker::mount(
+        move |_| NativeView::mount_host(&copy, &[create], false),
+        &[Kind::String; 128],
+        vec![text(""); 128],
+        || {},
+    )
+    .unwrap();
+    worker.checkpoint(WAIT).unwrap();
+    worker.edit(0, text("wrong")).unwrap();
+    queue(&mut worker, "__rvEdited");
+    assert_eq!(entry(&flush(&mut worker), 0), &text("fixed"));
+
+    let (mut view, initial) = NativeView::mount_host(&p, &[create], false).unwrap();
+    assert_eq!(initial.entries.len(), 128);
+    assert!(view.settle().unwrap().entries.is_empty());
+    view.action("inc", &[]).unwrap();
+    assert_eq!(
+        view.settle_intermediate().unwrap().entries,
+        [
+            (3, Value::String("x".into())),
+            (127, Value::String("x".into()))
+        ]
+    );
+    assert!(view.settle().unwrap().entries.is_empty());
+    let mut small = p.clone();
+    small.slots.truncate(4);
+    assert_eq!(view.reproject(&small).unwrap().entries.len(), 4);
+    view.finish_reproject(false).unwrap();
+    view.action("inc", &[]).unwrap();
+    assert_eq!(
+        view.settle().unwrap().entries,
+        [
+            (3, Value::String("xx".into())),
+            (127, Value::String("xx".into()))
+        ]
+    );
+    assert_eq!(view.reproject(&small).unwrap().entries.len(), 4);
+    view.finish_reproject(true).unwrap();
+    assert_eq!(view.settle().unwrap().entries.len(), 4);
+    // Full mode, guard and dense plans must retain the complete output.
+    let (mut full, _) = NativeView::mount_host(&p, &[create], true).unwrap();
+    assert_eq!(full.settle().unwrap().entries.len(), 128);
+    p.slots[0] = slot(0, Type::Bool, Expr::Read(1));
+    p.slots[3].guard = Some(0);
+    let (mut guarded, _) = NativeView::mount_host(&p, &[create], false).unwrap();
+    guarded.action("hide", &[]).unwrap();
+    assert_eq!(guarded.settle().unwrap().entries.len(), 128);
+    p.slots.fill(live);
+    p.slots[64..].fill(fixed);
+    let (mut dense, _) = NativeView::mount_host(&p, &[create], false).unwrap();
+    dense.action("inc", &[]).unwrap();
+    assert_eq!(dense.settle().unwrap().entries.len(), 128);
 }

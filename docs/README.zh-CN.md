@@ -1,8 +1,8 @@
 # Ruvue 文档
 
-[English](README.md) · [首页](../README.zh-CN.md) · [示例](../examples/README.zh-CN.md) · [JSON](reference/capabilities.json) · [脚本宿主 API](guide/script-host.zh-CN.md)
+[English](README.md) · [首页](../README.zh-CN.md) · [示例](../examples/README.zh-CN.md) · [JSON](reference/capabilities.json) · [原生宿主 API](guide/native-host.zh-CN.md)
 
-初次使用时，先运行计数器并修改 CSS，再跟随任务列表示例了解输入和事件流。通用示例优先使用 Rust，语法对照页同时给出 Rust 和 TypeScript 写法。
+初次使用时，先运行计数器并修改 CSS，再跟随任务列表示例了解输入和事件流。
 
 **以当前检出版本为准。** 先走一遍[应用实操](guide/workflow.zh-CN.md)。生成代码前核对同版本 CLI、能力 JSON 和运行场景。
 
@@ -11,8 +11,8 @@
 - [安装 CLI 或接入 Cargo](guide/install.zh-CN.md)
 - [运行仓库示例](guide/start.zh-CN.md)
 - [VS Code 设计预览](guide/vscode.zh-CN.md)
-- [脚本选择](guide/scripts.zh-CN.md)
-- [Rust 和 TS 语法对照](reference/syntax.zh-CN.md)
+- [Rust 组件状态](guide/state.zh-CN.md)
+- [Rust 组件语法](reference/syntax.zh-CN.md)
 
 ## 开发应用
 
@@ -27,7 +27,7 @@
 
 ## 查询能力
 
-- [Web API 与原生扩展](script-api.zh-CN.md) · [宿主操作示例](guide/script-host.zh-CN.md)
+- [Web API 与原生扩展](web-api.zh-CN.md) · [宿主操作示例](guide/native-host.zh-CN.md)
 - [兼容性与常见问题](guide/tooling.zh-CN.md#兼容性与常见问题) · [改动与重载](guide/reload.zh-CN.md#保存后会发生什么)
 
 - [DOM 事件、默认行为与组件通信](reference/events.zh-CN.md)
@@ -35,7 +35,7 @@
 - [CSS 声明矩阵](reference/css.zh-CN.md)
 - [六库与 Chrome 对照](compatibility/libraries.zh-CN.md)
 - [Rust 组件 API](native-views.zh-CN.md)
-- [语言与脚本契约](language.zh-CN.md)
+- [组件契约](language.zh-CN.md)
 - [CSS 取值和限制](css-scope.zh-CN.md)
 - [CLI 手册](cli.zh-CN.md)
 - [测试协议](automation.zh-CN.md)
@@ -44,7 +44,7 @@
 
 - [Cargo 应用](cargo-apps.zh-CN.md) · [源码包](source-packages.zh-CN.md) · [公开模块](modules.zh-CN.md)
 - [共享样式与层叠](stylesheets.zh-CN.md) · [图片加载](images.zh-CN.md)
-- [原生桥接](native-bridge.zh-CN.md) · [外部帧](surface.zh-CN.md)
+- [窗口标题](../examples/window-title/App.rv) · [外部帧](surface.zh-CN.md)
 
 ## 工程维护
 

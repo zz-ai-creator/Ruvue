@@ -11,7 +11,7 @@ def observe(browser, trusted, *, render_log=True):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_content("<main></main>")
     page.add_script_tag(path=str(VUE))
-    source = Path(__file__).with_name("ReactiveCaptureJS.rv").read_text(encoding="utf-8")
+    source = Path(__file__).with_name("ReactiveCapture.browser.html").read_text(encoding="utf-8")
     script = source.split("</script>")[0].split(">",1)[1]
     template = source.split("<template>")[1].split("</template>")[0]
     if not render_log:

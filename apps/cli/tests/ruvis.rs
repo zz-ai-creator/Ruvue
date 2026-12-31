@@ -45,20 +45,20 @@ fn ruvis_selection_diagnostics_and_template() {
             "--backend",
             "ruvis",
             "--lang",
-            "js",
+            "rust",
         ],
         true,
     );
     let d = cli(&dir, &["context"], true);
     assert_eq!(d["backend"], "ruvis");
-    assert_eq!(d["engine"], "quickjs");
+    assert_eq!(d["engine"], "native");
     assert!(
         cli(&dir, &["emit"], true)["rust"]
             .as_str()
             .unwrap()
             .contains("run_with_frame")
     );
-    cli(&dir, &["check", "--engine", "native"], false);
+    cli(&dir, &["check", "--engine", "quickjs"], false);
     fs::write(
         dir.join("src/App.rv"),
         "<template><window>\n<Bad/></window></template>",
@@ -85,7 +85,7 @@ fn shared_cache_and_scenarios() {
         ("Bindings", 35),
         ("Responsive", 12),
         ("Automation", 52),
-        ("Instances", 22),
+        ("Instances", 28),
         ("Layout", 9),
     ] {
         let result = cli(
@@ -159,10 +159,11 @@ fn shared_cache_and_scenarios() {
 }
 
 #[test]
-#[ignore = "Requires the Ruvis desktop development crate and both script engines"]
+#[ignore = "Requires the Ruvis desktop development crate"]
 fn integer_models_reject_invalid_writes_before_mutation() {
     let fixture = root().join("crates/ruvue-backend-ruvis/tests/fixtures/numeric");
-    for engine in ["quickjs", "v8"] {
+    {
+        let engine = "native";
         let result = cli(
             &fixture,
             &[
@@ -182,10 +183,11 @@ fn integer_models_reject_invalid_writes_before_mutation() {
 }
 
 #[test]
-#[ignore = "Requires the Ruvis desktop development crate and both script engines"]
+#[ignore = "Requires the Ruvis desktop development crate"]
 fn nested_refs_are_scoped_to_the_owner() {
-    let dir = root().join("crates/ruvue-backend-ruvis/tests/fixtures/nested");
-    for engine in ["quickjs", "v8"] {
+    let dir = root().join("crates/ruvue-backend-ruvis/examples");
+    {
+        let engine = "native";
         let data = cli(
             &dir,
             &[
@@ -212,7 +214,7 @@ fn scenario_discovery_matches_the_example() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|v| v == "useId")
+            .any(|v| v == "Models")
     );
     let protocol = &info["scenario"];
     let examples = protocol["examples"].as_object().unwrap();
@@ -229,7 +231,7 @@ fn scenario_discovery_matches_the_example() {
 }
 
 #[test]
-#[ignore = "Requires Ruvis and both script engines"]
+#[ignore = "Requires Ruvis"]
 fn automation_reports_events_and_first_failure() {
     use serde_json::json;
     let dir = root().join("crates/ruvue-backend-ruvis/examples");
@@ -251,7 +253,8 @@ fn automation_reports_events_and_first_failure() {
         )
     };
     let mut observed = None;
-    for engine in ["quickjs", "v8"] {
+    {
+        let engine = "native";
         let data = run(engine, "automation.json", true);
         assert_eq!(data["version"], 1);
         assert_eq!(data["events"][0]["name"], "pressed");
@@ -312,138 +315,123 @@ fn automation_reports_events_and_first_failure() {
             json!([{"focus":"User name"},bad,{"click":"Save"}]).to_string(),
         )
         .unwrap();
-        let data = run("quickjs", path.to_str().unwrap(), false);
+        let data = run("native", path.to_str().unwrap(), false);
         assert_eq!(data["diagnostics"][0]["step"], 2);
         assert_eq!(data["steps"].as_array().unwrap().len(), 2);
         assert_eq!(data["events"], json!([]));
     }
     fs::write(&path, r#"{"version":2,"steps":[{"click":"Save"}]}"#).unwrap();
-    run("quickjs", path.to_str().unwrap(), false);
+    run("native", path.to_str().unwrap(), false);
     fs::remove_file(path).unwrap();
 }
 
 #[test]
-#[ignore = "Requires current Ruvis and both script engines"]
+#[ignore = "Requires current Ruvis"]
 fn web_keyboard_and_pointer_routes() {
     let backend = root().join("crates/ruvue-backend-ruvis");
     let dir = backend.join("tests/fixtures/key-route");
-    for engine in ["quickjs", "v8"] {
-        // Exercise the same keyboard navigation with an anonymous separator.
-        // The named scenario below still verifies the Separator role.
-        let temp = root()
-            .join("target")
-            .join(format!("menu-{}", std::process::id()));
-        fs::create_dir_all(&temp).unwrap();
-        let source = fs::read_to_string(dir.join("Menu.rv")).unwrap();
-        fs::write(
-            temp.join("Menu.rv"),
-            source.replace(r#" aria-label="Divider""#, ""),
-        )
-        .unwrap();
-        let mut menu: serde_json::Value =
-            serde_json::from_slice(&fs::read(dir.join("menu.json")).unwrap()).unwrap();
-        assert_eq!(menu[4]["assertSemantics"]["label"], "Divider");
-        menu[4] = serde_json::json!({"assertHidden":"Divider"});
-        fs::write(temp.join("menu.json"), serde_json::to_vec(&menu).unwrap()).unwrap();
-        cli(
-            &temp,
-            &[
-                "test",
-                "Menu.rv",
-                "--engine",
-                engine,
-                "--scenario",
-                "menu.json",
-            ],
-            true,
-        );
-        for (app, file) in [
-            ("App.rv", "keys.json"),
-            ("Fields.rv", "fields.json"),
-            ("FieldRefs.rv", "field-refs.json"),
-            ("SwitchChange.rv", "switch-change.json"),
-            ("GroupLabel.rv", "group-label.json"),
-            ("RecordList.rv", "record-list.json"),
-            ("Previous.rv", "previous.json"),
-            ("Spin.rv", "spin.json"),
-            ("ControlledEditor.rv", "controlled-editor.json"),
-            ("ToggleButton.rv", "toggle-button.json"),
-            ("Modality.rv", "modality.json"),
-            ("Alert.rv", "alert.json"),
-            ("Typing.rv", "typing.json"),
-            ("RoleLookup.rv", "role-lookup.json"),
-            ("HiddenLabel.rv", "hidden-label.json"),
-            ("HiddenName.rv", "hidden-name.json"),
-            ("SlotChain.rv", "slot-chain.json"),
-            ("Checked.rv", "checked.json"),
-            ("Groups.rv", "groups.json"),
-            ("TabFocus.rv", "tab-focus.json"),
-            ("AutoPopover.rv", "auto-popover.json"),
-            ("Hint.rv", "hint.json"),
-            ("Modal.rv", "modal.json"),
-            ("PointerGroup.rv", "pointer-group.json"),
-            ("Edges.rv", "edges.json"),
-            ("Breadcrumb.rv", "breadcrumb.json"),
-            ("../array-model/App.rv", "../array-model/arrays.json"),
-            ("../controlled/Locked.rv", "../controlled/locked.json"),
-            ("../controlled/App.rv", "../controlled/states.json"),
-            ("Menu.rv", "menu.json"),
-            ("Submenu.rv", "submenu.json"),
-            ("Disclosure.rv", "disclosure.json"),
-            ("Width.rv", "width.json"),
-            ("RoundedClip.rv", "rounded-clip.json"),
-            ("../context/App.rv", "../context/context.json"),
-            ("Overlay.rv", "overlay.json"),
-            ("../../../examples/Automation.rv", "button.json"),
-        ] {
-            for scale in ["1", "2"] {
-                let data = cli(
-                    &dir,
-                    &[
-                        "test",
-                        app,
-                        "--backend",
-                        "ruvis",
-                        "--engine",
-                        engine,
-                        "--scale",
-                        scale,
-                        "--scenario",
-                        file,
-                    ],
-                    true,
-                );
-                if app == "SwitchChange.rv" {
-                    let events = data["events"].as_array().unwrap();
-                    assert_eq!(events.len(), 4);
-                    for pair in events.as_chunks::<2>().0 {
-                        assert_eq!(pair[0]["name"], "update:modelValue");
-                        assert_eq!(pair[1]["name"], "change");
-                        for event in pair {
-                            assert_eq!(event["args"], serde_json::json!([true]));
-                        }
+    // Exercise the same keyboard navigation with an anonymous separator.
+    // The named scenario below still verifies the Separator role.
+    let temp = root()
+        .join("target")
+        .join(format!("menu-{}", std::process::id()));
+    fs::create_dir_all(&temp).unwrap();
+    let source = fs::read_to_string(dir.join("Menu.rv")).unwrap();
+    fs::write(
+        temp.join("Menu.rv"),
+        source.replace(r#" aria-label="Divider""#, ""),
+    )
+    .unwrap();
+    let mut menu: serde_json::Value =
+        serde_json::from_slice(&fs::read(dir.join("menu.json")).unwrap()).unwrap();
+    assert_eq!(menu[4]["assertSemantics"]["label"], "Divider");
+    menu[4] = serde_json::json!({"assertHidden":"Divider"});
+    fs::write(temp.join("menu.json"), serde_json::to_vec(&menu).unwrap()).unwrap();
+    cli(&temp, &["test", "Menu.rv", "--scenario", "menu.json"], true);
+    for (app, file) in [
+        ("App.rv", "keys.json"),
+        ("Fields.rv", "fields.json"),
+        ("FieldRefs.rv", "field-refs.json"),
+        ("SwitchChange.rv", "switch-change.json"),
+        ("GroupLabel.rv", "group-label.json"),
+        ("RecordList.rv", "record-list.json"),
+        ("Previous.rv", "previous.json"),
+        ("Spin.rv", "spin.json"),
+        ("ControlledEditor.rv", "controlled-editor.json"),
+        ("ToggleButton.rv", "toggle-button.json"),
+        ("Modality.rv", "modality.json"),
+        ("Alert.rv", "alert.json"),
+        ("Typing.rv", "typing.json"),
+        ("RoleLookup.rv", "role-lookup.json"),
+        ("HiddenLabel.rv", "hidden-label.json"),
+        ("HiddenName.rv", "hidden-name.json"),
+        ("SlotChain.rv", "slot-chain.json"),
+        ("Checked.rv", "checked.json"),
+        ("Groups.rv", "groups.json"),
+        ("TabFocus.rv", "tab-focus.json"),
+        ("AutoPopover.rv", "auto-popover.json"),
+        ("Hint.rv", "hint.json"),
+        ("Modal.rv", "modal.json"),
+        ("PointerGroup.rv", "pointer-group.json"),
+        ("Edges.rv", "edges.json"),
+        ("Breadcrumb.rv", "breadcrumb.json"),
+        ("../array-model/App.rv", "../array-model/arrays.json"),
+        ("../controlled/Locked.rv", "../controlled/locked.json"),
+        ("../controlled/App.rv", "../controlled/states.json"),
+        ("Menu.rv", "menu.json"),
+        ("Submenu.rv", "submenu.json"),
+        ("Disclosure.rv", "disclosure.json"),
+        ("Width.rv", "width.json"),
+        ("RoundedClip.rv", "rounded-clip.json"),
+        ("../context/App.rv", "../context/context.json"),
+        ("Overlay.rv", "overlay.json"),
+        ("../../../examples/Automation.rv", "button.json"),
+    ] {
+        for scale in ["1", "2"] {
+            let data = cli(
+                &dir,
+                &[
+                    "test",
+                    app,
+                    "--backend",
+                    "ruvis",
+                    "--scale",
+                    scale,
+                    "--scenario",
+                    file,
+                ],
+                true,
+            );
+            if app == "SwitchChange.rv" {
+                let events = data["events"].as_array().unwrap();
+                assert_eq!(events.len(), 4);
+                for pair in events.as_chunks::<2>().0 {
+                    assert_eq!(pair[0]["name"], "update:modelValue");
+                    assert_eq!(pair[1]["name"], "change");
+                    for event in pair {
+                        assert_eq!(event["args"], serde_json::json!([true]));
                     }
                 }
-                if app == "GroupLabel.rv" {
-                    let group = &data["steps"][7]["semantics"];
-                    assert_eq!(group["role"], "RadioGroup");
-                    assert_eq!(group["name"], "Format");
-                    assert_eq!(group["labelledBy"], "caption");
-                    assert_eq!(group["description"], "Choose one");
-                    assert_eq!(group["focused"], false);
-                    assert!(data["events"].as_array().unwrap().is_empty());
-                }
-                if app == "Typing.rv" {
-                    assert_eq!(data["steps"][1]["layoutBounds"]["width"], 133.25);
-                }
-                assert!(
-                    data["steps"]
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .all(|s| s["ok"] == true)
-                );
             }
+            if app == "GroupLabel.rv" {
+                let group = &data["steps"][7]["semantics"];
+                assert_eq!(group["role"], "RadioGroup");
+                assert_eq!(group["name"], "Format");
+                assert_eq!(group["labelledBy"], "caption");
+                assert_eq!(group["description"], "Choose one");
+                assert_eq!(group["focused"], false);
+                assert!(data["events"].as_array().unwrap().is_empty());
+            }
+            if app == "Typing.rv" {
+                assert_eq!(data["steps"][1]["layoutBounds"]["width"], 133.25);
+            }
+            assert!(
+                data["steps"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|s| s["ok"] == true)
+            );
         }
     }
 }
@@ -533,12 +521,12 @@ fn a_heading_does_not_hide_an_action_with_the_same_label() {
     fs::create_dir(&dir).unwrap();
     fs::write(
         dir.join("App.rv"),
-        r#"<script setup>
-const count = ref(0)
-function open(){ count.value++ }
+        r#"<script lang="rust">
+#[derive(Default)] struct State { count:i32 }
+fn open(s:&mut State){s.count+=1}
 </script>
 <template><window><div class="page">
-<button class="action" aria-label="Fields" @click="open">Fields</button>
+<button class="action" aria-label="Fields" @click="open()">Fields</button>
 <text>Fields</text>
 <text>{{ count }}</text>
 </div></window></template>
@@ -555,13 +543,14 @@ function open(){ count.value++ }
 }
 
 #[test]
-#[ignore = "Requires Ruvis layout-boxes 1 and both script engines"]
+#[ignore = "Requires Ruvis layout-boxes 1"]
 fn resize_observers_follow_visibility_and_mount_lifetime() {
     let dir = root().join("crates/ruvue-backend-ruvis/tests/fixtures/layout-events");
     let scenario: Vec<Value> =
         serde_json::from_slice(&fs::read(dir.join("layout.json")).unwrap()).unwrap();
     assert!(!scenario.is_empty());
-    for engine in ["quickjs", "v8"] {
+    {
+        let engine = "native";
         for scale in ["1", "2"] {
             let result = cli(
                 &dir,
@@ -585,13 +574,14 @@ fn resize_observers_follow_visibility_and_mount_lifetime() {
 }
 
 #[test]
-#[ignore = "Requires Ruvis image-layout v1 and both script engines"]
+#[ignore = "Requires Ruvis image-layout v1"]
 fn image_geometry_events_and_recovery() {
     let dir = root().join("examples/images");
-    for engine in ["quickjs", "v8"] {
+    {
+        let engine = "native";
         for scale in ["1", "2"] {
             let options = ["--engine", engine, "--scale", scale];
-            let mut tree = vec!["tree", "App.rv"];
+            let mut tree = vec!["tree", "Rust.rv"];
             tree.extend(options);
             let output = cli(&dir, &tree, true);
             let nodes = output["elements"].as_array().unwrap();
@@ -601,7 +591,7 @@ fn image_geometry_events_and_recovery() {
                 assert_eq!(image["layoutBounds"]["width"], width);
                 assert_eq!(image["layoutBounds"]["height"], width / 2.);
             }
-            let mut scenario = vec!["test", "App.rv", "--scenario", "smoke.json"];
+            let mut scenario = vec!["test", "Rust.rv", "--scenario", "smoke.json"];
             scenario.extend(options);
             assert_eq!(
                 cli(&dir, &scenario, true)["steps"]
@@ -637,23 +627,26 @@ fn development_documents_are_isolated_and_equivalent() {
         );
         serde_json::from_slice::<Value>(&out.stdout).unwrap()
     };
-    let counter = "examples/counter/Counter.rv";
+    let counter = "examples/counter/Rust.rv";
     let first = run(counter, "required", "tree", &[]);
-    let edited = run("examples/layouts/LayoutDemo.rv", "required", "tree", &[]);
-    assert_eq!(first["execution"], "shared");
-    assert_eq!(first["executable"], edited["executable"]);
+    let edited = run("examples/layouts/Rust.rv", "required", "tree", &[]);
+    assert_eq!(first["execution"], "rust-view");
+    assert_ne!(first["executable"], edited["executable"]);
     assert_ne!(first["elements"], edited["elements"]);
-    assert_eq!(edited["cached"], true);
+    assert_eq!(
+        run("examples/layouts/Rust.rv", "required", "tree", &[])["cached"],
+        true
+    );
     for (entry, scenario) in [
         (counter, "examples/counter/smoke.json"),
-        ("examples/images/App.rv", "examples/images/smoke.json"),
+        ("examples/images/Rust.rv", "examples/images/smoke.json"),
     ] {
         let shared = run(entry, "required", "test", &["--scenario", scenario]);
         let compiled = run(entry, "off", "test", &["--scenario", scenario]);
         assert_eq!(shared["steps"], compiled["steps"]);
         assert_eq!(shared["events"], compiled["events"]);
-        assert_eq!(shared["executable"], first["executable"]);
-        assert_eq!(compiled["execution"], "compiled");
+        assert_eq!(shared["executable"], compiled["executable"]);
+        assert_eq!(compiled["execution"], "rust-view");
     }
     let again = run(counter, "required", "tree", &[]);
     assert_eq!(first["elements"], again["elements"]);
@@ -662,6 +655,7 @@ fn development_documents_are_isolated_and_equivalent() {
         run(counter, "off", "tree", &[])["elements"]
     );
     let mut child = Command::new(first["executable"].as_str().unwrap())
+        .env("RUVUE_VIEW_STDIN", "1")
         .stdin(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -678,10 +672,11 @@ fn development_documents_are_isolated_and_equivalent() {
 }
 
 #[test]
-#[ignore = "Requires the Ruvis desktop development crate and both script engines"]
+#[ignore = "Requires the Ruvis desktop development crate"]
 fn keyed_clicks_and_component_events_follow_current_rows() {
     let dir = root().join("crates/ruvue-backend-ruvis/tests/fixtures/loop-events");
-    for engine in ["quickjs", "v8"] {
+    {
+        let engine = "native";
         let data = cli(
             &dir,
             &[
@@ -701,10 +696,11 @@ fn keyed_clicks_and_component_events_follow_current_rows() {
 }
 
 #[test]
-#[ignore = "Requires Ruvis surface-layout and layout-boxes v1 and both engines"]
+#[ignore = "Requires Ruvis surface-layout and layout-boxes v1"]
 fn surface_layout_follows_css_without_native_window() {
     let dir = root().join("examples/surface");
-    for engine in ["quickjs", "v8"] {
+    {
+        let engine = "native";
         for scale in ["1", "2"] {
             let tree = cli(
                 &dir,
@@ -728,10 +724,11 @@ fn surface_layout_follows_css_without_native_window() {
 }
 
 #[test]
-#[ignore = "Requires Ruvis surface bitmap support and both script engines"]
+#[ignore = "Requires Ruvis surface bitmap support"]
 fn bitmap_surface_diagnostics_and_rebinding() {
     let dir = root().join("examples/bitmap");
-    for engine in ["quickjs", "v8"] {
+    {
+        let engine = "native";
         for scale in ["1", "2"] {
             let tree = cli(
                 &dir,
@@ -789,12 +786,7 @@ fn window_surface_rejects_ancestor_composition() {
             .replace(".page {", ".page { opacity: 0.5;"),
     )
     .unwrap();
-    fs::write(
-        dir.join("preview.rs"),
-        include_str!("../../../examples/surface/preview.rs"),
-    )
-    .unwrap();
-    let result = cli(&dir, &["tree", "App.rv", "--engine", "quickjs"], false);
+    let result = cli(&dir, &["tree", "App.rv", "--engine", "native"], false);
     assert!(
         result
             .to_string()

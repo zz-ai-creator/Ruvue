@@ -1,27 +1,25 @@
-<script setup>
-import { setTimeout } from 'ruvue/timers'
-const overrideHeight = ref("")
-function expand() { overrideHeight.value = "auto" }
-function later() { setTimeout(expand, 50) }
-const curved = ref(false)
-function collapse() {
-  curved.value = true
-  overrideHeight.value = "0px"
+<script lang="rust">
+#[derive(Default)]
+struct State { override_height: String, curved: bool, open: bool, tall: bool }
+impl State {
+    fn expand(&mut self) { self.override_height = "auto".into() }
+    fn later(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.set_timeout_action("height", 50, "expand").unwrap();
+    }
+    fn collapse(&mut self) { self.curved = true; self.override_height = "0px".into() }
+    fn toggle(&mut self) { self.open = !self.open }
+    fn grow(&mut self) { self.tall = true }
 }
-const open = ref(false)
-const tall = ref(false)
-function toggle() { open.value = !open.value }
-function grow() { tall.value = true }
 </script>
 <template>
   <window class="column" width="240px" height="280px">
-    <button class="button" aria-label="Toggle" @click="toggle">Toggle</button>
-    <div class="panel" :class="{ open: open, curved: curved }" :style="{ height: overrideHeight }">
-      <button class="body" aria-label="Content" @click="grow" :class="{ tall: tall }">Content</button>
+    <button class="button" aria-label="Toggle" @click="toggle()">Toggle</button>
+    <div class="panel" :class="{ open: open, curved: curved }" :style="{ height: override_height }">
+      <button class="body" aria-label="Content" @click="grow()" :class="{ tall: tall }">Content</button>
     </div>
-    <button class="button" aria-label="Grow" @click="grow">Grow</button>
-    <button class="button" aria-label="Later" @click="later">Later</button>
-    <button class="button" aria-label="Collapse" @click="collapse">Collapse</button>
+    <button class="button" aria-label="Grow" @click="grow()">Grow</button>
+    <button class="button" aria-label="Later" @click="later()">Later</button>
+    <button class="button" aria-label="Collapse" @click="collapse()">Collapse</button>
   </window>
 </template>
 <style scoped>

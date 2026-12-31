@@ -1,0 +1,19 @@
+<script lang="rust">
+struct Props {caption:String}
+#[derive(Default)]
+struct State {count:i32, ready:bool}
+fn mounted(s:&mut State,tasks:&mut Tasks<State>){
+    assert!(!s.ready);
+    tasks.after("ready",200,|s|s.ready=true).unwrap();
+}
+fn status(s:&State,p:&Props)->String{format!("{} {}",p.caption,s.count)}
+fn selected(s:&State)->bool{s.count>0}
+fn advance(s:&mut State){s.count+=1}
+</script>
+<template>
+  <div class="counter" :class="{ selected: selected }" @click="advance()"><text :text="status"/><text v-if="ready">Ready {{ caption }}</text></div>
+</template>
+<style scoped>
+.counter { display: flex; background: #fff; border-radius: 6px; padding: 12px; }
+.selected { color: #fff; background: #17675f; }
+</style>

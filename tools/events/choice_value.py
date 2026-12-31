@@ -10,7 +10,7 @@ parser.add_argument("--browser", required=True)
 args = parser.parse_args()
 OUT.mkdir(exist_ok=True, parents=True)
 steps = json.loads(Path(__file__).with_name("choicevalue.json").read_text())
-template = Path(__file__).with_name("ChoiceValueJS.rv").read_text().split("<template>")[1].split("</template>")[0]
+template = Path(__file__).with_name("ChoiceValue.browser.html").read_text().split("<template>")[1].split("</template>")[0]
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=args.browser)
     for runtime in ("html", "vue"):

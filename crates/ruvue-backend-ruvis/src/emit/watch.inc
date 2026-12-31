@@ -1,8 +1,4 @@
-static INITIAL: OnceLock<Option<String>> = OnceLock::new();
 static DOCUMENT: OnceLock<std::sync::RwLock<Arc<Document>>> = OnceLock::new();
-fn initial_adapter() -> Option<&'static str> {
-    INITIAL.get().unwrap().as_deref()
-}
 thread_local! {static CANDIDATE:std::cell::RefCell<Option<Arc<Document>>>=const{std::cell::RefCell::new(None)};}
 fn document() -> Arc<Document> {
     CANDIDATE
@@ -22,19 +18,46 @@ fn candidate<T>(doc: Arc<Document>, read: impl FnOnce() -> T) -> T {
 }
 fn store_document(doc: Document) -> Result<(), ()> {
     let doc = Arc::new(doc);
-    INITIAL.set(doc.adapter.clone()).map_err(|_| ())?;
     DOCUMENT.set(std::sync::RwLock::new(doc)).map_err(|_| ())
 }
 // One newline-delimited document per save. Only the development CLI enables
 // this stream. Coalesce obsolete work and never touch the window off-thread.
 struct ViewUpdates {
+    probe: Rc<RefCell<Option<Box<TextProbe>>>>,
+    expiry: Option<ui::ClockId>,
     pending: Arc<std::sync::Mutex<Option<String>>>,
     revisions: u64,
+    audit_present: Option<u64>,
     snapshot_required: bool,
     session: String,
     last: Option<String>,
 }
 impl ViewUpdates {
+    fn take_probe(&mut self,scene:&mut Scene)->Option<Box<TextProbe>>{
+        if let Some(id)=self.expiry.take(){scene.stop(id);}
+        self.probe.take()
+    }
+    fn keep_probe(&mut self,scene:&mut Scene,probe:Box<TextProbe>){
+        // Keep one probe for a burst of saves. No repeating wake or live-window ownership.
+        let weak=Rc::downgrade(&self.probe);
+        if let Ok(id)=scene.timer(scene.root(),Duration::from_secs(3),false,move |_,_|{
+            if let Some(cell)=weak.upgrade(){cell.take();}
+        }){
+            self.expiry=Some(id);
+            self.probe.replace(Some(probe));
+        }
+    }
+    // Report the first completed Ruvis presentation, never a receipt or a redraw request.
+    fn presented(&mut self, stats: &ui::Stats) {
+        if stats.present_time.is_some()
+            && let Some(last) = &mut self.audit_present
+            && *last != self.revisions
+            && let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        {
+            *last = self.revisions;
+            eprintln!("ruvue-present {} {} {}", std::process::id(), self.revisions, now.as_nanos());
+        }
+    }
     fn new(wake: Arc<OnceLock<desktop::Wake>>) -> Option<Self> {
         if std::env::var_os("RUVUE_VIEW_WATCH").is_none() {
             return None;
@@ -53,11 +76,56 @@ impl ViewUpdates {
         });
         Some(Self {
             pending,
+            probe:Default::default(),expiry:None,
             revisions: 0,
+            audit_present: std::env::var_os("RUVUE_WATCH_PRESENT").map(|_| u64::MAX),
             snapshot_required: false,
             last: None,
             session: std::env::var("RUVUE_WATCH_SESSION").ok()?,
         })
+    }
+}
+// No trial Live, document, application model or task handles survive.
+struct TextProbe {
+    scene:Scene,
+    labels:Vec<(Handle,usize)>,
+    backgrounds:Vec<(Handle,usize)>,
+}
+impl TextProbe {
+    fn capture(scene:Scene,live:&Live,doc:&Document)->Option<Box<Self>>{
+        if scene.pixel_bytes()>8<<20 || live.mounted.len()!=doc.nodes.len(){return None;}
+        let mut labels=Vec::new();
+        let mut backgrounds=Vec::new();
+        let slots:HashMap<_,_>=doc.slots.iter().enumerate().map(|(i,s)|(*s,i)).collect();
+        for (key,m) in live.mounted.iter(){
+            if let Some(name)=live.specs[key.0].text {
+                let (Visual::Text(value,..),_)=scene.properties(m.handle).ok()? else{return None};
+                if Some(value.as_str())!=m.text.as_deref(){return None;}
+                labels.push((m.handle,*slots.get(name)?));
+            }
+            let id=paint_slot(doc,key.0,m.variant);
+            if doc.styles[id].background.is_some(){backgrounds.push((m.handle,id));}
+        }
+        Some(Box::new(Self{scene,labels,backgrounds}))
+    }
+    fn refresh(&mut self,scene:&Scene,live:&Live,patch:&[(usize,u64,Value)])->Option<()>{
+        if self.scene.physical_size()!=scene.physical_size() || self.scene.scale_factor()!=scene.scale_factor()
+            || self.scene.appearance()!=scene.appearance(){return None;}
+        let mut changes=Vec::new();
+        for &(h,i) in &self.labels {
+            let Value::String(s)=&patch.get(i)?.2 else{return None};
+            let (Visual::Text(old,size,weight,ink),_)=self.scene.properties(h).ok()? else{return None};
+            if old!=s{changes.push(Change::Visual(h,Visual::Text(s.clone(),*size,*weight,*ink)));}
+        }
+        for &(h,id) in &self.backgrounds {
+            if let Some(rgb)=live.style_edits.get(&id).and_then(|e|e.background){
+                let (Visual::Panel(_,radius),_)=self.scene.properties(h).ok()? else{return None};
+                changes.push(Change::Visual(h,Visual::Panel(ui::Ink::Rgb(rgb),*radius)));
+            }
+        }
+        self.scene.apply(changes).ok()?;
+        self.scene.render().ok()?;
+        Some(())
     }
 }
 impl WindowState {
@@ -98,7 +166,28 @@ impl WindowState {
             return Ok(());
         }
         let result = if expected == frame {
-            if let Some(delta) = input.strip_prefix('!') {
+            if let Some(delta) = input.strip_prefix(['~','+','^']) {
+                if watch.snapshot_required {
+                    println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);
+                    return Ok(());
+                }
+                let applied=if input.starts_with('+'){
+                    watch.take_probe(scene);
+                    self.apply_run(scene,delta)
+                }else{
+                    self.apply_text_edits(scene,delta,input.starts_with('^'))
+                };
+                match applied {
+                    Ok(false) => {
+                        let watch = self.watch.as_mut().unwrap();
+                        watch.snapshot_required=true;
+                        println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);
+                        return Ok(());
+                    }
+                    Ok(true) => Ok(()),
+                    Err(e) => Err(e),
+                }
+            } else if let Some(delta) = input.strip_prefix('!') {
                 if watch.snapshot_required || !self.live.apply_style_edits(scene,delta,32_000_000.) {
                     // A timeout duplicate must not commit after fallback was requested.
                     watch.snapshot_required = true;
@@ -112,6 +201,7 @@ impl WindowState {
                 }
                 Ok(())
             } else {
+                watch.take_probe(scene);
                 self.apply_update(scene, input)
             }
         } else {
@@ -132,6 +222,173 @@ impl WindowState {
         );
         result
     }
+    fn validate_view(scene:&mut Scene,trial:&mut Live,model:&Model)->WorkerResult<Scene>{
+        let [w, h] = scene.physical_size();
+        let scale = scene.scale_factor();
+        let mut probe = Scene::new(w, h, scale)
+            .map_err(|e| WorkerError::Script(format!("Candidate scene: {e:?}")))?;
+        probe.set_appearance(scene.appearance());
+        trial
+            .sync(&mut probe, model)
+            .map_err(WorkerError::Script)?;
+        probe
+            .render()
+            .map_err(|e| WorkerError::Script(format!("Candidate render: {e:?}")))?;
+        Ok(probe)
+    }
+    fn apply_text_edits(&mut self,scene:&mut Scene,body:&str,plain:bool)->Result<bool,String>{
+        use ruvue_runtime::view::{Expr,Scalar};
+        let start=std::time::Instant::now();
+        if body.len()>1<<20 || self.live.window_parent.is_some() || self.live.window_id.is_some()
+            || !self.bridge.slots.borrow().dirty.is_empty() {return Ok(false);}
+        let Ok(edits)=serde_json::from_str::<Vec<(usize,usize,String)>>(body) else{return Ok(false)};
+        let doc=document();
+        if edits.is_empty() || doc.plan.sites.len()!=1 || !doc.arrays.is_empty() || !doc.flags.is_empty()
+            || doc.plan.slots.iter().any(|s|s.write.is_some() || s.each.is_some() || s.guard.is_some()
+                || s.mount.is_some() || s.ty!=ruvue_runtime::view::Type::String) {return Ok(false);}
+        let mut plan=(*doc.plan).clone();
+        let mut prev=None;
+        for (i,j,text) in edits {
+            if prev>=Some((i,j)) {return Ok(false);}
+            prev=Some((i,j));
+            let Some(slot)=plan.slots.get_mut(i) else{return Ok(false)};
+            let Expr::Text(parts)=&mut slot.expr else{return Ok(false)};
+            let Some(Expr::Const(Scalar::String(value)))=parts.get_mut(j) else{return Ok(false)};
+            if *value==text || !doc.nodes.iter().any(|n|n.bindings.text.as_deref()==Some(doc.slots[i])) {
+                return Ok(false);
+            }
+            *value=text;
+        }
+        let cacheable=plain && doc.nodes.len()<=4096 && doc.nodes.iter().all(|n|
+            n.classes.is_empty() && n.text_case.iter().all(|v|*v==0) && n.switch.is_none() && n.mask==0 && n.relations.is_empty())
+            && doc.styles.iter().all(|p|p.transition==0 && p.effects.motion.is_none()
+                && p.scroll==[false,false] && p.runs.is_empty() && p.svg.is_none())
+            && self.live.style_edits.values().all(|s|s.edges.is_empty());
+        let mut probe=self.watch.as_mut().unwrap().take_probe(scene).filter(|_|cacheable);
+        let mut hit=false;
+        let kinds=doc.kinds.clone();
+        drop(doc);
+        let decoded=start.elapsed();
+        // Claim exclusive ownership only while the worker waits for its
+        // decision. A shared snapshot forces the regular transaction.
+        let mut lease=None;
+        let result=self.bridge.session.worker.try_reproject(&plan,&kinds,|patch|{
+            if patch.len()!=kinds.len() || patch.iter().enumerate().any(|(i,(k,_,v))|i!=*k || !matches!(v,Value::String(_))){
+                return Err(WorkerError::Busy);
+            }
+            hit=probe.as_mut().is_some_and(|p|p.refresh(scene,&self.live,patch).is_some());
+            if !hit || std::env::var_os("RUVUE_VERIFY_PROBE").is_some(){
+                if !hit{probe=None;}
+                let doc=document();
+                let mut model=Model{graphics:self.bridge.tasks.graphics().clone(),..Default::default()};
+                for (i,_,value) in patch {
+                    let Value::String(text)=value else{return Err(WorkerError::Busy)};
+                    if doc.slots[*i]=="__rvSchedule"{return Err(WorkerError::Busy);}
+                    model.set_scalar(doc.slots[*i],text.clone());
+                }
+                let mut trial=Live::with_specs(self.live.specs.clone());
+                trial.style_edits=std::mem::take(&mut self.live.style_edits);
+                let checked=Self::validate_view(scene,&mut trial,&model);
+                self.live.style_edits=std::mem::take(&mut trial.style_edits);
+                let fresh=checked?;
+                if hit {
+                    if fresh.pixels()!=probe.as_ref().unwrap().scene.pixels(){
+                        return Err(WorkerError::Script("Cached probe differs from fresh render".into()));
+                    }
+                }else if cacheable{
+                    probe=TextProbe::capture(fresh,&trial,&doc);
+                }
+            }
+            let mut guard=DOCUMENT.get().unwrap().try_write().map_err(|_|WorkerError::Busy)?;
+            Arc::get_mut(&mut guard).ok_or(WorkerError::Busy)?;
+            lease=Some(guard);
+            Ok(())
+        });
+        let patch=match result {
+            Ok(p)=>p,
+            Err(WorkerError::Busy)=>return Ok(false),
+            Err(e)=>{
+                if self.bridge.session.worker.instance().is_closed(){self.failure=Some(e.to_string());}
+                return Err(e.to_string());
+            }
+        };
+        if let Some(mut probe)=probe.filter(|p|p.scene.pixel_bytes()<=8<<20) {
+            // Validation is complete. Keep layout and handles, release the
+            // readback buffer and derived rasters before parking the scene.
+            let before=probe.scene.pixel_bytes();
+            probe.scene.trim_window_caches();
+            probe.scene.set_direct_present(false);
+            probe.scene.set_direct_present(true);
+            if std::env::var_os("RUVUE_WATCH_PRESENT").is_some(){
+                eprintln!("watch probe_bytes={} parked={}",before,probe.scene.pixel_bytes());
+            }
+            self.watch.as_mut().unwrap().keep_probe(scene,probe);
+        }
+        let mut guard=lease.unwrap();
+        Arc::get_mut(&mut guard).unwrap().plan=Arc::new(plan);
+        drop(guard);
+        let validated=start.elapsed();
+        let changed=patch.into_iter().filter(|(i,_,v)|self.bridge.slots.borrow().values[*i]!=*v).collect::<Vec<_>>();
+        let writes=changed.len();
+        if let Err(e)=self.bridge.publish(changed){self.fail(e.to_string());return Err(e.to_string());}
+        self.sync(scene);
+        if std::env::var_os("RUVUE_WATCH_AUDIT").is_some(){
+            if std::env::var_os("RUVUE_WATCH_PRESENT").is_some(){
+                for m in self.live.mounted.values(){
+                    if let Some(text)=m.text.as_deref(){
+                        eprintln!("watch text_hash={:016x}",watch_wire::checksum(text.as_bytes()));
+                    }
+                }
+            }
+            eprintln!("watch bytes={} decode_us={} trial_us={} apply_us={} prior_refs=0 reused={} mounted={} clocks={} text_writes={} probe_hit={hit}",
+                body.len()+1,decoded.as_micros(),(validated-decoded).as_micros(),(start.elapsed()-validated).as_micros(),
+                self.live.mounted.len(),self.live.mounted.len(),self.bridge.routes.deadlines.len(),writes);
+        }
+        if let Some(reason)=&self.failure{return Err(reason.clone());}
+        Ok(true)
+    }
+    fn apply_run(&mut self,scene:&mut Scene,body:&str)->Result<bool,String>{
+        let start=std::time::Instant::now();
+        if body.len()>64 || !self.live.style_edits.is_empty() || self.live.window_parent.is_some()
+            || self.live.window_id.is_some(){return Ok(false);}
+        let Ok((base,count,kept))=serde_json::from_str::<(usize,usize,usize)>(body) else{return Ok(false)};
+        let old=document();
+        let Some(suffix)=base.min(count).checked_sub(kept) else{return Ok(false)};
+        if base!=old.nodes.len() || count==base || kept<2 || count>65536 || base.abs_diff(count)>256{return Ok(false);}
+        let leaf=&old.nodes[kept-1];
+        if leaf.tag!="div" || leaf.source_tag!="div" || !leaf.parent.is_some_and(|p|p<kept-1) || leaf.literal.is_some()
+            || leaf.switch.is_some() || !leaf.relations.is_empty()
+            || !leaf.style_owner.is_some_and(|i|i<kept-1){return Ok(false);}
+        let signature=|n:&rvui::Node|{
+            let mut value=serde_json::to_value(n).ok()?;
+            let b=value.get_mut("bindings")?.as_object_mut()?;
+            b.remove("byte");
+            if b.values().any(|x|!x.is_null() && x!=false && !x.as_array().is_some_and(Vec::is_empty)){return None;}
+            Some(value)
+        };
+        let Some(key)=signature(leaf) else{return Ok(false)};
+        if old.nodes[kept..base-suffix].iter().any(|n|signature(n).as_ref()!=Some(&key)){return Ok(false);}
+        if old.nodes[base-suffix..].iter().any(|n|
+            n.parent.is_none_or(|p|p>=kept) || n.style_owner.is_some_and(|p|p>=kept)
+            || !n.relations.is_empty()){return Ok(false);}
+        let parent=leaf.parent.unwrap();
+        let mut next=(*old).clone();
+        let mut tags=Vec::with_capacity(count);
+        tags.extend_from_slice(&old.tags[..kept]);
+        tags.resize(count-suffix,old.tags[kept-1]);
+        tags.extend_from_slice(&old.tags[base-suffix..]);
+        let mut nodes=Vec::with_capacity(count);
+        nodes.extend_from_slice(&old.nodes[..kept]);
+        nodes.resize(count-suffix,leaf.clone());
+        nodes.extend_from_slice(&old.nodes[base-suffix..]);
+        next.nodes=Arc::new(nodes);
+        next.tags=tags.into();
+        drop(old);
+        let doc=Arc::new(next);
+        let live=candidate(doc.clone(),Live::new);
+        self.commit_view(scene,doc,live,start,body.len()+1,Some((parent,kept,suffix)))?;
+        Ok(true)
+    }
     fn apply_update(&mut self, scene: &mut Scene, input: &str) -> Result<(), String> {
         if input.len() > 128 << 20 {
             return Err("View exceeds 128 MiB.".into());
@@ -145,9 +402,9 @@ impl WindowState {
             Ok((doc, live))
         })
         .map_err(|_| "Invalid view data or binding symbol budget exceeded".to_string())??;
-        if doc.adapter.is_some() != document().adapter.is_some() {
-            return Err("Component script changed. Restart the development host.".into());
-        }
+        self.commit_view(scene,doc,next,start,input.len(),None)
+    }
+    fn commit_view(&mut self,scene:&mut Scene,doc:Arc<Document>,next:Live,start:std::time::Instant,bytes:usize,run:Option<(usize,usize,usize)>)->Result<(),String>{
         // Check the same slots, native bindings and layout in an isolated scene.
         // Keep both the old handles and the worker's old instances until it succeeds.
         let mut slots = Slots {
@@ -174,18 +431,7 @@ impl WindowState {
                         &slots,
                         (0..doc.kinds.len()).collect(),
                     )?;
-                    let [w, h] = scene.physical_size();
-                    let scale = scene.scale_factor();
-                    let mut probe = Scene::new(w, h, scale)
-                        .map_err(|e| ScriptError::Script(format!("Candidate scene: {e:?}")))?;
-                    probe.set_appearance(scene.appearance());
-                    Live::with_specs(next.specs.clone())
-                        .sync(&mut probe, &model)
-                        .map_err(ScriptError::Script)?;
-                    probe
-                        .render()
-                        .map_err(|e| ScriptError::Script(format!("Candidate render: {e:?}")))?;
-                    Ok(())
+                    Self::validate_view(scene,&mut Live::with_specs(next.specs.clone()),&model).map(drop)
                 })
             })
             .inspect_err(|e| {
@@ -196,25 +442,51 @@ impl WindowState {
             .map_err(|e| e.to_string())?;
         let validated = start.elapsed();
         let old = document();
-        let mapping = template_mapping(&old, &doc);
+        // Only a proved splice has positional identity. Do not infer it for
+        // arbitrary snapshots with a different count of equivalent siblings.
+        let total=doc.nodes.len();
+        let mapping=run.is_none().then(||template_mapping(&old,&doc));
+        let translate=|i:usize| match run{
+            Some((_,kept,_)) if i<kept => Some(i),
+            Some((_,_,suffix)) if i>=old.nodes.len()-suffix => Some(total-(old.nodes.len()-i)),
+            Some(_) => None,
+            None => mapping.as_ref()?.get(&i).copied(),
+        };
+        let audit=run.is_some() && std::env::var_os("RUVUE_WATCH_PRESENT").is_some();
+        let expected=audit.then(||self.live.mounted.iter().filter_map(|(k,m)|{
+            Some((Key(translate(k.0)?,k.1.clone()),m.handle))
+        }).collect::<Vec<_>>());
+        let suffix_check=run.filter(|(_,_,n)|*n>0 && std::env::var_os("RUVUE_WATCH_PRESENT").is_some()).and_then(|_|{
+            let before=Key(old.nodes.len()-1,None);
+            self.live.mounted.get(&before).map(|m|(Key(doc.nodes.len()-1,None),m.handle))
+        });
         *DOCUMENT.get().unwrap().write().unwrap() = doc;
         self.bridge.slots = RefCell::new(slots);
+        // @surface_commit
         self.bridge.model = model;
         self.bridge.tasks.update_routes(&mut self.bridge.routes);
         self.bridge.mounted = true;
-        if let Err(reason)=self.live.revise(scene, next, &mapping) {
+        if let Err(reason)=self.live.revise(scene, next, translate,run.map(|(_,kept,_)|kept)) {
             self.fail(&reason);
             return Err(reason);
         }
+        let before_sync=self.live.mounted.len();
         self.sync(scene);
-        let retained = self.live.prior.len();
+        if let Some((key,handle))=suffix_check{
+            eprintln!("watch suffix_retained={}",self.live.mounted.get(&key).is_some_and(|m|m.handle==handle));
+        }
+        let retained=if let Some(keys)=expected{
+            let matched=keys.iter().filter(|(k,h)|self.live.mounted.get(k).is_some_and(|m|m.handle==*h)).count();
+            eprintln!("watch identity={} expected={}",matched,keys.len());
+            matched
+        }else if run.is_some(){before_sync}else{self.live.prior.len()};
         self.live.prior.clear();
         if std::env::var_os("RUVUE_WATCH_AUDIT").is_some() {
             let prior = Arc::downgrade(&old);
             drop(old);
             eprintln!(
                 "watch bytes={} decode_us={} trial_us={} apply_us={} prior_refs={} reused={} mounted={} clocks={}",
-                input.len(),
+                bytes,
                 decoded.as_micros(),
                 (validated - decoded).as_micros(),
                 (start.elapsed() - validated).as_micros(),
@@ -310,14 +582,15 @@ impl Live {
         &mut self,
         scene: &mut Scene,
         next: Self,
-        map: &BTreeMap<usize, usize>,
+        index: impl Fn(usize)->Option<usize>,
+        stable_prefix: Option<usize>,
     ) -> Result<(), String> {
         let translate = |key: &Key| -> Option<Key> {
             let mut k = key.clone();
-            k.0 = *map.get(&k.0)?;
+            k.0 = index(k.0)?;
             Some(k)
         };
-        self.remove_graphics(scene, |k| !map.contains_key(&k.0))?;
+        self.remove_graphics(scene, |k| index(k.0).is_none())?;
         self.graphics = std::mem::take(&mut self.graphics)
             .into_iter()
             .filter_map(|(k, g)| Some((translate(&k)?, g)))
@@ -331,10 +604,14 @@ impl Live {
                 Some((key, slot))
             })
             .collect();
-        let mut retained = MountTable::default();
+        // Preserve the row key (including its generation) and move only the
+        // suffix. Stage moved entries until all old indices have been vacated.
+        let mut moved=Vec::new();
         for k in self.order.iter().rev() {
+            if stable_prefix.is_some_and(|p|k.0<p){continue;}
             let mut m = self.mounted.remove(k).unwrap();
             if let Some(key) = translate(k) {
+                if stable_prefix.is_none(){
                 let spec = &self.specs[k.0];
                 self.prior.insert(
                     m.handle,
@@ -343,12 +620,13 @@ impl Live {
                         !spec.inset_shadows[m.variant].is_empty(),
                     ),
                 );
+                }
                 m.parent = m.parent.as_ref().and_then(translate);
                 // A projected/flattened node may have distinct logical and layout parents.
                 if let Some(parent) = &mut m.projected_parent {
                     **parent = parent.as_ref().as_ref().and_then(translate);
                 }
-                retained.insert(key, m);
+                moved.push((key,m));
             } else if m.handle != scene.root() && scene.properties(m.handle).is_ok() {
                 scene
                     .remove(m.handle)
@@ -357,10 +635,20 @@ impl Live {
         }
         // Filtering translated keys can shift every retained instance's position.
         self.positions.take();
-        self.order = self.order.iter().filter_map(translate).collect();
-        self.popups = self.popups.iter().filter_map(translate).collect();
-        self.mounted = retained;
-        self.watched = self.order.clone();
+        if let MountTable::Indexed{slots,..}=&mut self.mounted{
+            slots.truncate(stable_prefix.unwrap_or(0));
+            if stable_prefix.is_some() && !moved.is_empty(){
+                for i in slots.len()..next.specs.len(){slots.push((Key(i,None),None));}
+            }
+        }
+        for (key,m) in moved.into_iter().rev(){self.mounted.insert(key,m);}
+        let remap=|k:&mut Key|{
+            if let Some(i)=index(k.0){k.0=i;true}else{false}
+        };
+        self.order.retain_mut(remap);
+        self.popups.retain_mut(remap);
+        self.editors.retain_mut(remap);
+        self.watched.clone_from(&self.order);
         self.window_parent = next.specs.iter().position(|t|t.windowed);
         self.parked_focus = None;
         self.parked_selection = None;

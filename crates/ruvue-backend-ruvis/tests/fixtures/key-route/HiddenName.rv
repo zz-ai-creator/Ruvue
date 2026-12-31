@@ -1,5 +1,6 @@
-<script setup>
-const status = ref("Available")
+<script lang="rust">
+struct State { status: String }
+fn init() -> State { State { status: "Available".into() } }
 </script>
 <template>
   <window width="120px" height="120px">

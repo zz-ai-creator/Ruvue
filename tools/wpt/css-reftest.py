@@ -42,12 +42,12 @@ def check(cli, browser, out, name, pad, margin, gap, color):
             page.screenshot(path=out / (file + ".png"))
     source = out / "App.rv"
     source.write_text(f'<template><window width="160px" height="96px">{MARKUP}</window></template>'
-                      f'<script setup lang="ts">const n=ref(0)</script><style>{css}</style>', encoding="utf8")
+                      f'<style>{css}</style>', encoding="utf8")
     target = out / "native.png"
     target.unlink(missing_ok=True)
     scenario = out / "steps.json"
     scenario.write_text(json.dumps([{"screenshot": str(target)}]), encoding="utf8")
-    raw, _, _ = run([cli, "test", source, "--scenario", scenario, "--engine", "v8", "--json"], timeout=900)
+    raw, _, _ = run([cli, "test", source, "--scenario", scenario, "--engine", "native", "--json"], timeout=900)
     result = json.loads(raw)
     require(result["ok"] and not result["diagnostics"], result)
     expected = Image.open(out / "ref.png").convert("RGB")
@@ -74,38 +74,45 @@ def canvas_frames(cli, browser, out):
         for i, cmd in enumerate(commands):
             page.evaluate("() => {const c=document.querySelector('canvas').getContext('2d');" + cmd + "}")
             page.screenshot(path=out / f"reference-{i}.png")
-    cases = "\n".join(f"if(step.value==={i}){{{cmd}}}" for i, cmd in enumerate(commands))
-    for lang, engine in [("ts", "v8"), ("js", "quickjs")]:
-        source = out / f"Draw{lang}.rv"
-        source.write_text(f"""<script setup lang="{lang}">
-const step=ref(0)
-function draw(){{
- const c=document.getElementById("c").getContext("2d")
- {cases}
- step.value+=1
-}}
+    engine = "native"
+    source = out / "Draw.rv"
+    source.write_text("""<script lang="rust">
+#[derive(Default)]
+struct State {step:i32}
+impl State {
+    fn draw(&mut self,tasks:&mut Tasks<Self>){
+        let c=tasks.host().document().get_element_by_id("c").unwrap().get_context_2d().unwrap();
+        match self.step {
+            0 => assert!(c.set_fill_style([0x12,0x34,0x56]) && c.fill_rect(0.,0.,160.,96.)),
+            1 => assert!(c.set_fill_style([0xee,0x33,0x66]) && c.fill_rect(0.,0.,16.,16.) && c.fill_rect(160.,96.,-16.,-16.)),
+            2 => assert!(c.save() && c.translate(64.,48.) && c.scale(-2.,-1.) && c.clear_rect(4.,5.,16.,13.) && c.restore()),
+            3 => assert!(c.clear_rect(0.,0.,160.,96.) && c.set_fill_style([0,128,64]) && c.fill_rect(10.,12.,7.,9.)),
+            _ => unreachable!()
+        }
+        self.step+=1;
+    }
+}
 </script>
-<template><window width="160px" height="144px"><div class="panel"><canvas id="c" class="plot"/></div><button @click="draw">Draw</button></window></template>
-<style>.panel {{ width:160px; height:96px; background-color:#ffffff }} .plot {{ width:160px; height:96px }}</style>
+<template><window width="160px" height="144px"><div class="panel"><canvas id="c" class="plot"/></div><button @click="draw()">Draw</button></window></template>
+<style>.panel { width:160px; height:96px; background-color:#ffffff } .plot { width:160px; height:96px }</style>
 """, encoding="utf8")
-        steps = []
-        for i in range(len(commands)):
-            target = out / f"{engine}-{i}.png"
-            target.unlink(missing_ok=True)
-            steps.extend([{"click": "Draw"}, {"screenshot": str(target)}])
-        scenario = out / f"{engine}.json"
-        scenario.write_text(json.dumps(steps), encoding="utf8")
-        raw, _, _ = run([cli, "test", source, "--scenario", scenario, "--engine", engine, "--json"], timeout=900)
-        report = json.loads(raw)
-        require(report["ok"] and report["engine"] == engine and not report["diagnostics"], report)
-        for i in range(len(commands)):
-            expected = Image.open(out / f"reference-{i}.png").convert("RGB")
-            actual = Image.open(out / f"{engine}-{i}.png").convert("RGB")
-            require(actual.size == (160, 144) and expected.size == (160, 96), actual.size)
-            diff = ImageChops.difference(actual.crop((0, 0, 160, 96)), expected).getbbox()
-            require(diff is None, (lang, engine, i, diff))
-        print(lang, engine, "four Canvas frames match Chrome RGB")
-
+    steps = []
+    for i in range(len(commands)):
+        target = out / f"{engine}-{i}.png"
+        target.unlink(missing_ok=True)
+        steps.extend([{"click": "Draw"}, {"screenshot": str(target)}])
+    scenario = out / f"{engine}.json"
+    scenario.write_text(json.dumps(steps), encoding="utf8")
+    raw, _, _ = run([cli, "test", source, "--scenario", scenario, "--engine", engine, "--json"], timeout=900)
+    report = json.loads(raw)
+    require(report["ok"] and report["engine"] == engine and not report["diagnostics"], report)
+    for i in range(len(commands)):
+        expected = Image.open(out / f"reference-{i}.png").convert("RGB")
+        actual = Image.open(out / f"{engine}-{i}.png").convert("RGB")
+        require(actual.size == (160, 144) and expected.size == (160, 96), actual.size)
+        diff = ImageChops.difference(actual.crop((0, 0, 160, 96)), expected).getbbox()
+        require(diff is None, (engine, i, diff))
+    print(engine, "four Canvas frames match Chrome RGB")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

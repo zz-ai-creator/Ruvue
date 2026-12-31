@@ -55,7 +55,7 @@ def plan(selected):
                 item["module"] = next(p.stem for p in command if isinstance(p, Path) and p.parent == HERE)
                 if item["module"] == "text_background":
                     item["unclipped"] = "--clipped" not in command
-                require(("--script" in command) == (spec["behavior"] == "script"), name)
+                item["structured"] = "--script" in command
             groups[name] = {name: item}
     all_cases = {k: v for group in groups.values() for k, v in group.items()}
     chosen = {}
@@ -149,7 +149,7 @@ def prepare_inputs(browser, cases, work, report, layout_browser=None):
         else:
             module = importlib.import_module(spec["module"])
             fixture = module.unclipped if spec.get("unclipped") else module.fixture
-            steps = fixture.prepare(browser, out, spec["behavior"] == "script", references)
+            steps = fixture.prepare(browser, out, spec["structured"], references)
             paints[name] = partial(fixture.verify, out)
         require(len(steps) == spec["steps"], (name, len(steps), spec))
         # Independent CLI fixtures may use names relative to their own working
@@ -235,7 +235,7 @@ def individual(cli, inputs, cases, engine, work, paints, report):
         behavior = cases[name]["behavior"]
         require(data["behavior"] == behavior, name)
         verify_steps(data, json.loads(Path(item["scenario"]).read_bytes()),
-                     engine if behavior == "script" else "native",
+                     "native",
                      "rust-view" if behavior == "rust" else "shared")
         report["inputs"][name]["results"] = data["steps"]
         report["hosts"].append(data["hostCache"])
@@ -283,7 +283,7 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
         entry = pack["cases"][name]
         frame = entry["frame"]
         behavior = cases[name]["behavior"]
-        expected = engine if behavior == "script" else "native"
+        expected = "native"
         require(entry["behavior"] == behavior and entry["engine"] == frame["view"]["engine"] == expected
                 and entry["requiresVm"] is (expected != "native"), (name, behavior, entry["behavior"]))
         require(frame["options"]["scenario"] == item["scenario"] and
@@ -313,7 +313,7 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
     report["replaySeconds"] = time.monotonic() - start
     for name in cases:
         report["active"] = name
-        paired = report.get("mode") == "seal" and (engine == "quickjs" or cases[name]["behavior"] != "script")
+        paired = report.get("mode") == "seal"
         check_output(name, work, paints, report, "required" if paired else "batch")
 
 
@@ -327,7 +327,7 @@ def cohorts(inputs, cases):
         return {"scenario": 1, "series": 2, "pixels": 3, "multi": 4}.get(spec["runner"], 0)
 
     rust.sort(key=cohort)
-    for target in ("static", "script", "rust"):
+    for target in ("static", "rust"):
         selected = rust if target == "rust" else [i for i in inputs if cases[i["id"]]["behavior"] == target]
         yield target, selected
 
@@ -338,13 +338,13 @@ def chunks(inputs):
 
 
 def generated_hosts(cli, inputs, slot, work, paints, report, target):
-    engine = "quickjs" if target == "script" else "native"
+    engine = "native"
     profile = "release" if target == "rust" else "dev"
     # Limit peak compiler memory. Each generated main starts in a fresh process.
     for offset, chunk in chunks(inputs):
         report["active"] = [item["id"] for item in chunk]
         start = time.monotonic()
-        pack, stderr = prepare_pack(cli, chunk, slot, work, "quickjs" if target == "script" else "v8", target)
+        pack, stderr = prepare_pack(cli, chunk, slot, work, "native", target)
         (work / f"{target}-{offset}.log").write_bytes(stderr)
         host, = pack["hosts"]
         require(host["cache"]["profile"] == profile and host["cache"]["engine"] == engine, host)
@@ -359,7 +359,7 @@ def generated_hosts(cli, inputs, slot, work, paints, report, target):
             frame = record["frame"]
             opts = frame["options"]
             require(record["behavior"] == target and record["engine"] == engine
-                    and record["requiresVm"] is (target == "script") and frame["index"] == index
+                    and record["requiresVm"] is False and frame["index"] == index
                     and opts["scenario"] == item["scenario"] and opts.get("theme") == item["theme"], name)
             begin = time.monotonic()
             with subprocess.Popen([host["executable"], json.dumps(opts, ensure_ascii=False)],
@@ -403,8 +403,6 @@ def compare_paths(report):
     for name, primary in report["inputs"].items():
         generated = report["generated"]["inputs"][name]
         checks = [generated]
-        if primary["behavior"] == "script":
-            checks.append(report["quickjs"]["inputs"][name])
         for other in checks:
             require(all(other[k] == primary[k] for k in ("results", "scenario", "files", "theme")),
                     (name, "different logical trace"))
@@ -459,7 +457,7 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
         def prime(source, scenario, steps):
             # Use the same native software Preview binary in a disposable process.
             item = dict(id="font-prime", files=[str(source)], scenario=str(scenario), theme=None)
-            pack, _ = prepare_pack(cli, [item], out / "slot", work, "v8")
+            pack, _ = prepare_pack(cli, [item], out / "slot", work, "native")
             host, = pack["hosts"]
             frame = pack["cases"][item["id"]]["frame"]
             require(frame["host"] == host["host"] and frame["view"]["engine"] == "native"
@@ -470,7 +468,6 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
             report["primeCache"] = host["cache"]
         pooled = os.getenv("RUVUE_PART") == "batch" and (out.parent / "fp-pool").is_dir()
         report["fontPrime"] = prime_editor_font(cli, work, prime if pooled else None)
-    scripts = {k: v for k, v in cases.items() if v["behavior"] == "script"}
     report["fontPrimeSeconds"] = time.monotonic()-diagnostics
     checksum = os.getenv("RUVUE_NEGATIVE_RECEIPT") if os.getenv("RUVUE_PART") == "batch" else None
     if checksum:
@@ -507,17 +504,11 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
             from contents import check_diagnostics
             check_diagnostics(release, work / name)
     report["diagnosticsSeconds"] = time.monotonic()-diagnostics
-    replay(cli, inputs, cases, "v8", out / "slot", work, paints, report)
+    replay(cli, inputs, cases, "native", out / "slot", work, paints, report)
     def pending(name):
         return {k: v for k, v in report["inputs"][name].items() if k not in ("results", "pixels", "visual")}
 
     shared = {k: Path(host["executable"]).resolve() for host in report["hosts"] for k in host["cases"]}
-    if scripts:
-        clear(scripts)
-        quick = report["quickjs"] = dict(mode="seal", inputs={k: pending(k) for k in scripts})
-        replay(cli, [i for i in inputs if i["id"] in scripts], scripts, "quickjs",
-               out / "slot", work, paints, quick, "quickjs-")
-        shared.update({k: Path(host["executable"]).resolve() for host in quick["hosts"] for k in host["cases"]})
     clear(cases)
     generated = report["generated"] = dict(mode="seal", hosts=[], inputs={k: pending(k) for k in report["inputs"]})
     for target, selected in cohorts(inputs, cases):
@@ -596,12 +587,11 @@ def main():
     parser.add_argument("--browser", type=Path)
     parser.add_argument("--case", action="append")
     parser.add_argument("--list", action="store_true")
-    parser.add_argument("--engine", choices=["v8", "quickjs"], default="v8")
+    parser.add_argument("--engine", choices=["native"], default="native")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--individual", action="store_true")
     mode.add_argument("--seal", type=Path, metavar="RELEASE_CLI")
     mode.add_argument("--static-rust", action="store_true")
-    parser.add_argument("--script-only", action="store_true")
     parser.add_argument("--receipt", type=Path)
     parser.add_argument("--out", type=Path, default=ROOT / "target/css-batch")
     args = parser.parse_args()
@@ -609,15 +599,8 @@ def main():
         parser.error("Python assertions must be enabled")
     cases, isolated = plan(args.case)
     if args.static_rust:
-        if args.script_only or args.engine != "v8":
-            parser.error("Static Rust tests use the native engine")
         cases = {k: v for k, v in cases.items() if v["behavior"] == "rust"}
         require(cases, "No Rust fixtures")
-    if args.seal and (args.script_only or args.engine != "v8"):
-        parser.error("Seal requires both engines")
-    if args.script_only:
-        cases = {name: spec for name, spec in cases.items() if spec["behavior"] == "script"}
-        require(cases, "No selected script scenarios")
     if args.list:
         print(json.dumps(dict(cases=cases, isolated=isolated), indent=2))
         return
@@ -660,7 +643,7 @@ def main():
         report["seconds"] = time.monotonic() - start
         (work / "report.json").write_text(json.dumps(report, indent=2), encoding="utf8")
         total_hosts = sum(len(part.get("hosts", [])) for part in
-                          (report, report.get("quickjs", {}), report.get("generated", {})))
+                          (report, report.get("generated", {})))
         print(report["status"], len(report["inputs"]), "cases", total_hosts, "hosts",
               round(report["seconds"], 3), "s")
     if args.receipt:

@@ -13,7 +13,7 @@ test('renders Rust example with scoped styles and nested template', () => {
 
 test('ignores scripts, including broken source, and preserves unsaved CSS', () => {
   const source = '<template><button @click="run">{{ name }}</button></template><style>button{color:red}</style>'
-  assert.equal(preview('<script setup>const a = <bad</script>' + source), preview(source))
+  assert.equal(preview('<script lang="rust">fn broken(</script>' + source), preview(source))
   assert.notEqual(preview(source.replace('red', 'blue')), preview(source))
   assert.equal(preview('<script>0</script>'), null)
 })
@@ -42,9 +42,9 @@ test('Rust view imports, named and default slots', async () => {
 
 test('recursive imports cache sources, handle cycles and ignore child code', async () => {
   const files = {
-    'App.rv': '<script setup>import Alias from "./Child.rv"</script><template><Alias/><Alias/></template>',
-    'Child.rv': '<script setup>import Leaf from "./Leaf.rv"; import Gone from "./Missing.rv"; throw Error("bad")</script><template><Leaf/><Gone>fallback</Gone></template>',
-    'Leaf.rv': '<script>import App from "./App.rv"</script><template><button onclick="bad()">leaf</button><App/></template><style>button{color:red}</style>'
+    'App.rv': '<script lang="rust">use crate::views::Child as Alias;</script><template><Alias/><Alias/></template>',
+    'Child.rv': '<script lang="rust">use crate::views::Leaf;\nuse crate::views::Missing as Gone;</script><template><Leaf/><Gone>fallback</Gone></template>',
+    'Leaf.rv': '<script lang="rust">use crate::views::App;</script><template><button onclick="bad()">leaf</button><App/></template><style>button{color:red}</style>'
   }
   const reads = []
   const html = await previewTree(files['App.rv'], 'App.rv', resolve, id => {
@@ -77,7 +77,7 @@ test('preserves heading levels, inert links and only safe vector paths', () => {
 })
 
 test('only the window sets border-box unless component CSS opts in', async () => {
-  const root = '<script>import Card from "./Card.rv"</script><template><window><Card/></window></template>'
+  const root = '<script lang="rust">use crate::views::Card;</script><template><window><Card/></window></template>'
   const html = await previewTree(root, 'App.rv', resolve,
     () => '<template><div><textarea/><input/><button>OK</button></div></template>')
   assert.doesNotMatch(html, /\*\s*\{\s*box-sizing|overflow:\s*hidden|font:\s*inherit/)
@@ -99,11 +99,11 @@ test('local checkbox preview uses a scalable keyboard ring without enabling scri
 })
 
 test('local style sources retain block order, child scope and static theme attributes', async () => {
-  const app = '<script>import Box from "./sub/Box.rv"</script>' +
+  const app = '<script lang="rust">use crate::views::Box;</script>' +
     '<template><div data-theme="light" :data-value="state"><Box/></div></template>' +
     '<style>.a{color:red}</style><style src="./shared.css"></style><style>.a{color:blue}</style>'
   const files = {
-    'sub/Box.rv': '<template><div class="a"/></template><style src="../shared.css"></style>',
+    'Box.rv': '<template><div class="a"/></template><style src="./shared.css"></style>',
     'shared.css': '@media (width <= 800px){.a{color:green}}'
   }
   const reads = []

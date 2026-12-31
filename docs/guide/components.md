@@ -15,8 +15,6 @@ Start with [Entry.rv](../../examples/rust-tasks/Entry.rv) and its [parent](../..
 
 After synchronization, `mounted` runs child first. Use `props_changed` for changed inputs and `unmounted` for cleanup. Use read-only context for shared inputs and references for committed snapshots. For cancellable work and timers try [Rust jobs](../../examples/rust-jobs/App.rv). See [native components](../native-views.md) for lifecycle signatures and package discovery.
 
-[Full Rust and TS syntax](../reference/syntax.md)
-
 ## Follow one edit across the component boundary
 
 ```vue
@@ -51,7 +49,7 @@ fn submit(title: String) -> Emit {
 1. Typing Alpha writes `Models.model_value` through the parent binding to `draft`. `Props.label` only supplies the accessible name. The default slot reads the parent draft.
 2. Add calls `submit(model_value)`. Match `Emit::Submit(String)` with the parent action `add`. Verify the first row and the cleared draft.
 3. For validation, bind `:model-value` and handle `@update:modelValue` explicitly. Record the proposed value. If rejected, leave the parent field unchanged and assert the editor returns to the committed value. A direct binding observer runs after the write.
-4. Change an input without removing the child to exercise `props_changed`. Remove it to exercise `unmounted`. Cancel pending work with the task handle and release external subscriptions. See [jobs](../../examples/rust-jobs/App.rv) and the [TS component examples](../reference/syntax.md).
+4. Change an input without removing the child to exercise `props_changed`. Remove it to exercise `unmounted`. Cancel pending work with the task handle and release external subscriptions.
 
 ## Cross-package component contract
 
@@ -86,8 +84,8 @@ The [complete example](../../tools/m35/Modifiers.rv) reads the current row ID to
 
 Declared inputs, models and events take priority. A single root can inherit undeclared `id`, `aria-*`, static `title` and `data-*`. The latter two are template metadata. Dynamic `data-*` serves existing CSS equality selectors. Do not rely on live DOM attribute reads.
 
-The [input example](../../tools/events/CancelRootTS.rv) uses `@beforeinput.prevent.once` on the component. Dispatch cancels the first edit synchronously. The second edit fires `input`. An asynchronous script callback cannot retroactively cancel the default action. Parent and child can each register a listener for the same key.
+The [input example](../../tools/events/CancelRoot.rv) uses `@beforeinput.prevent.once` on the component. Dispatch cancels the first edit synchronously. The second edit fires `input`. An asynchronous script callback cannot retroactively cancel the default action. Parent and child can each register a listener for the same key.
 
-The [row provider](../../tools/events/Records.rv) renders `<slot name="cell" :row="person" column="Name"/>` in a keyed loop. [Rust](../../tools/events/RecordCells.rv), [JS](../../tools/events/RecordCellsJS.rv) and [TS](../../tools/events/RecordCellsTS.rv) callers use `<template #cell="{ row, column: label }">`. The current row supplies `row.name`, the column supplies `label` and the caller still owns `mark`.
+The [row provider](../../tools/events/Records.rv) renders `<slot name="cell" :row="person" column="Name"/>` in a keyed loop. The current row supplies `row.name`, the column supplies `label` and the caller still owns `mark`.
 
 Supported values include string literals, row fields, indices and directly supplied scalar props. Aliases are read-only and scoped to the projected content. Nested patterns, defaults, rest parameters and direct capture of private provider state are unsupported. Script callers use typed component lowering with the scalar limits of mixed components. Listener bundles still use one parameter with `v-bind`.

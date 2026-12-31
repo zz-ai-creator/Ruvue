@@ -1,3 +1,1 @@
-fn main() {
-    ruvue::run!();
-}
+ruvue::app!();

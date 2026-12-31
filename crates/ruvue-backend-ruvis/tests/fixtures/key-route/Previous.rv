@@ -1,19 +1,20 @@
-<script setup lang="ts">
-import History from "./History.rv"
-const step = ref(1)
-const choice = ref("x")
-const title = computed<string>((previous = "") => previous + String(step.value))
-function advance() { step.value++ }
-function reject(next: string) {}
+<script lang="rust">
+use crate::views::History;
+struct State { step: u32, choice: String, title: String }
+fn init() -> State { State { step: 1, choice: "x".into(), title: "1".into() } }
+impl State {
+    fn advance(&mut self) { self.step += 1; self.title.push_str(&self.step.to_string()) }
+    fn reject(&mut self, _next: String) {}
+}
 </script>
 <template>
   <window width="300px" height="260px">
     <div>
       <text>{{ title }}</text>
-      <History :step="step" label="Local"/>
-      <History :step="step" label="Shared" v-model="choice"/>
-      <History :step="step" label="Rejected" :modelValue="choice" @update:modelValue="reject"/>
-      <button aria-label="Next" @click="advance">Next</button>
+      <History :history="title" label="Local"/>
+      <History :history="title" label="Shared" v-model="choice"/>
+      <History :history="title" label="Rejected" :model-value="choice" @update:model-value="reject"/>
+      <button aria-label="Next" @click="advance()">Next</button>
     </div>
   </window>
 </template>

@@ -1,3 +1,7 @@
+<script lang="rust">
+struct State {}
+fn init()->State { State {} }
+</script>
 <template>
   <window class="gallery" width="1040px" height="1072px">
     <div class="cell">

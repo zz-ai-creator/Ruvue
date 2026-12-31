@@ -2,12 +2,10 @@
 use super::*;
 pub use ruvue_view::Type;
 use ruvue_view::{Each, Event, Expr, ListSource, Plan, Scalar, Site, Slot};
-mod adapter;
 mod composition;
 mod listener;
 mod projection;
 mod slots;
-pub use adapter::{adapt_parent, adapt_watch_root};
 pub use composition::{load_children, load_library};
 pub fn has_views_module(source: &str) -> bool {
     syn::parse_file(source).is_ok_and(|file| {
@@ -98,19 +96,6 @@ fn dom_type(ty: &SynType) -> Option<String> {
 
 #[derive(Clone, Debug, Default)]
 pub struct Module {
-    pub adapter: Option<String>,
-    pub(crate) adapter_dynamic_fields: bool,
-    pub script_native: crate::native::Imports,
-    pub script_props: Option<String>,
-    pub script_defaults: BTreeMap<String, String>,
-    /// Static provide(key, ref) declarations. None shadows a non-scalar provider.
-    pub script_providers: BTreeMap<String, Option<String>>,
-    pub script_ports: BTreeMap<String, String>,
-    pub script_exposed: BTreeMap<String, String>,
-    pub script_refs: BTreeSet<String>,
-    pub script_timers: BTreeSet<String>,
-    pub script_untyped_events: BTreeSet<String>,
-    pub script_args: BTreeMap<String, Vec<String>>,
     pub exposed: BTreeMap<String, Type>,
     pub expose: Option<String>,
     pub refs: BTreeMap<String, (String, BTreeMap<String, Type>)>,
@@ -207,40 +192,6 @@ pub fn script_source(
     Ok((external, source))
 }
 
-#[test]
-fn revision_keeps_line_breaks_and_literal_spaces() {
-    assert_eq!(
-        script_revision("f(1)"),
-        script_revision("f(  /* type */ 1 )")
-    );
-    assert_ne!(script_revision("f('a b')"), script_revision("f('a  b')"));
-    assert_ne!(
-        script_revision("function f(){return 1}"),
-        script_revision("function f(){return\n1}")
-    );
-}
-
-/// Identify executable tokens after TS lowering. Keep line breaks relevant to
-/// automatic semicolon insertion and exact literal contents, including templates.
-pub fn script_revision(source: &str) -> String {
-    use sha2::{Digest, Sha256};
-    let arena = oxc_allocator::Allocator::default();
-    let output = oxc_parser::Parser::new(&arena, source, oxc_span::SourceType::mjs())
-        .with_config(oxc_parser::config::TokensParserConfig)
-        .parse();
-    let mut hash = Sha256::new();
-    if output.diagnostics.is_empty() {
-        for token in output.tokens {
-            let bytes = &source.as_bytes()[token.start() as usize..token.end() as usize];
-            hash.update([token.is_on_new_line() as u8]);
-            hash.update((bytes.len() as u64).to_le_bytes());
-            hash.update(bytes);
-        }
-    } else {
-        hash.update(source);
-    }
-    format!("{:x}", hash.finalize())
-}
 impl Module {
     fn root_site(&mut self) {
         self.plan.sites.push(Site {
@@ -250,9 +201,6 @@ impl Module {
             keyed: true,
             props: vec![],
             context: vec![],
-            script_context: vec![],
-            script_payloads: Default::default(),
-            script_parent: None,
             reference: None,
             listeners: Default::default(),
             models: Default::default(),
@@ -555,6 +503,7 @@ impl Module {
                 && let Some(segment) = t.path.segments.last()
                 && let Some(tag) = match segment.ident.to_string().as_str() {
                     "DrawingSource" => Some("drawing"),
+                    "SurfaceSource" => Some("surface"),
                     "CanvasSource" => Some("canvas"),
                     _ => None,
                 }
@@ -1129,7 +1078,7 @@ fn path(e: &oxc_ast::ast::Expression<'_>) -> Option<String> {
 }
 impl Module {
     fn port_field(&self, key: &str) -> usize {
-        let local = self.script_ports.get(key).map_or(key, String::as_str);
+        let local = key;
         self.reads
             .keys()
             .position(|name| name == local)
@@ -1187,11 +1136,7 @@ impl Module {
     // values. Models, computed getters and row-local bindings stay dynamic.
     pub(crate) fn string_prop_literal(&self, name: &str) -> Option<&str> {
         let child = self.current();
-        if self.scope.site == 0
-            || child.adapter.is_some()
-            || child.models.contains(name)
-            || self.local(name).is_some()
-        {
+        if self.scope.site == 0 || child.models.contains(name) || self.local(name).is_some() {
             return None;
         }
         let pos = child.props.keys().position(|key| key == name)?;
@@ -1223,7 +1168,7 @@ impl Module {
                 Error::new(at, format!("Unknown Rust view field or getter {name}"))
             })
     }
-    fn types(&self) -> Vec<Type> {
+    pub(crate) fn types(&self) -> Vec<Type> {
         self.current().reads.values().map(|x| x.0).collect()
     }
     fn local_count(&self) -> usize {
@@ -1366,6 +1311,20 @@ impl Module {
                 .strip_prefix("$slots.")
                 .filter(|name| !name.contains('.'))
             {
+                if let Some(template) = &self.current().template
+                    && !template.descendants().iter().any(|node| {
+                        node.tag == "slot"
+                            && node
+                                .attributes
+                                .iter()
+                                .find(|a| a.spelling == "name")
+                                .map(|a| a.value.as_str())
+                                .unwrap_or("default")
+                                == slot
+                    })
+                {
+                    return Err(Error::new(pos, format!("Unknown slot {slot}")));
+                }
                 return Ok(Expr::Const(Scalar::Bool(
                     self.supplied
                         .get(&self.scope.site)
@@ -1496,7 +1455,9 @@ impl Module {
         {
             return Ok(Expr::Read(index));
         }
-        let expected = if tag == "drawing" {
+        let expected = if tag == "surface" {
+            "SurfaceSource"
+        } else if tag == "drawing" {
             "DrawingSource"
         } else {
             "CanvasSource"
@@ -1648,7 +1609,7 @@ impl Module {
             .unwrap_or("Root");
         let mut names = self
             .declarations()
-            .filter(|m| m.library.is_empty() && m.adapter.is_none())
+            .filter(|m| m.library.is_empty())
             .flat_map(|m| m.imports.values())
             .filter(|n| !n.contains("::"))
             .cloned()
@@ -1663,14 +1624,8 @@ impl Module {
         )
     }
     pub fn catalog(&self) -> String {
-        self.host_catalog(false)
-    }
-    pub fn host_catalog(&self, dynamic: bool) -> String {
         self.declarations()
             .map(|m| {
-                if dynamic && m.adapter.is_some() {
-                    return "script".into();
-                }
                 let fields = m
                     .reads
                     .iter()
@@ -1681,30 +1636,14 @@ impl Module {
                     .iter()
                     .map(|(k, a)| (k, &a.args))
                     .collect::<Vec<_>>();
-                let adapter = m
-                    .adapter
-                    .as_ref()
-                    .map(|_| {
-                        format!(
-                            "/script:{:?}/{:?}/{:?}",
-                            m.script_args,
-                            (&m.script_ports, &m.script_exposed),
-                            m.script_untyped_events
-                        )
-                    })
-                    .unwrap_or_default();
                 format!(
-                    "{identity}/{fields:?}/{actions:?}{adapter}/{:?}/{:?}/{:?}/{:?}/{:?}",
+                    "{identity}/{fields:?}/{actions:?}/{:?}/{:?}/{:?}/{:?}/{:?}",
                     m.lists,
                     m.writes,
                     (&m.props, &m.inject, &m.exposed, &m.refs),
                     (&m.emits, &m.forwarded),
                     m.optional,
-                    identity = if m.adapter.is_some() {
-                        "adapter"
-                    } else {
-                        &m.view_identity
-                    }
+                    identity = m.view_identity
                 )
             })
             .collect::<Vec<_>>()

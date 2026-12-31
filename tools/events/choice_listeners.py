@@ -9,9 +9,9 @@ from boundary import OUT, VUE, sync_playwright
 
 def fixture(case):
     here = Path(__file__).parent
-    source = (here / f"{case}JS.rv").read_text(encoding="utf8")
+    source = (here / f"{case}.browser.html").read_text(encoding="utf8")
     steps = json.loads((here / f"{case.lower()}.json").read_bytes())
-    script = source.split('from "ruvue/host"', 1)[1].split("</script>", 1)[0]
+    script = source.split('<script>', 1)[1].split("</script>", 1)[0]
     template = source.split("<template>", 1)[1].split("</template>", 1)[0]
     template = re.sub(r"<window[^>]*>", '<main id="app">', template)
     template = template.replace("</window>", "</main>")

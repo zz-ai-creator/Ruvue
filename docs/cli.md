@@ -1,14 +1,13 @@
 # CLI workflow
 
-Run `ruvue api --json` to list mounted APIs or `ruvue api querySelector --json` to inspect the Rust and JS/TS bindings, limitations and errors. No project is required. Known unavailable browser methods return `unsupported`. Unknown names produce a diagnostic.
+Run `ruvue api --json` to list mounted APIs or `ruvue api querySelector --json` to inspect the Rust bindings, limitations and errors. No project is required. Known unavailable browser methods return `unsupported`. Unknown names produce a diagnostic.
 
 Use `.rv` for new components. Existing `.vue` and `.ruvue` files remain supported. See [Native Rust views, components and live updates](native-views.md) or run `ruvue run examples/rust-tasks/App.rv --watch`.
 
 English · [Chinese (Simplified)](cli.zh-CN.md)
 
-[Event interfaces](reference/events.md) · [Rust views](native-views.md) · [Host API](guide/script-host.md)
+[Event interfaces](reference/events.md) · [Rust views](native-views.md) · [Host API](guide/native-host.md)
 
-`ruvue new desk` creates a Rust counter without a script engine. Use `ruvue new desk --lang ts` or `--lang js` for QuickJS, adding `--engine v8` to select V8. Use `--git URL` to source the Ruvue dependencies from Git. Commit Cargo.lock to pin the revision. For direct Cargo builds of the Rust starter, run `ruvue prepare` before `cargo run` and after source edits. Existing projects keep their script language.
 
 Use `ruvue inspect project --json` to compare the application’s direct Cargo crate names with those forwarded to native Rust previews under `rustHosts`. The preview exposes the selected runtime through the project’s Ruvue crate name, including aliases. A view can use `ruvue::ruvue_runtime::tasks::WebSource` without adding another runtime dependency. Offline rendering does not provide desktop window APIs. Compare `application.rendererManifests` with `preview.rendererManifest` to see which Ruvis sources each host uses. If snapshot validation fails, `preview.rendererError` explains why. Rendering still requires a validated snapshot.
 
@@ -44,7 +43,6 @@ Each entry runs full compilation and generation independently. Standalone files 
 Check dynamic names, hiding, unmounting, list references and styles with the bindings scenario.
 
 ```sh
-ruvue test crates/ruvue-backend-ruvis/examples/Bindings.rv --engine quickjs --scenario crates/ruvue-backend-ruvis/examples/bindings.json --json
 ```
 
 [Ruvue language and components](language.md) · `ruvue capabilities --json` · `ruvue context FILE --json`
@@ -65,12 +63,11 @@ ruvue test --scenario smoke.json --json
 
 This snapshot exposes `skia-gpu` but lacks per-frame hardware evidence. Use the default `software` renderer. Strict GPU requests return an error.
 
-Rust and script-free views run natively. JS and TS run on a worker. Both `run` and `preview` open interactive windows. Add `--smoke` to exit after the first frame. Use `ruvue run --watch` for live Rust view and CSS edits.
+Rust and script-free views run natively. Both `run` and `preview` open interactive windows. Add `--smoke` to exit after the first frame. Use `ruvue run --watch` for live Rust view and CSS edits.
 
-`tree`, `render` and `test` run headlessly. Set `--motion reduce|no-preference|system` to select a motion preference. For `tree` and `render`, `--advance-ms 750` advances the virtual clock, including script timers, before sampling. The default is zero and the maximum is 3600000 ms. `--theme light` and `--theme dark` inject an appearance and synchronize a dark switch if present. Use `{"clickAt":[150,200]}` to click logical window coordinates. Discover every action and its argument example in scenario.examples from capabilities. Use `{"assertStyle":{"label":"Progress bar","width":96}}` for logical width or `background` for an RGB panel color. A failed step returns a nonzero exit code. Run the Recorder scenario from the repository root.
+`tree`, `render` and `test` run headlessly. Set `--motion reduce|no-preference|system` to select a motion preference. For `tree` and `render`, `--advance-ms 750` advances the virtual clock, including timers, before sampling. The default is zero and the maximum is 3600000 ms. `--theme light` and `--theme dark` inject an appearance and synchronize a dark switch if present. Use `{"clickAt":[150,200]}` to click logical window coordinates. Discover every action and its argument example in scenario.examples from capabilities. Use `{"assertStyle":{"label":"Progress bar","width":96}}` for logical width or `background` for an RGB panel color. A failed step returns a nonzero exit code. Run the Recorder scenario from the repository root.
 
 ```sh
-ruvue test crates/ruvue-backend-ruvis/examples/Recorder.rv --engine v8 --scenario crates/ruvue-backend-ruvis/examples/recorder.json --json
 ```
 
 ## Projects and diagnostics

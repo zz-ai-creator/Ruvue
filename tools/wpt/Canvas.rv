@@ -1,0 +1,44 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { result:String }
+impl State {
+    fn run(&mut self, tasks:&mut Tasks<Self>) {
+        let el=tasks.host().document().get_element_by_id("plot").unwrap();
+        let ctx=el.get_context_2d().unwrap();
+        let mut samples=Vec::new();
+        for _ in 0..9 {
+            let start=std::time::Instant::now();
+            for color in [16,127,255] {
+                let mut pixels=ctx.create_image_data([100,50]).unwrap();
+                for pixel in pixels.data.chunks_exact_mut(4) {
+                    pixel.copy_from_slice(&[color,0,0,255]);
+                }
+                assert!(ctx.put_image_data(pixels,[0,0]));
+                let image=ctx.get_image_data([0,0],[100,50]).unwrap();
+                assert_eq!(image.data.len(),20000);
+                assert!(image.data.chunks_exact(4).all(|p|p==[color,0,0,255]));
+            }
+            let pixels=start.elapsed().as_secs_f64()*1000./3.;
+            assert!(ctx.set_fill_style([4,8,16]));
+            let start_single=std::time::Instant::now();
+            for x in 0..128 {assert!(ctx.fill_rect(x as f32,0.,1.,1.));}
+            let single=start_single.elapsed().as_secs_f64()*1000.;
+            let expected=ctx.get_image_data([0,0],[128,1]).unwrap();
+            assert!(expected.data.chunks_exact(4).all(|p|p==[4,8,16,255]));
+            assert!(ctx.clear_rect(0.,0.,128.,1.));
+            let start_batch=std::time::Instant::now();
+            assert!(el.submit_canvas((0..128).map(|x|app::Paint::FillRect([x as f32,0.,1.,1.])).collect()));
+            let batch=start_batch.elapsed().as_secs_f64()*1000.;
+            assert_eq!(expected.data,ctx.get_image_data([0,0],[128,1]).unwrap().data);
+            samples.push([pixels,single,batch]);
+        }
+        self.result=ruvue_runtime::serde_json::to_string(&samples).unwrap();
+    }
+}
+</script>
+<template><window width="240px" height="160px">
+  <canvas id="plot" class="plot"/>
+  <button @click="run()">Run</button>
+  <input aria-label="Result" v-model="result" readonly/>
+</window></template>
+<style>.plot { width:128px;height:50px; }</style>

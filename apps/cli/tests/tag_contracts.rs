@@ -1,11 +1,9 @@
 use serde_json::Value;
 use std::{fs, path::Path, process::Command};
 
-const APP: &str = r#"<script setup>
-const title = ref('')
-const notes = ref('')
-const count = ref(0)
-function save() { count.value++ }
+const APP: &str = r#"<script lang="rust">
+#[derive(Default)] struct State { title:String,notes:String,count:i32 }
+impl State {fn save(&mut self){self.count+=1;}}
 </script>
 <template>
   <window title="Editor" width="320px" height="300px">
@@ -13,7 +11,7 @@ function save() { count.value++ }
     <input id="title" class="field" type="text" v-model="title" aria-label="Title" />
     <label for="body">Notes</label>
     <textarea class="notes" id="body" v-model="notes" />
-    <button class="field" @click="save">Save</button>
+    <button class="field" @click="save()">Save</button>
     <text>{{ count }}</text>
   </window>
 </template>
@@ -280,7 +278,7 @@ fn block_diagnostics_and_unsupported_markup() {
             "interactive descendants",
         ),
         (
-            r#"<button type="send">Submit</button>"#,
+            r#"<button type="send()">Submit</button>"#,
             "Unsupported button type",
         ),
         (r#"<input type="date"/>"#, "Unsupported input type"),
@@ -303,15 +301,16 @@ fn block_diagnostics_and_unsupported_markup() {
 fn rich_text_updates_across_sections_and_links() {
     let dir = std::env::temp_dir().join(format!("ruvue-inline-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("App.rv"), r##"<script setup>
-const title = ref("World")
-function update() { title.value = "Hello" }
+    fs::write(dir.join("App.rv"), r##"<script lang="rust">
+struct State { title:String }
+fn init()->State { State { title:"World".into() } }
+impl State { fn update(&mut self){self.title="Hello".into();} }
 </script>
 <template>
   <window class="page" width="480px" height="260px">
     <h2>Hello <span class="bold">{{ title }}</span></h2>
     <p>  A   <span class="blue"> B  <span class="bold"> {{ title }} </span>   C</span> <br/>    D</p>
-    <a href="#section" @click="update">Update</a>
+    <a href="#section" @click="update()">Update</a>
   </window>
 </template>
 <style scoped>
@@ -356,18 +355,18 @@ fn implicit_choice_models_commit_changes_once() {
     fs::create_dir_all(&dir).unwrap();
     fs::write(
         dir.join("App.rv"),
-        r#"<script setup>
-const status = ref(2)
-const updates = ref(0)
-function changed() { updates.value++ }
+        r#"<script lang="rust">
+struct State { status:i32, updates:i32, notify:bool, channel:String, format:String }
+fn init()->State { State { status:2,updates:0,notify:true,channel:"main".into(),format:"Plain".into() } }
+impl State { fn changed(&mut self){self.updates+=1;} }
 </script>
 <template>
   <window width="360px" height="360px">
     <label for="check">Notify</label>
-    <input id="check" type="checkbox" checked @change="changed"/>
-    <input type="radio" name="channel" aria-label="Main" checked/>
-    <input type="radio" name="channel" aria-label="Backup"/>
-    <select aria-label="Format" @change="changed">
+    <input id="check" type="checkbox" v-model="notify" @change="changed()"/>
+    <input type="radio" name="channel" aria-label="Main" v-model="channel" value="main"/>
+    <input type="radio" name="channel" aria-label="Backup" v-model="channel" value="backup"/>
+    <select aria-label="Format" v-model="format" @change="changed()">
       <option>Plain</option>
       <option disabled>Locked</option>
       <option>HTML</option>
@@ -418,15 +417,16 @@ fn required_form_and_masked_value() {
     fs::create_dir_all(&dir).unwrap();
     fs::write(
         dir.join("App.rv"),
-        r#"<script setup>
-const sent = ref(0)
-function send() { sent.value++ }
+        r#"<script lang="rust">
+struct State { sent:i32, password:String, needed:String }
+fn init()->State { State { sent:0,password:"sample-secret".into(),needed:String::new() } }
+impl State { fn send(&mut self){self.sent+=1;} }
 </script>
 <template>
   <window width="360px" height="360px">
-    <form aria-label="Account" @submit.prevent="send">
-      <input type="password" value="sample-secret" aria-label="Secret"/>
-      <input aria-label="Needed" required/>
+    <form aria-label="Account" @submit.prevent="send()">
+      <input type="password" v-model="password" aria-label="Secret"/>
+      <input aria-label="Needed" v-model="needed" required/>
       <button>Send</button>
       <button type="reset">Restore</button>
     </form>
@@ -465,13 +465,13 @@ fn css_file_edits_reuse_the_host_and_restore_local_styles() {
     fs::create_dir_all(&dir).unwrap();
     fs::write(
         dir.join("App.rv"),
-        r#"<script setup>
-const className=ref('small')
-const layout=ref('width: 108px')
-function toggle(){className.value='large';layout.value=''}
+        r#"<script lang="rust">
+struct State { class_name:String,layout:String }
+fn init()->State { State { class_name:"small".into(),layout:"width: 108px".into() } }
+impl State { fn toggle(&mut self){self.class_name="large".into();self.layout.clear();} }
 </script>
 <template><window width="300px" height="180px">
-<button :class="[className]" :style="layout" @click="toggle">Resize</button>
+<button :class="[class_name]" :style="layout" @click="toggle()">Resize</button>
 </window></template>
 <style scoped src="./main.css"></style>"#,
     )
@@ -517,21 +517,23 @@ fn caller_inline_priority_over_live_component_defaults() {
     fs::create_dir_all(&dir).unwrap();
     fs::write(
         dir.join("Item.rv"),
-        r#"<script setup>
-const width=ref('80px')
+        r#"<script lang="rust">
+struct State { width:String }
+fn init()->State { State { width:"80px".into() } }
 </script>
 <template><button :style="{width}">Change</button></template>"#,
     )
     .unwrap();
     fs::write(
         dir.join("App.rv"),
-        r#"<script setup>
-import Item from './Item.rv'
-const big=ref(false)
-function flip(){big.value=!big.value}
+        r#"<script lang="rust">
+use crate::views::Item;
+struct State { big:bool }
+fn init()->State { State { big:false } }
+impl State { fn flip(&mut self){self.big=!self.big;} }
 </script>
 <template><window width="320px" height="200px">
-<Item @click="flip" :style="{width:big ? '160px' : null}" />
+<Item @click="flip()" :style="{width:big ? '160px' : null}" />
 </window></template>"#,
     )
     .unwrap();

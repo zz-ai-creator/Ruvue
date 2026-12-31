@@ -1,79 +1,92 @@
 <template>
   <window title="Listeners" width="480px" height="600px">
     <div id="parent" class="pad">
-      <button v-for="item in rows" :key="item.key" class="pad" @click="activate">{{ item.key }}</button>
+      <button v-for="item in rows" :key="item.key" class="pad" @click="activate()">{{ item.key }}</button>
     </div>
-    <button @click="bind">Bind</button>
-    <button @click="read">Read</button>
-    <button @click="show">Show</button>
-    <button @click="detach">Detach</button>
-    <button @click="raw">Raw</button>
-    <button @click="off">Off</button>
-    <button @click="remove">Remove</button>
-    <button @click="restore">Restore</button>
+    <button @click="bind()">Bind</button>
+    <button @click="read()">Read</button>
+    <button @click="show()">Show</button>
+    <button @click="detach()">Detach</button>
+    <button @click="raw()">Raw</button>
+    <button @click="off()">Off</button>
+    <button @click="remove()">Remove</button>
+    <button @click="restore()">Restore</button>
     <text>{{ status }}</text>
     <text>Activations {{ activations }}</text>
   </window>
 </template>
 <style>.pad { width: 180px; height: 80px; }</style>
-<script setup lang="ts">
-import { document, takeResult } from "ruvue/host"
-const rows = ref([{ key:"Pad" }])
-const status = ref("Ready")
-const activations = ref(0)
-const stale = ref("")
-const current = ref("")
-const touch = ref("")
-const contact = ref("")
-const drop = ref("")
-const gesture = ref("")
-const check = ref("")
-const events = ref("")
-const parent = ref("")
-function activate() { activations.value++ }
-function remove() { rows.value = [] }
-function restore() { rows.value = [{key:"Pad"}] }
-function bind() {
-  const el = document.querySelector("button.pad")
-  stale.value = el.native.listen({shortcut:{key:"ArrowLeft"}}) || ""
-  current.value = el.native.listen({shortcut:{key:"ArrowLeft"}}) || ""
-  el.native.listen({shortcut:{key:"ArrowRight"}})
-  check.value = el.native.listen({unlisten:stale.value}) || ""
-  contact.value = el.native.listen("contact") || ""
-  touch.value = el.native.listen({touch:[2,250]}) || ""
-  gesture.value = el.native.listen("gesture") || ""
-  drop.value = el.native.listen({drop:true}) || ""
-  document.getElementById("parent").native.listen({drop:true})
-  el.focus()
+<script lang="rust">
+use app::{Chord, Listener, Reply};
+struct Row { key: String }
+#[derive(Default)]
+struct State {
+    rows: Vec<Row>, status: String, activations: i32,
+    current: u64, touch: u64, contact: u64, drop_id: u64, gesture: u64,
+    check: u64, events: u64, parent: u64,
 }
-function detach() {
-  const el = document.querySelector("button.pad")
-  check.value = el.native.listen({unlisten:current.value}) || ""
-  el.native.listen({unlisten:touch.value})
-  el.native.listen({unlisten:gesture.value})
-  el.native.listen({unlisten:drop.value})
-  el.focus()
+fn init() -> State {
+    State { rows: vec![Row { key: "Pad".into() }], status: "Ready".into(), ..Default::default() }
 }
-function raw() {
-  const el = document.querySelector("button.pad")
-  check.value = el.native.listen({unlisten:contact.value}) || ""
+fn pad(host: &app::Host) -> app::WebElement {
+    host.document().query_selector("button.pad").unwrap().unwrap()
 }
-function off() {
-  const el = document.querySelector("button.pad")
-  check.value = el.native.listen({unlisten:current.value}) || ""
-  el.focus()
+fn shortcut(key: &str) -> Listener {
+    Listener::Shortcut(Chord { key: key.into(), ..Default::default() })
 }
-function read() {
-  events.value = document.querySelector("button.pad").native.listen("events") || ""
-  parent.value = document.getElementById("parent").native.listen("events") || ""
-}
-function show() {
-  const a = takeResult(events.value)
-  const b = takeResult(parent.value)
-  if (a?.status === "data" && b?.status === "data" && Array.isArray(a.value) && Array.isArray(b.value)) {
-    const child = a.value.map(x => x.chord?.key || x.phase || x.kind).join("/")
-    const root = b.value.map(x => x.phase).join("/")
-    status.value = [takeResult(check.value)?.status || "none",child,root].join("|")
-  }
+impl State {
+    fn activate(&mut self) { self.activations += 1 }
+    fn remove(&mut self) { self.rows.clear() }
+    fn restore(&mut self) { self.rows = vec![Row { key: "Pad".into() }] }
+    fn bind(&mut self, tasks: &mut Tasks<Self>) {
+        let el = pad(tasks.host());
+        let stale = el.listen(shortcut("ArrowLeft")).unwrap();
+        self.current = el.listen(shortcut("ArrowLeft")).unwrap();
+        el.listen(shortcut("ArrowRight")).unwrap();
+        self.check = el.listen(Listener::Unlisten(stale.to_string())).unwrap();
+        self.contact = el.listen(Listener::Contact).unwrap();
+        self.touch = el.listen(Listener::Touch(2., 250)).unwrap();
+        self.gesture = el.listen(Listener::Gesture).unwrap();
+        self.drop_id = el.listen(Listener::Drop(true)).unwrap();
+        tasks.host().document().get_element_by_id("parent").unwrap().listen(Listener::Drop(true)).unwrap();
+        el.focus();
+    }
+    fn detach(&mut self, tasks: &mut Tasks<Self>) {
+        let el = pad(tasks.host());
+        self.check = el.listen(Listener::Unlisten(self.current.to_string())).unwrap();
+        for id in [self.touch, self.gesture, self.drop_id] {
+            el.listen(Listener::Unlisten(id.to_string())).unwrap();
+        }
+        el.focus();
+    }
+    fn raw(&mut self, tasks: &mut Tasks<Self>) {
+        self.check = pad(tasks.host()).listen(Listener::Unlisten(self.contact.to_string())).unwrap();
+    }
+    fn off(&mut self, tasks: &mut Tasks<Self>) {
+        let el = pad(tasks.host());
+        self.check = el.listen(Listener::Unlisten(self.current.to_string())).unwrap();
+        el.focus();
+    }
+    fn read(&mut self, tasks: &mut Tasks<Self>) {
+        self.events = pad(tasks.host()).listen(Listener::Events).unwrap();
+        self.parent = tasks.host().document().get_element_by_id("parent").unwrap().listen(Listener::Events).unwrap();
+    }
+    fn show(&mut self, tasks: &mut Tasks<Self>) {
+        let host = tasks.host();
+        if let (Some(Reply::Data(a)), Some(Reply::Data(b))) =
+            (host.take_result(self.events), host.take_result(self.parent)) {
+            let child = a.as_array().unwrap().iter().map(|e| {
+                e["chord"]["key"].as_str().or_else(|| e["phase"].as_str()).or_else(|| e["kind"].as_str()).unwrap()
+            }).collect::<Vec<_>>().join("/");
+            let root = b.as_array().unwrap().iter().map(|e| e["phase"].as_str().unwrap()).collect::<Vec<_>>().join("/");
+            let result = match host.take_result(self.check) {
+                Some(Reply::Applied) => "applied",
+                Some(Reply::Unchanged) => "unchanged",
+                None => "none",
+                other => panic!("Unexpected unlisten result {other:?}"),
+            };
+            self.status = format!("{result}|{child}|{root}");
+        }
+    }
 }
 </script>

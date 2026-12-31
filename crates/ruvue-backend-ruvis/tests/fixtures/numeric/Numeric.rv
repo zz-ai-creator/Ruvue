@@ -1,4 +1,5 @@
-<script setup>
-import NumericChild from './NumericChild.rv'
-const n = ref(0)
+<script lang="rust">
+use crate::views::NumericChild;
+#[derive(Default)]
+struct State { n:i32 }
 </script><template><window><NumericChild v-model="n"/><text>{{ n }}</text></window></template>

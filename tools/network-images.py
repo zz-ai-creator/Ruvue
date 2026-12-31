@@ -78,15 +78,14 @@ def verify(folder):
     assert actual == cases, actual
     assert hits["/ok"] == 1
     example = Path("examples/images")
-    template = (example / "App.rv").read_text().replace("./mark.svg", http + "/fixed")
+    template = (example / "Rust.rv").read_text().replace("./mark.svg", http + "/fixed")
     template = template.replace("@assets/missing.png", http + "/missing")
-    for engine in ("quickjs", "v8"):
-        for path, expected in (("/cached", 1), ("/fresh", 2)):
-            hits.clear()
-            entry.write_text(template.replace("@assets/card.svg", http + path))
-            result = cli("test", entry, "--scenario", (example / "smoke.json").resolve(),
-                         "--network-images", "--engine", engine)
-            assert result["ok"] and hits[path] == expected and hits["/missing"] == 1, hits
+    for path, expected in (("/cached", 1), ("/fresh", 2)):
+        hits.clear()
+        entry.write_text(template.replace("@assets/card.svg", http + path))
+        result = cli("test", entry, "--scenario", (example / "smoke.json").resolve(),
+                     "--network-images", "--engine", "native")
+        assert result["ok"] and hits[path] == expected and hits["/missing"] == 1, hits
     print("Network image checks passed")
 
 

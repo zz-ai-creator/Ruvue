@@ -1,0 +1,10 @@
+[
+  {"click":"Item 2"}, {"assertFocused":"Item 2"}, {"assertVisible":"Selected 2"},
+  {"key":"Delete"}, {"assertFocused":"Item 2"},
+  {"key":"Home"}, {"assertVisible":"Reborn"}, {"assertFocused":"Item 2"},
+  {"key":"End"}, {"assertFocused":"Item 2"},
+  {"key":"Tab"}, {"assertFocused":"Item 1"},
+  {"click":"Reborn"}, {"assertVisible":"Selected 0"},
+  {"click":"Clear"}, {"assertVisible":"Empty"},
+  {"click":"Restore"}, {"click":"Item 0"}, {"assertVisible":"Selected 0"}
+]

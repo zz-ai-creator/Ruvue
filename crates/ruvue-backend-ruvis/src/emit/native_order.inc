@@ -4,7 +4,7 @@
         &mut self,
         scene: &Scene,
         desired: &[Desired],
-        positions: &BTreeMap<Key, usize>,
+        positions: &std::collections::HashMap<Key, usize>,
         orders: &mut Vec<(Key, Vec<Key>)>,
     ) -> Result<bool, String> {
         if self.order.is_empty() || self.order.iter().eq(desired.iter().map(|d| &d.key)) {

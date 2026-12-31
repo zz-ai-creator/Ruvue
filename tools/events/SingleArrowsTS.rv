@@ -1,9 +1,0 @@
-<script setup lang="ts">
-const draft=ref("ABCD")
-</script>
-<template>
- <window width="320px" height="200px">
-  <input aria-label="Locked" readonly v-model="draft"/>
-  <input aria-label="Editable" v-model="draft"/>
- </window>
-</template>

@@ -1,7 +1,8 @@
 [
   {"click":"Probe"},
+  {"advanceMs":1},
   {"assertFocused":"Value"},
-  {"advanceMs":60},
+  {"advanceMs":59},
   {"assertVisible":"Scrolled"},
   {"click":"Inspect"},
   {"assertVisible":"metrics y applied"},

@@ -44,10 +44,11 @@ class PerformanceTests(unittest.TestCase):
             for count in (1, 10, 100):
                 generate(entry, out, 1000, count)
                 source = out.read_text(encoding="utf8")
-                self.assertEqual(source.count('title: "Row '), 1000)
-                self.assertIn(f"index >= {count} ", source)
-                self.assertIn("label.endsWith('1000')", source)
-                self.assertIn("from '../Row.rv'", source)
+                self.assertIn("(1..=1000)", source)
+                self.assertIn(f"else {{ {count} }};", source)
+                self.assertIn('label.ends_with("1000")', source)
+                self.assertIn('self.rows.iter_mut().take(count)', source)
+                self.assertEqual(out.with_name("Row.rv").read_bytes(), entry.with_name("Row.rv").read_bytes())
             self.assertEqual(entry.read_bytes(), original)
 
 

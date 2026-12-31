@@ -6,9 +6,7 @@ use std::path::Path;
 fn example() -> Vec<u8> {
     let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/rust-tasks/App.rv");
     let program = compile_program(&entry).unwrap();
-    program
-        .binary_view("native", "software", "desktop")
-        .unwrap()
+    program.binary_view("software", "desktop").unwrap()
 }
 
 #[test]
@@ -153,29 +151,34 @@ fn relative_paths_only_depend_on_lower_slots() {
 
 #[test]
 fn compact_and_debug_tables_agree() {
-    for (path, engine) in [
-        ("examples/rust-counter/Counter.rv", "native"),
-        ("examples/motion/App.rv", "native"),
-        ("examples/rust-tasks/App.rv", "native"),
-        (
-            "apps/cli/tests/fixtures/rust/mixed/reverse/App.rv",
-            "quickjs",
-        ),
+    for path in [
+        "examples/rust-counter/Counter.rv",
+        "examples/motion/App.rv",
+        "examples/rust-tasks/App.rv",
+        "examples/people/Rust.rv",
     ] {
         let entry = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
             .join(path);
         let p = compile_program(&entry).unwrap();
-        let json = p.development_ir(engine, "software", "desktop").unwrap();
-        let bytes = p.binary_view(engine, "software", "desktop").unwrap();
+        let json = p.development_ir("software", "desktop").unwrap();
+        let bytes = p.binary_view("software", "desktop").unwrap();
         assert!(bytes.len() < serde_json::to_vec(&json).unwrap().len());
         let decoded: View = binary::decode(&bytes).unwrap();
+        let mut foreign = json.clone();
+        foreign["engine"] = serde_json::json!("unknown");
+        assert!(
+            serde_json::from_value::<View>(foreign)
+                .unwrap()
+                .validate_tables()
+                .is_err()
+        );
         let expected: View = serde_json::from_value(json).unwrap();
         assert_eq!(
             serde_json::to_value(decoded).unwrap(),
             serde_json::to_value(expected).unwrap()
         );
-        let source = p.release_host(engine, "software", "desktop", "");
+        let source = p.release_host("software", "desktop", "");
         assert!(source.contains("rvui::decode_shared_measured"));
         assert!(source.contains("type Wire = rvui::SharedView;"));
         assert!(source.contains("OnceLock<ViewTable<Template>>"));
@@ -315,8 +318,8 @@ fn cargo_renderer_selects_gpu_diagnostics_without_application_feature_flags() {
     let desktop = ruvue_backend_ruvis::desktop_host(true);
     for renderer in ["software", "gpu"] {
         for host in [
-            program.static_cargo_host("native", renderer, desktop),
-            program.prepared_host_with_engine("native", renderer, desktop),
+            program.static_cargo_host(renderer, desktop),
+            program.prepared_host(renderer, desktop),
         ] {
             let gpu = host.split_once("let gpu=payload!").unwrap().0.trim_end();
             let expected = if renderer == "gpu" { "all()" } else { "any()" };

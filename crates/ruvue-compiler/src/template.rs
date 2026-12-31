@@ -4,7 +4,6 @@ use oxc_allocator::Allocator;
 use oxc_ast::ast::*;
 use oxc_ast_visit::Visit;
 use oxc_span::{GetSpan, SourceType};
-use std::fmt::Write;
 
 // A host control is a complete, side-effect-free predicate and a single
 // operation. Never move a decision across a worker call or a state mutation.
@@ -87,23 +86,6 @@ fn control_program(stmts: &[Statement<'_>], receiver: &str) -> Option<String> {
     }
     (!steps.is_empty()).then(|| format!("@control/{steps}"))
 }
-pub(super) fn method_controls(
-    params: &FormalParameters<'_>,
-    body: &FunctionBody<'_>,
-) -> Option<String> {
-    let [param] = params.items.as_slice() else {
-        return None;
-    };
-    if params.rest.is_some() || param.initializer.is_some() {
-        return None;
-    }
-    let BindingPattern::BindingIdentifier(id) = &param.pattern else {
-        return None;
-    };
-    control_program(&body.statements, id.name.as_str())
-}
-// Keep a complete currentTarget.click() expression on the dispatch thread.
-// No component state is borrowed when the nested click calls a Rust handler.
 fn current_click(src: &str) -> Option<&'static str> {
     if !src.contains("currentTarget") || !src.contains("click") {
         return None;
@@ -312,293 +294,9 @@ pub fn slot_condition(src: &str) -> Option<(Option<&str>, &'static str, Vec<&str
 pub(super) fn parse<'a>(arena: &'a Allocator, src: &'a str, at: usize) -> Result<Expression<'a>> {
     oxc_parser::Parser::new(arena, src, SourceType::mjs())
         .parse_expression()
-        .map_err(|_| Error::new(at, "Expected one JavaScript expression"))
+        .map_err(|_| Error::new(at, "Expected one template expression"))
 }
 
-pub(super) fn surface_binding(a: &Attribute, setup: &Setup) -> Result<String> {
-    // Never evaluate a native factory on every layout update.
-    let arena = Allocator::default();
-    let expr = parse(&arena, a.value.trim(), a.byte)?;
-    surface_value(&expr, setup, a.byte)
-}
-
-fn surface_value(expr: &Expression<'_>, setup: &Setup, at: usize) -> Result<String> {
-    match expr {
-        Expression::Identifier(id)
-            if setup.constants.contains(id.name.as_str())
-                && !setup.interface.properties.contains_key(id.name.as_str()) =>
-        {
-            Ok(id.name.to_string())
-        }
-        Expression::NullLiteral(_) => Ok("null".into()),
-        Expression::ConditionalExpression(c) => {
-            if let Expression::Identifier(flag) = &c.test
-                && setup
-                    .interface
-                    .properties
-                    .get(flag.name.as_str())
-                    .is_some_and(|p| p.ty == ValueType::Bool && p.access != Access::Input)
-            {
-                let yes = surface_value(&c.consequent, setup, at)?;
-                let no = surface_value(&c.alternate, setup, at)?;
-                Ok(format!("({}.value ? {yes} : {no})", flag.name))
-            } else {
-                Err(Error::new(at, "Select surfaces with a boolean ref"))
-            }
-        }
-        _ => Err(Error::new(
-            at,
-            "Bind a named SurfaceSource created once in setup",
-        )),
-    }
-}
-
-struct RowScope {
-    // Row-dependent expressions share one projection for this keyed loop.
-    columns: std::cell::RefCell<Vec<String>>,
-    item: String,
-    source: String,
-    key: String,
-}
-
-struct Rewrite<'s> {
-    setup: &'s Setup,
-    src: &'s str,
-    at: usize,
-    edits: Vec<(usize, usize, String)>,
-    error: Option<Error>,
-    event: bool,
-    row: Option<&'s RowScope>,
-    uses_row: bool,
-}
-impl<'a> Visit<'a> for Rewrite<'_> {
-    fn visit_identifier_reference(&mut self, node: &IdentifierReference<'a>) {
-        let key = node.name.as_str();
-        if self.row.is_some_and(|row| row.item == key) {
-            self.uses_row = true;
-            return;
-        }
-        let start = node.span.start as usize;
-        let end = node.span.end as usize;
-        let value = if let Some(p) = self.setup.interface.properties.get(key) {
-            if p.access == Access::Input
-                && let Some(obj) = &self.setup.props_name
-            {
-                format!("{obj}.{key}")
-            } else if self.setup.ids.contains(key) || self.src[end..].starts_with(".value") {
-                return;
-            } else {
-                format!("{key}.value")
-            }
-        } else if self.setup.template_refs.contains_key(key) {
-            format!("{key}.value")
-        } else if self.setup.functions.contains_key(key)
-            || self.setup.props_name.as_deref() == Some(key)
-            || self.setup.emitter.as_deref() == Some(key)
-            || matches!(
-                key,
-                "Math"
-                    | "Number"
-                    | "String"
-                    | "Boolean"
-                    | "JSON"
-                    | "Array"
-                    | "Object"
-                    | "undefined"
-                    | "NaN"
-                    | "Infinity"
-            )
-            || self.event && key == "$event"
-        {
-            return;
-        } else {
-            self.error = Some(Error::new(
-                self.at,
-                format!("Unknown template identifier {key}"),
-            ));
-            return;
-        };
-        self.edits.push((start, end, value));
-    }
-    fn visit_arrow_function_expression(&mut self, _: &ArrowFunctionExpression<'a>) {
-        self.error = Some(Error::new(self.at, "Declare closures in script setup"))
-    }
-    fn visit_assignment_expression(&mut self, n: &AssignmentExpression<'a>) {
-        if !self.event {
-            self.error = Some(Error::new(self.at, "Assignments require an event handler"))
-        } else {
-            oxc_ast_visit::walk::walk_assignment_expression(self, n)
-        }
-    }
-    fn visit_update_expression(&mut self, n: &UpdateExpression<'a>) {
-        if !self.event {
-            self.error = Some(Error::new(self.at, "Updates require an event handler"))
-        } else {
-            oxc_ast_visit::walk::walk_update_expression(self, n)
-        }
-    }
-}
-// The native adapter reserves both editor and choice payloads for delegation.
-// Strip the inactive slots before forwarding the shared event snapshot.
-fn script_listener_unpack(fields: &[(&str, ruvue_view::Type)]) -> String {
-    use ruvue_view::event_binding::{CHOICE_FIELDS, EDITOR_INPUT};
-    let choice_slots = CHOICE_FIELDS.len() + 1; // trailing target.type
-    if fields == EDITOR_INPUT {
-        let flag = EDITOR_INPUT.len();
-        let start = flag + 1;
-        let target_type = start + CHOICE_FIELDS.len();
-        let padding = flag - 1; // plain input retains only target.value
-        format!(
-            "if(args[{target_type}])args.splice(0,{start});else{{args.splice({start},{choice_slots});if(!args.splice({flag},1)[0])args.splice(1,{padding});}}"
-        )
-    } else if matches!(fields, [("target.value", _)]) {
-        format!("if(args[{choice_slots}])args.shift();else args.splice(1,{choice_slots});")
-    } else {
-        String::new()
-    }
-}
-
-fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view::Type)]) -> String {
-    let mut properties = fields
-        .iter()
-        .enumerate()
-        .map(|(i, (field, _))| {
-            if interface == "DragEvent" && *field == "dataTransfer" {
-                "dataTransfer:true".into()
-            } else if interface == "DragEvent" && field.starts_with("dataTransfer.") {
-                String::new()
-            } else if matches!(*field, "relatedTarget.id" | "source.id") {
-                let name = field.trim_end_matches(".id");
-                format!("{name}:args[{i}]==null?null:{{id:args[{i}]}}")
-            } else {
-                format!("{field}:args[{i}]")
-            }
-        })
-        .filter(|property| !property.is_empty())
-        .collect::<Vec<_>>()
-        .join(",");
-    if fields == ruvue_view::event_binding::EDITOR_INPUT {
-        properties =
-            "target:{value:args[0]},...(args.length>1?{inputType:args[1],isComposing:args[2],data:args[3]}:{})".into();
-    } else if matches!(kind, "scroll" | "scrollend") {
-        properties="target:{scrollLeft:args[0],scrollTop:args[1],id:args[2]},currentTarget:{scrollLeft:args[3],scrollTop:args[4],id:args[5]}".into();
-    } else if interface == "TouchEvent" {
-        // The scalar ABI exposes counts. Scripts receive one complete snapshot
-        // including the mount identities of other active touch targets.
-        properties = format!("__contacts:args[{}]", fields.len());
-    } else if kind == "formdata" {
-        properties = "formData:JSON.parse(args[0])".into();
-    } else if kind == "submit" {
-        properties = "submitter:args[0]==null?null:{id:args[0]}".into();
-    } else if fields
-        .first()
-        .is_some_and(|(field, _)| *field == "target.id")
-    {
-        properties = "target:{id:args[0]}".into();
-    }
-    if fields.starts_with(&[
-        ("clientX", ruvue_view::Type::F64),
-        ("clientY", ruvue_view::Type::F64),
-    ]) {
-        properties.push_str(",x:args[0],y:args[1]");
-    }
-    properties
-}
-
-// Generate once per component. Decode by the actual dispatched type so a
-// rebind cannot reinterpret an already queued event using the new name.
-/// Programmatic listeners decode the same projected fields as v-on.
-pub fn web_event_adapter() -> String {
-    let mut setup = Setup::default();
-    dynamic_event_helper(&mut setup);
-    listener_code(
-        &mut setup,
-        "__rvCallPlatform",
-        "__rvNotifyPlatform",
-        "...__rvDynamicFields(type,args)",
-        "",
-    );
-    setup.code
-}
-fn dynamic_event_helper(setup: &mut Setup) {
-    if std::mem::replace(&mut setup.dynamic_event_helper, true) {
-        return;
-    }
-    let mut groups = std::collections::BTreeMap::<String, Vec<&str>>::new();
-    setup
-        .code
-        .push_str("\n;const __rvDynamicInterfaces={__proto__:null,");
-    for spec in ruvue_web::events::ALL {
-        // Keep the complete key set so environment listeners can distinguish
-        // native producers from local, author-defined event names.
-        let interface = if spec.name == "input" {
-            "Event"
-        } else {
-            spec.interface
-        };
-        write!(setup.code, "{:?}:{:?},", spec.name, interface).unwrap();
-    }
-    setup.code.push_str("};");
-    for spec in ruvue_web::events::ALL {
-        let Some(fields) = ruvue_view::event_binding::native_fields(spec.name) else {
-            continue;
-        };
-        let mut props = listener_properties(spec.name, spec.interface, fields);
-        if spec.name == "click" {
-            write!(
-                props,
-                ",...(typeof args[{}]==='boolean'?{{target:{{checked:args[{}],indeterminate:args[{}],value:args[{}],type:args[{}]}}}}:{{}})",
-                fields.len(),
-                fields.len(),
-                fields.len() + 1,
-                fields.len() + 2,
-                fields.len() + 3
-            )
-            .unwrap();
-        }
-        if !props.is_empty() {
-            groups.entry(props).or_default().push(spec.name);
-        }
-    }
-    setup
-        .code
-        .push_str("\n;function __rvDynamicFields(type,args){switch(type){");
-    for (props, names) in groups {
-        for name in names {
-            write!(setup.code, "case '{name}':").unwrap();
-        }
-        write!(setup.code, "return {{{props}}};").unwrap();
-    }
-    setup.code.push_str(
-        r#"
-        case 'search':case 'input':case 'change':
-          if(type==='input' && args.length===4 && typeof args[0]!=='boolean')return {target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]};
-          if(typeof args[0]==='boolean')return {target:{checked:args[0],indeterminate:args[1],value:args[2],type:args[3]}};
-          if(typeof args[1]==='boolean')return {inputType:args[0],isComposing:args[1],data:args[2]};
-          if(typeof args[0]==='string')return {target:{value:args[0]}};
-    }return {}}
-"#,
-    );
-}
-// Control methods expire before returning to the component scheduler.
-fn listener_code(setup: &mut Setup, symbol: &str, method: &str, properties: &str, interface: &str) {
-    let count = ruvue_view::event_binding::COMMON.len();
-    let interface = if interface.is_empty() {
-        "(__rvDynamicInterfaces[type] || 'Event')".to_owned()
-    } else {
-        format!("{interface:?}")
-    };
-    writeln!(setup.code,r#"
-;function {symbol}(id,...args){{
- if(args.length===1 && typeof args[0]==="object"){{
-   __rvEventCore.eventState(args[0]).project?.(typeof __rvScopeDocument==="undefined"?undefined:__rvScopeDocument);
-   return {method}.__rvRow ? {method}.__rvRow(id,args[0]) : {method}(args[0]);
- }}
- let [type,targetId,currentId,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,composed,pathJSON]=args.splice(-{count});
- return __rvInvokeListener({method},id,{{type,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,composed,{properties}}},targetId,currentId,pathJSON,{interface},typeof __rvScopeDocument==="undefined"?undefined:__rvScopeDocument);
-}}"#).unwrap();
-    setup.functions.insert(symbol.into(), vec![]);
-}
 struct SuppliedSlot {
     parameter: Option<String>,
     children: Vec<UiNode>,
@@ -609,39 +307,11 @@ struct Pass<'s> {
     setup: &'s mut Setup,
     components: &'s mut dyn FnMut(&str) -> Option<std::rc::Rc<ComponentApi>>,
     lookup: &'s mut dyn FnMut(&str, &str) -> Option<ValueType>,
-    serial: usize,
     ancestor_input: bool,
     outlets: Vec<BTreeMap<String, SuppliedSlot>>,
     styles: &'s mut Vec<StyleRule>,
 }
 impl Pass<'_> {
-    // Native script adapters own their listener in the module setup closure.
-    // Resolve the same syntax before selecting either static or dynamic fields.
-    fn script_listener(&self, value: &str, at: usize) -> Option<(String, Vec<String>)> {
-        let module = self.rust.as_deref()?.current();
-        module.adapter.as_ref()?;
-        let arena = Allocator::default();
-        let expr = parse(&arena, value, at).ok()?;
-        let name = match &expr {
-            Expression::Identifier(id) => id.name.as_str(),
-            Expression::CallExpression(call)
-                if !call.optional
-                    && call.type_arguments.is_none()
-                    && matches!(call.arguments.as_slice(), [Argument::Identifier(id)] if id.name == "$event") =>
-            {
-                let Expression::Identifier(id) = &call.callee else {
-                    return None;
-                };
-                id.name.as_str()
-            }
-            _ => return None,
-        };
-        let args = module.script_args.get(name)?;
-        (args.len() == 1).then(|| (name.to_owned(), args.clone()))
-    }
-
-    // A slot exists per call site. Preserve simple presence tests for
-    // component expansion instead of emitting a worker-side JS expression.
     fn condition(&mut self, src: &str, at: usize) -> Result<String> {
         let src = src.trim();
         if self.rust.is_some() {
@@ -667,16 +337,6 @@ impl Pass<'_> {
         self.expression(src, at, Some(ValueType::Bool))
     }
     fn expression(&mut self, src: &str, at: usize, kind: Option<ValueType>) -> Result<String> {
-        self.scoped_expression(src, at, kind, None, false)
-    }
-    fn scoped_expression(
-        &mut self,
-        src: &str,
-        at: usize,
-        kind: Option<ValueType>,
-        row: Option<&RowScope>,
-        editor: bool,
-    ) -> Result<String> {
         let src = src.trim();
         if let Some(module) = self.rust.as_deref_mut() {
             let Some(kind) = kind else {
@@ -700,96 +360,7 @@ impl Pass<'_> {
         {
             return Ok(src.into());
         }
-        let arena = Allocator::default();
-        let expr = parse(&arena, src, at)?;
-        let mut rewrite = Rewrite {
-            setup: self.setup,
-            src,
-            at,
-            edits: vec![],
-            error: None,
-            event: kind.is_none(),
-            row,
-            uses_row: false,
-        };
-        rewrite.visit_expression(&expr);
-        if let Some(err) = rewrite.error {
-            return Err(err);
-        }
-        let row = row.filter(|_| rewrite.uses_row);
-        let mut code = src.to_string();
-        for (start, end, value) in rewrite.edits.into_iter().rev() {
-            code.replace_range(start..end, &value)
-        }
-        self.serial += 1;
-        let key = if row.is_some() {
-            format!("__rvRowExpr{}", self.serial)
-        } else {
-            format!("__rvExpr{}", self.serial)
-        };
-        if self.setup.interface.properties.contains_key(&key)
-            || self.setup.functions.contains_key(&key)
-        {
-            return Err(Error::new(at, "Reserved template binding name"));
-        }
-        if let Some(ty) = kind {
-            let body = if ty == ValueType::Bool {
-                format!("Boolean(({code}))")
-            } else if matches!(ty, ValueType::Int | ValueType::Float) {
-                format!("({code})")
-            } else {
-                format!("String(({code}) ?? '')")
-            };
-            if let Some(row) = row {
-                row.columns.borrow_mut().push(format!("{key}:{body}"));
-                return Ok(format!("{}.{key}", row.item));
-            }
-            self.setup.derived.insert(key.clone());
-            self.setup.interface.properties.insert(
-                key.clone(),
-                Property {
-                    ty,
-                    access: Access::Computed,
-                    required: false,
-                },
-            );
-            writeln!(
-                self.setup.code,
-                "\n;const {key}=__rv.computed({key:?},()=>{body}{});",
-                if editor { ",false,true" } else { "" }
-            )
-            .unwrap();
-        } else {
-            if let Some(RowScope {
-                item,
-                source,
-                key: field,
-                ..
-            }) = row
-            {
-                // Native events carry a string key. Resolve the current object on
-                // the worker so replaced rows retain their original field types.
-                // Declared component events pass their payload separately.
-                let source = self.row_source(source);
-                let body = format!(
-                    "(__rvKey,$event)=>{{for(const __rvRow of {source}){{if(String(__rvRow[{field:?}])===__rvKey)return (({item})=>({code}))(__rvRow);}}}}"
-                );
-                parse(&arena, &body, at)?;
-                writeln!(
-                    self.setup.code,
-                    "\n;function {key}(id){{return {key}.__rvRow(id,id);}}\n{key}.__rvRow={body};"
-                )
-                .unwrap();
-            } else {
-                writeln!(
-                    self.setup.code,
-                    "\n;function {key}($event){{return ({code});}}"
-                )
-                .unwrap();
-            }
-            self.setup.functions.insert(key.clone(), vec![]);
-        }
-        Ok(key)
+        Err(Error::new(at, "Template expressions require a Rust root"))
     }
 }
 
@@ -1081,7 +652,7 @@ impl NativeClasses<'_> {
 
 // Object keys are known at compile time, so the normal prop, event and
 // class/style checks also apply to the object forms of v-bind and v-on.
-fn native_attributes(n: &mut UiNode, rust: bool, setup: &mut Setup) -> Result<()> {
+fn native_attributes(n: &mut UiNode, rust: bool) -> Result<()> {
     if !n
         .attributes
         .iter()
@@ -1144,21 +715,8 @@ fn native_attributes(n: &mut UiNode, rust: bool, setup: &mut Setup) -> Result<()
         };
         let arena = Allocator::default();
         let events = a.spelling == "v-on";
-        let source = a.value.trim();
-        let named = events && !rust && ident(source);
-        let expression = if named {
-            let body = setup.listener_objects.get(source).ok_or_else(|| {
-                Error::new(
-                    a.byte,
-                    "v-on requires a const listener map with static keys",
-                )
-            })?;
-            oxc_parser::Parser::new(&arena, body, SourceType::ts())
-                .parse_expression()
-                .map_err(|_| bad())?
-        } else {
-            parse(&arena, &a.value, a.byte)?
-        };
+        let expression = parse(&arena, &a.value, a.byte)?;
+
         let Expression::ObjectExpression(obj) = expression else {
             return Err(bad());
         };
@@ -1192,33 +750,7 @@ fn native_attributes(n: &mut UiNode, rust: bool, setup: &mut Setup) -> Result<()
                 name: name.into(),
                 role,
                 spelling: format!("{}{name}", if events { '@' } else { ':' }),
-                value: if named {
-                    let body = &setup.listener_objects[source];
-                    let signature = match &p.value {
-                        Expression::Identifier(id) => setup
-                            .functions
-                            .get(id.name.as_str())
-                            .cloned()
-                            .ok_or_else(|| Error::new(a.byte, "Unknown listener map method"))?,
-                        Expression::ArrowFunctionExpression(f) => setup::params(&f.params, body),
-                        Expression::FunctionExpression(f) => setup::params(&f.params, body),
-                        _ => {
-                            return Err(Error::new(
-                                a.byte,
-                                "Expected a callable listener map member",
-                            ));
-                        }
-                    };
-                    // The binding is constant, but its members can change between events.
-                    let symbol = format!("__rvObjectListener{}", setup.functions.len());
-                    writeln!(
-                        setup.code,
-                        "\n;function {symbol}(){{return (0,{source}[{name:?}])?.(...arguments)}}"
-                    )
-                    .unwrap();
-                    setup.functions.insert(symbol.clone(), signature);
-                    symbol
-                } else {
+                value: {
                     match &p.value {
                         Expression::ArrowFunctionExpression(f)
                             if events
@@ -1258,20 +790,6 @@ fn native_attributes(n: &mut UiNode, rust: bool, setup: &mut Setup) -> Result<()
 }
 
 impl Pass<'_> {
-    fn row_source(&self, source: &str) -> String {
-        if let Some(obj) = &self.setup.props_name
-            && self
-                .setup
-                .interface
-                .properties
-                .get(source)
-                .is_some_and(|p| p.access == Access::Input)
-        {
-            return format!("{obj}.{source}");
-        }
-        format!("{source}.value")
-    }
-
     fn is_text_control(n: &UiNode) -> bool {
         n.tag == "textarea"
             || n.tag == "input"
@@ -1280,13 +798,12 @@ impl Pass<'_> {
                     None | Some("text" | "search" | "tel" | "url" | "email")
                 )
     }
-    fn visit(&mut self, n: &mut UiNode, outer: Option<&RowScope>) -> Result<()> {
-        self.visit_projected(n, outer, None)
+    fn visit(&mut self, n: &mut UiNode) -> Result<()> {
+        self.visit_projected(n, None)
     }
     fn visit_projected(
         &mut self,
         n: &mut UiNode,
-        outer: Option<&RowScope>,
         spread: Option<(usize, &mut Vec<Attribute>)>,
     ) -> Result<()> {
         if let Some(a) = n.attribute_node("v-model.lazy")
@@ -1297,9 +814,9 @@ impl Pass<'_> {
                 "v-model.lazy requires a text input or textarea",
             ));
         }
-        native_attributes(n, self.rust.is_some(), self.setup)?;
+        native_attributes(n, self.rust.is_some())?;
         let Some(m) = self.rust.as_deref_mut() else {
-            return self.visit_inner(n, outer);
+            return self.visit_inner(n);
         };
         if let Some(attr) = n.attributes.iter().find(|a| {
             a.spelling != "v-model.lazy"
@@ -1322,7 +839,7 @@ impl Pass<'_> {
             self.component(n, module, spread)?;
         } else {
             m.choice(n, self.setup)?;
-            self.visit_inner(n, outer)?;
+            self.visit_inner(n)?;
         }
         self.rust.as_deref_mut().unwrap().scope = before;
         Ok(())
@@ -1479,7 +996,7 @@ impl Pass<'_> {
             }
             let mut fragment = root.clone();
             fragment.children.push(root);
-            self.children(&mut fragment, None)?;
+            self.children(&mut fragment)?;
             if fragment.children.len() == 1 {
                 root = fragment.children.pop().unwrap();
                 root.scopes.extend(n.scopes.iter().copied());
@@ -1495,7 +1012,7 @@ impl Pass<'_> {
                 root = fragment;
             }
         } else {
-            self.visit(&mut root, None).map_err(|mut e| {
+            self.visit(&mut root).map_err(|mut e| {
                 if e.file.is_none() {
                     e.file = Some(file)
                 }
@@ -1532,7 +1049,7 @@ impl Pass<'_> {
             n.imported = false;
             n.flow = Flow::Always;
             n.attributes = forward;
-            self.visit_inner(n, None)?;
+            self.visit_inner(n)?;
             for mut a in std::mem::take(&mut n.attributes) {
                 if a.spelling.starts_with("$inline") {
                     // The caller's inline declarations follow the child's.
@@ -1580,7 +1097,7 @@ impl Pass<'_> {
         *n = root;
         Ok(())
     }
-    fn children(&mut self, n: &mut UiNode, row: Option<&RowScope>) -> Result<()> {
+    fn children(&mut self, n: &mut UiNode) -> Result<()> {
         let mut children = vec![];
         for mut child in std::mem::take(&mut n.children) {
             if child.tag == "slot"
@@ -1656,9 +1173,9 @@ impl Pass<'_> {
                 // Forwarded outlets are themselves children of the caller.
                 // Expand them in that scope without inserting a layout wrapper.
                 let expanded = if spread {
-                    self.visit_projected(&mut child.children[0], row, Some((site, &mut props)))
+                    self.visit_projected(&mut child.children[0], Some((site, &mut props)))
                 } else {
-                    self.children(&mut child, row)
+                    self.children(&mut child)
                 };
                 let scope = &mut self.rust.as_deref_mut().unwrap().scope;
                 scope.site = site;
@@ -1678,7 +1195,7 @@ impl Pass<'_> {
                     child.attributes = props;
                     child.tag.clone_from(&target.tag);
                     let mut projected = std::mem::take(&mut child.children);
-                    self.visit_inner(&mut child, row)?;
+                    self.visit_inner(&mut child)?;
                     let root = &mut projected[0];
                     // A component's own handlers precede fallthrough. Among caller
                     // listeners, preserve the lexical position of the spread.
@@ -1707,11 +1224,11 @@ impl Pass<'_> {
                 // children. Only then evaluate the outlet fallback in its owner.
                 if !fallback.is_empty() && child.children.is_empty() {
                     child.children = fallback;
-                    self.children(&mut child, row)?;
+                    self.children(&mut child)?;
                 }
                 children.extend(child.children);
             } else {
-                self.visit(&mut child, row)?;
+                self.visit(&mut child)?;
                 if child.tag == "#provider-fragment" {
                     children.extend(child.children);
                 } else {
@@ -1722,23 +1239,7 @@ impl Pass<'_> {
         n.children = children;
         Ok(())
     }
-    fn visit_inner(&mut self, n: &mut UiNode, outer: Option<&RowScope>) -> Result<()> {
-        let local = match &n.flow {
-            Flow::For { item, source, .. } if ident(item) && ident(source) => n
-                .attributes
-                .iter()
-                .find(|a| a.role == Role::Binding && a.name == "key")
-                .and_then(|a| a.value.trim().split_once('.'))
-                .filter(|(alias, field)| *alias == item && ident(field))
-                .map(|(_, field)| RowScope {
-                    columns: Default::default(),
-                    item: item.clone(),
-                    source: source.clone(),
-                    key: field.into(),
-                }),
-            _ => None,
-        };
-        let row = local.as_ref().or(outer);
+    fn visit_inner(&mut self, n: &mut UiNode) -> Result<()> {
         if let Some(module) = self.rust.as_deref_mut() {
             if let Some(text) = n
                 .raw_text
@@ -2006,13 +1507,7 @@ impl Pass<'_> {
                         .collect();
                     if candidates.is_empty() {
                         // A data attribute can be consumed solely by delegated listeners.
-                        a.value = self.scoped_expression(
-                            &a.value,
-                            a.byte,
-                            Some(ValueType::String),
-                            row,
-                            false,
-                        )?;
+                        a.value = self.expression(&a.value, a.byte, Some(ValueType::String))?;
                         continue;
                     }
                     let mut fields = vec![];
@@ -2154,20 +1649,7 @@ impl Pass<'_> {
                         a.value = m.model(self.setup, a, ruvue_view::Type::String)?;
                         h
                     } else {
-                        if !ident(&a.value)
-                            || !self.setup.interface.properties.contains_key(&a.value)
-                        {
-                            return Err(Error::new(a.byte, "Expected a writable text model"));
-                        }
-                        let h = format!("__rvTextModel{}", self.setup.functions.len());
-                        writeln!(
-                            self.setup.code,
-                            ";function {h}(_row,text){{{}.value=text;}}",
-                            a.value
-                        )
-                        .unwrap();
-                        self.setup.functions.insert(h.clone(), vec![]);
-                        h
+                        return Err(Error::new(a.byte, "Text models require a Rust root"));
                     };
                     let trigger = if lazy_editor { "change" } else { "input" };
                     model_listener = Some(Attribute {
@@ -2200,30 +1682,32 @@ impl Pass<'_> {
                         if ruvue_view::event_binding::dynamic_path(&a.name).is_none() {
                             return Err(Error::new(a.byte, "Invalid dynamic event modifiers"));
                         }
-                        if self.rust.is_none()
-                            && !self
-                                .setup
-                                .interface
-                                .properties
-                                .get(expr)
-                                .is_some_and(|prop| prop.ty == ValueType::String)
+                        let Some(module) = self.rust.as_deref_mut() else {
+                            return Err(Error::new(
+                                a.byte,
+                                "Dynamic listeners require a Rust component",
+                            ));
+                        };
+                        let arena = Allocator::default();
+                        let field = module.expression(&parse(&arena, expr, a.byte)?, a.byte, 0)?;
+                        if field
+                            .ty(&module.types())
+                            .map_err(|e| Error::new(a.byte, e))?
+                            != ruvue_view::Type::String
                         {
                             return Err(Error::new(
                                 a.byte,
                                 "Expected a string field for the event name",
                             ));
                         }
-                        let path = self.expression(expr, a.byte, Some(ValueType::String))?;
+                        let path = module.project(self.setup, field, ValueType::String, a.byte)?;
                         a.name = format!("[{path}]{suffix}");
                         a.role = Role::NativeListener;
                         if let Some(control) = control_action(&a.value, a.byte)? {
                             a.value = control;
                             continue;
                         }
-                        let script_method = self.script_listener(&a.value, a.byte);
-                        if let Some(m) = self.rust.as_deref_mut()
-                            && script_method.is_none()
-                        {
+                        if let Some(m) = self.rust.as_deref_mut() {
                             m.scope.native_fields = Some(&[]);
                             m.scope.common_event = true;
                             let handler = m.handler(self.setup, &a.value, &[], a.byte);
@@ -2231,68 +1715,10 @@ impl Pass<'_> {
                             m.scope.native_fields = None;
                             a.value = handler?;
                         } else {
-                            let adapted = script_method.is_some();
-                            let (method, signature) = if let Some(pair) = script_method {
-                                pair
-                            } else {
-                                let method =
-                                    self.scoped_expression(&a.value, a.byte, None, row, false)?;
-                                let signature = self
-                                    .setup
-                                    .functions
-                                    .get(&method)
-                                    .ok_or_else(|| Error::new(a.byte, "Unknown dynamic listener"))?
-                                    .clone();
-                                (method, signature)
-                            };
-                            if signature.len() > 1
-                                || signature
-                                    .first()
-                                    .is_some_and(|ty| ty != "_" && ty != "Event")
-                            {
-                                return Err(Error::new(
-                                    a.byte,
-                                    "Dynamic listeners require a common Event",
-                                ));
-                            }
-                            if let Some(control) = self.setup.event_controls.get(&method) {
-                                a.value = control.clone();
-                                continue;
-                            }
-                            let symbol =
-                                format!("__rvDynamicListener{}", self.setup.functions.len());
-                            let mut wrapper = Setup::default();
-                            let dest = if adapted {
-                                wrapper.dynamic_event_helper = self
-                                    .rust
-                                    .as_deref()
-                                    .unwrap()
-                                    .current()
-                                    .adapter_dynamic_fields;
-                                &mut wrapper
-                            } else {
-                                &mut *self.setup
-                            };
-                            dynamic_event_helper(dest);
-                            listener_code(
-                                dest,
-                                &symbol,
-                                &method,
-                                "...__rvDynamicFields(type,args)",
-                                "",
-                            );
-                            a.value = if adapted {
-                                writeln!(wrapper.code, ";function {symbol}Dispatch(...args){{return {symbol}(null,...args)}}").unwrap();
-                                self.rust.as_deref_mut().unwrap().adapter_listener(
-                                    self.setup,
-                                    wrapper,
-                                    format!("{symbol}Dispatch"),
-                                    None,
-                                    false,
-                                )
-                            } else {
-                                symbol
-                            };
+                            return Err(Error::new(
+                                a.byte,
+                                "Event handlers require a Rust component",
+                            ));
                         }
                         continue;
                     }
@@ -2302,7 +1728,7 @@ impl Pass<'_> {
                         .as_ref()
                         .is_some_and(|api| api.emits.contains_key(a.emit_name()))
                     {
-                        a.value = self.scoped_expression(&a.value, a.byte, None, row, false)?;
+                        a.value = self.expression(&a.value, a.byte, None)?;
                         continue;
                     }
                     if let Some((key, pressed, _)) =
@@ -2394,10 +1820,7 @@ impl Pass<'_> {
                                 _ => {}
                             }
                         }
-                        let script_method = self.script_listener(&a.value, a.byte);
-                        if let Some(m) = self.rust.as_deref_mut()
-                            && script_method.is_none()
-                        {
+                        if let Some(m) = self.rust.as_deref_mut() {
                             m.scope.checkbox_event =
                                 notification || choice_input && plan.kind.spec().name == "click";
                             m.scope.common_event = true;
@@ -2418,98 +1841,10 @@ impl Pass<'_> {
                             m.scope.native_fields = None;
                             a.value = registered?;
                         } else {
-                            let adapted = script_method.is_some();
-                            let (method, signature) = if let Some(pair) = script_method {
-                                pair
-                            } else {
-                                let method =
-                                    self.scoped_expression(&a.value, a.byte, None, row, false)?;
-                                if !ident(&method) || !self.setup.functions.contains_key(&method) {
-                                    return Err(Error::new(a.byte, "Unknown event listener"));
-                                }
-                                let signature = self.setup.functions[&method].clone();
-                                (method, signature)
-                            };
-                            if signature.len() > 1
-                                || signature.first().is_some_and(|ty| {
-                                    ty != "_"
-                                        && !ruvue_web::events::listener_accepts(
-                                            plan.kind.spec().interface,
-                                            ty,
-                                        )
-                                        && !(input_value
-                                            && matches!(ty.as_str(), "InputEvent" | "UIEvent"))
-                                })
-                            {
-                                return Err(Error::new(
-                                    a.byte,
-                                    format!("Expected {} listener", plan.kind.spec().interface),
-                                ));
-                            }
-                            if let Some(control) = self.setup.event_controls.get(&method) {
-                                a.value = control.clone();
-                                continue;
-                            }
-                            let symbol =
-                                format!("__rvNativeListener{}", self.setup.functions.len());
-                            let spec = plan.kind.spec();
-                            let mut wrapper = Setup::default();
-                            let dest = if adapted {
-                                wrapper.dynamic_event_helper = self
-                                    .rust
-                                    .as_deref()
-                                    .unwrap()
-                                    .current()
-                                    .adapter_dynamic_fields;
-                                &mut wrapper
-                            } else {
-                                &mut *self.setup
-                            };
-                            let mut properties =
-                                listener_properties(spec.name, spec.interface, fields);
-                            if editor_path && commit {
-                                dynamic_event_helper(dest);
-                                properties = "...__rvDynamicFields(type,args)".into();
-                            } else if commit && !input_value {
-                                properties = "target:{value:args[0]}".into();
-                            }
-                            if notification || plan.kind.spec().name == "click" {
-                                if !properties.is_empty() {
-                                    properties.push(',');
-                                }
-                                write!(
-                                    properties,
-                                    "...(args[{}]?{{target:{{checked:args[{}],indeterminate:args[{}],value:args[{}],type:args[{}]}}}}:{{}})",
-                                    fields.len()+3,
-                                    fields.len(),
-                                    fields.len() + 1,fields.len()+2,fields.len()+3
-                                )
-                                .unwrap();
-                            }
-                            listener_code(
-                                dest,
-                                &symbol,
-                                &method,
-                                &properties,
-                                if notification || select_path && spec.name == "input" {
-                                    "Event"
-                                } else {
-                                    spec.interface
-                                },
-                            );
-                            a.value = if adapted {
-                                let unpack = script_listener_unpack(fields);
-                                wrapper.code.push_str(&format!("\n;function {symbol}Dispatch(...args){{{unpack}return {symbol}(null,...args)}}\n"));
-                                self.rust.as_deref_mut().unwrap().adapter_listener(
-                                    self.setup,
-                                    wrapper,
-                                    format!("{symbol}Dispatch"),
-                                    Some(fields),
-                                    notification || spec.name == "click",
-                                )
-                            } else {
-                                symbol
-                            };
+                            return Err(Error::new(
+                                a.byte,
+                                "Event handlers require a Rust component",
+                            ));
                         }
                         continue;
                     }
@@ -2535,7 +1870,7 @@ impl Pass<'_> {
                             "Rust handlers with event payloads are not supported yet",
                         ));
                     }
-                    a.value = self.scoped_expression(&a.value, a.byte, None, row, false)?;
+                    a.value = self.expression(&a.value, a.byte, None)?;
                 }
                 Role::Condition => {
                     if let Some(m) = self.rust.as_deref_mut() {
@@ -2570,16 +1905,15 @@ impl Pass<'_> {
                         && controlled_editor =>
                 {
                     // Isolate tentative native edits from the caller's read-only source.
-                    a.value = self.scoped_expression(
+                    a.value = self.expression(
                         &format!("({})", a.value),
                         a.byte,
                         Some(ValueType::String),
-                        None,
-                        true,
                     )?;
                 }
                 Role::Binding
-                    if matches!(n.tag.as_str(), "drawing" | "canvas") && a.name == "source" =>
+                    if matches!(n.tag.as_str(), "drawing" | "canvas" | "surface")
+                        && a.name == "source" =>
                 {
                     let module = self.rust.as_deref_mut().ok_or_else(|| {
                         Error::new(a.byte, "Graphics sources require a Rust component")
@@ -2589,31 +1923,12 @@ impl Pass<'_> {
                     let value = module.graphics_source(&n.tag, &expr, a.byte)?;
                     a.value = module.project(self.setup, value, ValueType::String, a.byte)?;
                 }
-                Role::Binding if n.tag == "surface" && a.name == "source" => {
-                    let source = surface_binding(a, self.setup)?;
-                    self.serial += 1;
-                    let key = format!("__rvSurface{}", self.serial);
-                    if self.setup.interface.properties.contains_key(&key) {
-                        return Err(Error::new(a.byte, "Reserved surface binding name"));
-                    }
-                    self.setup.interface.properties.insert(
-                        key.clone(),
-                        Property {
-                            ty: ValueType::Int,
-                            access: Access::Computed,
-                            required: false,
-                        },
-                    );
-                    self.setup.derived.insert(key.clone());
-                    writeln!(self.setup.code,"\n;const {key}=__rv.computed({key:?},()=>globalThis.__rvSurfaceId({source}));").unwrap();
-                    a.value = key;
-                }
                 Role::Binding
                     if a.name != "key"
                         && !(a.name == "disabled"
                             && matches!(a.value.as_str(), "true" | "false")) =>
                 {
-                    // Preserve quoted ARIA tokens. JavaScript truthiness would make both
+                    // Preserve quoted ARIA tokens. Implicit truthiness would make both
                     // 'false' and 'mixed' true before the native role can validate them.
                     if matches!(
                         a.name.as_str(),
@@ -2729,13 +2044,7 @@ impl Pass<'_> {
                         }
                     }
                     if position {
-                        a.value = self.scoped_expression(
-                            &a.value,
-                            a.byte,
-                            Some(ValueType::Int),
-                            row,
-                            false,
-                        )?;
+                        a.value = self.expression(&a.value, a.byte, Some(ValueType::Int))?;
                         continue;
                     }
                     if matches!(a.name.as_str(), "href" | "tabindex" | "aria-checked")
@@ -2803,6 +2112,7 @@ impl Pass<'_> {
                         }
                         "viewBox" if n.tag == "svg" => Some(ValueType::String),
                         "d" if n.tag == "path" => Some(ValueType::String),
+                        "width" | "height" if n.tag == "surface" => Some(ValueType::Float),
                         "href" | "src" if self.rust.is_some() => Some(ValueType::String),
                         "alt" if n.tag == "img" && self.rust.is_some() => Some(ValueType::String),
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
@@ -2903,7 +2213,7 @@ impl Pass<'_> {
                         _ => None,
                     };
                     if let Some(ty) = ty {
-                        a.value = self.scoped_expression(&a.value, a.byte, Some(ty), row, false)?;
+                        a.value = self.expression(&a.value, a.byte, Some(ty))?;
                     }
                 }
                 _ => {}
@@ -2921,36 +2231,10 @@ impl Pass<'_> {
                 && (a.name.starts_with('[')
                     || ruvue_view::event_binding::editor_input_listener(&a.name))
         });
-        self.children(n, row)?;
+        self.children(n)?;
         self.ancestor_input = inherited;
         if let Some(m) = self.rust.as_deref_mut() {
             m.scope.guard = outer_guard;
-        }
-        if let Some(scope) = local
-            && !scope.columns.borrow().is_empty()
-            && let Flow::For { source, .. } = &mut n.flow
-        {
-            self.serial += 1;
-            let key = format!("__rvProjectedRows{}", self.serial);
-            if self.setup.interface.properties.contains_key(&key)
-                || self.setup.functions.contains_key(&key)
-            {
-                return Err(Error::new(n.byte, "Reserved row projection name"));
-            }
-            let rows = self.row_source(source);
-            let cols = scope.columns.into_inner().join(",");
-            let item = scope.item;
-            self.setup.derived.insert(key.clone());
-            self.setup.interface.properties.insert(
-                key.clone(),
-                Property {
-                    ty: ValueType::List(Box::new(ValueType::Inferred)),
-                    access: Access::Computed,
-                    required: false,
-                },
-            );
-            writeln!(self.setup.code,"\n;const {key}=__rv.computed({key:?},()=>{rows}.map({item}=>({{...{item},{cols}}})));").unwrap();
-            *source = key;
         }
         Ok(())
     }
@@ -2971,15 +2255,6 @@ pub fn lower_component_bindings(
     lower(c, |_, _| None, components, false)
 }
 
-/// Internal host entry for a script subtree below a delegated input listener.
-#[doc(hidden)]
-pub fn lower_delegated_bindings(
-    c: &mut Component,
-    components: impl FnMut(&str) -> Option<std::rc::Rc<ComponentApi>>,
-) -> Result<()> {
-    lower(c, |_, _| None, components, true)
-}
-
 fn lower(
     c: &mut Component,
     mut lookup: impl FnMut(&str, &str) -> Option<ValueType>,
@@ -2992,9 +2267,8 @@ fn lower(
         setup: &mut c.setup,
         lookup: &mut lookup,
         styles: &mut c.styles,
-        serial: 0,
         ancestor_input,
         outlets: vec![BTreeMap::new()],
     }
-    .visit(&mut c.root, None)
+    .visit(&mut c.root)
 }

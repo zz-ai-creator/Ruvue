@@ -239,7 +239,7 @@ fn offline_fence_waits_for_detached_jobs_and_rejects_stale_ports() {
         Ok(())
     })
     .unwrap();
-    assert_eq!((stats.vm_created, stats.vm_dropped, stats.jobs), (0, 0, 0));
+    assert_eq!(stats.jobs, 0);
 }
 
 struct RejectCleanup;
@@ -414,4 +414,42 @@ fn document_listeners_follow_the_component_task_scope() {
     assert_eq!(host.document_listeners(), [pair[1]]);
     drop(second);
     assert!(host.document_listeners().is_empty());
+}
+
+#[test]
+fn repeated_native_mounts_release_timers_and_graphics_before_owner_reuse() {
+    use ruvue_runtime::surface::SurfaceSource;
+    use std::sync::Arc;
+    let port = TaskPort::new(|| {});
+    let owner = ("preview".to_owned(), "same-key".to_owned());
+    let mut routes = ruvue_runtime::tasks::Routes::default();
+    let mut retired = None;
+    for generation in 0..1000 {
+        let mut tasks = Tasks::<()>::attach(&port, &owner);
+        tasks
+            .after("refresh", 60000, |_| panic!("retired timer"))
+            .unwrap();
+        let token = Arc::new(());
+        let weak = Arc::downgrade(&token);
+        let source = SurfaceSource::window(move |_| {
+            let _ = &token;
+        });
+        let key = source.publish(tasks.graphics());
+        port.update_routes(&mut routes);
+        assert_eq!(routes.deadlines.len(), 1);
+        assert!(port.graphics().resolve(&key).is_some());
+        if let Some(previous) = retired.as_deref() {
+            assert!(
+                port.graphics().resolve(previous).is_none(),
+                "generation {generation}"
+            );
+        }
+        drop(source);
+        drop(tasks);
+        port.update_routes(&mut routes);
+        assert!(routes.deadlines.is_empty());
+        assert!(port.graphics().resolve(&key).is_none());
+        assert!(weak.upgrade().is_none());
+        retired = Some(key);
+    }
 }

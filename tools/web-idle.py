@@ -12,22 +12,29 @@ SOURCE = '''<template>
 <text id="probe">{{ status }}</text>
 </window>
 </template>
-<script setup lang="ts">
-import { currentWindow, document } from "ruvue/host"
-import { setTimeout } from "ruvue/timers"
-const status=ref("start")
-const view=document.defaultView
-view.addEventListener("resize",()=>{})
-setTimeout(()=>{
-  const performanceObserver=new view.PerformanceObserver(()=>Promise.reject(Error("probe-performance")))
-  performanceObserver.observe({entryTypes:["mark"]})
-  view.performance.mark("probe")
-  const el=document.getElementById("probe")
-  const observer=new view.ResizeObserver(()=>{status.value="ready";throw Error("probe-layout")})
-  observer.observe(el)
-  view.requestAnimationFrame(()=>{status.value="ready";throw Error("probe-frame")})
-},50)
-setTimeout(()=>currentWindow("close"),1600)
+<script lang="rust">
+#[derive(Default)]
+struct State { status:String }
+impl State {
+    fn mounted(&mut self, tasks:&mut Tasks<Self>) {
+        tasks.set_timeout_action("probe",50,"probe").unwrap();
+        let host=tasks.host().clone();
+        tasks.after("close",1600,move |_|{host.window(app::Window::Close);}).unwrap();
+    }
+    fn probe(&mut self,tasks:&mut Tasks<Self>){
+        let doc=tasks.host().document();
+        let window=doc.default_view();
+        let timing=window.observe_performance(true,false).unwrap();
+        let layout=doc.get_element_by_id("probe").unwrap().observe(app::ObservationKind::Resize).unwrap();
+        let frame=window.request_animation_frame().unwrap();
+        window.mark("probe");
+        tasks.on_web_ready("read",&[],move |s|{
+            if !timing.take_records().is_empty(){ eprintln!("probe-performance"); }
+            if layout.take_record().is_some(){ eprintln!("probe-layout"); s.status="ready".into(); }
+            if window.take_animation_frame(&frame).is_some(){ eprintln!("probe-frame"); }
+        }).unwrap();
+    }
+}
 </script>'''
 
 
@@ -43,7 +50,7 @@ def check(cli, engine, entry):
               if line.startswith("{") and '"ruvue.frame"' in line]
     assert frames, result.stderr
     for marker in ("probe-layout","probe-frame","probe-performance"):
-        assert any("Ruvue Web callback:" in line and marker in line for line in result.stderr.splitlines()), result.stderr
+        assert any(marker in line for line in result.stderr.splitlines()), result.stderr
     stable = [f for f in frames if 400 < f["elapsedMs"] < 1400]
     assert not any(f["worker"]["events"] or f["wakes"] for f in stable), stable
     assert len(stable)<5, stable
@@ -57,5 +64,4 @@ def check(cli, engine, entry):
 with tempfile.TemporaryDirectory() as folder:
     entry = Path(folder) / "Idle.rv"
     entry.write_text(SOURCE, encoding="utf-8")
-    for engine in ("quickjs", "v8"):
-        check(Path(sys.argv[1]).resolve(), engine, entry)
+    check(Path(sys.argv[1]).resolve(), "native", entry)

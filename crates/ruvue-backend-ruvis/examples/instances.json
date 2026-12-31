@@ -16,9 +16,15 @@
   {"assertHidden":"Other 1"},
   {"click":"Toggle"},
   {"assertVisible":"Other 0"},
-  {"assertVisible":"Disposed 2 ready 0"},
+  {"assertHidden":"Ready Alpha"},
+  {"assertHidden":"Ready Beta"},
+  {"assertHidden":"Ready Other"},
   {"advanceMs":250},
-  {"assertVisible":"Disposed 2 ready 3"},
+  {"assertVisible":"Ready Alpha"},
+  {"assertVisible":"Ready Beta"},
+  {"assertVisible":"Ready Other"},
   {"advanceMs":250},
-  {"assertVisible":"Disposed 2 ready 3"}
+  {"assertVisible":"Ready Alpha"},
+  {"assertVisible":"Ready Beta"},
+  {"assertVisible":"Ready Other"}
 ]

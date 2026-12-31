@@ -1,0 +1,6 @@
+[
+  {"click":"Check"}, {"assertVisible":"Checks 1"},
+  {"click":"Edit"}, {"click":"Check"}, {"assertVisible":"Checks 2"},
+  {"click":"Reverse"}, {"click":"Check"}, {"assertVisible":"Checks 3"},
+  {"click":"Edit"}, {"click":"Check"}, {"assertVisible":"Checks 4"}
+]

@@ -1,12 +1,16 @@
-<script setup lang="ts">
-const keys = defineModel<string[]>("checkedItems", { default: ["D"] })
-const id = useId()
-const text = computed<string>(() => "Selection " + keys.value.join())
-function add() { keys.value = [...keys.value, "X"] }
+<script lang="rust">
+struct Models {checked_items:Option<Vec<String>>}
+enum Emit {UpdateCheckedItems(Vec<String>)}
+fn text(m:&Models)->String{format!("Selection {}",m.checked_items.as_ref().map(|v|v.join(",")).unwrap_or("D".into()))}
+fn add(m:&Models)->Emit{
+    let mut next=m.checked_items.clone().unwrap_or_else(||vec!["D".into()]);
+    next.push("X".into());
+    Emit::UpdateCheckedItems(next)
+}
 </script>
 <template>
-  <button class="flexLayout" :id="id" aria-label="Add" @click="add" @keydown.down.prevent="add">
-    <text :id="id + '-text'">{{ text }}</text>
+  <button class="flexLayout" aria-label="Add" @click="add()" @keydown.down.prevent="add()">
+    <text>{{ text }}</text>
   </button>
 </template>
 

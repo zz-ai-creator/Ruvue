@@ -9,8 +9,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--browser", required=True)
 args = parser.parse_args()
 here = Path(__file__).parent
-source = (here / "DispatchJS.rv").read_text(encoding="utf8")
-script = source.split('from "ruvue/host"', 1)[1].split("</script>", 1)[0]
+source = (here / "Dispatch.browser.html").read_text(encoding="utf8")
+script = source.split('<script>', 1)[1].split("</script>", 1)[0]
 scenario = json.loads((here / "dispatch.json").read_text(encoding="utf8"))
 OUT.mkdir(exist_ok=True, parents=True)
 with sync_playwright() as pw:

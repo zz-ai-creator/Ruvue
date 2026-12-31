@@ -1,4 +1,4 @@
-"""Check script host input, drawing and motion on the native renderer."""
+"""Check Rust host input, drawing and motion on the native renderer."""
 import json
 import subprocess
 import sys
@@ -47,29 +47,18 @@ with TemporaryDirectory() as tmp:
     folder = Path(tmp)
     resources = json.loads((root / "resources.json").read_text())
     run(root / "Resources.rv", "native", resources * 100)
-    for language, engine in [("rust", "native"), ("ts", "quickjs"), ("js", "quickjs"),
-                             ("ts", "v8"), ("js", "v8")]:
-        def source(name):
-            path = root / (name + ".rv")
-            if language != "js":
-                return path
-            copy = folder / path.name
-            copy.write_text(path.read_text(encoding="utf-8").replace('lang="ts"', 'lang="js"'),
-                            encoding="utf-8")
-            return copy
-
-        entry = source("Studio" if language == "rust" else "StudioScript")
-        normal = json.loads((root / "studio.json").read_text())
-        steps = []
-        captures = {1:"start", 4:"mid", 6:"paused", 10:"end", 12:"cancel"}
-        for i, step in enumerate(normal, 1):
-            steps.append(step)
-            if i in captures:
-                steps.append({"screenshot": str(folder / (captures[i] + ".png"))})
-        for scale in (1, 2):
-            run(entry, engine, steps, scale)
-            check_pixels(scale)
-        reduced = json.loads(json.dumps(normal).replace("/10/0.75/", "/20/0.5/"))
-        run(entry, engine, reduced, motion="reduce")
-        if language != "rust":
-            run(source("Input"), engine, json.loads((root / "input.json").read_text()))
+    engine = "native"
+    entry = root / "Studio.rv"
+    normal = json.loads((root / "studio.json").read_text())
+    steps = []
+    captures = {1:"start", 4:"mid", 6:"paused", 10:"end", 12:"cancel"}
+    for i, step in enumerate(normal, 1):
+        steps.append(step)
+        if i in captures:
+            steps.append({"screenshot": str(folder / (captures[i] + ".png"))})
+    for scale in (1, 2):
+        run(entry, engine, steps, scale)
+        check_pixels(scale)
+    reduced = json.loads(json.dumps(normal).replace("/10/0.75/", "/20/0.5/"))
+    run(entry, engine, reduced, motion="reduce")
+    run(root / "Input.rv", engine, json.loads((root / "input.json").read_text()))

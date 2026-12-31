@@ -23,10 +23,9 @@ def build(cli, out, renderer):
     subprocess.run([cli, "prepare"], cwd=workspace / "kit", check=True)
     app = workspace / "timeline"
     initial = (ROOT / "examples/rust-workbench/timeline/src/App.rv").read_text()
-    template, tail = initial.split('<script lang="rust">')
-    style = tail.split("</script>")[1]
     source = app / "src/App.rv"
-    cases = [("rust", "native"), ("ts", "quickjs"), ("js", "quickjs"), ("ts", "v8"), ("js", "v8")]
+    cases = [("rust", "native")]
+
     for release in (False, True):
         for lang, engine in cases:
             case = f"{lang}-{engine}-" + ("release" if release else "dev")
@@ -38,11 +37,8 @@ def build(cli, out, renderer):
                     raise ValueError(f"Cached renderer differs in {folder}")
                 continue
             print("Building", case, flush=True)
-            source.write_text(initial if lang == "rust" else template + f"""<script setup lang="{lang}">
-import {{ Timeline }} from "kit";
-const shown = ref(true);
-function toggle() {{ shown.value = !shown.value; }}
-</script>""" + style, encoding="utf-8")
+            source.write_text(initial, encoding="utf-8")
+
             env = dict(os.environ, RUVUE_DESKTOP_PROBE="timeline", RUVUE_OUTPUT_DIR=str(folder))
             cmd = [cli, "build", "--engine", engine, "--renderer", renderer, "--json"]
             start = time.perf_counter()

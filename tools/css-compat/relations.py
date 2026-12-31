@@ -463,6 +463,7 @@ button {width:80px;height:30px;}
         if steps:
             steps.append({"key": "Tab"})
         steps.append({"assertBounds": dict(label="Result", width=width, height=56, tolerance=0)})
+    source='<script lang="rust">type State=bool;</script>'+source
     yield "exclusions", source, steps, None, {}, "relative exclusions with focus and filtered ranks passed"
 
     source = """<template>

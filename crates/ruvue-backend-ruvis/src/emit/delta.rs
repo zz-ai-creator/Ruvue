@@ -72,7 +72,6 @@ impl Structure {
 
 pub struct WatchState {
     resources: Vec<String>,
-    script: Option<String>,
     structure: Arc<Structure>,
     links: Vec<Link>,
     paints: Vec<Arc<str>>,
@@ -87,13 +86,12 @@ pub struct WatchFrame {
 impl Program {
     pub fn watch_frame(
         self,
-        engine: &str,
         renderer: &str,
         revision: &mut WatchRevision,
     ) -> Result<WatchFrame, String> {
         let prior = revision.structure.clone();
         let mut candidate = Structure {
-            header: self.document_header(engine, renderer, "desktop", &[], None),
+            header: self.document_header(renderer, "desktop", &[]),
             runs: Vec::with_capacity(prior.runs.len()),
         };
         let mut paints = Vec::new();
@@ -115,6 +113,63 @@ impl Program {
     }
 }
 
+fn adjust_offsets(mut size: usize, left: &[Link], right: &[Link]) -> Option<usize> {
+    if left.len() != right.len() {
+        return None;
+    }
+    let digits = |n: usize| n.max(1).ilog10() as usize + 1;
+    // Byte positions are source diagnostics. Account for their exact
+    // encoded length without invalidating unchanged sibling bindings.
+    for (a, b) in left.iter().zip(right) {
+        if a == b {
+            continue;
+        }
+        if a.byte == b.byte || a.image != b.image || a.background_image != b.background_image {
+            return None;
+        }
+        if *a
+            != (Link {
+                byte: a.byte,
+                ..Default::default()
+            })
+            || *b
+                != (Link {
+                    byte: b.byte,
+                    ..Default::default()
+                })
+        {
+            let mut before = serde_json::to_value(a).ok()?;
+            before["byte"] = b.byte.into();
+            if !same_header(&before, &serde_json::to_value(b).ok()?) {
+                return None;
+            }
+        }
+        size = size
+            .checked_sub(digits(a.byte))?
+            .checked_add(digits(b.byte))?;
+    }
+    Some(size)
+}
+
+// Descend only through the named field. All other fields and their
+// serialized order must agree, without cloning either binding plan.
+fn descend<'a>(
+    a: &'a serde_json::Value,
+    b: &'a serde_json::Value,
+    key: &str,
+) -> Option<(&'a serde_json::Value, &'a serde_json::Value)> {
+    let (a, b) = (a.as_object()?, b.as_object()?);
+    if a.len() != b.len()
+        || !a
+            .iter()
+            .zip(b)
+            .all(|((k, v), (l, w))| k == l && (k == key || same_header(v, w)))
+    {
+        return None;
+    }
+    Some((a.get(key)?, b.get(key)?))
+}
+
 impl WatchFrame {
     pub fn program(&self) -> &Program {
         &self.program
@@ -123,20 +178,165 @@ impl WatchFrame {
         WatchState {
             structure: self.structure,
             resources: self.program.ui.resources,
-            script: self.program.script,
             links: self.program.links,
             paints: self.paints,
             size,
         }
     }
+    // Only replace string leaves of existing interpolation expressions.
+    fn text_changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
+        if self.structure.runs != old.structure.runs || self.paints != old.paints {
+            return None;
+        }
+        let (a, b) = descend(&old.structure.header, &self.structure.header, "bridge")?;
+        let (a, b) = descend(a, b, "plan")?;
+        if a["sites"].as_array()?.len() != 1 {
+            return None;
+        }
+        let (a, b) = descend(a, b, "slots")?;
+        let (a, b) = (a.as_array()?, b.as_array()?);
+        if a.len() != b.len() {
+            return None;
+        }
+        let mut edits = Vec::new();
+        let mut size = old.size;
+        for (i, (slot, next)) in a.iter().zip(b).enumerate() {
+            if slot["ty"] != "String"
+                || ["write", "each", "guard", "mount"]
+                    .iter()
+                    .any(|k| !slot[*k].is_null())
+            {
+                return None;
+            }
+            if same_header(slot, next) {
+                continue;
+            }
+            let (a, b) = descend(slot, next, "expr")?;
+            let (a, b) = descend(a, b, "Text")?;
+            let (a, b) = (a.as_array()?, b.as_array()?);
+            if a.len() != b.len() {
+                return None;
+            }
+            for (j, (left, right)) in a.iter().zip(b).enumerate() {
+                if same_header(left, right) {
+                    continue;
+                }
+                let (a, b) = descend(left, right, "Const")?;
+                let (a, b) = descend(a, b, "String")?;
+                let (was, text) = (a.as_str()?, b.as_str()?);
+                size = size
+                    .checked_sub(serde_json::to_vec(was).ok()?.len())?
+                    .checked_add(serde_json::to_vec(text).ok()?.len())?;
+                edits.push((i, j, text));
+            }
+        }
+        if edits.is_empty() {
+            return None;
+        }
+        size = adjust_offsets(size, &old.links, &self.program.links)?;
+        // Plain text has no other binding consumers or lifecycle side effects.
+        let plain = self
+            .program
+            .ui
+            .nodes
+            .iter()
+            .zip(&self.program.links)
+            .all(|(node, link)| {
+                matches!(node.primitive.as_str(), "window" | "div" | "text")
+                    && *link
+                        == Link {
+                            byte: link.byte,
+                            text: link.text.clone(),
+                            ..Default::default()
+                        }
+            });
+        let mut bytes = vec![if plain { b'^' } else { b'~' }];
+        serde_json::to_writer(&mut bytes, &edits).ok()?;
+        (bytes.len() < size && bytes.len() - 1 <= 1 << 20).then_some((bytes, size))
+    }
+    // One contiguous repeated leaf run may change length. All surviving
+    // rows, including the suffix, must retain their original reference IDs.
+    fn run_changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
+        let a = &old.links;
+        let b = &self.program.links;
+        let before = &old.structure.runs;
+        let after = &self.structure.runs;
+        if before.len() != after.len()
+            || a.len().abs_diff(b.len()) > 256
+            || b.len() > 65536
+            || self.paints != old.paints
+            || !same_header(&old.structure.header, &self.structure.header)
+        {
+            return None;
+        }
+        let index = before.iter().zip(after).position(|(x, y)| x != y)?;
+        let (old_count, row) = &before[index];
+        let (new_count, new_row) = &after[index];
+        if row != new_row || before[index + 1..] != after[index + 1..] {
+            return None;
+        }
+        let start = before[..index].iter().map(|r| r.0).sum::<usize>();
+        let kept = start + old_count.min(new_count);
+        let suffix = a.len() - (start + old_count);
+        if kept < 2 || a[..kept] != b[..kept] {
+            return None;
+        }
+        let mut row = serde_json::to_value(row.as_ref()).ok()?;
+        let parent = row["parent"].as_u64()? as usize;
+        if parent >= kept - 1
+            || row["tag"] != "div"
+            || row["source_tag"] != "div"
+            || !row["literal"].is_null()
+            || !row["switch"].is_null()
+            || row["styleOwner"].as_u64()? >= (kept - 1) as u64
+            || !row["relations"].as_array()?.is_empty()
+        {
+            return None;
+        }
+        // Only the spliced leaves need to be inert. Prefix and suffix
+        // bindings have already been matched exactly (apart from diagnostics).
+        let longer = if a.len() > b.len() { a } else { b };
+        let mut size = adjust_offsets(old.size, &a[a.len() - suffix..], &b[b.len() - suffix..])?;
+        for (i, link) in longer[..longer.len() - suffix]
+            .iter()
+            .enumerate()
+            .skip(kept - 1)
+        {
+            if *link
+                != (Link {
+                    byte: link.byte,
+                    ..Default::default()
+                })
+            {
+                return None;
+            }
+            if i == kept - 1 {
+                continue;
+            }
+            row["bindings"] = serde_json::to_value(link).ok()?;
+            let len = serde_json::to_vec(&row).ok()?.len() + 1;
+            size = if a.len() > b.len() {
+                size.checked_sub(len)?
+            } else {
+                size.checked_add(len)?
+            };
+        }
+        let mut bytes = vec![b'+'];
+        serde_json::to_writer(&mut bytes, &(a.len(), b.len(), kept)).ok()?;
+        Some((bytes, size))
+    }
     /// None requires the original snapshot transaction. Empty means no wire change.
     pub fn changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
-        if !Arc::ptr_eq(&old.structure, &self.structure) && *old.structure != *self.structure
-            || old.resources != self.program.ui.resources
-            || old.script != self.program.script
-            || old.links != self.program.links
-            || old.paints.len() != self.paints.len()
-        {
+        if old.resources != self.program.ui.resources || old.paints.len() != self.paints.len() {
+            return None;
+        }
+        if old.links.len() != self.program.links.len() {
+            return self.run_changes(old);
+        }
+        if !Arc::ptr_eq(&old.structure, &self.structure) && *old.structure != *self.structure {
+            return self.text_changes(old);
+        }
+        if old.links != self.program.links {
             return None;
         }
         let mut size = old.size;
@@ -328,7 +528,7 @@ mod tests {
             })
             .collect::<String>();
         fs::write(&path,format!(r#"<template><window width="800px" height="600px"><div class="hot"></div>{}</window></template>
-<script setup lang="ts">const n=ref(0)</script>
+<script lang="rust">type State=i32;</script>
 <style src="./style.css"></style>"#,siblings)).unwrap();
         let mut prior = WatchRevision::default();
         let mut state = None;
@@ -339,7 +539,7 @@ mod tests {
             let start = Instant::now();
             let (program, mut next) = prior.compile(&path, None, Default::default()).unwrap();
             let compiled = start.elapsed();
-            let frame = program.watch_frame("v8", "software", &mut next).unwrap();
+            let frame = program.watch_frame("software", &mut next).unwrap();
             let prepared = start.elapsed();
             if alternating && count >= 10 {
                 let runs = &frame.structure.runs;
@@ -369,7 +569,7 @@ mod tests {
                 serde_json::to_vec(
                     &frame
                         .program()
-                        .development_ir("v8", "software", "desktop")
+                        .development_ir("software", "desktop")
                         .unwrap(),
                 )
                 .unwrap()
@@ -382,17 +582,111 @@ mod tests {
     }
 
     #[test]
+    fn watch_template_deltas_preserve_exact_sizes_and_reject_mixed_changes() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("watch-template-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("App.rv");
+        let mut revision = WatchRevision::default();
+        let mut state = None;
+        for (word, n, expected) in [
+            ("9", 999, None),
+            ("10", 999, Some(b'^')),
+            ("中文 \"hi\"", 999, Some(b'^')),
+            ("中文 \"hi\"", 1000, Some(b'+')),
+            ("中文 \"hi\"", 999, Some(b'+')),
+            ("new", 998, None),
+        ] {
+            let siblings = r#"<div class="cold"/>"#.repeat(n);
+            fs::write(&path,format!(r#"<template><window><div class="hot">Revision {word} {{{{ state }}}}</div>{siblings}</window></template>
+<script lang="rust">type State=i32; fn init()->State{{0}}</script>
+<style>.cold{{width:4px;height:4px}}.hot{{width:200px;height:48px}}</style>"#)).unwrap();
+            let (p, mut next) = revision.compile(&path, None, Default::default()).unwrap();
+            let frame = p.watch_frame("software", &mut next).unwrap();
+            let count = &super::super::development::NODE_ENCODINGS;
+            count.with(|c| c.set(0));
+            let delta = state.as_ref().and_then(|s| frame.changes(s));
+            assert_eq!(delta.as_ref().map(|d| d.0[0]), expected);
+            let encoded = count.with(|c| c.replace(0));
+            let full = serde_json::to_vec(
+                &frame
+                    .program()
+                    .development_ir("software", "desktop")
+                    .unwrap(),
+            )
+            .unwrap();
+            assert_eq!(count.with(|c| c.get()), n + 3);
+            if let Some((_, size)) = delta {
+                assert_eq!(size, full.len());
+                assert_eq!(encoded, usize::from(expected == Some(b'+')));
+            }
+            state = Some(frame.accept(full.len()));
+            revision = next;
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn watch_nested_run_preserves_suffix_and_rejects_mixed_bindings() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("watch-nested-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("App.rv");
+        let mut revision = WatchRevision::default();
+        let mut state = None;
+        for (n, id, local) in [
+            (999, "keep", false),
+            (1000, "keep", true),
+            (999, "keep", true),
+            (1000, "change", false),
+        ] {
+            let siblings = r#"<div class="cold"/>"#.repeat(n);
+            fs::write(&path,format!(r#"<template><window><div class="hot">Revision 0 {{{{ state }}}}</div><div>{siblings}</div><button id="{id}" aria-label="End"/></window></template>
+<script lang="rust">type State=i32; fn init()->State{{0}}</script>
+<style>.cold{{width:4px;height:4px}}</style>"#)).unwrap();
+            let (p, mut next) = revision.compile(&path, None, Default::default()).unwrap();
+            let frame = p.watch_frame("software", &mut next).unwrap();
+            let count = &super::super::development::NODE_ENCODINGS;
+            count.with(|c| c.set(0));
+            let delta = state.as_ref().and_then(|s| frame.changes(s));
+            let encoded = count.with(|c| c.replace(0));
+            let full = serde_json::to_vec(
+                &frame
+                    .program()
+                    .development_ir("software", "desktop")
+                    .unwrap(),
+            )
+            .unwrap();
+            assert_eq!(count.with(|c| c.get()), n + 5);
+            if local {
+                assert_eq!(encoded, 1);
+            }
+            assert_eq!(delta.is_some(), local, "n={n} id={id}");
+            if let Some((data, size)) = delta {
+                assert_eq!(size, full.len());
+                assert_eq!(data[0], b'+');
+                let (base, total, kept): (usize, usize, usize) =
+                    serde_json::from_slice(&data[1..]).unwrap();
+                assert_eq!(kept, base.min(total) - 1);
+            }
+            state = Some(frame.accept(full.len()));
+            revision = next;
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn compiler_changes_agree_with_full_wire_across_accept_and_reject() {
         use std::fs;
         let root = std::env::temp_dir().join(format!("watch-direct-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         let path = root.join("App.rv");
         let css = root.join("style.css");
-        let source = r#"<template><window width="300px" height="260px"><div class="row"><button class="a" @click="step">A {{ n }}</button><button class="b">B</button><span>Other</span></div></window></template>
-<script setup lang="ts">const n=ref(0)
-function step(){n.value+=1}</script>
+        let source = r#"<template><window width="300px" height="260px"><div class="row"><button class="a" @click="step()">A {{ state }}</button><button class="b">B</button><span>Other</span></div></window></template>
+<script lang="rust">type State=i32;
+fn step(n:&mut State){*n+=1;}</script>
 <style src="./style.css"></style>"#;
-        for engine in ["quickjs", "v8"] {
+        {
             let mut prior = WatchRevision::default();
             let mut state = None;
             let mut old = Vec::new();
@@ -425,7 +719,7 @@ function step(){n.value+=1}</script>
             {
                 let app = match i {
                     12 => source.replace("Other", "Changed"),
-                    13 => source.replace("n.value+=1", "n.value+=2"),
+                    13 => source.replace("*n+=1", "*n+=2"),
                     14 => source.replace("class=\"a\"", "class=\"b\""),
                     _ => source.to_owned(),
                 };
@@ -433,12 +727,11 @@ function step(){n.value+=1}</script>
                 fs::write(&css, style).unwrap();
                 let (program, mut next) = prior.compile(&path, None, Default::default()).unwrap();
                 let full = crate::compile_watch(&path, None).unwrap();
-                let bytes = serde_json::to_vec(
-                    &full.development_ir(engine, "software", "desktop").unwrap(),
-                )
-                .unwrap();
-                let behavior = program.watch_behavior(engine).unwrap();
-                let generated = program.development_host(engine, "software", "desktop", "");
+                let bytes =
+                    serde_json::to_vec(&full.development_ir("software", "desktop").unwrap())
+                        .unwrap();
+                let behavior = program.watch_behavior().unwrap();
+                let generated = program.development_host("software", "desktop", "");
                 if let Some((key, body)) = &host
                     && key == &behavior
                 {
@@ -446,7 +739,7 @@ function step(){n.value+=1}</script>
                 }
                 host = Some((behavior, generated));
                 super::super::development::NODE_ENCODINGS.with(|n| n.set(0));
-                let frame = program.watch_frame(engine, "software", &mut next).unwrap();
+                let frame = program.watch_frame("software", &mut next).unwrap();
                 assert_eq!(
                     super::super::development::NODE_ENCODINGS.with(|n| n.get()),
                     0

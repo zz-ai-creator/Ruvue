@@ -1,5 +1,6 @@
-<script setup>
-import Body1 from './Body1.rv'
+<script lang="rust">
+use crate::views::Body1;
+type State = ();
 </script>
 <template>
   <window width="180px" height="120px" class="paper">

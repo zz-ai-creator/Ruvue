@@ -272,7 +272,7 @@ def digest(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
-    parser.add_argument("--engine", choices=["quickjs", "v8"], required=True)
+    parser.add_argument("--engine", choices=["native"], required=True)
     parser.add_argument("--renderer", choices=["software", "gpu"], default="software")
     parser.add_argument("--workload", choices=["base", "fluent"], required=True)
     parser.add_argument("--runs", type=int, default=5, help="Warm launches after the first")

@@ -11,7 +11,6 @@ During development and review, report the interactions verified and why any rebu
 
 ```sh
 ruvue run examples/rust-counter/Tags.rv --watch
-ruvue preview examples/languages/TypeScript.rv --engine quickjs --watch
 ```
 
 Run one command at a time. Wait for the first interactive frame. Change a label or a scoped CSS rule, then save.
@@ -21,11 +20,10 @@ Run one command at a time. Wait for the first interactive frame. Change a label 
 | Edit | Behavior with a compatible development host |
 |---|---|
 | CSS | The first load sends a full view. Equivalent structure, bindings and resource references can allow a paint delta. Reordered shared slots, structural changes or a rejected delta require a full view. |
-| Template | Update the view. Stable identities and keys help preserve state. Removing an instance or changing its key can reset state. |
-| JS / TS | Reloadable setup edits remount affected instances. Editing root setup resets root state. |
+| Template | A single root with read-only string slots can update constants inside text interpolations locally. One run of identical unbound div leaves can grow or shrink by reference, including under a nested parent when the following nodes keep their reference IDs. Simple text edits can reuse one isolated validation scene for three seconds after the last text update. The host validates layout and rendering before committing. Other changes fall back to a full view. A proven splice preserves the unchanged prefix and suffix, including row keys and instance generations. Identical unbound leaves retain their ordinal positions up to the splice. Full snapshots can still reset ambiguous sibling groups. Use a stable, unique `:key` for stateful rows. |
 | Rust, Cargo dependencies, host registry or engine | Restart explicitly. Cargo compiles and links as needed. For `ruvue::prepared!()` run `ruvue prepare` again first. |
 
-After a rejected update, fix the diagnostic and save again. The old view remains usable, but external I/O and shared VM writes cannot be rolled back. Ordinary Cargo execution has no watcher. Set `RUVUE_WATCH_AUDIT=1` to inspect `snapshot` for full candidate construction and `bytes` for payload size. Sending a full view and recompiling Rust are independent operations.
+After a rejected update, fix the diagnostic and save again. The old view remains usable, but external I/O cannot be rolled back. Ordinary Cargo execution has no watcher. Set `RUVUE_WATCH_AUDIT=1` to inspect `snapshot` for full candidate construction and `bytes` for payload size. Sending a full view and recompiling Rust are independent operations.
 
 [Method and measured latency](platforms.md) · [Supported native views](../native-views.md)
 
@@ -35,10 +33,8 @@ After a rejected update, fix the diagnostic and save again. The old view remains
 |---|---|
 | Change a scoped color after incrementing | The compatible host keeps the count and process. |
 | Break the template closing tag | Read the diagnostic. The last valid view remains interactive. Restore the tag. |
-| Change a TS or JS setup initializer | Affected instances remount. Check the new initial value. A compatible mixed host preserves unaffected Rust state. |
 | Change a Rust method or native dependency | Stop and rerun the command to rebuild. |
 
-Try the [JS recorder](../../examples/recorder-js/Recorder.rv) and the [TS parent with Rust child](../../apps/cli/tests/fixtures/rust/mixed/App.rv). For mixed inputs check `rustView.scriptAdapter` and `rustView.mixedWatch` before choosing QuickJS or V8. A pure Rust event calls a native action without a JS VM.
 
 ## Edit the UI first and keep the host running
 

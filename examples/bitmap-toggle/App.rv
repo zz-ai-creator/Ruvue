@@ -1,13 +1,19 @@
-<script setup lang="ts">
-import { preview } from "./preview.rs"
-const picture = preview()
-const mounted = ref(true)
-function toggle() { mounted.value = !mounted.value }
+<script lang="rust">
+use ruvue_runtime::surface::SurfaceSource;
+struct State { picture:SurfaceSource,mounted:bool }
+fn init()->State {
+ let (picture,writer)=SurfaceSource::bitmap();
+ let mut pixels=[16,128,192,255].repeat(64*16);
+ pixels.extend([224,48,80,128].repeat(64*16));
+ writer.submit(64,32,pixels).unwrap();
+ State{picture,mounted:true}
+}
+impl State {fn toggle(&mut self){self.mounted=!self.mounted;}}
 </script>
 <template>
   <window title="Bitmap remount" width="400px" height="280px" class="page">
     <surface v-if="mounted" :source="picture" class="stage" />
-    <button @click="toggle">Toggle</button>
+    <button @click="toggle()">Toggle</button>
   </window>
 </template>
 <style scoped>

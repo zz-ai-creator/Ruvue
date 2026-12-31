@@ -1,1 +1,0 @@
-[{"assertVisible":"Paused"},{"click":"Start"},{"assertVisible":"Running"},{"advanceMs":1050},{"assertVisible":"1 second"},{"click":"Pause"},{"assertVisible":"Paused"},{"click":"Reset"},{"assertVisible":"0 seconds"}]

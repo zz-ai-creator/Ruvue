@@ -1,21 +1,16 @@
-<script setup>
-import { setTimeout } from 'ruvue/timers'
-const state = ref("Start")
-function finish() {
-  state.value = "Elapsed"
-}
-function activate() {
-  if (state.value === "Start") {
-    state.value = "Waiting"
-    setTimeout(finish, 500)
-  } else if (state.value === "Elapsed") {
-    state.value = "Reset"
-  }
+<script lang="rust">
+struct State {state:String}
+fn init()->State{State{state:"Start".into()}}
+fn activate(s:&mut State,tasks:&mut Tasks<State>){
+    if s.state=="Start" {
+        s.state="Waiting".into();
+        tasks.after("finish",500,|s|s.state="Elapsed".into()).unwrap();
+    } else if s.state=="Elapsed" { s.state="Reset".into(); }
 }
 </script>
 <template>
   <window width="360px" height="120px" title="Timer check">
-    <div class="action" :aria-label="state" @click="activate">
+    <div class="action" :aria-label="state" @click="activate()">
       <text>{{ state }}</text>
     </div>
   </window>

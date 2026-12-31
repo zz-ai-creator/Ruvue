@@ -1,16 +1,20 @@
-<script setup lang="ts">
-const opened = defineModel<boolean>({ default: false })
-const placement = ref("above-center")
-function toggle() { opened.value = !opened.value }
-function move() { placement.value = "below-start" }
+<script lang="rust">
+struct Models { model_value: bool }
+enum Emit { UpdateModelValue(bool) }
+struct State { placement: String }
+fn init() -> State { State { placement: "above-center".into() } }
+impl State {
+    fn toggle(&mut self, models: &Models) -> Emit { Emit::UpdateModelValue(!models.model_value) }
+    fn reposition(&mut self) { self.placement = "below-start".into() }
+}
 </script>
 <template>
   <div class="anchor">
-    <button class="trigger" @click="toggle">Details</button>
-    <dialog popover="auto" v-model="opened" autofocus :placement="placement" width="auto" height="auto" gap="0px">
+    <button class="trigger" @click="toggle()">Details</button>
+    <dialog popover="auto" v-model="model_value" autofocus :placement="placement" width="auto" height="auto" gap="0px">
       <div class="body">
         <button disabled>Skip</button>
-        <button @click="move">Review</button>
+        <button @click="reposition()">Review</button>
       </div>
     </dialog>
   </div>

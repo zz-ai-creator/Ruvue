@@ -14,27 +14,6 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
         }
         Ok(())
     };
-    for (owner, path) in [
-        ("Document", "document"),
-        ("Window", "document.defaultView"),
-        ("MediaQueryList", "MediaQueryList"),
-    ] {
-        for method in api["events"]["methods"].as_array().unwrap() {
-            let leaf = method.as_str().unwrap();
-            if leaf == "click" {
-                continue;
-            }
-            let key = format!("{owner}.{leaf}");
-            if name.is_some_and(|n| n != key) {
-                continue;
-            }
-            let record = json!({"name":leaf,"owner":owner,"kind":"method","level":"partial",
-                "module":"ruvue/host","jsTs":format!("{path}.{leaf}"),"rust":null,
-                "requiresVm":{"jsTs":true,"rust":null},"timing":"synchronous script event target",
-                "reference":"docs/event-dispatch.zh-CN.md"});
-            add(key, record)?;
-        }
-    }
     for key in api["members"]
         .as_object()
         .unwrap()
@@ -114,22 +93,25 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
 fn resolve(name: &str, api: &Value, element: bool) -> Result<Value> {
     let mut entry = describe(name, api, element)?;
     if entry["level"] != "unsupported" {
-        let path = entry["jsTs"].as_str().unwrap_or_default();
-        let owner = if name == "getComputedStyle" {
-            "Window"
-        } else if path.starts_with("document.defaultView.performance") {
+        let rust = entry["rust"]
+            .as_str()
+            .ok_or_else(|| format!("Missing Rust binding for {name}"))?;
+        let owner = if name.starts_with("performance.") {
             "Performance"
-        } else if path.starts_with("CanvasRenderingContext2D.") {
+        } else if matches!(
+            name,
+            "getComputedStyle" | "PerformanceObserver" | "ResizeObserver" | "IntersectionObserver"
+        ) || rust.starts_with("WebWindow")
+            || entry["module"] == "ruvue/timers"
+        {
+            "Window"
+        } else if rust.starts_with("CanvasRenderingContext2D") {
             "CanvasRenderingContext2D"
-        } else if path.starts_with("document.defaultView.") {
-            "Window"
-        } else if path.starts_with("document") {
+        } else if rust.starts_with("tasks.host().document()") {
             "Document"
-        } else if path.starts_with("navigator.clipboard") {
+        } else if matches!(name, "readText" | "writeText") {
             "Clipboard"
-        } else if entry["module"] == "ruvue/timers" {
-            "Window"
-        } else if path.starts_with("WebElement.") {
+        } else if rust.starts_with("WebElement") {
             "Element"
         } else {
             "Host"
@@ -183,21 +165,19 @@ fn resolve(name: &str, api: &Value, element: bool) -> Result<Value> {
                 "method"
             })
         }
-        entry["requiresVm"] =
-            json!({"rust":if entry["rust"].is_null(){None}else{Some(false)},"jsTs":true});
+        entry["requiresVm"] = json!({"rust":false});
         entry["timing"] = json!(match name {
-            "toBlob" => "synchronous snapshot, script callback on component timer",
+            "toBlob" => "synchronous snapshot",
             "animate" => "synchronous handle, asynchronous playback",
             "scrollTo" | "scrollBy" => "synchronous acceptance, asynchronous smooth motion",
             "matchMedia" => "synchronous last presented viewport, readiness-driven changes",
             "requestAnimationFrame" =>
                 "before layout, asynchronous delivery. Setup requests wait for the first viewport",
-            "click" =>
-                "synchronous script activation, Rust listener frames or Tasks::click callback",
+            "click" => "Rust listener frames or Tasks::click callback",
             "dispatchEvent" =>
-                "synchronous script and Rust listener dispatch, deferred Tasks::dispatch_event callback",
+                "synchronous Rust listener dispatch, deferred Tasks::dispatch_event callback",
             "addEventListener" | "removeEventListener" =>
-                "synchronous registration and script dispatch, Rust subscriptions drain notices",
+                "synchronous registration, Rust subscriptions drain notices",
             "PerformanceObserver" => "worker delivery on matching entries",
             "ResizeObserver" | "IntersectionObserver" => "presented layout, coalesced delivery",
             "readText" | "writeText" => "desktop asynchronous",
@@ -247,16 +227,14 @@ fn resolve(name: &str, api: &Value, element: bool) -> Result<Value> {
                 "Pending layout changes may not be reflected",
                 "Mounted elements without a CSS box return an empty rectangle"
             ]);
-            entry["returns"] = json!({"rust":"Option<DomRect>","jsTs":"DOMRect | null"});
+            entry["returns"] = json!({"rust":"Option<DomRect>"});
         }
         if entry["owner"] == "Element" {
             entry["lifetime"] = json!("mounted instance")
         }
-        if entry.get("module").is_none() {
-            entry["module"] = json!("ruvue/host")
-        }
+        entry.as_object_mut().unwrap().remove("module");
         if entry.get("reference").is_none() {
-            entry["reference"] = json!("docs/script-api.zh-CN.md");
+            entry["reference"] = json!("docs/web-api.zh-CN.md");
         }
     }
     Ok(entry)
@@ -270,7 +248,7 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
             .as_array()
             .is_some_and(|items| items.iter().any(|item| item == name))
     };
-    let (level, rust, script, contract) = match name {
+    let (level, rust, _receiver, contract) = match name {
         "click" | "dispatchEvent" => {
             let (rust, completion) = if name == "click" {
                 (
@@ -285,18 +263,18 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
             };
             return Ok(json!({
                 "name":name,"level":"partial","kind":"method","owner":"Element",
-                "rust":rust,"jsTs":format!("WebElement.{name}"),"completion":completion,
-                "scriptSynchronous":true,"reference":"docs/event-dispatch.zh-CN.md"
+                "rust":rust,"completion":completion,
+                "reference":"docs/event-dispatch.zh-CN.md"
             }));
         }
         "takeWebError" => {
             return Ok(
-                json!({"name":name,"level":"native","module":"ruvue/host","rust":"tasks.host().take_web_error()","jsTs":name,"contract":api["transport"]}),
+                json!({"name":name,"level":"native","module":"ruvue/host","rust":"tasks.host().take_web_error()","contract":api["transport"]}),
             );
         }
         "document" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"tasks.host().document()","jsTs":"document","kind":"object","module":"ruvue/host"}),
+                json!({"name":name,"level":"partial","rust":"tasks.host().document()","kind":"object","module":"ruvue/host"}),
             );
         }
         _ if !element && listed(&api["queries"]) => {
@@ -309,7 +287,7 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
         _ if listed(&api["events"]["methods"]) => ("partial", "WebElement", "WebElement", "events"),
         "watchHost" => {
             return Ok(
-                json!({"name":name,"level":"native","owner":"Tasks","kind":"function","rust":"Tasks::watch_host","jsTs":"watchHost","module":"ruvue/timers"}),
+                json!({"name":name,"level":"native","owner":"Tasks","kind":"function","rust":"Tasks::watch_host","module":"ruvue/timers"}),
             );
         }
         "setTimeout" | "setInterval" | "clearTimeout" | "clearInterval" => {
@@ -320,12 +298,12 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
             };
             return Ok(
                 json!({"name":name,"level":"partial","rust":rust,"module":"ruvue/timers",
-                "jsTs":name,"delayMs":[1,2147483647],"reference":"docs/script-api.zh-CN.md"}),
+                "delayMs":[1,2147483647],"reference":"docs/web-api.zh-CN.md"}),
             );
         }
         "readText" | "writeText" => {
             return Ok(
-                json!({"name":name,"level":"partial","module":"ruvue/host","jsTs":format!("navigator.clipboard.{name}"),"rust":if name=="readText"{"Host::read_text"}else{"Host::write_text"},"desktopOnly":true,"completion":"Host::take_text_result(id) / Promise"}),
+                json!({"name":name,"level":"partial","module":"ruvue/host","rust":if name=="readText"{"Host::read_text"}else{"Host::write_text"},"desktopOnly":true,"completion":"Host::take_text_result(id)"}),
             );
         }
         _ if listed(&api["canvas"]["methods"]) || listed(&api["canvas"]["state"]) => (
@@ -336,12 +314,12 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
         ),
         "toDataURL" | "toBlob" => {
             return Ok(
-                json!({"name":name,"level":"partial","jsTs":format!("WebElement.{name}"),"kind":"method","rust":if name=="toBlob"{"WebElement::to_blob"}else{"WebElement::to_data_url"},"scope":"initialized 2D only, PNG/JPEG/WebP, bounded snapshot","maxPixels":api["canvas"]["maxPixels"]}),
+                json!({"name":name,"level":"partial","kind":"method","rust":if name=="toBlob"{"WebElement::to_blob"}else{"WebElement::to_data_url"},"scope":"initialized 2D only, PNG/JPEG/WebP, bounded snapshot","maxPixels":api["canvas"]["maxPixels"]}),
             );
         }
         "getContext" | "CanvasRenderingContext2D" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"WebElement::get_context_2d","jsTs":"WebElement.getContext('2d')","scope":"initial logical size, exclusive ownership, paths, #rrggbb fill"}),
+                json!({"name":name,"level":"partial","rust":"WebElement::get_context_2d","scope":"initial logical size, exclusive ownership, paths, #rrggbb fill"}),
             );
         }
         method
@@ -358,27 +336,25 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
                 out
             });
             return Ok(
-                json!({"name":name,"level":"partial","rust":format!("WebWindow::{rust}"),"jsTs":format!("document.defaultView.{name}"),"capacity":512,"scope":"window"}),
+                json!({"name":name,"level":"partial","rust":format!("WebWindow::{rust}"),"capacity":512,"scope":"window"}),
             );
         }
         "performance.now" => {
-            return Ok(
-                json!({"name":name,"level":"partial","rust":"WebWindow::performance_now","jsTs":"document.defaultView.performance.now()"}),
-            );
+            return Ok(json!({"name":name,"level":"partial","rust":"WebWindow::performance_now"}));
         }
         "PerformanceObserver" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"WebWindow::observe_performance","jsTs":"document.defaultView.PerformanceObserver","entryTypes":["mark","measure"],"delivery":"on readiness, 512 pending per observer"}),
+                json!({"name":name,"level":"partial","rust":"WebWindow::observe_performance","entryTypes":["mark","measure"],"delivery":"on readiness, 512 pending per observer"}),
             );
         }
         "ResizeObserver" | "IntersectionObserver" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"WebElement::observe","jsTs":format!("document.defaultView.{name}"),"scope":"presented border box or clipped intersection thresholds, coalesced"}),
+                json!({"name":name,"level":"partial","rust":"WebElement::observe","scope":"presented border box or clipped intersection thresholds, coalesced"}),
             );
         }
         "animate" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"WebElement::animate","jsTs":"WebElement.animate","scope":"2-128 equally spaced opacity keyframes, duration u32 ms, pause/play/cancel while active"}),
+                json!({"name":name,"level":"partial","rust":"WebElement::animate","scope":"2-128 equally spaced opacity keyframes, duration u32 ms, pause/play/cancel while active"}),
             );
         }
         _ if listed(&api["window"]["properties"]) || listed(&api["window"]["methods"]) => {
@@ -386,7 +362,7 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
         }
         _ if listed(&api["unsupported"]) || listed(&api["limitations"]) => {
             return Ok(
-                json!({"name":name,"level":"unsupported","reference":"docs/script-api.zh-CN.md",
+                json!({"name":name,"level":"unsupported","reference":"docs/web-api.zh-CN.md",
                 "reason":"No equivalent retained data, ownership or timing contract."}),
             );
         }
@@ -410,16 +386,7 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
         }),
     };
     let mut entry = json!({"name":name,"level":level,"module":"ruvue/host","rust":format!("{rust}.{snake}"),
-        "jsTs":format!("{script}.{name}"),"contract":api[contract],"reference":"docs/script-api.zh-CN.md"});
-    if name == "type" && contract == "properties" {
-        entry["rust"] = Value::Null;
-        entry["scope"] = json!(
-            "Read-only script property. Rust get_attribute returns the raw attribute without input defaults."
-        );
-    }
-    if name == "getComputedStyle" {
-        entry["jsTs"] = json!("getComputedStyle");
-    }
+        "contract":api[contract],"reference":"docs/web-api.zh-CN.md"});
     if matches!(contract, "queries" | "elementQueries") {
         entry["source"] = api["source"].clone();
         if matches!(
@@ -466,12 +433,12 @@ pub(crate) fn document() -> Value {
         "queries":["getElementById","querySelector","querySelectorAll","activeElement","fullscreenElement","defaultView","hasFocus","hidden","visibilityState"],
         "window":{"properties":["innerWidth","innerHeight","devicePixelRatio","performance.timeOrigin"],"events":["resize","focus","blur"],"documentEvents":["visibilitychange"],"mediaEvents":["change"],"methods":["performance.now","performance.mark","performance.measure","performance.clearMarks","performance.clearMeasures","performance.getEntries","performance.getEntriesByName","performance.getEntriesByType","requestAnimationFrame","cancelAnimationFrame","matchMedia"],"frames":"Scene before layout, asynchronous worker delivery, 256 pending","media":"single width/height in px, orientation, prefers-color-scheme, prefers-reduced-motion; change on presented transitions"},
         "elementQueries":["querySelector","querySelectorAll","matches","closest","parentElement","isConnected","children","childElementCount","firstElementChild","lastElementChild","previousElementSibling","nextElementSibling","ownerDocument","isSameNode","contains","nodeType","textContent","localName","tagName","nodeName","getAttribute","hasAttribute"],
-        "properties":["scrollWidth","scrollHeight","scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText","id","className","type","disabled","placeholder","value","textLength","selectionDirection","offsetWidth","offsetHeight","checked","indeterminate","required"],
+        "properties":["scrollWidth","scrollHeight","scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText","id","className","disabled","placeholder","value","textLength","selectionDirection","offsetWidth","offsetHeight","checked","indeterminate","required"],
         "selectors":"ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
-        "selectorError":"Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
+        "selectorError":"UnsupportedSelector",
         "geometry":{"overlayGeometry":"Ruvue only, nullable, physical side and logical viewport boxes for anchor and popup after shifting and before pixel snapping","selectedOverlayCandidate":"Ruvue only, nullable, zero-based index and physical side and alignment of the last visible ordered placement","getBoundingClientRect":"logical viewport, pre-transform, nullable"},
         "style":["classList","getComputedStyle"],
-        "timers":{"rust":["Tasks::after","Tasks::every","Tasks::cancel","Tasks::after_frame","Tasks::on_web_ready"],"jsTs":"ruvue/timers"},
+        "timers":{"rust":["Tasks::after","Tasks::every","Tasks::cancel","Tasks::after_frame","Tasks::on_web_ready"]},
         "compatibility":{"query":"partial","eventTarget":"partial","layout":"native","style":"native","animation":"partial","observer":"partial"},
         "animate":"2-128 equally spaced linear opacity keyframes, unsigned duration ms, active currentTime/playState/pause/play/cancel",
         "attributes":["id","class","placeholder","disabled","tabindex","role","name","value"],
@@ -482,7 +449,7 @@ pub(crate) fn document() -> Value {
         "returns":"synchronous boolean","selection":"UTF-16 offsets, explicit direction retained while endpoints match",
         "transport":{"error":"takeWebError","errors":["callbackException","queueFull","expired","disconnected","unsupportedEvent","listenerLimit","unsupportedMedia","resourceLimit","frameLimit"],"queueCapacity":256,"acceptanceDeadlineMs":1000,"afterAcceptance":"wait for UI result"},
         "identity":"window + mount id; scope-owned wrappers","delivery":"window readiness notification, batched frames and observations by owner, no periodic Web timer",
-        "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":ruvue_build::STANDARD_INPUT,"registryAvailable":false,"methods":["addEventListener","removeEventListener","click","dispatchEvent"],"nativeInput":"synchronous script listeners on the Rust Router; passive only when requested"},
+        "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":ruvue_build::STANDARD_INPUT,"registryAvailable":false,"methods":["addEventListener","removeEventListener","click","dispatchEvent"],"nativeInput":"Rust Router and Subscription::drain"},
         "unsupported":["dataset","getAttributeNames","MutationObserver","innerHTML","clientWidth","clientHeight","createElement","appendChild","removeChild","setAttribute","removeAttribute","elementFromPoint"],
         "limitations":["live CSSOM"],
         "collections":"live read-only children with id-only namedItem, static NodeList.item, NodeList.forEach, NodeList.entries, NodeList.keys, NodeList.values, iteration snapshots membership",
@@ -503,14 +470,9 @@ fn register(doc: &mut Value) {
         } else {
             format!("{owner}.{member}")
         };
-        let path = match kind {
-            "constructor" | "static" | "staticProperty" | "interface" => {
-                format!("document.defaultView.{qualified}")
-            }
-            _ => qualified.clone(),
-        };
+        let Some(rust) = rust else { return };
         let record = json!({"name":qualified,"owner":if member.is_empty(){"Window"}else{owner},
-            "kind":kind,"jsTs":path,"rust":rust,"level":"partial"});
+            "kind":kind,"rust":rust,"level":"partial"});
         assert!(members.insert(qualified, record).is_none());
     };
     add("Path2D", "", "constructor", Some("WebWindow::new_path_2d"));
@@ -625,7 +587,7 @@ fn register(doc: &mut Value) {
         "method",
         Some("AbortController::abort"),
     );
-    add("AbortSignal", "", "interface", None);
+    add("AbortSignal", "", "interface", Some("AbortSignal"));
     for (kind, names) in [
         ("static", &["abort", "any", "timeout"][..]),
         ("property", &["aborted", "reason", "onabort"][..]),
@@ -697,7 +659,7 @@ fn register(doc: &mut Value) {
                 let name = format!("{owner}.{field}");
                 let writable =
                     suffix.is_empty() && !matches!(field, "top" | "right" | "bottom" | "left");
-                let record = json!({"name":name,"owner":owner,"kind":"property","jsTs":name,
+                let record = json!({"name":name,"owner":owner,"kind":"property",
                     "rust":format!("{rust}.{field}"),"writable":writable,"type":"number","level":"partial"});
                 assert!(members.insert(name, record).is_none());
             }

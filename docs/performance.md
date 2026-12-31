@@ -8,10 +8,8 @@ Use the [reference workload](../tools/performance/App.rv) or supply an equivalen
 
 ```sh
 cargo build --locked -p ruvue-cli
-for engine in quickjs v8; do
-  python tools/performance/measure.py --cli target/debug/ruvue --engine "$engine" --out "target/base-$engine.json"
-  python tools/performance/measure.py --cli target/debug/ruvue --engine "$engine" --entry "$COMPONENT_ENTRY" --out "target/library-$engine.json"
-done
+  python tools/performance/measure.py --cli target/debug/ruvue --engine "native" --out "target/base-native.json"
+  python tools/performance/measure.py --cli target/debug/ruvue --engine "native" --entry "$COMPONENT_ENTRY" --out "target/library-native.json"
 ```
 
 The CLI builds an optimized software preview. Each run starts a separate process. The build command itself also opens a preview, so OS caches may already be warm. Record the binary hash and size, cache status and combined build/check/tree wall time separately. `launchMs` includes process creation and the first readiness notification. `readyMs` covers initialization through first software render. Remount includes teardown of the previous view.
@@ -28,15 +26,15 @@ Run the Ruvis `baseline` Release example for the direct Rust path. Its batch dir
 
 ## Paired validation
 
-Save the executable reported by each Release tree command before rebuilding. Use the same workload, theme, scale, features and engine for both revisions. Set BEFORE and AFTER to those copies, CLI to the current executable and COMPONENT_ENTRY to the library fixture. Repeat with V8 and with the base workload. Use separate output files. Paired runs alternate launch order, verify hashes before and after, and exclude tracing and deliberate worker observation.
+Save the executable reported by each Release tree command before rebuilding. Use the same workload, theme, scale, features and engine for both revisions. Set BEFORE and AFTER to those copies, CLI to the current executable and COMPONENT_ENTRY to the library fixture. Use separate output files. Paired runs alternate launch order, verify hashes before and after, and exclude tracing and deliberate worker observation.
 
 ```sh
-python tools/performance/measure.py --baseline "$BEFORE" --candidate "$AFTER" --engine quickjs --workload fluent --runs 5 --out target/pair.json
-python tools/performance/measure.py --candidate "$AFTER" --engine quickjs --workload fluent --trace --out target/profile.json
-python tools/performance/measure.py --candidate "$AFTER" --engine quickjs --workload fluent --stall-probe --out target/stall.json
+python tools/performance/measure.py --baseline "$BEFORE" --candidate "$AFTER" --engine native --workload fluent --runs 5 --out target/pair.json
+python tools/performance/measure.py --candidate "$AFTER" --engine native --workload fluent --trace --out target/profile.json
+python tools/performance/measure.py --candidate "$AFTER" --engine native --workload fluent --stall-probe --out target/stall.json
 python tools/performance/check_sync.py "$AFTER" tools/performance/interaction.json
 python tools/performance/fixture.py --entry "$COMPONENT_ENTRY" --rows 1000 --changed 10 --out target/scale/App.rv
-python tools/performance/measure.py --cli "$CLI" --engine quickjs --entry target/scale/App.rv --rows 1000 --changed 10 --trace --out target/scale/trace.json
+python tools/performance/measure.py --cli "$CLI" --engine native --entry target/scale/App.rv --rows 1000 --changed 10 --trace --out target/scale/trace.json
 ```
 
 - In measurement mode, `RUVUE_TRACE=1` enables per-step counters. Each flush accumulates bridge, synchronization and render time. Planning and style selection, comparison and construction are inside synchronization. Layout and paint include text layout and text paint respectively. Worker queue, execution, transfer and delivery may overlap UI phases. Do not add these columns. Initial worker mount is excluded. Remount includes teardown and creation.

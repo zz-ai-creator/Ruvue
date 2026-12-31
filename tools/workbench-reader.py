@@ -4,7 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 
-CASES = ("rust-native", "ts-quickjs", "js-quickjs", "ts-v8", "js-v8")
+CASES = ("rust-native",)
+
 STEPS = {
     "name": "Tab to Name. Check the edit role and label. Type Ada.",
     "rejected": "Tab to Rejected. End, x, x. Review the value after both refusals.",
@@ -31,7 +32,7 @@ def inspect(folder):
     build = json.loads((folder / "build.json").read_bytes())
     lang, engine = folder.name.split("-")
     require(build["ok"] and build["engine"] == engine and build["requiresVm"] is (lang != "rust")
-            and build["behavior"] == ("rust" if lang == "rust" else "mixed"), folder)
+            and build["behavior"] == "rust", folder)
     files = {}
     for key in ("executable", "view"):
         path = Path(build[key]).resolve(strict=True)

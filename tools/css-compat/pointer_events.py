@@ -24,7 +24,7 @@ input {top:80px;width:24px;height:24px}
 struct State { enabled:bool }
 </script>"""
     if ("--script" in options):
-        script = '<script setup lang="ts">const enabled=ref(false)</script>'
+        script = '<script lang="rust">struct State {enabled:bool} fn init()->State {State{enabled:false}} impl State {}</script>'
     native = markup.replace("<input ", '<input v-model="enabled" ')
     if ("--visibility" in options):
         # The hidden ancestor keeps its layout; an explicitly visible child

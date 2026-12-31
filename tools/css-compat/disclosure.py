@@ -76,10 +76,7 @@ def check_diagnostics(cli, out):
         assert result.returncode and diagnostic.encode() in result.stderr + result.stdout, result
 
 # Changing author visibility while collapsed must not expose either child.
-dynamic = """<script setup lang="ts">
-const shown=ref(false)
-function change(){shown.value=!shown.value}
-</script>
+dynamic = """<script lang="rust">struct State {shown:bool} fn init()->State {State{shown:false}} impl State {fn change(&mut self){self.shown=!self.shown;}}</script>
 <template><window width="400px" height="300px">
 <details><summary>Toggle</summary>
 <button v-show="shown">Positive</button>
@@ -88,7 +85,7 @@ function change(){shown.value=!shown.value}
 </window></template>"""
 def fixtures():
     yield "rust", source, steps
-    yield "scriptless", source.replace('<script lang="rust">type State = ();</script>', ""), steps
+    yield "scriptless", source.replace("type State = ();", "type State = i32;"), steps
     actions = []
     for action, positive, negative in [
         (None, False, False), ("Change", False, False), ("Toggle", True, False),

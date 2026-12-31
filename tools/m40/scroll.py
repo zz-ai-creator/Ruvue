@@ -74,7 +74,6 @@ def replay(meta,mode):
     data=frames(path)
     moving=[f for f in data if f["scrolls"]]
     assert len(moving)>=12 and all(f["lost"]==0 for f in data)
-    assert all(f["worker"]["native"]["vmCalls"]==0 for f in data)
     assert renderer in ("software", "gpu")
     if renderer=="gpu":
         assert all(isinstance(f["gpu"]["renderer"], str) and f["gpu"]["renderer"].strip()

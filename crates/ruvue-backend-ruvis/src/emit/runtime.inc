@@ -581,6 +581,28 @@ impl std::ops::Deref for NodeSemantics {
 impl std::ops::DerefMut for NodeSemantics {
     fn deref_mut(&mut self) -> &mut Semantics { std::rc::Rc::make_mut(&mut self.0) }
 }
+fn plain_paint_variant(t:&Template,v:usize)->bool {
+            let fx = (t.effects)(v);
+            !(fx.plan.is_some() || fx.layers.is_some() || fx.gradient.is_some()
+                || fx.mask.is_some() || fx.overlay.is_some() || fx.text_fill.is_some()
+                || fx.background_clip.is_some()
+                || fx.clip_inset.is_some() || fx.empty_clip || !fx.clip_polygon.is_empty() || fx.z.is_some() || fx.opacity != 1.
+                || fx.transform != ui::Affine::default()
+                || [fx.opacity_ns, fx.transform_ns, fx.height_ns, fx.width_ns, fx.color_ns,
+                    fx.border_ns, t.transition[v]].iter().any(|&ns| ns != 0)
+                || t.interaction[v] != t.interaction[0] || t.typography[v] != t.typography[0]
+                || t.paragraph[v] != t.paragraph[0] || t.html_rtl[v] != t.html_rtl[0]
+                || t.inline_direction[v] != t.inline_direction[0] || t.inline_bidi[v] != t.inline_bidi[0]
+                || t.inline_middle[v] != t.inline_middle[0]
+                || t.inline_text[v] != t.inline_text[0]
+                || t.local_colors[v] != t.local_colors[0] || t.ua_inset[v] != t.ua_inset[0]
+                || t.box_media[v] != t.box_media[0] || t.resize[v] != t.resize[0]
+                || t.input_columns[v].is_some() || t.outlines[v] != t.outlines[0]
+                || t.inset_outlines[v] != t.inset_outlines[0] || t.outer_outlines[v] != t.outer_outlines[0]
+                || t.outline_offsets[v] != t.outline_offsets[0]
+                || !t.inset_shadows[v].is_empty() || t.run_styles.get(v).is_some_and(|s| !s.is_empty()))
+}
+
 impl Template {
     fn owns_binding(&self)->Option<(bool,&str)> {
         self.data_attrs.iter().find(|entry|entry.0=="aria-owns").map(|&(_,bound,value)|(bound,value))
@@ -727,7 +749,7 @@ struct TemplateBlock {
 // Most nodes are outside a repeat. None is exactly ("", 0), the
 // lowest ordered key. Nonempty rows share immutable path and epoch
 // across their children, mount metadata and event snapshots.
-#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct Key(usize, Option<std::rc::Rc<(String,u64)>>);
 impl Key {
     fn new(index:usize,row:String,epoch:u64)->Self {
@@ -2569,13 +2591,13 @@ impl Live {
         top: Option<usize>,
         branch: bool,
         _orders: &mut Vec<(Key, Vec<Key>)>,
-    ) -> Result<(BTreeSet<Key>, MountTable<Mounted>, Option<usize>), String> {
+    ) -> Result<(Vec<bool>, MountTable<Mounted>, Option<usize>), String> {
         // No previous handles can be retained, retired or moved on first mount.
         if !branch && self.order.is_empty() && self.mounted.is_empty() {
-            return Ok((BTreeSet::new(), std::mem::take(&mut self.mounted), top));
+            return Ok((vec![false;desired.len()], std::mem::take(&mut self.mounted), top));
         }
         // Old positions are shared by the prefix fallback and native reorder preflight.
-        let positions: BTreeMap<_, _> = self
+        let positions: std::collections::HashMap<_, _> = self
             .order
             .iter()
             .filter(|k| !branch || k.row().is_empty())
@@ -2601,25 +2623,26 @@ impl Live {
             }
         }
         let mut moved=BTreeSet::new();
-        for d in desired {
-            if let Some(old)=self.mounted.get(&d.key)
-                && old.layout_parent() != &d.layout_parent && old.generation==d.generation
-                && let Some(dest)=d.layout_parent.as_ref()
-                && let Some(parent)=self.mounted.get(dest)
-                && self.specs.iter().any(|t|t.source_tag=="$teleport")
-            {
-                if let Some(focus)=scene.focused(){
-                    let mut ancestor=Some(focus);
-                    while let Some(node)=ancestor {
-                        if node==old.handle {
-                            scene.blur_if_focused(focus).map_err(|e|format!("Teleport blur: {e:?}"))?;
-                            break
+        if self.specs.iter().any(|t|t.source_tag=="$teleport") {
+            for d in desired {
+                if let Some(old)=self.mounted.get(&d.key)
+                    && old.layout_parent() != &d.layout_parent && old.generation==d.generation
+                    && let Some(dest)=d.layout_parent.as_ref()
+                    && let Some(parent)=self.mounted.get(dest)
+                {
+                    if let Some(focus)=scene.focused(){
+                        let mut ancestor=Some(focus);
+                        while let Some(node)=ancestor {
+                            if node==old.handle {
+                                scene.blur_if_focused(focus).map_err(|e|format!("Teleport blur: {e:?}"))?;
+                                break
+                            }
+                            ancestor=scene.node_parent(node);
                         }
-                        ancestor=scene.node_parent(node);
                     }
+                    // @reparent
+                    moved.insert(dest.clone());
                 }
-                // @reparent
-                moved.insert(dest.clone());
             }
         }
         let batch = if moved.is_empty(){
@@ -2632,10 +2655,10 @@ impl Live {
             true
         };
         let mut cursor = BTreeMap::new();
-        let mut keep = BTreeSet::new();
+        let mut keep = std::collections::HashSet::with_capacity(positions.len().min(desired.len()));
         for d in desired {
             if batch {
-                if positions.contains_key(&d.key) { keep.insert(d.key.clone()); }
+                if positions.contains_key(&d.key) { keep.insert(&d.key); }
                 continue;
             }
             // Prefix fallback for partial branches and independent floating roots.
@@ -2643,7 +2666,7 @@ impl Live {
             if d.layout_parent.as_ref().is_none_or(|k| keep.contains(k))
                 && let Some(pos) = positions.get(&d.key).filter(|pos| **pos >= *start)
             {
-                keep.insert(d.key.clone());
+                keep.insert(&d.key);
                 *start = pos + 1;
             } else {
                 *start = usize::MAX
@@ -2664,7 +2687,7 @@ impl Live {
             }
         }
         let opening = top.filter(|i| !keep.iter().any(|k| k.0 == *i));
-        let old = if branch {
+        let mut old = if branch {
             positions
                 .into_keys()
                 .map(|k| {
@@ -2687,7 +2710,20 @@ impl Live {
                 }
             }
         }
-        Ok((keep, old, opening))
+        // For a plain keyed repeat, drop retired entries while the validated
+        // membership set is available. A replaced generation still needs
+        // its predecessor during reconciliation, so leave that case alone.
+        if !branch && self.flat.is_some() && self.editors.is_empty()
+            && old.len()>keep.len() && !keep.is_empty()
+            && desired.iter().all(|d|keep.contains(&d.key) || !old.contains_key(&d.key))
+            && let MountTable::Keyed(map)=&mut old
+        {
+            map.retain(|key,_|keep.contains(key));
+        }
+        // Retain borrowed keys only for retirement. Mount in desired order
+        // with a compact positional mask, without holding another owned key set.
+        let retained=desired.iter().map(|d|keep.contains(&d.key)).collect();
+        Ok((retained, old, opening))
     }
 
     fn flat_index(&self, model: &Model) -> Option<FlatRows> {
@@ -3087,11 +3123,18 @@ impl Live {
         let mut plain_sizes:Vec<std::rc::Rc<MountedDetails>>=Vec::new();
         let mut extras = Vec::with_capacity(if first_mount && !direct_styles {desired.len()} else {0});
         let specs=Clone::clone(&self.specs);
+        // Reuse the keyed table itself when all remaining entries survived.
+        // Read retained nodes in place, replacing only changed projections.
+        // Keep document order, interaction and listener processing unchanged.
+        let borrow_flat = !in_place && !branch && self.flat.is_some()
+            && self.mounted.is_empty() && !old.is_empty() && matches!(old,MountTable::Keyed(_))
+            && keep.as_ref().is_none_or(|mask|mask.iter().filter(|&&v|v).count()==old.len());
+        if borrow_flat { self.mounted=std::mem::take(&mut old); }
         if !in_place && self.mounted.is_empty() {
             self.mounted = MountTable::for_order(desired.iter().map(|d| &d.key));
         }
         let mut styled_text = vec![];
-        for mut d in desired {
+        for (ordinal,mut d) in desired.into_iter().enumerate() {
             let t = &specs[d.key.0];
             if !partial {
                 if t.editor.is_some() {
@@ -3104,13 +3147,13 @@ impl Live {
                     self.watched.push(d.key.clone());
                 }
             }
-            let detached = if in_place { None } else { old.remove(&d.key) };
+            let detached = if in_place || borrow_flat { None } else { old.remove(&d.key) };
             let prev = if in_place {
                 Some(self.mounted.get(&d.key).ok_or("Stale fixed node index")?)
             } else {
-                detached.as_ref()
+                if borrow_flat {self.mounted.get(&d.key)} else {detached.as_ref()}
             };
-            let retained = keep.as_ref().is_none_or(|keys| keys.contains(&d.key));
+            let retained = keep.as_ref().is_none_or(|mask| mask[ordinal]);
             // Script values and lazy drafts survive while their original
             // declaration is unchanged, even after single-line normalization.
             let assigned=false /* @assigned_editor */;
@@ -3286,6 +3329,29 @@ impl Live {
             // Fit-content measures its own minimum from the button contents.
             if (t.source_tag == "button" && layout.size.width != Dimension::fit_content()) || t.input_columns[variant].is_some() {
                 layout.item_is_compressible_replaced = true;
+            }
+            // Keep an undecorated color-only box on the same Ruvis paint
+            // primitive when a class removes its background.
+            if matches!(visual, Visual::Empty) && t.local_colors.len()==2
+                && t.source_tag=="div" && !t.contents && t.popup.is_none()
+                && t.image.is_none() && t.background_image.is_none() && t.vector.is_none()
+                && d.inline.is_empty() && t.text.is_none() && t.literal_text.is_none()
+                && t.editor.is_none() && t.role.is_none() && t.switch.is_none()
+                && matches!(&extra,Extras::Panel(dec,[false,false],_,None,shadows,false)
+                    if *dec==ui::Decoration::default() && shadows.is_empty())
+                && plain_paint_variant(t,0) && plain_paint_variant(t,1)
+                && d.parent==d.layout_parent
+                && std::iter::successors(t.parent,|&k|specs[k].parent).all(|k|{
+                    let p=&specs[k];
+                    p.inline.is_empty() && p.popup.is_none() && p.source_tag!="$teleport"
+                        && (0..p.local_colors.len()).all(|v|{
+                            let fx=(p.effects)(v);
+                            fx.plan.is_none() && fx.transform==ui::Affine::default() && fx.transform_ns==0
+                        })
+                })
+                && let (other,Visual::Panel(_,0.),extras)=(t.style)(1-variant,scene.logical_size())
+                && other==layout && extras==extra {
+                visual=Visual::Panel(ui::Ink::Rgba(0),0.);
             }
             // @watch_style
             let mut bound_radius = None;

@@ -6,9 +6,9 @@ Use `.rv` for new components. The same parser reads `.vue` and existing `.ruvue`
 
 ## Release builds
 
-`ruvue build --release` compiles Rust view templates, styles and the typed binding plan into the application. The executable needs no RVUI file. Mixed components still require their selected JavaScript engine. The CLI reports `execution = static-rust`. Use `--dynamic-view` with Release to package an external RVUI beside the CLI executable. Keep the pair together. Development builds and `run --watch` retain the document path.
+`ruvue build --release` compiles Rust view templates, styles and the typed binding plan into the application. The executable needs no RVUI file. The CLI reports `execution = static-rust`. Use `--dynamic-view` with Release to package an external RVUI beside the CLI executable. Keep the pair together. Development builds and `run --watch` retain the document path.
 
-For Rust views, explicit `--dynamic-view` builds and ordinary `prepare` write RVUI v11. Regenerate the document and host together for any older format. Inspect the `view` field of `ruvue emit --release --dynamic-view --json` for debugging. Watch updates still use JSON.
+For Rust views, explicit `--dynamic-view` builds and ordinary `prepare` write RVUI v12. Regenerate the document and host together for any older format. Inspect the `view` field of `ruvue emit --release --dynamic-view --json` for debugging. Watch updates still use JSON.
 
 With `ruvue::prepared!()`, run `ruvue prepare` before Cargo. Builds with debug assertions read the development document. Standard `cargo build --release` includes only the static source. New projects can select `--features dynamic-view` to read the prepared document from the project's target directory. For a release-only build directory, `ruvue prepare --release` writes a standalone `target/ruvue/app.rs`. Run ordinary `prepare` again before returning to development. For the `compile_rust()` build script, Release defaults to static and `RUVUE_DYNAMIC_VIEW=1` opts into the embedded document.
 
@@ -58,17 +58,15 @@ Add two tasks. Change `First` to `Top` in [App.rv](../examples/rust-tasks/App.rv
 ```
 
 - Write ordinary Rust in `<script lang="rust">` or use `src="./state.rs"`. Initialize state with `fn init() -> State` or `Default`. Bind `i32`, `bool`, `String`, fields of local structs and read-only getters. Keep complex logic in Rust.
-- Templates support a subset of Vue expressions. Use interpolation, attribute bindings, object class and style bindings, conditional branches, `v-show`, boolean short-circuiting, same-type comparisons, integer operations, string concatenation and ternaries. Conditions require booleans. Integer division truncates towards zero. Arbitrary JS, assignments and function calls in display expressions are unsupported. Event handlers can call registered actions with typed arguments and use `$event` for a payload.
+- Templates support a subset of Vue expressions. Use interpolation, attribute bindings, object class and style bindings, conditional branches, `v-show`, boolean short-circuiting, same-type comparisons, integer operations, string concatenation and ternaries. Conditions require booleans. Integer division truncates towards zero. Event handlers can call registered actions with typed arguments and use `$event` for a payload.
 - Nest `v-for` over scalar or record vectors, vector fields on a row, or integer ranges. Use a stable nonempty string or integer key unique among siblings. Index keys are rejected. Guard `tasks[0].title` with `v-if="tasks.length > 0"`. Child state and writes follow keys on reorder. Key fields cannot be edited via two-way bindings.
 - Bind text inputs and textareas to strings, checkboxes and switches to booleans. Radios accept a literal string `value` or a dynamic `:value` of type `String` or `i32` matching the writable model. For controlled text, use `:value="label" @input="edit($event.target.value)"`. The method receives a string. To handle the InputEvent itself, use `@input="edit"` and accept `InputEvent` in Rust. The native `change` event reports commitment separately.
 - Import siblings with `use crate::views::Entry;`. Explicit aliases work. Declare read-only inputs in `struct Props` and the default writable binding in `struct Models { model_value: String }`. An action returning `Emit::Submit(title)` notifies the parent's `@submit` listener. Default and named slot bindings run in the caller's scope. Instances have independent state. Unmounting and mounting again initializes a new instance.
-- `ruvue new` defaults to Rust. A pure Rust tree runs without a VM and can use local components and prepared Rust libraries. Choose `--lang ts` or `--lang js` to create a script project.
-- Rust parents can import a TS/JS sibling with `use crate::views::Counter;`. Script parents can import a prepared Rust library component with `import { ClearField } from "kit"`. Select `--engine quickjs` or `--engine v8` for a mixed tree. Check `behavior` and `requiresVm` in the output of `check --json`. The native engine rejects trees with script dependencies.
-- Mixed trees support scalar props, models, events and read-only component snapshots. The full Vue runtime and ref collections remain unsupported. See `rustView.scriptAdapter` in `ruvue capabilities --json`.
+- `ruvue new` defaults to Rust.
 
 ## Rust component packages
 
-In a library package, add a direct `ruvue-runtime` dependency matching the host. Declare `[package.metadata.ruvue.components]` with entries such as `Counter = "src/Widget.rv"`. An existing static `src/index.ts` export table can coexist with these entries. Each public name must be unique. Add `include!("../ruvue-generated/views.rs");` at the root of `src/lib.rs`. Run `ruvue prepare` in the library and ship the generated Rust module and component sources with the package. Repeat preparation after changing Rust or the registered component set.
+In a library package, add a direct `ruvue-runtime` dependency matching the host. Declare `[package.metadata.ruvue.components]` with entries such as `Counter = "src/Widget.rv"`. Each public name must be unique. Add `include!("../ruvue-generated/views.rs");` at the root of `src/lib.rs`. Run `ruvue prepare` in the library and ship the generated Rust module and component sources with the package. Repeat preparation after changing Rust or the registered component set.
 
 In the application add a direct Cargo dependency named `kit`, then write `use kit::views::Counter as Editor;` and use `<Editor/>`. The application links factories compiled by the library. Library-local `crate::` paths, features and dependencies retain their original meaning. Keep `views` reserved at crate root. See [the two-package test](../tools/check-rust-library.py).
 
@@ -184,11 +182,7 @@ Rust `@click="record"` passes the active event to a method that accepts it. Writ
 
 Development `run --watch` and `preview --watch` monitor discovered sources and public package indexes. With a stable native host, edits to templates, expressions, event bindings, uses of registered components and CSS regenerate the view document. Give repeated siblings distinct static `key` values for reuse. Stable controls retain their native state where supported. Removal, ambiguity and incompatible changes can reset it.
 
-For a Cargo package with an existing script entry, run `ruvue run --manifest-path ./Cargo.toml --engine quickjs --watch` or `ruvue preview --manifest-path ./Cargo.toml --engine v8 --watch`. A standalone `App.rv` can replace the manifest argument. No Rust wrapper is required. This is a CLI development session. Ordinary `cargo run` and `ruvue::prepared!()` do not start a watcher. Omit `--watch` to retain the existing script frontend. An unsupported native-view construct is a diagnostic. The CLI will not silently switch runtimes or launch another host. Editing root setup reinitializes root state. Template and external CSS edits preserve compatible state.
-
-Mixed Rust views on QuickJS and V8 also reload JS and erasable TS setup bodies, helper imports and named re-exports. For example, start `ruvue run apps/cli/tests/fixtures/rust/mixed/reverse/App.rv --engine quickjs --watch`, click First and change `count.value++` to `count.value += 5` in Counter.rv. Each changed Counter starts at zero. Clicking First now adds five. The Rust parent keeps its state. Consumers of a replaced script context also remount. Matching executable tokens and contracts keep the existing closure. A script contract and its template can change together within the same registered module table.
-
-Syntax, setup and trial projection failures retain the previous view for correction. The VM is shared by trusted code. Avoid irreversible effects in setup, including global writes and native I/O. The transaction cannot undo those effects. Pure JS and erasable TS setup entries can opt into the same Rust view protocol. Release builds and prepared binaries have no watch receiver. Changes to the registered native host, Cargo graph, component table or selected engine require an explicit rebuild.
+Syntax, setup and trial projection failures retain the previous view for correction. Avoid irreversible effects in setup, including global writes and native I/O. The transaction cannot undo those effects. Release builds and prepared binaries have no watch receiver. Changes to the registered native host, Cargo graph, component table or selected engine require an explicit rebuild.
 
 Re-run the command after changing Rust implementations, signatures or imports. Cargo rebuilds affected compilation units and may relink the application. For projects using `ruvue::prepared!()`, run `ruvue prepare` after each edit before running Cargo. Cargo alone uses the previous preparation.
 
@@ -251,9 +245,9 @@ Use a Ruvis checkout with `drag-events=1` and `drag-effects=1` for this example.
      @drop.prevent="receive($event.dataTransfer)">Target</div>
 ```
 
-The inline writes above run during dispatch. They support string literals in `setData`, `clearData`, `effectAllowed` and `dropEffect`. For computed values, synchronous Rust router listeners can use `ctx.data_transfer()`. A queued Rust handler receives an owned snapshot in `fn receive(&mut self, data: DataTransfer)`. Read `data.get_data("text/plain")` and `data.drop_effect`. In JS or TS use `data.getData("text/plain")` and `data.dropEffect`. Only dragstart and drop can read text. Native file paths stay out of these snapshots.
+The inline writes above run during dispatch. They support string literals in `setData`, `clearData`, `effectAllowed` and `dropEffect`. For computed values, synchronous Rust router listeners can use `ctx.data_transfer()`. A queued Rust handler receives an owned snapshot in `fn receive(&mut self, data: DataTransfer)`. Read `data.get_data("text/plain")` and `data.drop_effect`. Only dragstart and drop can read text. Native file paths stay out of these snapshots.
 
-A literal or bound draggable value accepts true, false or the automatic default. In automatic mode links provide their authored URI and plain text, and images provide their authored URI. HTML serialization, image file export and automatic selection dragging remain open. See [Rust](../tools/events/Data.rv) and [TypeScript](../tools/events/DataTS.rv).
+A literal or bound draggable value accepts true, false or the automatic default. In automatic mode links provide their authored URI and plain text, and images provide their authored URI. HTML serialization, image file export and automatic selection dragging remain open.
 
 ## Native graphics
 
@@ -290,24 +284,6 @@ External window and bitmap sources continue to use `surface`.
 
 Add `--format` for a rustfmt edit with range and newText. The command leaves the source untouched. Run `python tools/check-rust-editor.py <CLI>` with rust-analyzer, rust-src, rustfmt and Clippy installed. The test uses a temporary Cargo project and checks completion, definition, field rename, formatting and Cargo diagnostics. This interface does not provide an IDE extension or rename template bindings.
 
-### Script dependencies in native mode
-
-With `--engine native`, the CLI reports `RV9003` before building when a reachable component needs a VM. The JSON field `diagnostics[0].chain` lists the path from the entry to the script component. `file` and `byte` locate the start of the script body, and `range` is a zero-width UTF-16 range. Migrate reachable scripts to Rust or choose `--engine quickjs` or `--engine v8`. Check again after fixing the first chain.
-
-Successful `context`, `check`, `emit`, `build` and `test` commands share three JSON fields after behavior selection.
-
-- `behavior` is `static`, `rust`, `script` or `mixed`.
-- `requiresVm` records whether the application entry needs a script engine. Static and pure Rust applications return `false`.
-- `vmSources` lists the component sources with script adapters for mixed roots or the dependency path for legacy script roots. Entries without a VM return an empty array. Use runtime instrumentation to count engine creation and teardown.
-
-### Prepared mixed applications
-
-For a Cargo application containing Rust components and script components, select `quickjs` or `v8` in `[package.metadata.ruvue.runtime]` under `engine`. Set `default-features = false` on the `ruvue` dependency and enable the matching dependency feature. For example, use `features = ["v8"]` with `engine = "v8"`. No feature named `v8` on the consumer package is required.
-
-Keep `ruvue::prepared!();` at crate root and call `run()` from `main`. Run `ruvue prepare` before `cargo build`. Engine selection is part of the generated Rust host and the view document. Changing the engine requires preparing and rebuilding the host. Editing a template or CSS within the existing contract updates the view alone. A hidden script component still contributes an engine dependency, but its VM is created only when needed.
-
-Pure Rust continues to use `engine = "native"` with dependency defaults off. Existing script-only projects keep their current entry. This command does not rewrite your manifest or migrate an existing build script.
-
 ## Observing mounted element sizes
 
 Use `<window @resize="refresh()">` for logical viewport changes. For a mounted
@@ -329,21 +305,6 @@ fn stop(&mut self, tasks: &mut Tasks<Self>) {
 }
 ```
 
-This JavaScript example uses runtime content-box options. For the narrower TypeScript surface see [layout observations](layout-events.md).
-
-```js
-import { document } from "ruvue/host"
-const width = ref(0)
-const observer = new document.defaultView.ResizeObserver(([entry]) => {
-  if (entry.contentRect) width.value = entry.contentRect.width
-})
-function start() {
-  const panel = document.getElementById("panel")
-  if (panel) observer.observe(panel, { box: "content-box" })
-}
-function stop() { observer.disconnect() }
-```
-
 Content and device pixel sizes require Ruvis `layout-boxes 1` and
 `intersection-geometry 1`. Hosts with only layout bounds omit these values.
 A reference identifies one
@@ -358,4 +319,3 @@ triggers delivery. A hidden target with a previously nonzero size reports
 zero. Cancellation invalidates pending delivery. Callbacks run on the
 component worker and changes may coalesce. Delivery can follow presentation.
 Browser pre-paint depth iteration and resize loop errors are not implemented.
-See [Rust](../tools/events/Observe.rv) and [TypeScript](../tools/events/ObserveTS.rv).

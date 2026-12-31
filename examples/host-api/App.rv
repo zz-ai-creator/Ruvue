@@ -1,5 +1,5 @@
 <template>
-  <window title="Script host" width="400px" height="260px">
+  <window title="Native host" width="400px" height="260px">
     <input id="note" aria-label="Note" v-model="note"/>
     <button @click="edit()">Replace emoji</button>
     <button @click="undo()">Undo</button>

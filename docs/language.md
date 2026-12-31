@@ -4,11 +4,11 @@ Use `.rv` for new components. Existing `.vue` and `.ruvue` files remain supporte
 
 English · [简体中文](language.zh-CN.md) · [Element semantics](reference/elements.md)
 
-[Event interfaces](reference/events.md) · [Rust views](native-views.md) · [Host API](guide/script-host.md)
+[Event interfaces](reference/events.md) · [Rust views](native-views.md) · [Host API](guide/native-host.md)
 
 ## Component syntax
 
-Start with the same counter in both languages. Both files use [the same scenario](../examples/languages/test.json). See [paired Rust and TS syntax](reference/syntax.md) for models, props and events.
+Start with a Rust counter.
 
 ### Rust
 
@@ -32,58 +32,12 @@ impl State {
 </script>
 ```
 
-### TypeScript
-
-```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
-    <button @click="add">Count {{ count }}</button>
-  </window>
-</template>
-<script setup lang="ts">
-const count = ref(0)
-function add(): void {
-    count.value++
-}
-</script>
-```
-
-## TypeScript component interface in detail
-
-Import .rv or .vue components using the [shared resolver for libraries, components, scripts and styles](stylesheets.md#resource-resolution). Templates and CSS Lite compile ahead of time. QuickJS or V8 runs TS/JS scripts. This example defines an editor for a parent to import.
-
-```vue
-<script setup lang="ts">
-const props = withDefaults(defineProps<{ label: string; locked?: boolean }>(), { locked: false })
-const value = defineModel<string>({ required: true })
-const length = computed<int>(() => value.value.length)
-defineExpose({ length })
-const emit = defineEmits<{ clear: [previous: string] }>()
-function clear() {
-  const previous = value.value
-  value.value = ""
-  emit("clear", previous)
-}
-</script>
-<template>
-  <div class="field">
-    <input v-model="value" :disabled="locked" :accessible-label="label"/>
-    <div @click="clear" :disabled="locked"><slot><text>Clear</text></slot></div>
-  </div>
-</template>
-<style scoped>
-.field { display: flex; gap: 8px; }
-</style>
-```
-
 ## Component contracts
 
-- Declare read-only props with `defineProps`. Read `props.label` in script and `label` in the template. Optional props may omit defaults.
-- Use `ref` for private state and `computed<T>` for read-only derived values. Use `.value` in script. Component fields currently support string, boolean, number, int and float.
-- Bind `defineModel<T>()` with `v-model`. Pair `const count = defineModel<int>('count', { default: 0 })` with `v-model:count` for a named model. Supply a compatible writable field.
-- Declare event payload tuples with `defineEmits`. Listen with `@clear="onClear"`. A parent can read explicitly exposed values with `ref="editor"` and `{{ editor.length }}`. Exposed values cannot be model targets.
+- Keep private state in `State`, read inputs through `Props` and declare writable models in `Models`.
+- Declare events and payloads with `Emit`. Bind a handler in the parent template.
+
 - Use `<slot/>` and `<slot name="icon"/>` with optional fallback content. Project children with `<template #icon>`. Projected expressions and scoped classes belong to the caller. Theme tokens, fonts, language metadata and direction inherit through the view tree with local overrides.
-- JS/TS templates support one keyed `v-for` level. [Native Rust views](native-views.md) also support nested iteration. Reordering preserves instances. Removing a key or a `v-if` branch runs `onUnmounted`.
 
 ### Component events with native names
 
@@ -93,45 +47,17 @@ When the child declares `select` and `click`, these listeners receive the child'
 <Emitter @select="both" @select.once="first($event)" v-on:click="first($event)" />
 ```
 
-When the child emits `select(42, true)`, `both` gets both arguments and `first` gets only 42. A second emission calls only `both`. Each instance tracks its own one-time listeners. Remounting after `v-if` registers them again. Rust method references must match the entire tuple. Write `reset()` to discard all arguments. In JS, `defineEmits(['select'])` declares only a name. In TS, `defineEmits<{ select: [] }>()` requires zero arguments.
-
-Compare the [Rust](../tools/events/ComponentOnce.rv), [TS](../tools/events/ComponentOnceTS.rv) and [JS](../tools/events/ComponentOnceJS.rv) examples.
+[ComponentOnce](../tools/events/ComponentOnce.rv)
 
 ## Template bindings and component references
 
-Use `v-bind:prop` or `:prop`, and `v-on:click` or `@click`. Use field names in the template and `.value` in script. Interpolations, conditions, dynamic labels and styles accept single JS expressions. The compiler parses expressions and emits worker-side derivations and event handlers. Events can call functions, assign values and increment refs. Bindings reject assignment and increment. Use `$event` for the first component event argument. Native clicks provide no DOM event object. Keep closures, multiple statements and complex row calculations in script. Row templates can bind `row.field` directly.
-
-```vue
-<script setup>
-import CountButton from './parts/CountButton.rv'
-const visible = ref(true)
-const counter = useTemplateRef('counter')
-const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
-</script>
-<template>
-  <window>
-    <div v-on:click="visible = !visible" aria-label="Toggle"><text>Toggle</text></div>
-    <CountButton ref="counter" v-show="visible" label="Local"/>
-    <text>{{ report }}</text>
-  </window>
-</template>
-```
-
-- `v-show` hides a view while retaining the instance, state and timers. `v-if` unmounts the instance. `window` and dialog roots do not accept `v-show`.
-- During setup, call `provide('group', { model, select })` and read it from a descendant with `const group = inject('group', fallback)`. A string or symbol selects the nearest rendered ancestor, including a slot host. Slot expressions retain their lexical owner. Values preserve identity in the script worker. Read refs via `.value`. A provided `undefined` shadows the fallback. Use `inject(key, factory, true)` for a lazy default. Keyed instances retain their context on reorder. Dispose registrations in `onUnmounted`. See the [context example](../crates/ruvue-backend-ruvis/tests/fixtures/context/App.rv).
-- The value of `useTemplateRef('counter')` is null before mount and after unmount. It provides read-only access to fields declared by `defineExpose`. One keyed list level provides a read-only array in current row order. Removed instances no longer expose values. These references provide no native handles or DOM.
-- `aria-label` and `accessible-label` map to the same native accessible name. Choose one. Dynamic names must be nonempty. Only the name is mapped.
-- [Bindings example](../crates/ruvue-backend-ruvis/examples/Bindings.rv) · [Scenario](../crates/ruvue-backend-ruvis/examples/bindings.json) · [Dynamic styles](css-scope.md)
+Bind fields with `:prop` and call a zero-argument method with `@click="save()"`. Use Rust `Refs` for component references. See [native views](native-views.md).
 
 ## Prop and model boundaries
 
-- Use local aliases for `defineProps` and `withDefaults`. Absent optional props yield `undefined` in script except booleans, which default to false. An optional Boolean can opt out with `withDefaults(defineProps<{ disabled?: boolean }>(), { disabled: undefined })`. In script, `props.disabled ?? inherited` then preserves an explicit false. Explicit scalar defaults take precedence. Native scalar transport uses an empty string, zero or false for absent values. Compute a display value in script when absence matters.
 - Use bare `disabled`, `:disabled="false"` or a field binding. The static string `disabled="false"` produces a diagnostic. Component Boolean props follow the same rule.
-- Models are optional by default and use local state when unbound. Specify `{ required: true }` to require a supplied value. With `v-model`, a child write updates the shared value before notifying `@update:modelValue` or a named listener such as `@update:count`. Native edits notify on commit. Parent assignments do not emit child updates.
-- `number` maps to float. A `defineModel<number>()` can bind to `ref(0)`. Writes to that integer accept only signed 32-bit integers and throw TypeError before mutation on failure. Use `ref<number>(0)` for fractional values.
 - `<template #icon>` and `<template v-slot:icon>` accept multiple children. Slot parameters remain unsupported. Legacy `slot="icon"` still parses.
 - In an imported component, use `v-if="$slots.before"` on a wrapper or `:class="{ leading: !!$slots.before, empty: !$slots.default }"`. Each call site resolves these tests before projection. A supplied template counts even when empty. Fallback content alone leaves the slot absent. Use a declared outlet name. In `v-if` and object-style `:class` bindings, chain slot tests with either `||` or `&&` and at most one live boolean or truthiness check, as in `v-if="!!label || !!$slots.default || !$slots.icon"`. Mixed operators, slot calls and dynamic names are unsupported. A blank bound `aria-label` on a button falls back to its content, including nested projected text and excluding `aria-hidden` descendants. An unnamed button still raises an error.
-- [Runnable example](../crates/ruvue-backend-ruvis/examples/Contracts.rv) · [Child](../crates/ruvue-backend-ruvis/examples/parts/Stepper.rv)
 
 ### Controlled and local state
 
@@ -188,8 +114,6 @@ Import `setInterval`, `clearInterval`, `setTimeout` and `clearTimeout` by name f
 
 [Components](../crates/ruvue-backend-ruvis/examples/Components.rv) · [Instances](../crates/ruvue-backend-ruvis/examples/Instances.rv) · [Settings](../crates/ruvue-backend-ruvis/examples/Settings.rv) · [Recorder](../crates/ruvue-backend-ruvis/examples/Recorder.rv)
 
-
-
 ### Viewport dialogs
 
 Use `<dialog v-model="opened" width="100%" height="100%">` for a full-window modal layer. Center a panel with flex layout inside that layer. Give the panel `role="dialog" aria-modal="true" aria-labelledby="title"` and a heading such as `<h2 id="title">Settings</h2>`. The role describes the panel. The surrounding layer controls keyboard navigation.
@@ -220,7 +144,7 @@ Use `placement="right-start,left-start,above-center"` to try physical positions 
 
 The first candidate that fits wins. If none fits, the renderer prefers positions that fit on the main axis and ranks their cross-axis overflow. Otherwise it minimizes total positive overflow, breaking ties in list order. It shifts only along the cross axis, so the main edge may extend past the viewport.
 
-After layout, the Ruvue host extension `element.selected_overlay_candidate()` in Rust or `element.selectedOverlayCandidate()` in JS and TS returns the zero-based `index`, physical `side` (`top`, `right`, `bottom`, `left`) and `align` (`min`, `center`, `max`) before shifting and pixel snapping. Reading does not trigger layout. Expect `None` or `null` without a visible choice, including a single placement or a changed list awaiting layout.
+Reading does not trigger layout. Expect `None` or `null` without a visible choice, including a single placement or a changed list awaiting layout.
 
 ```html
 <div role="button" aria-label="Actions" aria-haspopup="menu"
@@ -258,7 +182,7 @@ Panel width transitions support dynamic percentages. For two percentage endpoint
 
 ## Keyboard and accessible state
 
-Use `@keydown.arrow-down.prevent="next()"` or `@keyup.home="reset()"` to call a method without arguments. Key filters include the four arrows and their up, down, left and right aliases, home, end, page-up, page-down, enter, space, tab, escape, esc, backspace and delete. For a bare listener such as `@keydown="read"`, accept a single `KeyboardEvent`. In Rust read `event.keyboard().key`, `event.keyboard().code`, `event.keyboard().modifiers.shift_key` and `event.keyboard().repeat`. In JS and TS use `event.key`, `event.code`, `event.shiftKey` and `event.repeat`. To pass individual fields, write the call explicitly, for example `@keydown="record($event.code, $event.shiftKey)"`.
+Use `@keydown.arrow-down.prevent="next()"` or `@keyup.home="reset()"` to call a method without arguments. Key filters include the four arrows and their up, down, left and right aliases, home, end, page-up, page-down, enter, space, tab, escape, esc, backspace and delete. For a bare listener such as `@keydown="read"`, accept a single `KeyboardEvent`. In Rust read `event.keyboard().key`, `event.keyboard().code`, `event.keyboard().modifiers.shift_key` and `event.keyboard().repeat`. To pass individual fields, write the call explicitly, for example `@keydown="record($event.code, $event.shiftKey)"`.
 
 Listeners run synchronously along the DOM path for the focused target. A matching `.prevent` cancels a cancelable default action. Ancestor listeners can still observe the event and its `defaultPrevented` flag. Use `.stop` to stop propagation. Check `isComposing` before handling shortcuts during IME composition.
 
@@ -290,8 +214,7 @@ Rust `Option<bool>` props and getters preserve all three `aria-pressed` states. 
 
 On a toolbar, `aria-disabled` describes the group to assistive technologies. Descendants inherit the state unless they explicitly set it to false. Native `disabled` still takes precedence. The container attribute alone leaves Tab navigation and button activation intact. The application must guard actions it wants to suppress. See [DisabledScope](../tools/events/DisabledScope.rv) and [TagNames](../tools/events/TagNames.rv).
 
-
-For controlled input and textarea edits, pair `:value="display"` with `@input="edit"`. The method receives the input event. Read the proposed text from `event.target.value` in JS or TS and `event.target().value` in Rust. Use `@input="edit($event.target.value)"` for a method that takes only the string. Update the state that drives the display to accept the edit. Keeping it unchanged restores the old value. Use this pair separately from `v-model`. Optional numeric spinbutton props preserve an absent bound and distinguish it from zero. For fractional steps use `ref<number>(2)` and `defineModel<number>()`. See the [controlled editor](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.rv).
+For controlled input and textarea edits, pair `:value="display"` with `@input="edit"`. The method receives the input event. Use `@input="edit($event.target.value)"` for a method that takes only the string. Update the state that drives the display to accept the edit. Keeping it unchanged restores the old value. Use this pair separately from `v-model`. Optional numeric spinbutton props preserve an absent bound and distinguish it from zero. For fractional steps use `ref<number>(2)` and `defineModel<number>()`. See the [controlled editor](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.rv).
 
 A single-line text input can use `role="spinbutton"` with optional finite `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and a formatted `aria-valuetext`. Omitted bounds stay unset. The model holds the editable string. The component handles stepping and validation. Use a zero-argument `@blur` handler on an input or textarea to commit edits when focus moves. Pending model updates precede blur, which precedes the next button click. See the [spin button fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Spin.rv).
 

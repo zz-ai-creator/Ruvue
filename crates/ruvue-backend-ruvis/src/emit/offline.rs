@@ -12,8 +12,6 @@ pub(super) fn specialize(mut host: String, load: &mut String) -> String {
         .replace("ViewTable<&'static str>", "ViewTable<String>")
         .replace("tags:table(data.nodes.iter().map(|n|symbol(&n.tag)))","tags:table(data.nodes.iter().map(|n|n.tag.clone()))")
         .replace("fn development_title()->&'static str {document().title}","")
-        .replace("adapter: Option<String>","adapter: Option<std::sync::Arc<str>>")
-        .replace("adapter:bridge.adapter,","adapter:bridge.adapter.map(Into::into),")
         .replace("table(bridge.slots.iter().map(Bind::bind))","bridge.slots.into()")
         .replace("table(bridge.arrays.iter().map(Bind::bind))","bridge.arrays.into()")
         .replace("HashMap<&'static str, &'static str>", "HashMap<String,String>")

@@ -1,18 +1,24 @@
-<script setup lang="ts">
-import HintAnchor from "./HintAnchor.rv"
-const clicks = ref(0)
-const active = ref("")
-function count() { clicks.value++ }
+<script lang="rust">
+use crate::views::HintAnchor;
+#[derive(Default)]
+struct State { clicks: i32, active: String }
+impl State {
+    fn count(&mut self) { self.clicks += 1 }
+}
 </script>
 <template>
   <window width="320px" height="220px">
     <div class="page">
       <text id="existing">Existing help</text>
-      <HintAnchor v-model="active" message="Save changes">
-        <button aria-describedby="existing" @click="count">Save</button>
+      <HintAnchor v-model="active" hint-id="save-help" described-by="existing" message="Save changes">
+        <template #default="trigger">
+          <button v-bind="trigger" @click="count()">Save</button>
+        </template>
       </HintAnchor>
-      <HintAnchor v-model="active" message="Copy link" label="Copy link">
-        <button>Copy</button>
+      <HintAnchor v-model="active" hint-id="copy-help" message="Copy link" label="Copy link">
+        <template #default="trigger">
+          <button v-bind="trigger">Copy</button>
+        </template>
       </HintAnchor>
       <text>{{ clicks }}</text>
     </div>

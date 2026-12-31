@@ -48,9 +48,6 @@ def affected(metadata, files, explicit, transitive):
             if more <= names:
                 break
             names.update(more)
-        # The V8 adapter is a separate Cargo project outside the workspace.
-        if names & {"ruvue-runtime", "ruvue-quickjs"}:
-            return None
     return sorted(names)
 
 
@@ -127,8 +124,6 @@ def plan(args, metadata):
         default_browser = Path(os.getenv("ProgramFiles", "C:/Program Files")) / "Google/Chrome/Application/chrome.exe"
         browser = os.getenv("RUVUE_BROWSER", default_browser)
     if full or "web" in domains:
-        cargo("v8", "test", "--manifest-path", "crates/ruvue-v8/Cargo.toml",
-              "--target-dir", metadata["target_directory"])
         if full or "runtime" in domains:
             add("network-images", *PY, "tools/network-images.py", "--cli", cli)
         cargo("runtime-probes", "test", "--release", "-p", "ruvue-runtime", "--lib",
@@ -136,16 +131,15 @@ def plan(args, metadata):
         for suffix, args_ in (("default", []), ("full", ["--drag", "--effects", "--empty",
                                                        "--source-modifiers", "--selection", "--clipboard"])):
             add("joint-" + suffix, *PY, "tools/events/joint.py", "pinned" if os.getenv("RUVUE_VERIFY_REGISTRY") == "1" else os.getenv("RUVIS_PATH", "pinned"), *args_)
-        flags = ["--tsc-js", os.environ["RUVUE_TSC_JS"]] if os.getenv("RUVUE_TSC_JS") else []
         if full:
-            add("desktop", *PY, "tools/css-seal.py", "--browser", browser, *flags)
+            add("desktop", *PY, "tools/css-seal.py", "--browser", browser)
         else:
-            add("web-hosts", *PY, "tools/web-seal.py", "--cli", cli, *flags)
+            add("web-hosts", *PY, "tools/web-seal.py", "--cli", cli)
     if full or domains & {"runtime", "template"}:
         add("warm-view", *PY, "tools/check-rust-view.py", cli, "--cargo")
         if level == "L4":
             import tempfile
-            add("packaging", *PY, "tools/rehearse.py", Path(tempfile.gettempdir()) / f"ruvue-{time.time_ns()}")
+            add("packaging", *PY, "tools/rehearse.py", "--prime-renderer", Path(tempfile.gettempdir()) / f"ruvue-{time.time_ns()}")
             # Integration tests can relink ruvue.exe. Keep the attested CLI untouched.
             cargo("release", "test", "--workspace", "--release",
                   "--target-dir", str(ROOT / "target/l4-tests"))
@@ -187,26 +181,6 @@ def key_for(cmd):
             return None
         record([file, hashlib.sha256(path.read_bytes()).hexdigest()])
     return h.hexdigest()
-
-
-def prepare_v8(metadata, standalone=False):
-    """Same unprivileged Windows junction used by tools/ruvis-hello.ps1."""
-    if os.name != "nt":
-        return
-    build = Path(metadata["target_directory"]) / "debug/build"
-    link = build / "gn_root"
-    if link.exists():
-        return
-    host = re.search(r"^host: (.+)$", output("rustc", "-vV"), re.M)[1]
-    manifest = ["--manifest-path", "crates/ruvue-v8/Cargo.toml"] if standalone else []
-    graph = json.loads(output("cargo", "metadata", *manifest, "--locked", "--all-features",
-                              "--filter-platform", host, "--format-version", "1"))
-    crate = next((Path(p["manifest_path"]).parent for p in graph["packages"] if p["name"] == "v8"), None)
-    if crate and build.drive.lower() != crate.drive.lower():
-        build.mkdir(parents=True, exist_ok=True)
-        sp.run(["pwsh", "-NoProfile", "-Command",
-                "New-Item -ItemType Junction -Path $env:RV_LINK -Target $env:RV_CRATE -ErrorAction Stop | Out-Null"],
-               check=True, env=dict(os.environ, RV_LINK=str(link), RV_CRATE=str(crate)))
 
 
 def execute(name, cmd, row):
@@ -343,8 +317,7 @@ def main():
         from ci_fingerprint import LOG, STATE, read
         state = read(STATE)
         if level == "L4" and (args.ci_shard == "rust" or "desktop" in state["matches"]):
-            for manifest in ("Cargo.toml", "crates/ruvue-v8/Cargo.toml"):
-                sp.run(["cargo", "fetch", "--locked", "--manifest-path", manifest], cwd=ROOT, check=True)
+            sp.run(["cargo", "fetch", "--locked"], cwd=ROOT, check=True)
         if "desktop" in state["matches"] and not args.ci_shard:
             original = read(LOG / "source-l3.json")
             prior = {s["name"]: s for s in original["stages"]}
@@ -377,8 +350,6 @@ def main():
                 if path.is_file() and path.read_text() == key:
                     row.update(status="reused", evidence=key)
                     continue
-            if name in ("lint", "module-lint", "v8"):
-                prepare_v8(meta, name == "v8")
             if name == "hosts" and args.ci_shard:
                 from ci_desktop import HOSTS, INDEX, read
                 import ci_host_tests

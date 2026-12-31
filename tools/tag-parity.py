@@ -42,7 +42,7 @@ def capture(browser, case, scale, folder):
     # XML parsing requires values even for HTML boolean attributes.
     content = case.read_text(encoding="utf8").replace("<style scoped>", "<style>")
     content = content[content.index("<template>"):]
-    content = content.replace('@click="activate"', 'data-click="activate"')
+    content = content.replace('@click="activate()"', 'data-click="activate"')
     root = ET.fromstring("<root>" + content.replace(" disabled>", ' disabled="">') + "</root>")
     window = root.find("template/window")
     viewport = {key: int(window.attrib.pop(key).removesuffix("px")) for key in ("width", "height")}
@@ -191,7 +191,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", default="ruvue")
     parser.add_argument("--channel", default="chrome")
-    parser.add_argument("--engine", choices=("quickjs", "v8"), default="quickjs")
+    parser.add_argument("--engine", choices=("native",), default="native")
     args = parser.parse_args()
     cli = Path(shutil.which(args.cli) or args.cli).resolve(strict=True)
     output = HERE.parent / "target" / "tag-parity" / str(time.time_ns())

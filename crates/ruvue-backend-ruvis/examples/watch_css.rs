@@ -12,7 +12,7 @@ fn main() {
             .map(|i| format!(r#"<button id="b{i}" class="c{}">Item {i}</button>"#, i % 16))
             .collect::<String>();
         fs::write(&path, format!(r#"<template><window width="800px" height="640px"><div>{nodes}</div></window></template>
-<script setup lang="ts">const value=ref(0)</script>
+<script lang="rust">struct State {{ value:i32 }} fn init()->State {{ State {{ value:0 }} }}</script>
 <style src="./style.css"></style>"#)).unwrap();
         let fixed = (1..16)
             .map(|i| format!(".c{i} {{padding:{i}px}} .c{i}:hover {{color:blue}}"))
@@ -32,7 +32,7 @@ fn main() {
                     compile_watch(&path, None).unwrap()
                 };
                 let compile = start.elapsed();
-                let view = program.development_ir("v8", "software", "desktop").unwrap();
+                let view = program.development_ir("software", "desktop").unwrap();
                 let built = start.elapsed();
                 let bytes = serde_json::to_vec(&view).unwrap();
                 let total = start.elapsed();

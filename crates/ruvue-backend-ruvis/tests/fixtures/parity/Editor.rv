@@ -1,12 +1,12 @@
-<script setup lang="ts">
-const content = ref("MMMM")
-const dark = ref(true)
-function toggle() { dark.value = !dark.value }
+<script lang="rust">
+struct State { content:String, dark:bool }
+fn init()->State { State{content:"MMMM".into(),dark:true} }
+fn toggle(s:&mut State){s.dark=!s.dark}
 </script>
 <template>
   <window width="240px" height="120px" class="page">
     <input aria-label="Content" v-model="content" class="field" :class="{ dark }" />
-    <button tabindex="0" aria-label="Change colors" @click="toggle" class="toggle">Change colors</button>
+    <button tabindex="0" aria-label="Change colors" @click="toggle()" class="toggle">Change colors</button>
   </window>
 </template>
 <style scoped>

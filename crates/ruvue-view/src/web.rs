@@ -3,7 +3,6 @@ pub struct WebChanges;
 macro_rules! contract {
     ($($name:ident : $ty:ty = $value:literal),+ $(,)?) => {
         impl WebChanges { $(pub const $name:$ty=$value;)+ }
-        pub const SCRIPT:&str=concat!($("const ",stringify!($name),"=",stringify!($value),";",)+);
     }
 }
 contract! {

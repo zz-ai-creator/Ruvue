@@ -49,9 +49,3 @@ ruvue::app!();
 ```
 
 `cargo run` builds and opens the application. `cargo build --release` embeds the view in the executable. Cargo may rebuild after template or CSS changes in this mode. Use CLI watch for live edits. Distribute required external assets, notices and platform libraries with your app.
-
-## Choose the script engine
-
-The default Rust library has neither JS engine enabled. For TS try `ruvue new notes --lang ts --engine quickjs`. For JS try `ruvue new notes-js --lang js --engine v8`. Both need a native toolchain. V8 can download platform-specific binaries. On Windows keep Cargo home and the V8 target on the same drive. Script-only applications use `ruvue_build::compile()` and `ruvue::run!()`. Mixed Rust entries need the matching engine feature and runtime metadata. See [engine boundaries](reload.md).
-
-Ruvis 0.2 resolves from the registry. Use local overrides only for development. An installed CLI caches generated hosts independently of the source project. Run `ruvue cache info --json` to locate them.

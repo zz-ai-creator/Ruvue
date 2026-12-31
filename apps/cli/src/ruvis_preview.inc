@@ -2,7 +2,7 @@ use serde_json::{Value as Json, json};
 use ui::{Edit, Input};
 type Check<T> = Result<T, String>;
 
-#[cfg(not(feature = "script"))]
+#[cfg(not(feature = "native-view"))]
 struct Bridge {
     model: Model,
 }
@@ -51,14 +51,14 @@ struct Preview {
     scene: Scene,
     live: Live,
     bridge: Bridge,
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     progress: std::sync::mpsc::Receiver<()>,
     scale: f32,
     now: u64,
     due: BTreeMap<usize, u64>,
 }
 
-#[cfg(feature = "script")]
+#[cfg(feature = "native-view")]
 impl Drop for Preview {
     fn drop(&mut self) {
         self.bridge.app.close_preview();
@@ -83,16 +83,16 @@ impl Preview {
         };
         let scene = create(dim("width", SIZE.0), dim("height", SIZE.1), scale)
             .map_err(|e| format!("Invalid surface: {e:?}"))?;
-        #[cfg(feature = "script")]
+        #[cfg(feature = "native-view")]
         let (notify,progress)=std::sync::mpsc::sync_channel(1);
-        #[cfg(feature = "script")]
-        let bridge = Bridge::start(SCRIPT, /* @scenario */ move || {let _=notify.try_send(());}).map_err(|e| e.to_string())?;
-        #[cfg(not(feature = "script"))]
+        #[cfg(feature = "native-view")]
+        let bridge = Bridge::start(opts["command"] == "test", move || {let _=notify.try_send(());}).map_err(|e| e.to_string())?;
+        #[cfg(not(feature = "native-view"))]
         let bridge = Bridge {
             model: Model::default(),
         };
         let mut p = Self {
-            #[cfg(feature = "script")]
+            #[cfg(feature = "native-view")]
             progress,
             trace: None,
             last_view: None,
@@ -118,7 +118,7 @@ impl Preview {
             p.scene.set_paint_only_updates(enabled("RUVUE_NATIVE_PAINT_ONLY"));
             p.scene.set_collection_pruning(enabled("RUVUE_NATIVE_PRUNE"));
             p.live.measure_without_navigation = !enabled("RUVUE_NATIVE_SCROLL_NAVIGATION");
-            #[cfg(feature = "script")]
+            #[cfg(feature = "native-view")]
             p.bridge.session.worker.set_profiling(true);
         }
         if let Some(mode) = opts["motion"].as_str().filter(|s| *s != "system") {
@@ -158,7 +158,7 @@ impl Preview {
         if self.trace.is_some() {
             self.trace = Some(Trace { lifecycle: self.scene.lifecycle_counts(), ..Trace::default() });
             self.live.profile = Some(SyncProfile::default());
-            #[cfg(feature = "script")]
+            #[cfg(feature = "native-view")]
             self.bridge.session.worker.take_profile();
         }
     }
@@ -198,7 +198,7 @@ impl Preview {
             "shapeCalls":t.shape_calls,
         });
         if let (Json::Object(dst), Json::Object(src))=(&mut data,work) {dst.extend(src);}
-        #[cfg(feature = "script")]
+        #[cfg(feature = "native-view")]
         {
             let w = self.bridge.session.worker.take_profile();
             data["worker"] = json!({
@@ -216,14 +216,14 @@ impl Preview {
         let mut checked_interaction = false;
         for _ in 0..64 {
             self.flush_state()?;
-            #[cfg(feature="script")]
+            #[cfg(feature="native-view")]
             if self.bridge.session.worker.commit_view().map_err(|e|e.to_string())? {
                 continue;
             }
             if self.live.images.pending() {
                 let events=self.live.images.pump(&mut self.scene,true)?;
                 if !events.is_empty() {
-                    #[cfg(feature="script")]
+                    #[cfg(feature="native-view")]
                     self.live.image_events(events);
                     continue;
                 }
@@ -236,9 +236,9 @@ impl Preview {
                 checked_interaction = true;
                 continue;
             }
-            #[cfg(feature="script")]
+            #[cfg(feature="native-view")]
             if self.bridge.dispatch_ready().map_err(|e|e.to_string())? {continue;}
-            #[cfg(feature="script")]
+            #[cfg(feature="native-view")]
             if self.bridge.layout_events(&mut self.live, &self.scene).map_err(|e|e.to_string())? {
                 continue;
             }
@@ -248,7 +248,7 @@ impl Preview {
     }
     fn flush_state(&mut self) -> Check<()> {
         let start = self.trace.as_ref().map(|_| std::time::Instant::now());
-        #[cfg(feature = "script")]
+        #[cfg(feature = "native-view")]
         let dirty = {
             self.bridge.keyboard(&self.live, &mut self.scene).map_err(|e| e.to_string())?;
             let edited = self.bridge.edits(&self.live, &self.scene).map_err(|e| e.to_string())?;
@@ -271,7 +271,7 @@ impl Preview {
             }
             edited || published
         };
-        #[cfg(not(feature = "script"))]
+        #[cfg(not(feature = "native-view"))]
         let dirty = false;
         self.collect_events()?;
         if let (Some(t), Some(start)) = (&mut self.trace, start) {
@@ -285,7 +285,7 @@ impl Preview {
         if self.full_sync || dirty || self.last_view != Some((switches, self.scene.focused()))
             || self.live.needs_refresh(&self.scene, &self.bridge.model)
         {
-            #[cfg(feature = "script")]
+            #[cfg(feature = "native-view")]
             if self.bridge.request_rows(&self.live,&self.scene)? {
                 self.bridge.settle(&mut self.live,&mut self.scene,&self.progress).map_err(|e|e.to_string())?;
             }
@@ -301,7 +301,7 @@ impl Preview {
         let start = self.trace.as_ref().map(|_| std::time::Instant::now());
         if self.trace.is_some() { self.scene.set_render_timing(true); }
         let stats = self.scene.render().map_err(|e| format!("Render failed: {e:?}"))?;
-        #[cfg(feature="script")]
+        #[cfg(feature="native-view")]
         self.bridge.capture_host(&self.live,&self.scene,&stats,None);
         if let (Some(t), Some(start)) = (&mut self.trace, start) {
             t.render += start.elapsed();
@@ -334,7 +334,7 @@ impl Preview {
         }).sum::<u64>();
         Ok(())
     }
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     fn queue_activation(&mut self, action: Option<Handle>) -> Check<()> {
         // A click can produce both routed listeners and a native action.
         self.bridge.keyboard(&self.live, &mut self.scene).map_err(|e| e.to_string())?;
@@ -344,9 +344,9 @@ impl Preview {
         Ok(())
     }
     fn activate(&mut self, h: Handle) -> Check<()> {
-        #[cfg(feature = "script")]
+        #[cfg(feature = "native-view")]
         self.queue_activation(Some(h))?;
-        #[cfg(not(feature = "script"))]
+        #[cfg(not(feature = "native-view"))]
         self.live.dispatch(&mut self.bridge.model, h, |_, _, _| {});
         self.flush()
     }
@@ -359,7 +359,7 @@ impl Preview {
     }
     fn advance(&mut self, ms: u64) -> Check<()> {
         let end = self.now + ms;
-        #[cfg(feature = "script")]
+        #[cfg(feature = "native-view")]
         {
             let mut ticks = 0;
             while let Some((&i, &time)) = self.due.iter().min_by_key(|(i, t)| (**t, **i)) {
@@ -514,7 +514,12 @@ impl Preview {
             if let Some(failure)=key.and_then(|(k,_)| self.live.images.failure(k)){
                 result["imageError"]=json!(failure);
             }
-            // @surface_geometry
+            if let Some(l)=self.scene.surface_layout(h) {
+                if let Some(d)=self.scene.surface_diagnostics(h) {
+                    result["surfaceDiagnostics"]=json!({"visible":d.visible,"clipped":d.clipped,"occluded":d.occluded,"overlap":d.overlap,"transformed":d.transformed,"translucent":d.translucent,"rounded":d.rounded});
+                }
+                result["surface"]=json!({"content":l.content,"fitted":l.fitted,"clip":l.clip,"scale":l.scale,"visible":l.visible,"intrinsic":l.intrinsic,"pixels":l.pixels(),"localClip":l.local_clip()});
+            }
             result
         }).collect()
     }
@@ -704,9 +709,9 @@ impl Preview {
 fn execute() -> Check<Json> {
     let opts: Json = serde_json::from_str(&std::env::args().nth(1).ok_or("Expected options")?)
         .map_err(|e| e.to_string())?;
-    #[cfg(not(feature="script"))]
+    #[cfg(not(feature="native-view"))]
     return execute_options(opts,&mut None);
-    #[cfg(feature="script")]
+    #[cfg(feature="native-view")]
     ruvue_runtime::teardown::scoped(std::time::Duration::from_secs(2), || {
         execute_options(opts,&mut None)
     }).map(|(value,_)|value)
@@ -736,9 +741,9 @@ fn execute_options(opts: Json, closing: &mut Option<std::time::Instant>) -> Chec
                 let before = std::time::Instant::now();
                 let mut scroll_ms = None::<f64>;
                 if let Some(label) = step["clickAndScroll"].as_str() {
-                    #[cfg(not(feature = "script"))]
+                    #[cfg(not(feature = "native-view"))]
                     return Err("Expected a script worker".into());
-                    #[cfg(feature = "script")]
+                    #[cfg(feature = "native-view")]
                     {
                         let action=app.click_action(label)?;
                         app.queue_activation(action)?;

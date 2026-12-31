@@ -143,7 +143,7 @@ if __name__ == "__main__":
                 reference = capture(browser, theme, scale)
                 (OUT / f"{theme}-{scale}.json").write_text(json.dumps(reference, indent=2))
                 plain = plain_control(theme, scale, reference[0])
-                for engine in ["quickjs", "v8"]:
+                for engine in ("native",):
                     if theme == "light":
                         instance_overrides(engine, scale)
                     key = f"{theme}-{scale}-{engine}"

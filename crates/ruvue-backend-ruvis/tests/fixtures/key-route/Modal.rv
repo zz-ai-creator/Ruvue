@@ -1,32 +1,34 @@
-<script setup lang="ts">
-import ModalTitle from "./ModalTitle.rv"
-const open = ref(false)
-const nested = ref(false)
-function show() { open.value = true }
-function hide() { open.value = false }
-function more() { nested.value = true }
-function back() { nested.value = false }
+<script lang="rust">
+use crate::views::ModalTitle;
+struct State { open: bool, nested: bool }
+fn init() -> State { State { open: false, nested: false } }
+impl State {
+    fn show(&mut self) { self.open = true }
+    fn hide(&mut self) { self.open = false }
+    fn more(&mut self) { self.nested = true }
+    fn back(&mut self) { self.nested = false }
+}
 </script>
 <template>
   <window width="480px" height="320px">
     <div class="row">
-      <button @click="show">Open</button>
+      <button @click="show()">Open</button>
       <dialog v-model="open" width="100%" height="100%">
         <div class="viewport">
-          <div role="group" class="backdrop" dismiss-focus="clear" @click="hide"/>
+          <div role="group" class="backdrop" dismiss-focus="clear" @click="hide()"/>
           <div role="dialog" aria-modal="true" aria-labelledby="title" class="panel">
-            <ModalTitle titleId="title"><text>First</text></ModalTitle>
-            <button @click="more">More</button>
+            <ModalTitle title_id="title"><text>First</text></ModalTitle>
+            <button @click="more()">More</button>
             <dialog v-model="nested" width="100%" height="100%">
               <div class="viewport">
-                <div role="group" class="backdrop" dismiss-focus="clear" @click="back"/>
+                <div role="group" class="backdrop" dismiss-focus="clear" @click="back()"/>
                 <div role="dialog" aria-modal="true" aria-labelledby="second" class="panel">
-                  <ModalTitle titleId="second">Second</ModalTitle>
-                  <button @click="back">Back</button>
+                  <ModalTitle title_id="second">Second</ModalTitle>
+                  <button @click="back()">Back</button>
                 </div>
               </div>
             </dialog>
-            <button @click="hide">Close</button>
+            <button @click="hide()">Close</button>
           </div>
         </div>
       </dialog>

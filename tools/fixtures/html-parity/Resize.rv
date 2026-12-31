@@ -1,8 +1,6 @@
-<script setup>
-const both = ref("")
-const fixed = ref("")
-const horizontal = ref("")
-const vertical = ref("")
+<script lang="rust">
+struct State { both: String, fixed: String, horizontal: String, vertical: String }
+fn init() -> State { State { both: "".into(), fixed: "".into(), horizontal: "".into(), vertical: "".into() } }
 </script>
 <template>
   <window class="page" width="260px" height="340px">

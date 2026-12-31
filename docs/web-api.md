@@ -1,0 +1,48 @@
+# Web APIs and native extensions
+
+[简体中文](web-api.zh-CN.md) · [Docs](README.md) · [Host examples](guide/native-host.md)
+Use `ruvue api --json` for the full inventory. Look up a member with `ruvue api Element.getBoundingClientRect --json`. Check its Rust binding, support level and timing before using it.
+
+## Element queries and geometry
+
+Start with `tasks.host().document()` in a component action. Check `is_connected()` before using a retained element.
+
+| Rust | Web name | Contract |
+| --- | --- | --- |
+| `get_element_by_id` | `getElementById` | First exact match in tree order. Missing values return `None`. |
+| `query_selector`, `query_selector_all` | `querySelector`, `querySelectorAll` | Element queries exclude the receiver. The result list is a static snapshot in tree order. |
+| `matches`, `closest` | `matches`, `closest` | The ancestor search starts with the receiver. |
+| `is_same_node`, `is_connected` | `isSameNode`, `isConnected` | Reordering retains identity. Remounting creates a new instance. |
+| `get_bounding_client_rect` | `getBoundingClientRect` | Latest pre-transform layout in logical viewport pixels. May be absent. Reading does not force layout. |
+| `selected_overlay_candidate` | `selectedOverlayCandidate` | Ruvue host extension. Returns the last visible ordered placement after layout, or null. Read the zero-based index, physical side and alignment before shifting. See [placement](language.md). |
+| `overlay_geometry` | `overlayGeometry` | Optional effective anchor, shifted bounds and physical side of the most recent visible layout. Both rectangles use viewport CSS pixels before pixel snapping. |
+| `scroll_width` | `scrollWidth` | Read-only integer CSS pixels from the last layout, including padding and horizontal overflow. A mounted element without a box returns 0. An unavailable renderer measurement returns None or null. |
+| `scroll_height` | `scrollHeight` | Read-only integer CSS pixels from the last layout, including padding and vertical overflow. A mounted element without a box returns 0. An unavailable renderer measurement returns None or null. |
+| `focus`, `blur`, `active_element` | `focus`, `blur`, `activeElement` | Focus operations return a boolean. Only the focused control can release focus. |
+| `scroll_to`, `scroll_by`, `scroll_into_view` | `scrollTo`, `scrollBy`, `scrollIntoView` | Logical pixels. Fully clipped targets can limit precise alignment. |
+| `set_selection_range` | `setSelectionRange` | UTF-16 offsets. A boundary inside a grapheme may fail. Password fields restrict reads. |
+| `class_list`, `computed_style` | `classList`, `getComputedStyle` | Read-only class view and a limited set of computed properties. |
+
+<!-- mounted-example -->
+```rust
+fn measured_width(element: &WebElement) -> Option<f64> {
+    element.get_bounding_client_rect().map(|rect| rect.width)
+}
+```
+<!-- mounted-example -->
+
+## Events and lifetime
+
+Call `prevent_default()` during dispatch to cancel a cancelable action. Stopping propagation is independent of cancellation. Declared component events go to the direct parent. See [input cancellation](../tools/events/BeforeValue.rv), [event forwarding](../tools/events/LiveParent.rv) and [synchronous dispatch](../tools/events/SyncDispatch.rv).
+
+## Observations and scheduling
+
+[Layout observations](layout-events.md) track size and intersection. Use `tasks.cancel` to cancel pending named callbacks. Window commands are queued, so a read after a write may reflect the previous frame. See the [native host examples](guide/native-host.md).
+
+## Native Canvas batches
+
+`WebElement::submit_canvas` transfers a `Vec<Paint>` in one request. With an owned Ruvis Canvas2D, use `ruvue::paint_canvas` to borrow a slice of commands and synchronize the scene yourself. The affine transform `[a,b,c,d,e,f]` maps a point to `(ax + cy + e, bx + dy + f)`. Canvas rotations take radians. DOMMatrix rotations take degrees.
+
+## Verification
+
+The [capabilities](reference/capabilities.json), [Rust member checks](../crates/ruvue-runtime/tests/web_members.rs) and [host scenarios](../tools/host-api.py) cover registration, types and interaction respectively.

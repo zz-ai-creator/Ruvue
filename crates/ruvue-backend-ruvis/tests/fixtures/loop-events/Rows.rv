@@ -1,19 +1,26 @@
-<script setup lang="ts">
-import Pick from './Pick.rv'
-const scenes = ref([{ id: 4, name: 'Lake', action: 'Pick Lake' }, { id: 9, name: 'Park', action: 'Pick Park' }])
-const result = ref('Waiting')
-function stage(id: number) { result.value = 'Next ' + (id + 1) }
-function reorder() {
-  scenes.value = [{ id: 9, name: 'Hill', action: 'Pick Hill' }, { id: 4, name: 'Lake', action: 'Pick Lake' }]
+<script lang="rust">
+use crate::views::Pick;
+#[derive(Clone)]
+struct Scene { id:i32, name:String, action:String }
+struct State { scenes:Vec<Scene>, result:String }
+fn init()->State{ State{ scenes:vec![
+    Scene{id:4,name:"Lake".into(),action:"Pick Lake".into()},
+    Scene{id:9,name:"Park".into(),action:"Pick Park".into()}],result:"Waiting".into()}}
+fn stage(s:&mut State,id:i32){ s.result=format!("Next {}",id+1); }
+fn key(s:&mut State,name:String){s.result=format!("{name}1")}
+fn picked(s:&mut State,name:String,detail:String){s.result=name+&detail}
+fn reorder(s:&mut State) {
+    s.scenes.reverse();
+    s.scenes[0]=Scene{id:9,name:"Hill".into(),action:"Pick Hill".into()};
 }
 </script>
 <template>
   <window width="360px" height="320px" class="page">
     <div v-for="scene in scenes" :key="scene.id" class="row">
-      <button :aria-label="scene.name" @click="stage(scene.id)" @keydown.arrow-down.prevent="result = scene.name + 1">{{ scene.name }}</button>
-      <Pick :title="scene.action" @picked="result = scene.name + $event"/>
+      <button :aria-label="scene.name" @click="stage(scene.id)" @keydown.arrow-down.prevent="key(scene.name)">{{ scene.name }}</button>
+      <Pick :title="scene.action" @picked="picked(scene.name, $event)"/>
     </div>
-    <div aria-label="Reorder" @click="reorder"><text>Reorder</text></div>
+    <div aria-label="Reorder" @click="reorder()"><text>Reorder</text></div>
     <text>{{ result }}</text>
   </window>
 </template>

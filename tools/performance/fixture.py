@@ -1,8 +1,6 @@
 """Create a diagnostic variant while keeping the original components and geometry."""
 import argparse
-import os
 from pathlib import Path
-import re
 
 
 def generate(entry, out, rows, changed):
@@ -11,28 +9,23 @@ def generate(entry, out, rows, changed):
         raise ValueError("Use a separate output path")
     source = entry.read_text(encoding="utf8")
 
-    def relative_import(match):
-        component = (entry.parent / match[1]).resolve(strict=True)
-        relative = Path(os.path.relpath(component, out.parent)).as_posix()
-        if not relative.startswith("."):
-            relative = "./" + relative
-        return f"from '{relative}'"
-
-    source = re.sub(r"from '([^']+\.(?:rv|vue|ruvue))'", relative_import, source)
-    start = source.index("const rows = ref([") + len("const rows = ref([")
-    end = source.index("\n])", start)
-    labels = ",\n".join(f'  {{ id: "{i}", title: "Row {i:03}" }}' for i in range(1, rows + 1))
-    source = source[:start] + "\n" + labels + source[end:]
-    old = "rows.value.map(row => ("
-    if source.count(old) != 1 or source.count("label.endsWith('100')") != 1:
-        raise ValueError("Expected the reference performance workload")
-    source = source.replace("label.endsWith('100')", f"label.endsWith('{rows}')")
-    if changed < rows:
-        # Preserve all untouched row objects. The separate stall action must
-        # still update the last visible row so its recovery can be verified.
-        source = source.replace(old, f"rows.value.map((row, index) => index >= {changed} "
-                                f"&& !label.endsWith('{rows}') ? row : (")
+    if not 1 <= changed <= rows:
+        raise ValueError("Invalid change count")
     out.parent.mkdir(exist_ok=True, parents=True)
+    for marker in ('(1..=100)', 'label.ends_with("100")', 'for row in &mut self.rows {'):
+        if source.count(marker) != 1:
+            raise ValueError("Expected the native performance workload")
+    source = source.replace('(1..=100)', f'(1..={rows})')
+    source = source.replace('label.ends_with("100")', f'label.ends_with("{rows}")')
+    source = source.replace('for row in &mut self.rows {',
+        f'let count = if label.ends_with("{rows}") {{ self.rows.len() }} else {{ {changed} }};\n'
+        '        for row in self.rows.iter_mut().take(count) {')
+    component = entry.with_name("Row.rv")
+    dest = out.with_name("Row.rv")
+    if out == dest or (dest.exists() and component.read_bytes() != dest.read_bytes()):
+        raise ValueError("Conflicting Row.rv")
+    if not dest.exists():
+        dest.write_bytes(component.read_bytes())
     out.write_text(source, encoding="utf8", newline="\n")
 
 

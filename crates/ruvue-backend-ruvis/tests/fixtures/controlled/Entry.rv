@@ -1,5 +1,5 @@
-<script setup lang="ts">
-const text = defineModel<string>({ required: true })
+<script lang="rust">
+struct Models {model_value:String}
 </script>
-<template><input class="field" v-model="text" aria-label="Field"/></template>
+<template><input class="field" v-model="model_value" aria-label="Field"/></template>
 <style scoped>.field { height: 32px; }</style>

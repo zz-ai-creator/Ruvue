@@ -1,22 +1,21 @@
 <template>
   <window title="Controlled edit" width="400px" height="260px">
-    <input id="editor" aria-label="Editor" :value="value" @input="reject($event.target.value)"/>
-    <button @click="attempt">Attempt</button>
+    <input id="editor" aria-label="Editor" :value="value" @input="reject"/>
+    <button @click="attempt()">Attempt</button>
     <text>Requested {{ seen }}</text>
   </window>
 </template>
 
-<script setup lang="ts">
-import { document } from "ruvue/host"
-const value = ref("Ada")
-const seen = ref("None")
-function reject(text: string) {
-  seen.value = text
-}
-function attempt() {
-  const editor = document.getElementById("editor")
-  editor.focus()
-  editor.select()
-  editor.insertText("Bob")
+<script lang="rust">
+struct State { value: String, seen: String }
+fn init() -> State { State { value: "Ada".into(), seen: "None".into() } }
+impl State {
+    fn attempt(&mut self, tasks: &mut Tasks<Self>) {
+        let editor = tasks.host().document().get_element_by_id("editor").unwrap();
+        assert!(editor.focus() && editor.select());
+    }
+    fn reject(&mut self, event: InputEvent) {
+        self.seen = event.target().value.clone().unwrap_or_default();
+    }
 }
 </script>
