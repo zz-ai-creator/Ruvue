@@ -21,6 +21,9 @@ def prepare(browser, out, options):
 </div>"""
     css = """
 body {margin:0}
+/* Keep auxiliary controls on the same face and integral size in every
+   host. They remain part of the full-frame IR/generated comparison. */
+.stage button {font-family:Calibri;font-size:14px}
 .stage {display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 progress {appearance:none;width:160px;height:16px;color:#2359bc;background:#ff0000;border:0}
 progress::-webkit-progress-bar {background:#f5c464}
