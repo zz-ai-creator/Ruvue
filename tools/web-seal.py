@@ -83,6 +83,7 @@ if args.core:
 if not os.getenv("RUVIS_PATH") and os.getenv("RUVUE_VERIFY_REGISTRY") != "1":
     raise SystemExit("Set RUVIS_PATH to the raw-input checkout for desktop tests")
 renderer = "crates.io" if os.getenv("RUVUE_VERIFY_REGISTRY") == "1" else os.environ["RUVIS_PATH"]
+run(py, "-B", "tools/events/document_fonts.py", cli, renderer)
 run(py, "-B", "tools/events/delivery.py", cli, "--extended")
 run(py, "-B", "tools/events/retired_forms.py", cli, "--renderer", renderer)
 run(py, "tools/events/matrix.py", cli, renderer, "--require-parity",

@@ -19,11 +19,14 @@ Ruvue 只对齐 **Web IDL Lite** 和 **Electron Lite** 的最小展示子集。�
 ~~~sh
 ruvue api native.Element.scrollTo.options.behavior --json
 ruvue api native.Element.scrollTo --arguments '[{"top":32,"behavior":"Instant"}]' --json
+ruvue api web.FontFace --arguments '["BrandText",{"byteLength":4096}]' --json
+ruvue api web.FontFaceSet.add --arguments '[{"rustType":"FontFace"}]' --json
 ruvue api electron.BrowserWindow.setTitle --arguments '["Notes"]' --json
 ruvue api web.Document.querySelector --arguments '[".editor"]' --json
 ruvue api native.Element.setSelectionRange --arguments '[0,3,"Forward"]' --json
 ~~~
 
+- `web.FontFace.family` 查询只读属性。构造参数见 `web.FontFace` 的 parameters。byteLength 和 rustType 只用于 CLI 校验，不传输字体数据，也无法证明解码成功或对象属于当前集合。
 - `--arguments` 按顺序传入一个 JSON 数组。结构体用对象，字段按 Rust 命名，省略字段取报告中的默认值。枚举使用 Rust 变体名。没有参数也要传 `[]`。JSON 是验证输入，不是应用的传输协议。仅发现成员时 `ok` 可为真，`decision` 仍为 deny。
 - 生成标准入口调用时只允许 `profile=web` 或 `profile=electron` 且 `decision=allow` 的本次参数组合。只验证输入形状与已知约束，不执行 UI 调用。必须同时检查返回类型、接收对象、作用域、时序、生命周期和失败行为。选择器复用框架解析器。选区限定到跨平台安全的 32 位无符号范围，运行时另查 UTF-16 边界。滚动只接受单个选项结构体，动画完成与命令接受分开。
 - 未审定的重载、类型、属性写入和调用一律拒绝。`upstreamParameters` 仅供区分上游语法。`unresolved` 表示类型标记、切片或序列化等没有独立 Rust 方法的记录。精确查询被拒绝时 CLI 返回非零退出码及原因。原有未限定查询提供资料，不授予调用权限。

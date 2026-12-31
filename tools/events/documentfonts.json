@@ -1,0 +1,6 @@
+[
+ {"screenshot":"target/fonts-before.png"},
+ {"click":"Install"},{"assertVisible":"Installed"},{"screenshot":"target/fonts-after.png"},
+ {"click":"Probe"},{"assertVisible":"Probed"},
+ {"click":"Remove"},{"assertVisible":"Removed"},{"screenshot":"target/fonts-restored.png"}
+]

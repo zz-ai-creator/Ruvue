@@ -33,9 +33,9 @@ pub mod app;
 /// Window-local document references. Only explicitly reviewed Lite members are supported.
 pub mod web {
     pub use crate::app::references::{
-        CanvasRenderingContext2D, Document, DomMatrix, DomPoint, DomRect, Element, ImageData,
-        Path2D, ScrollAlignment, ScrollBehavior, ScrollIntoViewOptions, ScrollOptions,
-        SelectionDirection, TextMetrics, UnsupportedSelector, WebError, Window,
+        CanvasRenderingContext2D, Document, DomMatrix, DomPoint, DomRect, Element, FontFace,
+        FontFaceSet, ImageData, Path2D, ScrollAlignment, ScrollBehavior, ScrollIntoViewOptions,
+        ScrollOptions, SelectionDirection, TextMetrics, UnsupportedSelector, WebError, Window,
     };
     pub use crate::events::{AbortController, AbortSignal, DomException};
 }

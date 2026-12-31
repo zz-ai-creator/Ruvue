@@ -143,8 +143,24 @@ fn generated_signatures_match_rust() {
             }
         }
     }
+    selected.insert(
+        "FontFace::MAX_BYTES".into(),
+        json!(ruvue_runtime::web::FontFace::MAX_BYTES),
+    );
+    selected.insert(
+        "FontFaceSet::CAPACITY".into(),
+        json!(ruvue_runtime::web::FontFaceSet::CAPACITY),
+    );
     for (k, v) in index {
-        if k.starts_with("BrowserWindow::")
+        if matches!(
+            k.as_str(),
+            "Document::fonts"
+                | "FontFace::new"
+                | "FontFace::family"
+                | "FontFaceSet::add"
+                | "FontFaceSet::has"
+                | "FontFaceSet::delete"
+        ) || k.starts_with("BrowserWindow::")
             || k.starts_with("ScrollOptions::")
             || k.starts_with("ScrollIntoViewOptions::")
             || v.get("variants").is_some()
@@ -215,7 +231,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
             .as_array()
             .unwrap()
             .len(),
-        14
+        20
     );
     for member in base["liteContract"]["allowedMembers"].as_array().unwrap() {
         let result = api(&[member.as_str().unwrap()], true);
@@ -227,6 +243,20 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
         ("electron.BrowserWindow.setFullScreen", "[false]"),
     ] {
         assert_eq!(api(&[key, "--arguments", args], true)["decision"], "allow");
+    }
+    for (key, input) in [
+        ("web.Document.fonts", "[]"),
+        ("web.FontFace", r#"["Demo",{"byteLength":5}]"#),
+        ("web.FontFaceSet.add", r#"[{"rustType":"FontFace"}]"#),
+    ] {
+        assert_eq!(api(&[key, "--arguments", input], true)["decision"], "allow");
+    }
+    for bad in [
+        r#"["system-ui",{"byteLength":2}]"#,
+        r#"["Demo",{"byteLength":0}]"#,
+        r#"["Demo","url(x)"]"#,
+    ] {
+        api(&["web.FontFace", "--arguments", bad], false);
     }
     for bad in [r#"["\u0000"]"#, "[42]"] {
         api(
@@ -254,7 +284,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
         "native.Clipboard.readText",
         "native.Element.blur",
         "native.Element.scrollTo.options.other",
-        "web.Document.fonts",
+        "web.FontFaceSet.ready",
         "native.Element.scrollTo.options.behavior",
         "native.Element.scrollTo.",
     ] {

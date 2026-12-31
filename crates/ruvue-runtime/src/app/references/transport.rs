@@ -13,6 +13,12 @@ pub(super) fn instance_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u64,
 #[serde(rename_all = "camelCase")]
 #[doc(hidden)]
 pub enum WebOp {
+    #[serde(skip)]
+    AddFont(FontFace),
+    #[serde(skip)]
+    HasFont(FontFace),
+    #[serde(skip)]
+    DeleteFont(FontFace),
     Subscribe(String, bool, bool, u64),
     Disconnected(Vec<String>),
     ById(String),
@@ -207,6 +213,9 @@ pub enum WebError {
     UnsupportedEvent,
     ListenerLimit,
     UnsupportedMedia,
+    FontMutationDuringDispatch,
+    InvalidFont,
+    FontFamilyConflict,
     FrameLimit,
     ResourceLimit,
 }

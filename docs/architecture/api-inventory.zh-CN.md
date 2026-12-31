@@ -40,9 +40,11 @@
 |---|---|---|---|---|
 | [clipboard-apis](https://w3c.github.io/clipboard-apis/) | Clipboard | 范围外 | `Clipboard.readText` `Clipboard.writeText` | 不适用 |
 | [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFace | 范围外 | `FontFace.unicodeRange` `FontFace.featureSettings` `FontFace.variationSettings` `FontFace.display` `FontFace.sizeAdjust` `FontFace.ascentOverride` `FontFace.descentOverride` `FontFace.lineGapOverride` | 不适用 |
-| [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFace | 计划 | `FontFace` `FontFace.family` `FontFace.style` `FontFace.weight` `FontFace.status` `FontFace.load` `FontFace.loaded` | 未测 |
-| [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFaceSet | 计划 | `FontFaceSet` `FontFaceSet.add` `FontFaceSet.has` `FontFaceSet.delete` `FontFaceSet.clear` `FontFaceSet.load` `FontFaceSet.check` `FontFaceSet.status` `FontFaceSet.ready` `FontFaceSet.onloading` `FontFaceSet.onloadingdone` `FontFaceSet.onloadingerror` | 未测 |
-| [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFaceSource | 计划 | `Document.fonts` | 未测 |
+| [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFace | 部分 | `FontFace` `FontFace.family` | 未测 |
+| [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFace | 计划 | `FontFace.style` `FontFace.weight` `FontFace.status` `FontFace.load` `FontFace.loaded` | 未测 |
+| [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFaceSet | 部分 | `FontFaceSet.add` `FontFaceSet.has` `FontFaceSet.delete` | 未测 |
+| [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFaceSet | 计划 | `FontFaceSet` `FontFaceSet.clear` `FontFaceSet.load` `FontFaceSet.check` `FontFaceSet.status` `FontFaceSet.ready` `FontFaceSet.onloading` `FontFaceSet.onloadingdone` `FontFaceSet.onloadingerror` | 未测 |
+| [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFaceSource | 部分 | `Document.fonts` | 未测 |
 | [cssom](https://drafts.csswg.org/cssom-1/) | Window | 不支持 | `Window.getComputedStyle.live` | 不适用 |
 | [cssom](https://drafts.csswg.org/cssom-1/) | Window | 部分 | `Window.getComputedStyle` | 未测 |
 | [cssom-view](https://drafts.csswg.org/cssom-view-1/) | Document | 不支持 | `Document.elementFromPoint` | 不适用 |

@@ -1,6 +1,6 @@
 # Ruvue 整体编程模型
 
-**首批引用与桌面命令已迁移。** 原始审计基线为 standard-api 的 bfb7b926。当前文档由 tasks.host().document() 获取，默认视图由 document.default_view() 获取。当前桌面窗口由 tasks.host().browser_window() 借用，仅接受标题与全屏请求，返回值只表示投递。关闭、显示器扩展字段和文档字体仍未开放。当前使用方法见[挂载 API](../web-api.zh-CN.md)和[原生宿主](../guide/native-host.zh-CN.md)，现状与迁移范围见[逐项盘点](api-inventory.zh-CN.md)。本决策不解除功能冻结。
+**首批引用与桌面命令已迁移。** 原始审计基线为 standard-api 的 bfb7b926。当前文档由 tasks.host().document() 获取，默认视图由 document.default_view() 获取。当前桌面窗口由 tasks.host().browser_window() 借用，仅接受标题与全屏请求，返回值只表示投递。关闭和显示器扩展字段仍未开放。当前使用方法见[挂载 API](../web-api.zh-CN.md)和[原生宿主](../guide/native-host.zh-CN.md)，现状与迁移范围见[逐项盘点](api-inventory.zh-CN.md)。本决策不解除功能冻结。
 
 [标准归属、所有权与字体底座审计](display-scope-audit.zh-CN.md) 记录现有能力、验证证据和迁移前置条件。
 
@@ -103,7 +103,7 @@ Web 和 Electron 决定术语、对象归属和可观察行为。Rust 方法、�
 | 绘制与动画 | Canvas2D、Path2D、Gradient、像素读写遵守状态栈、资源归属与快照语义。CanvasBatch 留原生。当前 animate 仅 opacity、2–128 个关键帧、线性与无符号毫秒。未验证的 ready、finished、滚动时间线及 CSS 动画对象不承诺 |
 | 编辑与性能 | 仅保留编辑控件直接交互和 UI 性能观测。通用 Clipboard 不作为交付目标 |
 
-**字体作为下一项设计样例，尚未交付。** [CSS Fonts 3](https://www.w3.org/TR/css-fonts-3/) 负责声明、匹配、字重、样式与回退。[CSS Font Loading 3](https://www.w3.org/TR/css-font-loading-3/) 负责 FontFace、FontFaceSet 和加载事件。首批候选为应用提供的字体字节、文档字体集合、load、check、ready、status、loading、loadingdone、loadingerror。CSS 连接的条目由样式表管理，手动注册条目由集合管理。共用字体资源不跨文档泄露注册。
+**首批只交付应用字节字体的创建、集合注册、查询和撤销。其余为设计候选，以下描述不授予调用权限。** [CSS Fonts 3](https://www.w3.org/TR/css-fonts-3/) 负责声明、匹配、字重、样式与回退。[CSS Font Loading 3](https://www.w3.org/TR/css-font-loading-3/) 负责 FontFace、FontFaceSet 和加载事件。首批候选为应用提供的字体字节、文档字体集合、load、check、ready、status、loading、loadingdone、loadingerror。CSS 连接的条目由样式表管理，手动注册条目由集合管理。共用字体资源不跨文档泄露注册。
 
 check 判断给定文本是否还需要加载字体，不能证明指定字体存在或已实际命中。ready 等相关字体加载和必要布局结束，不保证全部成功。新加载周期重新取得完成信号，失败集合在 loadingdone 后报告 loadingerror。视觉验收另核对字体文件摘要、实际命中字形与回退。Ruvue 管理文档注册、匹配和失效，Ruvis 仅提供已有原生字体和绘制能力。网络、系统字体枚举、未验证格式与描述符保持未支持。
 

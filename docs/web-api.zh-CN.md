@@ -3,6 +3,22 @@
 [English](web-api.md) · [文档](README.zh-CN.md) · [宿主操作示例](guide/native-host.zh-CN.md)
 用 `ruvue api --json` 查看完整清单。用 `ruvue api Element.getBoundingClientRect --json` 查询单个成员，核对 `rust`、`level` 和 `timing`。Web 名称用于检索，Rust 调用以当前契约为准。
 
+## 文档字体
+
+在普通任务中传入应用提供的字体字节。CSS 使用 `font-family: BrandText`，撤销时调用 `doc.fonts().delete(&face)?`。`has` 和 `delete` 按对象身份判断，clone 保持身份。注册和撤销在 UI 线程确认，布局在下次呈现更新。同步事件内可查询，修改会返回 `FontMutationDuringDispatch`。
+
+每文档最多 16 个，单份非空字节最多 16 MiB。构造时移动字节，加入时由 Skia 解码第 0 个字面，失败不改变集合。每族一个对象，重复加入同一对象幂等，另一个同名对象返回 `FontFamilyConflict`。名称以 ASCII 字母开头，限 64 个字母、数字或连字符，排除通用族、CSS 保留字、Arial 和 Consolas。仅适用于 Scene 正文与编辑器。暂不支持 Canvas 联动、URL、CSS @font-face、加载事件或 ready。
+
+~~~rust
+fn install(doc: &ruvue::web::Document, bytes: Vec<u8>)
+    -> Result<ruvue::web::FontFace, ruvue::web::WebError>
+{
+    let face = ruvue::web::FontFace::new("BrandText".into(), bytes)?;
+    doc.fonts().add(&face)?;
+    Ok(face)
+}
+~~~
+
 ## 元素与几何
 
 在组件动作中用 `tasks.host().document()` 获取当前窗口的文档。按 ID 查询返回第一个精确匹配项。元素上的选择器只搜索后代，结果按树顺序排列。多项查询返回静态快照。重排会保留元素身份，重新挂载会产生新身份，长期持有的引用应检查 `is_connected()`。

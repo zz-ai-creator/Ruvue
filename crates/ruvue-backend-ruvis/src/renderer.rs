@@ -1305,6 +1305,11 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         live.native_events.port=Some(self.session.worker.listener_port().with_document(self.app.clone(),move|target,op|{
             use ruvue_runtime::app::{WebOp as W,WebValue as V,WebError};
             match op{
+                W::HasFont(face)=>match effects.try_borrow(){
+                    Ok(effects)=>V::Bool(effects.fonts.iter().any(|(f,_)| f==&face)),
+                    Err(_)=>V::Failure(WebError::CallbackException),
+                },
+                W::AddFont(_)|W::DeleteFont(_)=>V::Failure(WebError::FontMutationDuringDispatch),
                 W::FormActivation|W::FormFinish(_)|W::FormReport(_)=>{
                     let Some(nav)=form_nav.upgrade() else{return V::Missing};
                     script_form_action(&forms,&nav,target,&op)

@@ -222,12 +222,15 @@ impl WindowState {
         );
         result
     }
-    fn validate_view(scene:&mut Scene,trial:&mut Live,model:&Model)->WorkerResult<Scene>{
+    fn validate_view(effects:&WebEffects,scene:&mut Scene,trial:&mut Live,model:&Model)->WorkerResult<Scene>{
         let [w, h] = scene.physical_size();
         let scale = scene.scale_factor();
         let mut probe = Scene::new(w, h, scale)
             .map_err(|e| WorkerError::Script(format!("Candidate scene: {e:?}")))?;
         probe.set_appearance(scene.appearance());
+        for (face,tf) in &effects.fonts {
+            probe.register_font(face.family(),tf).map_err(|e|WorkerError::Script(format!("Candidate font: {e:?}")))?;
+        }
         trial
             .sync(&mut probe, model)
             .map_err(WorkerError::Script)?;
@@ -259,7 +262,7 @@ impl WindowState {
             }
             *value=text;
         }
-        let cacheable=plain && doc.nodes.len()<=4096 && doc.nodes.iter().all(|n|
+        let cacheable=self.bridge.effects.borrow().fonts.is_empty() && plain && doc.nodes.len()<=4096 && doc.nodes.iter().all(|n|
             n.classes.is_empty() && n.text_case.iter().all(|v|*v==0) && n.switch.is_none() && n.mask==0 && n.relations.is_empty())
             && doc.styles.iter().all(|p|p.transition==0 && p.effects.motion.is_none()
                 && p.scroll==[false,false] && p.runs.is_empty() && p.svg.is_none())
@@ -288,7 +291,7 @@ impl WindowState {
                 }
                 let mut trial=Live::with_specs(self.live.specs.clone());
                 trial.style_edits=std::mem::take(&mut self.live.style_edits);
-                let checked=Self::validate_view(scene,&mut trial,&model);
+                let checked=Self::validate_view(&self.bridge.effects.borrow(),scene,&mut trial,&model);
                 self.live.style_edits=std::mem::take(&mut trial.style_edits);
                 let fresh=checked?;
                 if hit {
@@ -431,7 +434,7 @@ impl WindowState {
                         &slots,
                         (0..doc.kinds.len()).collect(),
                     )?;
-                    Self::validate_view(scene,&mut Live::with_specs(next.specs.clone()),&model).map(drop)
+                    Self::validate_view(&self.bridge.effects.borrow(),scene,&mut Live::with_specs(next.specs.clone()),&model).map(drop)
                 })
             })
             .inspect_err(|e| {

@@ -3,6 +3,22 @@
 [简体中文](web-api.zh-CN.md) · [Docs](README.md) · [Host examples](guide/native-host.md)
 Use `ruvue api --json` for the full inventory. Look up a member with `ruvue api Element.getBoundingClientRect --json`. Check its Rust binding, support level and timing before using it.
 
+## Document fonts
+
+Supply owned application bytes in an ordinary task. Use `font-family: BrandText` in CSS and `doc.fonts().delete(&face)?` to unregister. Membership uses object identity, preserved by cloning. Registration is acknowledged on the UI thread. Layout updates at the next presentation. Synchronous listeners can call `has` but mutations return `FontMutationDuringDispatch`.
+
+Up to 16 faces per document, each with 1 byte to 16 MiB of data. Construction moves the buffer. Insertion decodes face zero through Skia and leaves membership unchanged on failure. Adding the same object again is idempotent. Another object with the same family yields `FontFamilyConflict`. Use up to 64 ASCII letters, digits or hyphens starting with a letter. Generic families, CSS reserved names, Arial and Consolas are excluded. Scene text and editors only. No Canvas synchronization, URLs, CSS @font-face, loading events or ready promise.
+
+~~~rust
+fn install(doc: &ruvue::web::Document, bytes: Vec<u8>)
+    -> Result<ruvue::web::FontFace, ruvue::web::WebError>
+{
+    let face = ruvue::web::FontFace::new("BrandText".into(), bytes)?;
+    doc.fonts().add(&face)?;
+    Ok(face)
+}
+~~~
+
 ## Element queries and geometry
 
 Start with `tasks.host().document()` in a component action. Check `is_connected()` before using a retained element.

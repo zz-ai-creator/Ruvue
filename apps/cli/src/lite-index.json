@@ -992,7 +992,7 @@
   "Document.fonts": [
     "css-font-loading",
     "FontFaceSource",
-    "planned"
+    "partial"
   ],
   "Document.fullscreenElement": [
     "fullscreen",
@@ -1397,7 +1397,7 @@
   "FontFace": [
     "css-font-loading",
     "FontFace",
-    "planned"
+    "partial"
   ],
   "FontFace.ascentOverride": [
     "css-font-loading",
@@ -1417,7 +1417,7 @@
   "FontFace.family": [
     "css-font-loading",
     "FontFace",
-    "planned"
+    "partial"
   ],
   "FontFace.featureSettings": [
     "css-font-loading",
@@ -1477,7 +1477,7 @@
   "FontFaceSet.add": [
     "css-font-loading",
     "FontFaceSet",
-    "planned"
+    "partial"
   ],
   "FontFaceSet.check": [
     "css-font-loading",
@@ -1492,12 +1492,12 @@
   "FontFaceSet.delete": [
     "css-font-loading",
     "FontFaceSet",
-    "planned"
+    "partial"
   ],
   "FontFaceSet.has": [
     "css-font-loading",
     "FontFaceSet",
-    "planned"
+    "partial"
   ],
   "FontFaceSet.load": [
     "css-font-loading",

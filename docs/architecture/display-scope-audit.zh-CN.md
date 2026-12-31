@@ -1,6 +1,6 @@
 # 展示 API 的标准归属与数据流审计
 
-本轮实现更新。Ruvue 首批开放范围以 liteContract.allowedMembers 为准。原生字体变更位于独立的 Ruvis standard-api 工作树，未同步到 Ruvue 的固定快照。下文为实现前的审计基线。
+本轮实现更新。Ruvue 首批开放范围以 liteContract.allowedMembers 为准。原生字体变更已固定到 Ruvis 4fa7e9e，支持范围见[文档字体](../web-api.zh-CN.md)。下文为实现前的审计基线。
 
 固定 Ruvue `85e3d5041a22bf1c16315e0c6f1917535c51b41d` 和 Ruvis `3b02d29cf0c031ddc13fd299b2c531d270d6070c` 的 standard-api。两者为独立工作树。Ruvue 的 [Cargo 依赖](../../crates/ruvue/Cargo.toml) 仍指向 vendor 的 Ruvis 0.2.6。两份 crates/ruvis/src 的 116 个 Rust 文件统一换行后逐路径内容相同，没有改依赖或主线。
 

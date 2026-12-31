@@ -244,6 +244,25 @@ impl Face {
 #[cfg(windows)]
 type WeightCache = HashMap<String, HashMap<(i32, bool), sk::FontStyle>>;
 
+/// One decoded face. Clones share Skia's immutable font and its backing data.
+/// Aliases and fallback order are local to each registering context.
+#[derive(Clone)]
+pub struct Typeface(sk::Typeface);
+
+impl Typeface {
+    /// Consume the font buffer and decode face zero without a byte snapshot.
+    pub fn from_bytes(bytes: impl AsRef<[u8]> + Send + 'static) -> Result<Self, super::Error> {
+        if bytes.as_ref().is_empty() {
+            return Err(super::Error::Invalid);
+        }
+        super::prepare_text_data()?;
+        system_manager()
+            .new_from_data(sk::Data::new_with_owner(bytes), 0)
+            .map(Self)
+            .ok_or(super::Error::Invalid)
+    }
+}
+
 pub(super) struct FontContext {
     manager: sk::FontMgr,
     collection: tl::FontCollection,
@@ -300,16 +319,23 @@ impl FontContext {
     pub(super) fn collection(&self) -> tl::FontCollection {
         self.collection.clone()
     }
-    pub(super) fn register(&mut self, family: &str, bytes: Vec<u8>) -> Result<(), super::Error> {
+    pub(super) fn register(&mut self, family: &str, face: &Typeface) -> Result<(), super::Error> {
         let family = family.trim();
-        if family.is_empty() || family.contains('\0') || bytes.is_empty() {
+        if family.is_empty() || family.contains('\0') {
             return Err(super::Error::Invalid);
         }
-        let tf = self
-            .manager
-            .new_from_data(sk::Data::new_with_owner(bytes), 0)
-            .ok_or(super::Error::Invalid)?;
-        self.registered.push((family.into(), tf));
+        if self
+            .registered
+            .iter()
+            .any(|(name, f)| name == family && f.unique_id() == face.0.unique_id())
+        {
+            return Ok(());
+        }
+        self.registered.push((family.into(), face.0.clone()));
+        self.rebuild_provider();
+        Ok(())
+    }
+    fn rebuild_provider(&mut self) {
         let mut provider = tl::TypefaceFontProvider::new();
         for (alias, face) in &self.registered {
             provider.register_typeface(face.clone(), Some(alias.as_str()));
@@ -319,7 +345,6 @@ impl FontContext {
         self.collection.clear_caches();
         #[cfg(windows)]
         self.weights.get_mut().clear();
-        Ok(())
     }
     // Match intermediate system weights once. Registered families are
     // resolved by SkParagraph's asset provider, including variable axes.
@@ -382,6 +407,7 @@ impl FontContext {
         for family in self
             .registered
             .iter()
+            .filter(|_| cfg!(target_arch = "wasm32"))
             .map(|(name, _)| name.as_str())
             .chain([UI_FONT, SANS_FONT])
         {
@@ -993,8 +1019,27 @@ impl Color {
     }
 }
 impl FontSystem {
-    pub(super) fn register(&mut self, family: &str, bytes: Vec<u8>) -> Result<(), super::Error> {
-        self.context.register(family, bytes)?;
+    pub(super) fn change_face(&mut self, family: &str, face: &Typeface, add: bool) -> bool {
+        let list = &mut self.context.registered;
+        let found = list
+            .iter()
+            .position(|(alias, tf)| alias == family && tf.unique_id() == face.0.unique_id());
+        match (add, found) {
+            (true, None) => list.push((family.into(), face.0.clone())),
+            (false, Some(i)) => {
+                list.remove(i);
+            }
+            _ => return false,
+        }
+        // Retire the collection and face IDs together, including fallback caches.
+        let mut next = Self::new();
+        next.context.registered = std::mem::take(list);
+        next.context.rebuild_provider();
+        *self = next;
+        true
+    }
+    pub(super) fn register(&mut self, family: &str, face: &Typeface) -> Result<(), super::Error> {
+        self.context.register(family, face)?;
         #[cfg(windows)]
         self.coverage.clear();
         Ok(())
@@ -1095,7 +1140,10 @@ mod tests {
         let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../tools/settings/InterVariable.ttf");
         fonts
-            .register("Inter Variable", std::fs::read(font).unwrap())
+            .register(
+                "Inter Variable",
+                &Typeface::from_bytes(std::fs::read(font).unwrap()).unwrap(),
+            )
             .unwrap();
         let style = TextStyle {
             families: std::vec!["Inter Variable".into()],
@@ -1720,6 +1768,147 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "text-input")]
+    #[test]
+    fn shared_typeface_reaches_scene_editor_canvas_and_drawing() {
+        use crate::ui::{Canvas2D, Drawing, Ink, Scene, Style, Visual};
+        let alias = "Ruvis Scoped Application Face";
+        let sample = "WWii AV office 123456789";
+        let bytes = std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../tools/settings/InterVariable.ttf"),
+        )
+        .unwrap();
+        assert!(Typeface::from_bytes(vec![0; 32]).is_err());
+        let face = Typeface::from_bytes(bytes).unwrap();
+        let family = face.0.family_name();
+        let style = TextStyle {
+            families: vec![alias.into()],
+            ..Default::default()
+        };
+        let mut canvas = Canvas2D::new(900, 80).unwrap();
+        canvas.state.font.families.clone_from(&style.families);
+        canvas.state.font.size = 24.;
+        let mut drawing = Drawing::new();
+        let mut scenes = [
+            Scene::new(900, 80, 1.).unwrap(),
+            Scene::new(900, 80, 1.).unwrap(),
+        ];
+        for scene in &mut scenes {
+            assert!(scene.register_font(" ", &face).is_err());
+            scene.register_font(alias, &face).unwrap();
+            scene.register_font(alias, &face).unwrap();
+            let registered = &scene.fonts.system.as_ref().unwrap().context.registered;
+            assert_eq!(registered.len(), 1);
+            assert_eq!(registered[0].1.unique_id(), face.0.unique_id());
+        }
+        canvas.register_font(alias, &face).unwrap();
+        drawing.register_font(alias, &face).unwrap();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let mut control = FontSystem::new();
+            for families in [vec![], vec!["Unrelated Family".to_owned()]] {
+                let style = TextStyle {
+                    families,
+                    ..Default::default()
+                };
+                let width =
+                    |f: &mut FontSystem| f.shape(sample, 24., 400, &style, None).lines[0].line_w;
+                assert_eq!(
+                    width(&mut control),
+                    width(scenes[0].fonts.system.as_mut().unwrap())
+                );
+            }
+        }
+        let [mut label, mut field] = scenes;
+        let h = label
+            .append(
+                label.root(),
+                Style::default(),
+                Visual::Text(sample.into(), 24., 400, Ink::Rgb(0)),
+            )
+            .unwrap();
+        label.set_text_style(h, style.clone()).unwrap();
+        label.register_font(alias, &face).unwrap();
+        let h2 = field
+            .append(
+                field.root(),
+                Style {
+                    size: taffy::prelude::Size {
+                        width: taffy::prelude::length(860.),
+                        height: taffy::prelude::length(60.),
+                    },
+                    ..Default::default()
+                },
+                Visual::Panel(Ink::Rgb(0xffffff), 0.),
+            )
+            .unwrap();
+        field.text_field(h2, "Editor", sample).unwrap();
+        field.set_text_style(h2, style).unwrap();
+        field.set_editor_font(h2, 24., 400).unwrap();
+        let retained = face.clone();
+        drop(face);
+        let measured = label.text_metrics(h, None).unwrap().width;
+        field.render().unwrap();
+        for scene in [&label, &field] {
+            let system = scene.fonts.system.as_ref().unwrap();
+            assert!(
+                system
+                    .faces
+                    .iter()
+                    .any(|f| f.typeface.family_name() == family)
+            );
+        }
+        let canvas_width = canvas.measure_text(sample).width;
+        let drawing_width = drawing
+            .measure_text(&canvas.state.font, sample)
+            .unwrap()
+            .width;
+        // Canvas and Drawing use optical sizing. Compare with Scene only
+        // after shaping with the same axis selection.
+        let system = canvas.fonts.as_mut().unwrap();
+        assert!(
+            system
+                .faces
+                .iter()
+                .any(|f| f.typeface.family_name().starts_with("Inter Variable"))
+        );
+        assert!((drawing_width - canvas_width).abs() < 0.01);
+        system.optical_sizing = false;
+        let line = system.shape(
+            sample,
+            24.,
+            400,
+            &TextStyle {
+                families: vec![alias.into()],
+                ..Default::default()
+            },
+            None,
+        );
+        assert!((measured - line.lines[0].line_w).abs() < 0.01);
+        label.render().unwrap();
+        assert!(label.unregister_font(alias, &retained).unwrap());
+        assert!(!label.unregister_font(alias, &retained).unwrap());
+        label.render().unwrap();
+        let fallback = label.text_metrics(h, None).unwrap().width;
+        assert!((fallback - measured).abs() > 0.01);
+        label.register_font(alias, &retained).unwrap();
+        label.render().unwrap();
+        assert_eq!(measured, label.text_metrics(h, None).unwrap().width);
+        assert!(field.unregister_font(alias, &retained).unwrap());
+        field.render().unwrap();
+        assert!(
+            field
+                .fonts
+                .system
+                .as_ref()
+                .unwrap()
+                .context
+                .registered
+                .is_empty()
+        );
+    }
+
     #[cfg(windows)]
     #[test]
     fn shared_system_discovery_keeps_registered_faces_private() {
@@ -1738,7 +1927,12 @@ mod tests {
         let mut owner = FontSystem::new();
         let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../tools/settings/InterVariable.ttf");
-        owner.register(alias, std::fs::read(font).unwrap()).unwrap();
+        owner
+            .register(
+                alias,
+                &Typeface::from_bytes(std::fs::read(font).unwrap()).unwrap(),
+            )
+            .unwrap();
         let private = lookup(&mut owner);
         assert_ne!(private, system);
         assert_eq!(lookup(&mut FontSystem::new()), system);
@@ -1807,16 +2001,5 @@ mod tests {
         let glyphs = &buffer.lines[0].glyphs;
         assert!(glyphs.iter().all(|g| g.glyph_id != 0));
         assert!(glyphs.iter().any(|g| g.font_id != glyphs[0].font_id));
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-impl super::Scene {
-    /// Register browser-supplied font bytes before the first layout.
-    pub fn register_web_font(&mut self, family: &str, bytes: Vec<u8>) -> Result<(), super::Error> {
-        self.fonts
-            .system
-            .get_or_insert_with(FontSystem::new)
-            .register(family, bytes)
     }
 }

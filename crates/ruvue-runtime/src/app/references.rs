@@ -1,4 +1,6 @@
 use super::*;
+mod fonts;
+pub use fonts::{FontFace, FontFaceSet};
 mod dom;
 pub use dom::*;
 mod performance;

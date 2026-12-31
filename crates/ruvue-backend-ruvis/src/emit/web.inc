@@ -67,6 +67,27 @@ impl Bridge {
         // @prune_subscriptions
         self.app.service_web(|instance,op| {
             use ruvue_runtime::app::{WebOp as W,WebValue as V,Tree,Selector,DomRect,StyleSnapshot,byte_offset};
+            if let W::AddFont(face)|W::HasFont(face)|W::DeleteFont(face)=&op {
+                use ruvue_runtime::app::WebError;
+                let mut effects=self.effects.borrow_mut();
+                let fonts=&mut effects.fonts;
+                let found=fonts.iter().position(|(f,_)|f==face);
+                if matches!(op,W::HasFont(_)){return V::Bool(found.is_some())}
+                if matches!(op,W::DeleteFont(_)){
+                    let Some(i)=found else{return V::Bool(false)};
+                    if !matches!(scene.unregister_font(face.family(),&fonts[i].1),Ok(true)){return V::Failure(WebError::InvalidFont)}
+                    fonts.remove(i);
+                }else{
+                    if found.is_some(){return V::Bool(true)}
+                    if fonts.len()>=ruvue_runtime::web::FontFaceSet::CAPACITY{return V::Failure(WebError::ResourceLimit)}
+                    if fonts.iter().any(|(f,_)|f.family().eq_ignore_ascii_case(face.family())){return V::Failure(WebError::FontFamilyConflict)}
+                    let Ok(tf)=ui::Typeface::from_bytes(face.source()) else{return V::Failure(WebError::InvalidFont)};
+                    if scene.register_font(face.family(),&tf).is_err(){return V::Failure(WebError::InvalidFont)}
+                    fonts.push((face.clone(),tf));
+                }
+                self.web_dirty.set(true);
+                return V::Bool(true)
+            }
             // @web_listeners
             if matches!(op,W::Subscribe(..)|W::SetPointerCapture(_)|W::ReleasePointerCapture(_)|W::HasPointerCapture(_)){return V::Failure(ruvue_runtime::app::WebError::UnsupportedEvent)}
             if let W::Disconnected(tokens)=op{

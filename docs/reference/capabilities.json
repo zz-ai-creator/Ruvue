@@ -12496,7 +12496,13 @@
       "web.Element.setSelectionRange",
       "web.Element.getBoundingClientRect",
       "electron.BrowserWindow.setTitle",
-      "electron.BrowserWindow.setFullScreen"
+      "electron.BrowserWindow.setFullScreen",
+      "web.Document.fonts",
+      "web.FontFace",
+      "web.FontFace.family",
+      "web.FontFaceSet.add",
+      "web.FontFaceSet.has",
+      "web.FontFaceSet.delete"
     ],
     "defaultDecision": "deny",
     "instructions": [

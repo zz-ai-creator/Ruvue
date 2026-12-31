@@ -26,6 +26,24 @@ pub(super) fn enum_names(name: &str) -> Value {
 
 fn semantics(key: &str) -> Option<Value> {
     let (effect, errors) = match key {
+        "Document.fonts" => (
+            "live document-local application font set",
+            "no readiness or loading events",
+        ),
+        "FontFace" => (
+            "take ownership of binary face zero, defer decoding to add",
+            "InvalidFont or ResourceLimit; no URLs or descriptors",
+        ),
+        "FontFace.family" => ("borrow the supplied family name", "no setter"),
+        "FontFaceSet.add" => (
+            "decode and register once per membership, identity-idempotent, layout at next presentation",
+            "InvalidFont, FontFamilyConflict, ResourceLimit or transport failure",
+        ),
+        "FontFaceSet.has" => ("test face identity in this document", "transport failure"),
+        "FontFaceSet.delete" => (
+            "remove this identity, layout at next presentation",
+            "false if absent or error on transport failure",
+        ),
         "BrowserWindow.setTitle" => (
             "submit a title for the current window",
             "false on NUL, exceeding maxBytes in UTF-8 or rejected dispatch",
@@ -94,6 +112,15 @@ fn describe_parameter(p: &mut Value, key: &str) {
         "ScrollBehavior" | "ScrollAlignment" | "SelectionDirection" => {
             p["allowed"] = RUST[&ty]["variants"].clone();
         }
+        "String" if key == "FontFace" => {
+            p["syntax"] =
+                "ruvue_web::valid_font_family (one ASCII identifier, 1-64 bytes, no generic, CSS-wide, Arial or Consolas)".into()
+        }
+        "Vec<u8>" if key == "FontFace" => {
+            p["maxBytes"] = RUST["FontFace::MAX_BYTES"].clone();
+            p["validationExample"] = json!({"byteLength":1});
+        }
+        "&FontFace" => p["validationExample"] = json!({"rustType":"FontFace"}),
         "String" if key == "BrowserWindow.setTitle" => {
             p["maxBytes"] = RUST["BrowserWindow::MAX_TITLE_BYTES"].clone();
             p["nul"] = false.into();
@@ -169,6 +196,16 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
         return Ok(());
     }
     let valid = match ty {
+        "String" if p.get("syntax").is_some() => {
+            v.as_str().is_some_and(ruvue_web::valid_font_family)
+        }
+        "Vec<u8>" => {
+            v.as_object().is_some_and(|o| o.len() == 1)
+                && v["byteLength"]
+                    .as_u64()
+                    .is_some_and(|n| n > 0 && n <= p["maxBytes"].as_u64().unwrap_or(0))
+        }
+        "&FontFace" => *v == json!({"rustType":"FontFace"}),
         "String" => v.as_str().is_some_and(|s| {
             p["maxBytes"].as_u64().is_some_and(|m| s.len() as u64 <= m) && !s.contains('\0')
         }),
@@ -306,7 +343,15 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                 _ => None,
             }.map(|binding| json!({"rust":binding,"level":"partial","timing":"dispatch only, OS completion not confirmed"}))
         } else {
-            web_api::lookup(Some(key), api).ok()
+            match key.as_str(){
+                "Document.fonts"=>Some("Document::fonts"),
+                "FontFace"=>Some("FontFace::new"),
+                "FontFace.family"=>Some("FontFace::family"),
+                "FontFaceSet.add"=>Some("FontFaceSet::add"),
+                "FontFaceSet.has"=>Some("FontFaceSet::has"),
+                "FontFaceSet.delete"=>Some("FontFaceSet::delete"),
+                _=>None,
+            }.map(|binding| json!({"rust":binding,"level":"partial","timing":"synchronous, no layout flush","limitations":{"maxFaces":RUST["FontFaceSet::CAPACITY"],"oneFacePerFamily":true,"scope":"Scene text and editors only, exact family spelling, no Canvas, no URLs","listeners":"has only in synchronous event dispatch; add/delete return FontMutationDuringDispatch","validation":"typed placeholders only, runtime checks identity and decoding"}})).or_else(||web_api::lookup(Some(key),api).ok())
         };
         if let Some(record) = record {
             let desc = native(key, &record);

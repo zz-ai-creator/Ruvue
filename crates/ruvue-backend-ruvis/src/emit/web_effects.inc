@@ -19,6 +19,7 @@ struct ElementAnimation {
 }
 #[derive(Default)]
 struct WebEffects {
+    fonts:Vec<(ruvue_runtime::web::FontFace,ui::Typeface)>,
     paths:BTreeMap<u32,ui::canvas::PathBuilder>,
     path_id:u32,
     serial:u32,

@@ -1,0 +1,43 @@
+<template>
+<window width="480px" height="180px">
+  <div class="sample">WWii AV office 123456789</div>
+  <button @click="install()">Install</button>
+  <button @click="probe">Probe</button>
+  <button @click="remove()">Remove</button>
+  <text>{{ status }}</text>
+</window>
+</template>
+<style>.sample { width:460px; height:50px; font-size:24px; font-family: RuvueTestFace; }</style>
+<script lang="rust">
+#[derive(Default)]
+struct State { face: Option<web::FontFace>, status: String }
+impl State {
+    fn install(&mut self, tasks:&mut Tasks<Self>) {
+        let fonts = tasks.host().document().fonts();
+        let bytes = std::fs::read(std::env::var_os("RUVUE_TEST_FONT").unwrap()).unwrap();
+        let face = web::FontFace::new("RuvueTestFace".into(),bytes).unwrap();
+        let invalid = web::FontFace::new("InvalidFace".into(),vec![0;32]).unwrap();
+        assert!(fonts.add(&invalid).is_err());
+        assert!(!fonts.has(&invalid).unwrap());
+        fonts.add(&face).unwrap().add(&face).unwrap();
+        assert!(tasks.host().document().fonts().has(&face.clone()).unwrap());
+        self.face=Some(face);
+        self.status="Installed".into();
+    }
+    fn probe(&mut self, event:Event, tasks:&mut Tasks<Self>) {
+        let fonts=tasks.host().document().fonts();
+        let face=self.face.as_ref().unwrap();
+        assert!(fonts.has(face).unwrap());
+        assert!(matches!(fonts.delete(face),Err(web::WebError::FontMutationDuringDispatch)));
+        self.status="Probed".into();
+    }
+    fn remove(&mut self, tasks:&mut Tasks<Self>) {
+        let fonts = tasks.host().document().fonts();
+        let face=self.face.take().unwrap();
+        assert!(fonts.delete(&face).unwrap());
+        assert!(!fonts.has(&face).unwrap());
+        assert!(!fonts.delete(&face).unwrap());
+        self.status="Removed".into();
+    }
+}
+</script>
