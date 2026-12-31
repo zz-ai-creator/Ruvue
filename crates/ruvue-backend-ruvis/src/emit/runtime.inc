@@ -3727,6 +3727,9 @@ impl Live {
                     .map_err(|e| format!("Keyboard listener: {e:?}"))?;
             }
             let (cursor, selectable, overscroll, plain_control, hide_scrollbars, pointer_excluded, visibility, (_positioned,_compositing), _, image, _dark_scheme, _decoration) = t.interaction[variant];
+            if d.parent.is_none() {
+                set_page_background(scene, t.source_tag == "$viewport" && _dark_scheme);
+            }
             if _decoration.is_some() || prev.as_ref().is_some_and(|m|t.interaction[m.variant].11.is_some()){
                 // @underline_style
             }

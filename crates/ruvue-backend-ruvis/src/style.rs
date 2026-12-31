@@ -1892,6 +1892,9 @@ impl Style {
             let root = &node.children[0];
             let environment = state & DOCUMENT_ENVIRONMENT;
             let html = Self::cascade(root, rules, None, &[], environment, viewport, None)?;
+            // Body paint may propagate to the viewport, but its color scheme
+            // does not select the document's underlying page color.
+            let scheme = html.scheme.clone();
             let paint = if html.transparent_background() {
                 Self::cascade(
                     &root.children[0],
@@ -1907,6 +1910,7 @@ impl Style {
             };
             // The viewport's column isolates root margins from body margins.
             let mut canvas = Self {
+                scheme,
                 background: paint.background,
                 alpha: paint.alpha,
                 ..Self::default()

@@ -1457,7 +1457,9 @@ impl StaticUi {
                                     if let Some(m) = &mut memo {
                                         work -= std::mem::take(&mut m.hits);
                                     }
-                                    if system {
+                                    // The viewport needs the authored scheme even when the
+                                    // system is dark. Ruvis tracks appearance changes itself.
+                                    if system && node.source_tag != "$viewport" {
                                         style.resolve_scheme(theme == 1);
                                     }
                                     let ids = buckets.entry(style.bucket()).or_default();
@@ -1729,12 +1731,16 @@ impl StaticUi {
         let width = root.px("width", 480.) as u32;
         let height = root.px("height", 240.) as u32;
         let (root_layout, root_visual) = root.values(0);
+        let dark_page =
+            root.source_tag == "$viewport" && root.styles[0].scheme.as_deref() == Some("dark");
         let mut out = format!(
             r#"use ruvis::{{desktop, ui::{{self, Change, Scene, taffy::prelude::*}}}};
 #[allow(dead_code)]
 const STRINGS: &[&str] = &{:?};
+{PAGE_BACKGROUND}
 fn build() -> (Scene, Vec<ui::Handle>) {{
     let mut scene = Scene::new({width}, {height}, 1.0).unwrap();
+    set_page_background(&mut scene, {dark_page});
     scene.set_tab_boundary(ui::TabBoundary::{boundary});
     let _n0 = scene.root();
     scene.apply(vec![Change::Layout(_n0, Box::new({root_layout})), Change::Visual(_n0,{root_visual})]).unwrap();
@@ -1792,6 +1798,14 @@ fn main() {{
         out
     }
 }
+
+// Clear behind all CSS painting, including propagated translucent backgrounds.
+const PAGE_BACKGROUND: &str = r#"
+fn set_page_background(scene: &mut Scene, dark_root: bool) {
+    let dark = 0x121212;
+    scene.set_viewport_background(if dark_root { dark } else { 0xffffff }, dark);
+}
+"#;
 
 impl StaticNode {
     fn values(&self, state: usize) -> (String, String) {
@@ -2121,6 +2135,41 @@ mod reuse_tests {
             );
         }
         assert!(children[2].children.is_empty());
+    }
+
+    #[test]
+    fn page_background_uses_only_the_document_scheme() {
+        for (css, expected) in [
+            ("", false),
+            ("window {color-scheme:dark}", false),
+            (
+                "body {color-scheme:dark;background:rgba(10,20,30,0.5)}",
+                false,
+            ),
+            ("html {color-scheme:light dark}", false),
+            ("html {color-scheme:dark} body {color-scheme:light}", true),
+            (":root {color-scheme:dark}", true),
+        ] {
+            let src = format!("<template><window><div/></window></template><style>{css}</style>");
+            let mut component = ruvue_compiler::compile(&src, Path::new(".")).unwrap();
+            crate::style::prepare(&mut component.styles);
+            document_boxes(&mut component);
+            let ui = lower(&component, &[], |at, m| {
+                Diagnostic::new(Path::new("Page.rv"), &src, at, m)
+            })
+            .unwrap();
+            let root = &ui.nodes[0];
+            assert_eq!(
+                root.source_tag == "$viewport" && root.styles[0].scheme.as_deref() == Some("dark"),
+                expected,
+                "{css}"
+            );
+            let host = ui.rust();
+            assert!(host.contains(PAGE_BACKGROUND.trim()));
+            if host.contains("fn build() -> (Scene, Vec<ui::Handle>)") {
+                assert!(host.contains(&format!("set_page_background(&mut scene, {expected});")));
+            }
+        }
     }
 
     #[test]

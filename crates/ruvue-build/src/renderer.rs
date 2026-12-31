@@ -8,7 +8,7 @@ use std::{
 };
 
 pub const RUVIS_REV: &str =
-    "sha256:ddea31866b9b63e849019cafe27f1959e23cb8a71699556d7aafcccb4f59bac5";
+    "sha256:e5be9564a4de7b267f9513aac737fbcfef86caf62aab5efd88d1fb71e46ed92a";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
 /// The development backend is not yet a published revision. Pin its source
@@ -173,6 +173,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         "overlay-geometry",
         "web-svg",
         "positioned-stacking",
+        "viewport-background",
         "web-box-sizes",
         "layout-boxes",
         "document-text",
@@ -363,6 +364,7 @@ overlay-candidates=1
 overlay-geometry=1
 web-svg=1
 positioned-stacking=1
+viewport-background=1
 web-box-sizes=1
 document-text=1
 frame-callbacks=1
@@ -398,6 +400,12 @@ layout-boxes=1
             .unwrap()
             .remove("positioned-stacking");
         assert!(parse(&without_stacking).is_err());
+        let mut without_viewport = doc.clone();
+        without_viewport["package"]["metadata"]["ruvis"]["capabilities"]
+            .as_table_mut()
+            .unwrap()
+            .remove("viewport-background");
+        assert!(parse(&without_viewport).is_err());
         let mut without_depth = doc.clone();
         without_depth["package"]["metadata"]["ruvis"]["capabilities"]
             .as_table_mut()

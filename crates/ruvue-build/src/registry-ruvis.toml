@@ -10,6 +10,7 @@ canvas-affine-array = 1
 canvas-rect-runs = 1
 positioned-paint = 1
 positioned-stacking = 1
+viewport-background = 1
 web-box-sizes = 1
 document-text = 1
 compositing-hint = 1

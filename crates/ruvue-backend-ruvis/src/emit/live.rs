@@ -4279,6 +4279,7 @@ impl std::ops::Deref for TemplateBlock {
 struct TemplateOptions {"#,
         );
     }
+    out.push_str(super::PAGE_BACKGROUND);
     out
 }
 
