@@ -295,6 +295,74 @@ fn mixed_clip_insets_round_trip_separately_from_mask_and_empty() {
 }
 
 #[test]
+fn explicit_inline_text_spans_keep_boxes_and_line_metrics() {
+    let p = Project::new("inline-text-box");
+    p.write(
+        "App.rv",
+        r#"<template><window>
+    <label class="title"><span>Name</span><span class="mark">*</span></label>
+    <div class="caption" dir="rtl"><span>One</span><span>Two</span></div>
+    <div class="flex"><span>A</span><span>B</span></div>
+    <p>Before <span>middle</span> after</p>
+    </window></template>
+    <script lang="rust">#[derive(Default)] struct State {}</script>
+    <style>
+    .caption{display:block;line-height:28px}
+    .caption span{display:inline; width:80px; height:64px}
+    .title{display:block}
+    .mark{display:inline;padding-inline-start:4px}
+    p span{display:inline}
+    .flex{display:flex}
+    </style>"#,
+    );
+    let program = ruvue_backend_ruvis::compile_for_renderer(
+        &p.0.join("App.rv"),
+        false,
+        None,
+        false,
+        false,
+        ruvue_backend_ruvis::RendererFeatures {
+            inline_direction: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let bytes = program
+        .binary_view("native", "software", "desktop")
+        .unwrap();
+    let view = ruvue_view::binary::decode(&bytes).unwrap();
+    let mut boxes = Vec::new();
+    for node in &view.nodes {
+        if node.source_tag != "span" {
+            continue;
+        }
+        let owner = node.style_owner.map_or(node, |i| &view.nodes[i]);
+        let style = &view.styles[owner.styles[0]];
+        if style.inline_text {
+            assert!(!style.layout.contains_key("size.width"));
+            assert!(!style.layout.contains_key("size.height"));
+        }
+        let parent = &view.nodes[node.parent.unwrap()];
+        let owner = parent.style_owner.map_or(parent, |i| &view.nodes[i]);
+        boxes.push((
+            style.inline_text,
+            view.styles[owner.styles[0]].inline_direction,
+        ));
+    }
+    assert_eq!(
+        boxes,
+        [
+            (true, Some(false)),
+            (true, Some(false)),
+            (true, Some(true)),
+            (true, Some(true)),
+            (false, None),
+            (false, None)
+        ]
+    );
+}
+
+#[test]
 fn grid_and_flex_spans_wrap_and_middle_activates_only_inline_layout() {
     let p = Project::new("middle-spans");
     p.write(

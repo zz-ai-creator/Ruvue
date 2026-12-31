@@ -575,6 +575,7 @@ struct TemplateBlock {
     interaction: ViewTable<(Option<&'static str>, Option<bool>, [u8;2], bool, bool, bool, Option<bool>, (bool,bool), bool,Option<&'static str>,bool,Option<(bool,Option<u32>)>)>,
     inline_direction:ViewTable<Option<bool>>,
     inline_middle:ViewTable<bool>,
+    inline_text:ViewTable<bool>,
     inline_bidi:ViewTable<u8>,
     paragraph:ViewTable<Option<(f32,u8,u8,u8)>>,
     typography: ViewTable<TypographySpec>,
@@ -3701,6 +3702,9 @@ impl Live {
             }
             // @inline_bidi
             // @inline_middle
+            if t.inline_text[variant] || prev.as_ref().is_some_and(|m| t.inline_text[m.variant]) {
+                scene.set_inline_text_box(h,t.inline_text[variant]).map_err(|e|format!("Inline text box: {e:?}"))?;
+            }
             // @inline_direction
             // @text_language
             // @paragraph

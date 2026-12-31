@@ -1312,6 +1312,7 @@ impl<'a> Archive<'a> {
             underline: r.get()?,
             inline_direction: r.get()?,
             inline_middle: r.get()?,
+            inline_text: r.get()?,
             inline_bidi: match r.get()? {
                 code @ 0..=6 => code,
                 _ => return Err(BAD),
@@ -1738,6 +1739,7 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
         v.underline.put(&mut w);
         v.inline_direction.put(&mut w);
         v.inline_middle.put(&mut w);
+        v.inline_text.put(&mut w);
         v.inline_bidi.put(&mut w);
         v.paragraph.put(&mut w);
         v.runs.put(&mut w);

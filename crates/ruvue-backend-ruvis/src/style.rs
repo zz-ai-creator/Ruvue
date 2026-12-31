@@ -95,6 +95,9 @@ pub(crate) struct Style {
     strike: bool,
     overline: bool,
     pub(crate) inline_direction: Option<bool>,
+    pub(crate) inline_text: bool,
+    #[serde(skip)]
+    pub(crate) implicit_inline_text: bool,
     pub(crate) inline_middle: bool,
     // 0 normal, then LTR/RTL pairs for isolate, override and isolate-override.
     pub(crate) inline_bidi: u8,
@@ -1669,7 +1672,7 @@ impl Style {
     // Flex is an implementation detail of a homogeneous inline line. An
     // atomic box participates at its own width, even when wrapping is off.
     pub(crate) fn inline_item(&mut self) {
-        if !self.atomic_inline
+        if !(self.atomic_inline || self.inline_text)
             || self
                 .layout
                 .get("position")
@@ -1690,6 +1693,22 @@ impl Style {
         }
         // The per-variant inline override filter is shared by both hosts.
         // A runtime binding cannot enable flex participation on this box.
+        if self.inline_text {
+            // Non-replaced inline boxes are sized by their text and line metrics.
+            for (name, field) in [
+                ("width", "size.width"),
+                ("height", "size.height"),
+                ("min-width", "min_size.width"),
+                ("min-height", "min_size.height"),
+                ("max-width", "max_size.width"),
+                ("max-height", "max_size.height"),
+            ] {
+                self.layout.remove(field);
+                if !self.important.iter().any(|v| v == name) {
+                    self.important.push(name.into());
+                }
+            }
+        }
         for name in ["flex-grow", "flex-shrink", "flex-basis"] {
             if !self.important.iter().any(|x| x == name) {
                 self.important.push(name.into());
@@ -2680,6 +2699,14 @@ impl Style {
                 })
                 .map(|_| style.clone());
             let result = (|| -> Result<(), Error> {
+                // In a shaped sentence the span is already an inline run. Keep
+                // whitespace and shaping across its boundaries in that case.
+                if node.tag == "span"
+                    && d.name == "display"
+                    && d.source.trim().eq_ignore_ascii_case("inline")
+                {
+                    return Ok(());
+                }
                 if node.tag == "span"
                     && !matches!(
                         d.name.as_str(),
@@ -4023,6 +4050,11 @@ impl Style {
                 ));
             }
         }
+        // Remember the default before choosing a Taffy display for text in
+        // normal flow. A sibling may establish a line of separate inline boxes.
+        style.implicit_inline_text = node.tag == "text"
+            && node.source_tag == "span"
+            && !style.layout.contains_key("display");
         // A flex leaf would avoid the entire float. Let Taffy share the parent
         // block context and leave explicit formatting contexts untouched.
         if node.tag == "text"
@@ -4275,6 +4307,7 @@ impl Style {
         }
         if key == "display" {
             self.contents = false;
+            self.inline_text = v == "inline" && node.source_tag == "span";
             self.atomic_inline = matches!(v, "inline-block" | "inline-flex" | "inline-grid");
         }
         match (key, v) {
@@ -4770,6 +4803,7 @@ impl Style {
             }
             "display" if v == "none" && !node.root => "Display::None".into(),
             "display" => match v {
+                "inline" if self.inline_text => "Display::Block",
                 "contents"
                     if node.tag == "div"
                         && !node.root

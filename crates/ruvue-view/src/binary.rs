@@ -12,8 +12,8 @@ use motion::CssPlan;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const FORMAT: usize = 10;
-pub const IR_VERSION: u32 = 43;
+pub const FORMAT: usize = 11;
+pub const IR_VERSION: u32 = 44;
 
 pub fn format_name() -> String {
     format!("rvui-binary-v{FORMAT}")
@@ -571,6 +571,8 @@ pub struct Paint {
     pub inline_direction: Option<bool>,
     #[serde(default)]
     pub inline_middle: bool,
+    #[serde(default)]
+    pub inline_text: bool,
     #[serde(default)]
     pub inline_bidi: u8,
     pub paragraph: Option<Paragraph>,

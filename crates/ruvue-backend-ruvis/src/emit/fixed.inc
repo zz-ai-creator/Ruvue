@@ -441,6 +441,7 @@ impl FixedPaint {
                 || t.paragraph[v] != t.paragraph[0] || t.html_rtl[v] != t.html_rtl[0]
                 || t.inline_direction[v] != t.inline_direction[0] || t.inline_bidi[v] != t.inline_bidi[0]
                 || t.inline_middle[v] != t.inline_middle[0]
+                || t.inline_text[v] != t.inline_text[0]
                 || t.local_colors[v] != t.local_colors[0] || t.ua_inset[v] != t.ua_inset[0]
                 || t.box_media[v] != t.box_media[0] || t.resize[v] != t.resize[0]
                 || t.input_columns[v].is_some() || t.outlines[v] != t.outlines[0]

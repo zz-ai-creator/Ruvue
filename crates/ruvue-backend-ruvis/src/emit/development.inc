@@ -184,6 +184,7 @@ fn templates() -> ViewTable<Template> {
         std::rc::Rc::new(TemplateBlock {
             inline_direction:table(variants.clone().map(|v|v.inline_direction)),
             inline_middle:table(variants.clone().map(|v|v.inline_middle)),
+            inline_text:table(variants.clone().map(|v|v.inline_text)),
             inline_bidi:table(variants.clone().map(|v|v.inline_bidi)),
             paragraph:table(variants.clone().map(|v|v.paragraph)),
             run_styles: table(variants.clone().map(|v| table(v.runs.iter().map(|r|{

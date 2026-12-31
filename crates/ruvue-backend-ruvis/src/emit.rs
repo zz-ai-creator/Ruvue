@@ -583,8 +583,9 @@ impl StaticUi {
                         || s.layout
                             .get("display")
                             .is_some_and(|d| d == "Display::Flex"));
-                groups[parent].0 |= s.atomic_inline;
-                groups[parent].1 &= s.atomic_inline;
+                needs_line_metrics[parent] |= s.inline_text || s.implicit_inline_text;
+                groups[parent].0 |= s.atomic_inline || s.inline_text;
+                groups[parent].1 &= s.atomic_inline || s.inline_text || s.implicit_inline_text;
             }
         }
         // The style cache key deliberately excludes children. Partition
@@ -601,6 +602,19 @@ impl StaticUi {
             })
             .collect::<Vec<_>>();
         for child in &self.nodes {
+            if !native_direction
+                && child.parent.is_some_and(|i| lines[i])
+                && child
+                    .live_styles
+                    .iter()
+                    .chain(child.styles.iter())
+                    .any(|s| s.inline_text)
+            {
+                return Err((
+                    child.byte,
+                    "Inline text boxes require inline direction and context",
+                ));
+            }
             if child
                 .live_styles
                 .iter()
@@ -634,6 +648,7 @@ impl StaticUi {
                     .chain(Arc::make_mut(&mut n.live_styles))
                 {
                     if item {
+                        s.inline_text |= s.implicit_inline_text;
                         s.inline_item();
                     }
                     if line {

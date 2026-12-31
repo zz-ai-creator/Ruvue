@@ -371,7 +371,7 @@ fn new_application_uses_default_commands() {
     assert!(source.contains("fn binding_plan()"));
     assert!(!source.contains("decode_document"));
     let prepared = cli(&dir, &["prepare"], true);
-    assert_eq!(prepared["viewFormat"], "rvui-binary-v10");
+    assert_eq!(prepared["viewFormat"], "rvui-binary-v11");
     assert!(
         fs::read(generated.join("app.rvui"))
             .unwrap()

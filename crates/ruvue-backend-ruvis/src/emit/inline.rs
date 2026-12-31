@@ -64,22 +64,35 @@ pub(super) fn prepare(
     }
     let mixed = matches!(n.tag.as_str(), "div" | "button" | "label" | "a")
         && n.children.iter().any(|c| c.content.is_some());
-    let layout_items = (explicit_runs || mixed)
-        && matches!(n.tag.as_str(), "div" | "button" | "label" | "a")
-        && crate::style::Style::lower(
-            n,
-            &display_rules.iter().collect::<Vec<_>>(),
-            None,
-            &[],
-            0,
-            0.,
-        )
-        .is_ok_and(|s| {
-            matches!(
-                s.layout.get("display").map(String::as_str),
-                Some("Display::Flex" | "Display::Grid")
-            )
-        });
+    let layout_items =
+        (explicit_runs || mixed) && matches!(n.tag.as_str(), "div" | "button" | "label" | "a") && {
+            let rules = display_rules.iter().collect::<Vec<_>>();
+            crate::style::Style::lower(n, &rules, None, &[], 0, 0.).is_ok_and(|s| {
+                if matches!(
+                    s.layout.get("display").map(String::as_str),
+                    Some("Display::Flex" | "Display::Grid")
+                ) {
+                    return true;
+                }
+                // Preserve the boxes of explicitly inline siblings. Keep mixed
+                // sentences in one shaping run, including their inter-word spaces.
+                s.block_container()
+                    && n.children.iter().all(|c| c.tag == "span")
+                    && rules.iter().any(|r| {
+                        r.values
+                            .iter()
+                            .any(|d| d.source.trim().eq_ignore_ascii_case("inline"))
+                    })
+                    && n.children.iter().any(|c| {
+                        // Probe the box form, since unlowered span runs intentionally
+                        // reject box declarations. Selector matching uses source_tag.
+                        let mut leaf = c.clone();
+                        leaf.tag = "text".into();
+                        crate::style::Style::lower(&leaf, &rules, Some(&s), &[], 0, 0.)
+                            .is_ok_and(|span| span.inline_text)
+                    })
+            })
+        };
     // Keep the source span for selector matching, but give an explicit
     // flex or grid container its own layout box before shaping its child spans.
     if span_box && !layout_items {

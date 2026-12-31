@@ -12831,9 +12831,9 @@
       "native": "static",
       "size": "--size",
       "staticCrt": "--static-crt",
-      "viewFormat": "rvui-binary-v10",
+      "viewFormat": "rvui-binary-v11",
       "viewFormats": [
-        "rvui-binary-v10"
+        "rvui-binary-v11"
       ]
     },
     "scalars": [
