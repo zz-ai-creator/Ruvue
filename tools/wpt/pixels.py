@@ -10,7 +10,6 @@ import time
 import tempfile
 from pathlib import Path
 
-import psutil
 import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -28,6 +27,8 @@ def run_process(command, payload=None):
 
 
 def sample(command, stream):
+    import psutil
+
     with subprocess.Popen(command, stdin=stream, stdout=subprocess.PIPE) as child:
         proc = psutil.Process(child.pid)
         peak = 0

@@ -10,7 +10,7 @@ from ci_fingerprint import (BASE, BUILT, CLI, LOG, OUT, REF, ROOT, STATE, digest
                             fingerprints, read, require, save)
 
 HOSTS = {
-    "hosts": ("cli", "cache", "diagnostics", "events"),
+    "hosts": ("cli", "cache", "diagnostics", "events", "signatures"),
     "views": ("rust_views", "tag_contracts"),
     "native": ("ruvis", "ruvis_visual", "native_examples"),
 }
