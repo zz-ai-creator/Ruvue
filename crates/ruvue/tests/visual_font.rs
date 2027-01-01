@@ -12,7 +12,10 @@ fn registered_canvas_font_matches_chrome() {
     canvas
         .register_font(
             "RuReference",
-            fs::read(fonts.join("InterVariable.ttf")).unwrap(),
+            &ruvue::ruvis::ui::Typeface::from_bytes(include_bytes!(
+                "../../../tools/css-compat/visual/fonts/InterVariable.ttf"
+            ))
+            .unwrap(),
         )
         .unwrap();
     canvas.state.font.families = vec!["RuReference".into()];
