@@ -1063,7 +1063,7 @@ impl LibraryPart {
             }
             let factory = &m.factory;
             // A sibling edit must not renumber unrelated Rust modules.
-            let name = format!("rv_component_{factory}");
+            let name = format!("rv_component_{}", factory.trim_start_matches('_'));
             let mut code = String::new();
             emit_factory(&mut code, &name, m);
             writeln!(code,"#[doc(hidden)] #[allow(non_upper_case_globals)] pub const {factory}:ruvue_runtime::native_view::Factory={name}::binding::create;").unwrap();
