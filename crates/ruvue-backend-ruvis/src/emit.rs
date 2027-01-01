@@ -234,18 +234,20 @@ fn document_boxes(c: &mut Component) {
         // The native root receives keyboard input when focus is empty.
         // Keep window handlers there even when CSS inserts document boxes.
         .partition(|a| {
-            matches!(a.name.as_str(), "width" | "height" | "title" | "tab-boundary")
-                || matches!(
-                    a.name.split('.').next(),
-                    Some(
-                        "keydown"
-                            | "keyup"
-                            | "selectionchange"
-                            | "resize"
-                            | "fullscreenchange"
-                            | "fullscreenerror"
-                    )
+            matches!(
+                a.name.as_str(),
+                "width" | "height" | "title" | "tab-boundary"
+            ) || matches!(
+                a.name.split('.').next(),
+                Some(
+                    "keydown"
+                        | "keyup"
+                        | "selectionchange"
+                        | "resize"
+                        | "fullscreenchange"
+                        | "fullscreenerror"
                 )
+            )
         });
     root.tag = "div".into();
     root.root = false;
