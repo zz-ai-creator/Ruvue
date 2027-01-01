@@ -162,6 +162,10 @@ fn generated_signatures_match_rust() {
                 | "FontFaceSet::delete"
         ) || k.starts_with("Url::")
             || k.starts_with("UrlSearchParams::")
+            || k.starts_with("NativeTheme::")
+            || k.starts_with("Menu::")
+            || k.starts_with("MenuItem::")
+            || k.starts_with("Tray::")
             || k.starts_with("Screen::")
             || k.starts_with("Display::")
             || k.starts_with("Rectangle::")
@@ -255,6 +259,15 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
             "electron.screen.getDisplayNearestPoint",
             r#"[{"x":1,"y":0,"z":2}]"#,
         ),
+        (
+            "electron.Menu.buildFromTemplate",
+            r#"[[{"id":1,"label":"A","enabled":true,"role":"quit"}]]"#,
+        ),
+        (
+            "electron.Tray.constructor",
+            r#"[{"rustType":"BrowserWindow"},{"byteLength":32}]"#,
+        ),
+        ("electron.Tray.setToolTip", r#"["invalid\u0000"]"#),
         ("web.URL.origin", r#"["x"]"#),
         ("web.URL.href", "[true]"),
         ("web.URLSearchParams", "[{}]"),
@@ -273,7 +286,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
             .as_array()
             .unwrap()
             .len(),
-        85
+        93
     );
     for member in base["liteContract"]["allowedMembers"].as_array().unwrap() {
         let result = api(&[member.as_str().unwrap()], true);
@@ -298,6 +311,18 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
         ("electron.BrowserWindow.isFullScreen", "[]"),
         ("electron.BrowserWindow.getParentWindow", "[]"),
         ("electron.BrowserWindow.getChildWindows", "[]"),
+        (
+            "electron.Menu.buildFromTemplate",
+            r#"[[{"id":1,"label":"Inspect","enabled":true}]]"#,
+        ),
+        ("electron.Menu.popup", r#"[{"rustType":"BrowserWindow"}]"#),
+        (
+            "electron.Tray.constructor",
+            r#"[{"rustType":"BrowserWindow"},{"byteLength":4096}]"#,
+        ),
+        ("electron.Tray.setContextMenu", "[null]"),
+        ("electron.Tray.setToolTip", r#"["Ruvue"]"#),
+        ("electron.nativeTheme.shouldUseDarkColors", "[]"),
         ("electron.BrowserWindow.getBounds", "[]"),
         ("electron.BrowserWindow.setPosition", "[-1600,0]"),
         (

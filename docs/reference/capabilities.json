@@ -12550,6 +12550,14 @@
       "electron.Display.bounds",
       "electron.Display.workArea",
       "electron.Display.scaleFactor",
+      "electron.Menu.buildFromTemplate",
+      "electron.Menu.popup",
+      "electron.Tray.constructor",
+      "electron.Tray.setToolTip",
+      "electron.Tray.setContextMenu",
+      "electron.Tray.destroy",
+      "electron.Tray.isDestroyed",
+      "electron.nativeTheme.shouldUseDarkColors",
       "electron.BrowserWindow.close",
       "electron.BrowserWindow.destroy",
       "electron.BrowserWindow.isDestroyed",
@@ -14214,6 +14222,14 @@
       "report": null
     },
     "nativeResult": "Option<u64>",
+    "nativeTheme": {
+      "events": [
+        "nativeThemeUpdated"
+      ],
+      "override": false,
+      "rust": "BrowserWindow::native_theme()",
+      "source": "window observation"
+    },
     "rendererVersion": "0.2.6",
     "results": [
       "pick",
@@ -14227,7 +14243,7 @@
       "metrics",
       "text"
     ],
-    "revision": 12,
+    "revision": 13,
     "runtime": [
       "native"
     ],
@@ -14251,6 +14267,20 @@
       "latest",
       "ordered"
     ],
+    "shell": {
+      "events": [
+        "menuClosed",
+        "menuFailed",
+        "trayReady",
+        "trayClick",
+        "trayFailed",
+        "trayRemoved"
+      ],
+      "menu": "flat pointer popup, no roles, scripts or submenus",
+      "platform": "Windows",
+      "requires": "desktop-shell 1",
+      "tray": "window-owned, one icon, no background service"
+    },
     "snapshotClock": "last presented frame",
     "snapshots": [
       "viewport"

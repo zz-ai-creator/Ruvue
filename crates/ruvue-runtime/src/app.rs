@@ -27,7 +27,7 @@ pub enum WindowCommand {
     Limits(Option<[u32; 2]>, Option<[u32; 2]>),
     Monitor(usize, [i32; 2]),
     #[cfg(windows)]
-    Frame(Option<[i32;2]>,Option<[u32;2]>),
+    Frame(Option<[i32; 2]>, Option<[u32; 2]>),
     Drag,
     Redraw,
     UpdateInterval(u32),

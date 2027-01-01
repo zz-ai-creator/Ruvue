@@ -194,6 +194,38 @@ fn semantics(key: &str) -> Option<Value> {
             "Windows outer frame request in DIP, full fields only, no animation",
             "Unsupported elsewhere, invalid dimensions, unavailable observation or rejected command",
         ),
+        "Menu.buildFromTemplate" => (
+            "immutable flat menu, literal labels, unique positive action IDs, disabled empty ID zero separates groups",
+            "1..128 items, no leading/trailing or consecutive separators",
+        ),
+        "Menu.popup" => (
+            "Windows modeless popup at pointer, WindowEvent::MenuClosed returns optional selection",
+            "Busy, Capacity, Unsupported or MenuFailed",
+        ),
+        "Tray.constructor" => (
+            "Windows, one icon per owner, 32 by 32 straight RGBA8, wait for TrayReady or TrayFailed",
+            "Busy, Capacity, Unsupported, invalid byte length or rejected command",
+        ),
+        "Tray.setContextMenu" => (
+            "Windows right click opens immutable menu, None clears",
+            "Destroyed, rejected command or TrayFailed",
+        ),
+        "Tray.setToolTip" => (
+            "Windows notification area hover text",
+            "127 UTF-16 units, no NUL, destroyed or rejected",
+        ),
+        "Tray.destroy" => (
+            "idempotent retirement, implicit on Rust drop or window close",
+            "submission may be rejected",
+        ),
+        "Tray.isDestroyed" => (
+            "check retirement or owner loss",
+            "false includes pending installation",
+        ),
+        "nativeTheme.shouldUseDarkColors" => (
+            "read latest window dark preference, NativeThemeUpdated follows observed changes",
+            "Unavailable until reported or Destroyed",
+        ),
         "BrowserWindow.close" => ("request cancellable close", "busy, unsupported or rejected"),
         "BrowserWindow.destroy" => (
             "request force close bypassing cancellation",
@@ -253,7 +285,7 @@ fn semantics(key: &str) -> Option<Value> {
         _ => return None,
     };
     Some(
-        json!({"effect":effect,"failure":errors,"host":"mounted desktop","lifetime":if key.starts_with("Display."){"immutable observation"}else if key.starts_with("BrowserWindow.") || key.starts_with("screen."){"window lease"}else if key.starts_with("app."){"application run"}else{"current document instance"}}),
+        json!({"effect":effect,"failure":errors,"host":"mounted desktop","lifetime":if key.starts_with("Menu."){"immutable menu value"}else if key.starts_with("Tray.")||key.starts_with("nativeTheme."){"owner window"}else if key.starts_with("Display."){"immutable observation"}else if key.starts_with("BrowserWindow.") || key.starts_with("screen."){"window lease"}else if key.starts_with("app."){"application run"}else{"current document instance"}}),
     )
 }
 
@@ -282,6 +314,14 @@ fn describe_parameter(p: &mut Value, key: &str) {
             p["syntax"] =
                 "ruvue_web::valid_font_family (one ASCII identifier, 1-64 bytes, no generic, CSS-wide, Arial or Consolas)".into()
         }
+        "Vec<MenuItem>"=>{
+            p["minItems"]=1.into();p["maxItems"]=128.into();
+            p["items"]=json!({"required":["id","label","enabled"],"additionalProperties":false,
+                "id":{"type":"u32","max":i32::MAX,"uniqueExceptZero":true},"label":{"type":"String","maxBytes":256,"controls":false},"enabled":{"type":"bool"}});
+        }
+        "Vec<u8>" if key=="Tray.constructor"=>{p["exactBytes"]=4096.into();p["format"]="32x32 RGBA8".into();p["validationExample"]=json!({"byteLength":4096});}
+        "Option<&Menu>"=>{p["nullable"]=true.into();p["placeholder"]=json!({"rustType":"Menu"});}
+        "String" if key=="Tray.setToolTip"=>{p["maxUtf16"]=127.into();p["nul"]=false.into();}
         "Vec<u8>" if key == "FontFace" => {
             p["maxBytes"] = RUST["FontFace::MAX_BYTES"].clone();
             p["validationExample"] = json!({"byteLength":1});
@@ -389,6 +429,44 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
         "String" if p.get("syntax").is_some() => {
             v.as_str().is_some_and(ruvue_web::valid_font_family)
         }
+        "Vec<MenuItem>" => v.as_array().is_some_and(|items| {
+            let mut seen = std::collections::BTreeSet::new();
+            let mut separator = true;
+            items.len() <= p["maxItems"].as_u64().unwrap_or_default() as usize
+                && items.iter().all(|item| {
+                    let (Some(obj), Some(id), Some(label), Some(enabled)) = (
+                        item.as_object(),
+                        item["id"].as_u64(),
+                        item["label"].as_str(),
+                        item["enabled"].as_bool(),
+                    ) else {
+                        return false;
+                    };
+                    if obj.len() != 3 {
+                        return false;
+                    }
+                    if id == 0 {
+                        let allowed = !separator && label.is_empty() && !enabled;
+                        separator = true;
+                        allowed
+                    } else {
+                        separator = false;
+                        id <= p["items"]["id"]["max"].as_u64().unwrap_or_default()
+                            && seen.insert(id)
+                            && !label.trim().is_empty()
+                            && label.len()
+                                <= p["items"]["label"]["maxBytes"].as_u64().unwrap_or_default()
+                                    as usize
+                            && !label.chars().any(char::is_control)
+                    }
+                })
+                && !separator
+        }),
+        "Option<&Menu>" => v.is_null() || *v == json!({"rustType":"Menu"}),
+        "String" if p["maxUtf16"].is_number() => v
+            .as_str()
+            .is_some_and(|s| s.encode_utf16().count() <= 127 && !s.contains(char::from(0))),
+        "Vec<u8>" if p["exactBytes"].is_number() => *v == json!({"byteLength":p["exactBytes"]}),
         "Vec<u8>" => {
             v.as_object().is_some_and(|o| o.len() == 1)
                 && v["byteLength"]
@@ -460,6 +538,16 @@ impl<'de> serde::Deserialize<'de> for Strict {
             }
             fn visit_f64<E>(self, v: f64) -> std::result::Result<Strict, E> {
                 Ok(Strict(v.into()))
+            }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> std::result::Result<Strict, A::Error> {
+                let mut out = Vec::new();
+                while let Some(Strict(v)) = seq.next_element::<Strict>()? {
+                    out.push(v);
+                }
+                Ok(Strict(Value::Array(out)))
             }
             fn visit_map<A: serde::de::MapAccess<'de>>(
                 self,
@@ -585,6 +673,14 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                 "Display.bounds" => Some("Display::bounds"),
                 "Display.workArea" => Some("Display::work_area"),
                 "Display.scaleFactor" => Some("Display::scale_factor"),
+                "Menu.buildFromTemplate" => Some("Menu::build_from_template"),
+                "Menu.popup" => Some("Menu::popup"),
+                "Tray.constructor" => Some("Tray::new"),
+                "Tray.setToolTip" => Some("Tray::set_tool_tip"),
+                "Tray.setContextMenu" => Some("Tray::set_context_menu"),
+                "Tray.destroy" => Some("Tray::destroy"),
+                "Tray.isDestroyed" => Some("Tray::is_destroyed"),
+                "nativeTheme.shouldUseDarkColors" => Some("NativeTheme::should_use_dark_colors"),
                 "BrowserWindow.close" => Some("BrowserWindow::close"),
                 "BrowserWindow.destroy" => Some("BrowserWindow::destroy"),
                 "BrowserWindow.isDestroyed" => Some("BrowserWindow::is_destroyed"),
@@ -597,6 +693,8 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
  "BrowserWindow.isVisible"|"BrowserWindow.isFocused"|"BrowserWindow.isMinimized"|"BrowserWindow.isMaximized"|"BrowserWindow.isFullScreen"|"BrowserWindow.getParentWindow"|"BrowserWindow.getChildWindows"|
  "BrowserWindow.getBounds"|"BrowserWindow.getContentBounds"|"BrowserWindow.getSize"|"BrowserWindow.getPosition"|"screen.getPrimaryDisplay"|"screen.getAllDisplays"|"screen.getDisplayNearestPoint"|"screen.getDisplayMatching"|"screen.getCursorScreenPoint"|"Display.id"|"Display.bounds"|"Display.workArea"|"Display.scaleFactor"|
  "BrowserWindow.isDestroyed"|"app.isReady"|"BrowserWindow.getContentSize"=>"synchronous snapshot",
+ "Menu.buildFromTemplate"=>"synchronous construction",
+ "Tray.isDestroyed"|"nativeTheme.shouldUseDarkColors"=>"synchronous snapshot",
  "app.whenReady"=>"first presentation or inline",
  _=>"dispatch only, OS completion not confirmed"
  }}))

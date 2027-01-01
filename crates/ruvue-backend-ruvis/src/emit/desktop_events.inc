@@ -20,6 +20,18 @@ mod system_windows {
     }
     pub fn command(w:&desktop::Wake,cmd:DesktopCommand)->bool{
         match cmd{
+            #[cfg(windows)]
+            DesktopCommand::Shell(cmd)=>{
+                use ruvue_runtime::app::ShellCommand as R;
+                use desktop::ShellCommand as S;
+                w.shell(match cmd {
+                    R::Popup(items)=>S::Popup(items),
+                    R::Install(id,pixels)=>S::Install(id,pixels),
+                    R::Tip(id,text)=>S::Tip(id,text),
+                    R::Context(id,items)=>S::Context(id,items),
+                    R::Remove(id)=>S::Remove(id),
+                })
+            }
             DesktopCommand::Query=>w.query_window(),
             DesktopCommand::RequestClose=>w.request_close(),
             DesktopCommand::Resolve(id,ok)=>w.resolve_close(id,ok),
@@ -38,6 +50,21 @@ mod system_windows {
         let Some(i)=w.window_index() else{return CloseDecision::Allow};
         ROUTES.with_borrow_mut(|routes|{
             let (state,event)=match event{
+                #[cfg(windows)]
+                DesktopEvent::Shell(ev)=>{
+                    use desktop::ShellEvent as S;
+                    if let Some(port)=routes.live.get(&i){
+                        port.observe_shell(match ev{
+                            S::Closed(tray,selection)=>Event::MenuClosed{tray,selection},
+                            S::PopupFailed(tray)=>Event::MenuFailed{tray},
+                            S::Installed(id)=>Event::TrayReady{id},
+                            S::Failed(id)=>Event::TrayFailed{id},
+                            S::Click(id)=>Event::TrayClick{id},
+                            S::Removed(id)=>Event::TrayRemoved{id},
+                        });
+                    }
+                    return CloseDecision::Allow;
+                }
                 DesktopEvent::Opened(s)=>(s,Event::Opened),
                 DesktopEvent::Changed(s)=>(s,Event::Changed),
                 DesktopEvent::Snapshot(s)=>(s,Event::Snapshot),

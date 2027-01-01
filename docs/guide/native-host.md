@@ -76,6 +76,12 @@ Obtain a weak window handle with `tasks.host().browser_window()?` and its app wi
 
 `is_visible()`, `is_focused()`, `is_minimized()`, `is_maximized()` and `is_full_screen()` read the last observation. Missing flags return Unavailable. Request a refresh with `query_snapshot()` and wait for Snapshot. WindowEvent transitions require two known observations. Resize tracks physical client size, frame size or scale and Move tracks physical frame position. Title readback is unavailable. `get_parent_window()` and `get_child_windows()` use direct registry ownership including reservations, excluding independent openers.
 
+On Windows, import Menu, MenuItem and Tray from `ruvue::electron`. See `examples/host-api/Windows.rv`. Calling `Menu::build_from_template(items)?.popup(&win)?` queues a flat menu with 1–128 items. Use unique IDs from 1 to 2147483647 and nonblank labels without controls up to 256 UTF-8 bytes. Disabled empty ID-zero separators may only appear between actions. Check MenuClosed for selection (None on cancellation) or MenuFailed for failure.
+
+Keep one `Tray::new(&win, rgba)?` handle per window with 32×32 RGBA8 bytes. Observe TrayReady or TrayFailed, set_tool_tip (up to 127 UTF-16 units without NUL), set_context_menu (None clears), and handle TrayClick, MenuClosed and TrayRemoved. Destroying or dropping the handle or closing its window removes the icon. No background residency.
+
+Read the latest theme with `win.native_theme().should_use_dark_colors()?`. Unknown observations return Unavailable. NativeThemeUpdated reports changes between known values.
+
 Use `win.screen()` for the latest observed `get_primary_display()`, `get_all_displays()`, `get_display_nearest_point(Point { x, y })` and `get_display_matching(rect)`. Import Point and Rectangle from `ruvue::electron`. Display exposes `id()`, `bounds()`, `scale_factor()` and optional `work_area()`. IDs are scoped to a continuous connection within the current event loop. Windows samples the cursor at observation time. For a fresh `get_cursor_screen_point()`, request a snapshot and wait for its reply.
 
 `get_bounds()`, `get_position()` and `get_size()` read the outer frame in integer DIP. `get_content_bounds()` reads the client rectangle. `get_content_size()` retains fractional precision. Windows supports `set_bounds(Rectangle { x, y, width, height })`, `set_position(x, y)` and `set_size(width, height)`. Origins are signed and each extent must be 1–16384 DIP. Other platforms return Unsupported for frame writes.

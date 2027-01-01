@@ -43,7 +43,10 @@ pub mod web {
 /// Desktop presentation and necessary interaction.
 pub mod electron {
     pub use crate::app::browser::*;
-    pub use crate::app::{Display, Point, Rectangle, Screen, Monitor, WindowEvent, WindowInfo, WindowSnapshot};
+    pub use crate::app::{
+        Display, Menu, MenuItem, Monitor, NativeTheme, Point, Rectangle, Screen, Tray, WindowEvent,
+        WindowInfo, WindowSnapshot,
+    };
 }
 mod host;
 pub use host::{HostSession, UiHost};

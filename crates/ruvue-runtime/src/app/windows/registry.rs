@@ -320,7 +320,7 @@ impl BrowserWindow {
         if !parent && dest.info.opener != Some(self.id) {
             return Err(WindowError::Forbidden);
         }
-        if dest.events.len() >= LIMIT - 1 {
+        if !dest.accepts(1) {
             return Err(WindowError::Capacity);
         }
         if dest.sender.is_none() {

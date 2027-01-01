@@ -1,4 +1,4 @@
-param([string]$Binary, [int]$Cycles=0, [switch]$Benchmark)
+param([string]$Binary, [int]$Cycles=0, [switch]$Benchmark, [switch]$ShellTest)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -15,6 +15,17 @@ public static class Client {
     [DllImport("user32")] public static extern bool IsZoomed(IntPtr h);
     [DllImport("user32",EntryPoint="GetWindowLongW")] static extern int GetWindowLong(IntPtr h,int index);
     public static bool Resizable(IntPtr h){return (GetWindowLong(h,-16)&0x40000)!=0;}
+    [StructLayout(LayoutKind.Sequential)] struct Gui {
+        public int size,flags;
+        public IntPtr active,focus,capture,menu,move,caret;
+        public int l,t,r,b;
+    }
+    [DllImport("user32")] static extern bool GetGUIThreadInfo(int thread,ref Gui state);
+    public static bool Menu(IntPtr h) {
+        int pid;
+        Gui g=new Gui();g.size=Marshal.SizeOf(typeof(Gui));
+        return GetGUIThreadInfo(GetWindowThreadProcessId(h,out pid),ref g) && (g.flags & 4)!=0 && g.menu==h;
+    }
     delegate bool Visit(IntPtr h,IntPtr arg);
     [DllImport("user32")] static extern bool EnumWindows(Visit v,IntPtr arg);
     [DllImport("user32")] static extern int GetWindowThreadProcessId(IntPtr h,out int pid);
@@ -146,6 +157,45 @@ try{
         return
     }
     $a=Find-Client 'Windows lab'
+    if($ShellTest){
+        Invoke-Control $a Theme 'Dark (true|false)'
+        Invoke-Control $a Independent
+        $b=Find-Client Independent
+        Invoke-Control $a Receive 'Events Ready w1'
+        Invoke-Control $a Tray
+        Invoke-Control $a Receive 'Events Tray [1-9][0-9]*'
+        $icon=[int]([Client]::Title($a).Split(' ')[2])
+        # Inject only the notification-area callback. Creation and deletion use Explorer.
+        if(![Client]::PostMessage($a,0x8317,$icon,0x202)){throw 'tray left'}
+        Invoke-Control $a Receive "Events Click $icon"
+        if(![Client]::PostMessage($a,0x8317,$icon,0x205)){throw 'tray right'}
+        Wait-Condition { [Client]::Menu($a) } context
+        [void][Client]::PostMessage($a,0x100,0x1b,0)
+        Wait-Condition { ![Client]::Menu($a) } dismiss
+        Invoke-Control $a Receive 'Events Menu 0'
+        Invoke-Control $a Popup
+        Wait-Condition { [Client]::Menu($a) } popup
+        $clock=[Diagnostics.Stopwatch]::StartNew()
+        Wait-Condition { [Client]::Title($b) -eq 'Peer active' -or ![Client]::Menu($a) } sibling
+        Write-Output "peer after $($clock.ElapsedMilliseconds) title $([Client]::Title($b)) active $([Client]::Menu($a))"
+        if(![Client]::Menu($a) -or [Client]::Title($b) -ne 'Peer active'){Invoke-Control $a Receive;throw 'menu dismissed before sibling updated'}
+        [void][Client]::PostMessage($a,0x100,0x28,0)
+        [void][Client]::PostMessage($a,0x100,0x0d,0)
+        Wait-Condition { ![Client]::Menu($a) } selected
+        Invoke-Control $a Receive 'Events Menu 7'
+        Invoke-Control $a Tray
+        Invoke-Control $a Receive "Events Removed $icon"
+        Invoke-Control $a Tray
+        Invoke-Control $a Receive 'Events Tray [1-9][0-9]*'
+        Invoke-Control $a Popup
+        Wait-Condition { [Client]::Menu($a) } popupExit
+        if(![Client]::PostMessage($a,16,0,0)){throw 'close owner'}
+        Wait-Condition { ![Client]::IsWindow($a) } retired
+        Invoke-Control $b Quit
+        if(!$app.WaitForExit(10000) -or $app.ExitCode -ne 0){throw "shell exit $($app.ExitCode)"}
+        Write-Output 'SHELL PASS'
+        return
+    }
     Test-Observation $a 'w0 - ' 'false false'
     $enabled='true'
     Invoke-Control $a Query "Query $enabled"

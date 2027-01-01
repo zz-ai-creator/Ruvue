@@ -68,15 +68,54 @@ pub enum WindowEvent {
     LeaveFullScreen,
     Resize,
     Move,
-    DisplayAdded { id: u64 },
-    DisplayRemoved { id: u64 },
-    DisplayMetricsChanged { id: u64 },
+    NativeThemeUpdated {
+        dark: bool,
+    },
+    MenuClosed {
+        tray: Option<u32>,
+        selection: Option<u32>,
+    },
+    MenuFailed {
+        tray: Option<u32>,
+    },
+    TrayClick {
+        id: u32,
+    },
+    TrayReady {
+        id: u32,
+    },
+    TrayFailed {
+        id: u32,
+    },
+    TrayRemoved {
+        id: u32,
+    },
+    DisplayAdded {
+        id: u64,
+    },
+    DisplayRemoved {
+        id: u64,
+    },
+    DisplayMetricsChanged {
+        id: u64,
+    },
     Snapshot,
-    CloseRequested { request: u64 },
-    ChildReady { id: WindowId },
-    ChildClosed { id: WindowId },
-    OpenFailed { id: WindowId },
-    Message { from: WindowId, body: WindowMessage },
+    CloseRequested {
+        request: u64,
+    },
+    ChildReady {
+        id: WindowId,
+    },
+    ChildClosed {
+        id: WindowId,
+    },
+    OpenFailed {
+        id: WindowId,
+    },
+    Message {
+        from: WindowId,
+        body: WindowMessage,
+    },
 }
 #[doc(hidden)]
 pub enum DesktopCommand {
@@ -85,12 +124,15 @@ pub enum DesktopCommand {
     RequestClose,
     Resolve(u64, bool),
     Notify,
+    Shell(ShellCommand),
 }
 type SendWindow = Arc<dyn Fn(DesktopCommand) -> bool + Send + Sync>;
 struct Entry {
     host: Weak<Mutex<State>>,
     resolving: bool,
     guard: bool,
+    tray: Option<(u32, bool)>,
+    popup: bool,
     info: WindowInfo,
     sender: Option<SendWindow>,
     snapshot: Option<WindowSnapshot>,
@@ -111,6 +153,8 @@ impl Entry {
             host: Weak::new(),
             resolving: false,
             guard: false,
+            tray: None,
+            popup: false,
             info: WindowInfo {
                 id,
                 opener,
@@ -127,18 +171,45 @@ impl Entry {
             query_serial: 0,
         }
     }
+    // A queued popup needs one reply. An icon needs a removal slot for its
+    // lifetime, plus a creation response until Explorer confirms registration.
+    fn reserved(&self) -> usize {
+        usize::from(self.popup)
+            + match self.tray {
+                None => 0,
+                Some((_, false)) => 2,
+                Some((_, true)) => 1,
+            }
+    }
+    fn accepts(&self, slots: usize) -> bool {
+        self.events.len() + self.reserved() + slots < LIMIT
+    }
     fn notify(&mut self, event: WindowEvent) -> Option<SendWindow> {
         if event == WindowEvent::Changed && self.events.back() == Some(&event) {
             return None;
         }
-        if self.events.len() == LIMIT {
-            // Never evict an accepted message for a state notification.
-            let at = self.events.iter().position(|e| {
-                !matches!(
-                    e,
-                    WindowEvent::Message { .. } | WindowEvent::CloseRequested { .. }
-                )
-            })?;
+        let protected = |e: &WindowEvent| {
+            matches!(
+                e,
+                WindowEvent::Message { .. }
+                    | WindowEvent::CloseRequested { .. }
+                    | WindowEvent::MenuClosed { tray: None, .. }
+                    | WindowEvent::MenuFailed { tray: None }
+                    | WindowEvent::TrayReady { .. }
+                    | WindowEvent::TrayFailed { .. }
+                    | WindowEvent::TrayRemoved { .. }
+            )
+        };
+        let close_slot = usize::from(
+            protected(&event)
+                && !matches!(event, WindowEvent::CloseRequested { .. })
+                && !self
+                    .events
+                    .iter()
+                    .any(|ev| matches!(ev, WindowEvent::CloseRequested { .. })),
+        );
+        while self.events.len() + self.reserved() + close_slot >= LIMIT {
+            let at = self.events.iter().position(|e| !protected(e))?;
             self.events.remove(at);
         }
         self.events.push_back(event);
@@ -394,6 +465,11 @@ impl Host {
             // An initial or missing observation is not a transition.
             if let Some(old) = e.snapshot.take() {
                 use WindowEvent::*;
+                if let (Some(previous), Some(dark)) = (old.dark, snapshot.dark)
+                    && previous != dark
+                {
+                    e.notify(NativeThemeUpdated { dark });
+                }
                 for (from, to, on, off) in [
                     (old.visible, snapshot.visible, Show, Hide),
                     (Some(old.focused), Some(snapshot.focused), Focus, Blur),
@@ -470,6 +546,8 @@ impl Host {
 }
 
 mod registry;
+mod shell;
+pub use shell::{Menu, MenuItem, NativeTheme, ShellCommand, Tray};
 mod screen;
 pub(super) use registry::Lifecycle;
 use registry::next_close;
@@ -781,6 +859,145 @@ mod tests {
             Some(&WindowEvent::ChildClosed { id: w.id() })
         );
     }
+    #[test]
+    fn native_theme_uses_known_transitions_only() {
+        let (h, lease, _) = family(1);
+        let win = h.browser_window().unwrap();
+        let theme = win.native_theme();
+        assert_eq!(
+            theme.should_use_dark_colors(),
+            Err(WindowError::Unavailable)
+        );
+        let mut s = WindowSnapshot {
+            index: 0,
+            owner: None,
+            modal: false,
+            blocked: false,
+            focused: true,
+            maximized: false,
+            fullscreen: false,
+            visible: None,
+            minimized: None,
+            dark: Some(false),
+            position: None,
+            outer_size: [100, 100],
+            client_position: None,
+            cursor: None,
+            size: [90, 90],
+            scale: 1.,
+            current_monitor: None,
+            monitors: vec![],
+        };
+        h.observe_window(s.clone(), WindowEvent::Opened);
+        assert_eq!(theme.should_use_dark_colors(), Ok(false));
+        s.dark = Some(true);
+        h.observe_window(s.clone(), WindowEvent::Changed);
+        h.observe_window(s, WindowEvent::Changed);
+        assert_eq!(theme.should_use_dark_colors(), Ok(true));
+        assert_eq!(
+            win.take_events().unwrap(),
+            [
+                WindowEvent::Opened,
+                WindowEvent::NativeThemeUpdated { dark: true },
+                WindowEvent::Changed
+            ]
+        );
+        drop(lease);
+        assert_eq!(theme.should_use_dark_colors(), Err(WindowError::Destroyed));
+    }
+    #[test]
+    fn menu_template_is_closed_by_default() {
+        let item = |id| MenuItem {
+            id,
+            label: "Label".into(),
+            enabled: true,
+        };
+        assert!(Menu::build_from_template(vec![]).is_err());
+        assert!(Menu::build_from_template(vec![item(0)]).is_err());
+        assert!(Menu::build_from_template(vec![item(7), item(7)]).is_err());
+        assert!(
+            Menu::build_from_template(vec![MenuItem {
+                label: "bad\0".into(),
+                ..item(1)
+            }])
+            .is_err()
+        );
+        assert!(Menu::build_from_template((1..=129).map(item).collect()).is_err());
+    }
+    #[cfg(windows)]
+    #[test]
+    fn shell_receipts_survive_message_pressure_and_stale_callbacks() {
+        let (h, _lease, children) = family(2);
+        let w = h.browser_window().unwrap();
+        let child = children[0].0.browser_window().unwrap();
+        let send = || child.post_message(w.id(), WindowMessage::Integer(1));
+        let menu = Menu::build_from_template(vec![MenuItem {
+            id: 7,
+            label: "Inspect".into(),
+            enabled: true,
+        }])
+        .unwrap();
+        assert!(Tray::new(&w, vec![]).is_err());
+        let mut tray = Tray::new(&w, vec![255; 4096]).unwrap();
+        assert!(matches!(
+            Tray::new(&w, vec![0; 4096]),
+            Err(WindowError::Busy)
+        ));
+        assert!(tray.set_tool_tip("😀".repeat(64)).is_err());
+        tray.set_context_menu(Some(&menu)).unwrap();
+        tray.set_context_menu(None).unwrap();
+        menu.popup(&w).unwrap();
+        assert_eq!(menu.popup(&w), Err(WindowError::Busy));
+        for _ in 0..124 {
+            send().unwrap();
+        }
+        assert_eq!(send(), Err(WindowError::Capacity));
+        let id = w.entry(|e| Ok(e.tray.unwrap().0)).unwrap();
+        h.observe_shell(WindowEvent::TrayReady { id });
+        h.observe_shell(WindowEvent::MenuClosed {
+            tray: None,
+            selection: Some(7),
+        });
+        assert_eq!(menu.popup(&w), Err(WindowError::Capacity));
+        tray.destroy().unwrap();
+        assert!(tray.is_destroyed());
+        h.observe_shell(WindowEvent::TrayRemoved { id });
+        h.observe_shell(WindowEvent::TrayClick { id });
+        w.guard_close(true).unwrap();
+        assert!(h.close_requested(1));
+        h.desktop_call(|e| e.notify(WindowEvent::Changed));
+        let events = w.take_events().unwrap();
+        assert_eq!(events.len(), 128);
+        assert_eq!(
+            events[124..],
+            [
+                WindowEvent::TrayReady { id },
+                WindowEvent::MenuClosed {
+                    tray: None,
+                    selection: Some(7)
+                },
+                WindowEvent::TrayRemoved { id },
+                WindowEvent::CloseRequested { request: 1 }
+            ]
+        );
+        let next = Tray::new(&w, vec![255; 4096]).unwrap();
+        h.observe_shell(WindowEvent::TrayRemoved { id });
+        assert!(!next.is_destroyed());
+        let id = w.entry(|e| Ok(e.tray.unwrap().0)).unwrap();
+        h.observe_shell(WindowEvent::TrayReady { id });
+        w.take_events().unwrap();
+        for _ in 0..126 {
+            send().unwrap();
+        }
+        h.observe_shell(WindowEvent::TrayReady { id });
+        w.resolve_close(1, false).unwrap();
+        assert!(h.close_requested(2));
+        assert_eq!(
+            w.take_events().unwrap().last(),
+            Some(&WindowEvent::CloseRequested { request: 2 })
+        );
+    }
+
     #[test]
     fn pressure_retains_current_close_and_cancellation_stops_app_quit() {
         let (p, _root, mut children) = family(2);

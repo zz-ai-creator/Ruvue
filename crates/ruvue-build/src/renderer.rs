@@ -8,7 +8,7 @@ use std::{
 };
 
 pub const RUVIS_REV: &str =
-    "sha256:406bacfb8215744afb00bc9bf12e34a1dd3016da7c0c9d437487f2c59409ff42";
+    "sha256:f660cbf9654103dcf416a0b0afc238887b0a8cabb18fe058f4a4b07f6db42783";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
 /// The development backend is not yet a published revision. Pin its source
@@ -184,6 +184,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         "listener-lifecycle",
         "desktop-events",
         "desktop-frame",
+        "desktop-shell",
         "motion-tracks",
         "motion-translate3d-zero",
         "motion-finish",
@@ -376,6 +377,7 @@ list-navigation=1
 listener-lifecycle=1
 desktop-events=1
 desktop-frame=1
+desktop-shell=1
 motion-tracks=1
 motion-translate3d-zero=1
 motion-finish=1

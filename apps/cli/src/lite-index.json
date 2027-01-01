@@ -1604,6 +1604,16 @@
     "IntersectionObserver",
     "partial"
   ],
+  "Menu.buildFromTemplate": [
+    "electron/menu",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "Menu.popup": [
+    "electron/menu",
+    "\u6210\u5458",
+    "partial"
+  ],
   "MutationObserver": [
     "dom",
     "MutationObserver",
@@ -1737,6 +1747,31 @@
   "ResizeObserver": [
     "resize-observer",
     "ResizeObserver",
+    "partial"
+  ],
+  "Tray.constructor": [
+    "electron/tray",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "Tray.destroy": [
+    "electron/tray",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "Tray.isDestroyed": [
+    "electron/tray",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "Tray.setContextMenu": [
+    "electron/tray",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "Tray.setToolTip": [
+    "electron/tray",
+    "\u6210\u5458",
     "partial"
   ],
   "URL": [
@@ -1984,11 +2019,6 @@
     "\u6a21\u5757",
     "out_of_scope"
   ],
-  "menu": [
-    "electron/menu",
-    "\u6a21\u5757",
-    "deferred"
-  ],
   "native-image": [
     "electron/native-image",
     "\u6a21\u5757",
@@ -2002,7 +2032,7 @@
   "nativeTheme.shouldUseDarkColors": [
     "electron/native-theme",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "net": [
     "electron/net",
@@ -2073,11 +2103,6 @@
     "native",
     "Ruvue",
     "native"
-  ],
-  "tray": [
-    "electron/tray",
-    "\u6a21\u5757",
-    "deferred"
   ],
   "watchHost": [
     "native",

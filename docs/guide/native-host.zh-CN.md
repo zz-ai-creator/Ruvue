@@ -78,6 +78,14 @@ ruvue capabilities --json
 
 close 请求可拦截，guard_close 开启后以 CloseRequested 序号调用 resolve_close。destroy 跳过取消。quit 按创建逆序逐窗请求关闭，取消时停止后续请求，已关闭窗口不会恢复。App::take_events 排空共享的 128 项近期通知，普通末窗产生 WindowAllClosed，主动退出跳过该项。窗口和应用事件各自只有一个消费队列。单窗口监视模式不承诺子窗口和关闭拦截。未提供 Chromium、独立第二事件循环、完整 Electron 退出钩子或窗口定位动画。
 
+## 原生菜单、托盘与主题
+
+从 `ruvue::electron` 引入 Menu、MenuItem 和 Tray。Windows 示例见 `examples/host-api/Windows.rv`。调用 `Menu::build_from_template(items)?.popup(&win)?` 只确认入队。单层菜单含 1 至 128 项，非分隔项使用唯一正整数 ID（最大 2147483647）和非空白标签（最多 256 字节，无控制字符）。分隔项用零 ID、空标签和禁用状态，不能相邻或位于首尾。读取 MenuClosed 的 selection，取消时为 None，失败看 MenuFailed。
+
+每窗最多一个 `Tray::new(&win, rgba)?`，传入 32×32 RGBA8 字节并保留句柄。等待 TrayReady 或 TrayFailed，使用 set_tool_tip（最多 127 个 UTF-16 单元，不含 NUL）、set_context_menu（None 清除），监听 TrayClick、MenuClosed 和 TrayRemoved。destroy、释放句柄或关闭窗口会撤销图标。无后台驻留。
+
+`win.native_theme().should_use_dark_colors()?` 返回最近观测，未知时返回 Unavailable。通过 NativeThemeUpdated 监听已知值变化。
+
 ## 显示器和窗口几何
 
 通过 `let screen = win.screen();` 获取窗口关联的 Screen。使用 `get_primary_display()`、`get_all_displays()`、`get_display_nearest_point(Point { x, y })` 或 `get_display_matching(rect)` 查询。Point 与 Rectangle 位于 `ruvue::electron`。Display 提供 `id()`、`bounds()`、`scale_factor()` 和可缺失的 `work_area()`。Windows 的 `get_cursor_screen_point()` 返回最近观测的指针位置。需要刷新时调用窗口的 `query_snapshot()` 并等待 Snapshot。

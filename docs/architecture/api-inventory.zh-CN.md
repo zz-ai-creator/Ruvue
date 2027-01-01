@@ -131,17 +131,17 @@
 | [electron/global-shortcut](https://github.com/electron/electron/blob/v45.8.3/docs/api/global-shortcut.md) | 模块 | 范围外 | `global-shortcut` | 不适用 |
 | [electron/ipc-main](https://github.com/electron/electron/blob/v45.8.3/docs/api/ipc-main.md) | 模块 | 范围外 | `ipc-main` | 不适用 |
 | [electron/ipc-renderer](https://github.com/electron/electron/blob/v45.8.3/docs/api/ipc-renderer.md) | 模块 | 范围外 | `ipc-renderer` | 不适用 |
-| [electron/menu](https://github.com/electron/electron/blob/v45.8.3/docs/api/menu.md) | 模块 | 暂缓 | `menu` | 不适用 |
+| [electron/menu](https://github.com/electron/electron/blob/v45.8.3/docs/api/menu.md) | 成员 | 部分 | `Menu.buildFromTemplate` `Menu.popup` | 未测 |
 | [electron/native-image](https://github.com/electron/electron/blob/v45.8.3/docs/api/native-image.md) | 模块 | 暂缓 | `native-image` | 不适用 |
 | [electron/native-theme](https://github.com/electron/electron/blob/v45.8.3/docs/api/native-theme.md) | 事件 | 计划 | `nativeTheme.event.updated` | 未测 |
-| [electron/native-theme](https://github.com/electron/electron/blob/v45.8.3/docs/api/native-theme.md) | 成员 | 计划 | `nativeTheme.shouldUseDarkColors` | 未测 |
+| [electron/native-theme](https://github.com/electron/electron/blob/v45.8.3/docs/api/native-theme.md) | 成员 | 部分 | `nativeTheme.shouldUseDarkColors` | 未测 |
 | [electron/notification](https://github.com/electron/electron/blob/v45.8.3/docs/api/notification.md) | 模块 | 暂缓 | `notification` | 不适用 |
 | [electron/screen](https://github.com/electron/electron/blob/v45.8.3/docs/api/screen.md) | 事件 | 计划 | `screen.event.display-added` `screen.event.display-removed` `screen.event.display-metrics-changed` | 未测 |
 | [electron/screen](https://github.com/electron/electron/blob/v45.8.3/docs/api/screen.md) | 成员 | 部分 | `screen.getPrimaryDisplay` `screen.getAllDisplays` `screen.getDisplayNearestPoint` `screen.getDisplayMatching` `screen.getCursorScreenPoint` | 未测 |
 | [electron/session](https://github.com/electron/electron/blob/v45.8.3/docs/api/session.md) | 模块 | 范围外 | `session` | 不适用 |
 | [electron/shell](https://github.com/electron/electron/blob/v45.8.3/docs/api/shell.md) | 模块 | 范围外 | `shell` | 不适用 |
 | [electron/structures/display](https://github.com/electron/electron/blob/v45.8.3/docs/api/structures/display.md) | 成员 | 部分 | `Display.id` `Display.bounds` `Display.workArea` `Display.scaleFactor` | 未测 |
-| [electron/tray](https://github.com/electron/electron/blob/v45.8.3/docs/api/tray.md) | 模块 | 暂缓 | `tray` | 不适用 |
+| [electron/tray](https://github.com/electron/electron/blob/v45.8.3/docs/api/tray.md) | 成员 | 部分 | `Tray.constructor` `Tray.setToolTip` `Tray.setContextMenu` `Tray.destroy` `Tray.isDestroyed` | 未测 |
 | [electron/web-contents](https://github.com/electron/electron/blob/v45.8.3/docs/api/web-contents.md) | 模块 | 范围外 | `web-contents` | 不适用 |
 
 ## 编辑能力优先归入标准入口

@@ -27,3 +27,4 @@ for mode in ["registry"] + ["events"][:len(sys.argv)-2]:
         command = [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                    "tools/host-windows.ps1", "-Binary", binary]
         subprocess.run(command, check=True, timeout=180)
+        subprocess.run([*command, "-ShellTest"], check=True, timeout=90)
