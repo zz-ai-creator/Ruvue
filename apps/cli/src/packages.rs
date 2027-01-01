@@ -439,8 +439,10 @@ impl Commands for Project {
                 return Err("This check requires an application entry".into());
             }
             if o.command == "prepare" {
-                let (file, reused) = ruvue_build::prepare_library(self)?;
-                return Ok(json!({"library":true,"generated":file,"reusedExports":reused}));
+                let (file, reused, index) = ruvue_build::prepare_library(self)?;
+                return Ok(
+                    json!({"library":true,"generated":file,"reusedExports":reused,"factoryIndex":index}),
+                );
             }
             if !o.fast && matches!(o.command.as_str(), "build" | "check" | "test") {
                 let result = Command::new("cargo")

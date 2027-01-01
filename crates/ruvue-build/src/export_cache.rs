@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 struct Entry {
     files: BTreeMap<PathBuf, [u8; 32]>,
     part: LibraryPart,
+    getter: Option<(PathBuf, String, String)>,
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -52,7 +53,7 @@ fn hash(file: &Path) -> Result<[u8; 32]> {
     Ok(hash.finalize().into())
 }
 
-pub(super) fn generate(project: &project::Project) -> Result<(String, usize)> {
+pub(super) fn generate(project: &project::Project) -> Result<(String, usize, Value)> {
     let package = project.package();
     let path = package.root.join("target/ruvue/exports.cache");
     let mut key = Sha256::new();
@@ -106,7 +107,17 @@ pub(super) fn generate(project: &project::Project) -> Result<(String, usize)> {
                 .into_iter()
                 .map(|p| Ok((p.clone(), initial[&p])))
                 .collect::<Result<_>>()?;
-            cache.entries.insert(name.clone(), Entry { files, part });
+            let getter = module
+                .getter_contract(&fs::read_to_string(file)?)
+                .map(|digest| (file.clone(), digest, module.factory.clone()));
+            cache.entries.insert(
+                name.clone(),
+                Entry {
+                    files,
+                    part,
+                    getter,
+                },
+            );
         } else {
             parts.insert(name.clone(), part);
         }
@@ -125,6 +136,17 @@ pub(super) fn generate(project: &project::Project) -> Result<(String, usize)> {
     let bytes = serde_json::to_vec(&cache)?;
     fs::create_dir_all(path.parent().unwrap())?;
     let _ = fs::write(path, [&Sha256::digest(&bytes)[..], &bytes].concat());
+    let getters: Vec<_> = cache
+        .entries
+        .values()
+        .filter_map(|e| e.getter.clone())
+        .collect();
     parts.extend(cache.entries.into_iter().map(|(n, e)| (n, e.part)));
-    Ok((LibraryPart::assemble(&parts), reused))
+    let (code, ranges) = LibraryPart::indexed(&parts);
+    let digest = format!("{:x}", Sha256::digest(code.as_bytes()));
+    Ok((
+        code,
+        reused,
+        json!({"ranges":ranges,"getters":getters,"sha256":digest}),
+    ))
 }

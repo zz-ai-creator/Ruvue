@@ -193,6 +193,46 @@ pub fn script_source(
 }
 
 impl Module {
+    /// Narrow reuse boundary for stateless getters in inline library leaves.
+    /// Changes to declarations or to anything outside the script invalidate the host.
+    pub fn getter_contract(&self, view: &str) -> Option<String> {
+        use quote::ToTokens;
+        use sha2::{Digest, Sha256};
+        if self.external.is_some()
+            || self.has_state
+            || self.getters.is_empty()
+            || !self.actions.is_empty()
+            || !self.hooks.is_empty()
+            || !self.imports.is_empty()
+            || !self.modules.is_empty()
+        {
+            return None;
+        }
+        let (head, tail) = view.split_once(&self.source)?;
+        if !head.ends_with('>') || !tail.starts_with("</script>") || tail.contains(&self.source) {
+            return None;
+        }
+        let mut syntax = syn::parse_file(&self.source).ok()?;
+        for item in &mut syntax.items {
+            if let syn::Item::Fn(f) = item
+                && self.getters.contains(&f.sig.ident.to_string())
+            {
+                f.block.stmts.clear();
+            }
+        }
+        let mut hash = Sha256::new();
+        for field in [
+            head,
+            tail,
+            &syntax.to_token_stream().to_string(),
+            &self.view_identity,
+        ] {
+            hash.update(field.len().to_le_bytes());
+            hash.update(field.as_bytes());
+        }
+        Some(format!("{:x}", hash.finalize()))
+    }
+
     fn root_site(&mut self) {
         self.plan.sites.push(Site {
             module: 0,
