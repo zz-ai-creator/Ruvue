@@ -145,6 +145,9 @@ try{
         Wait-Condition { $null -ne (Find-Button $panel Shared) } panel_ready
         if(Find-Button $panel Count){throw 'opener controls leaked into panel'}
         Invoke-Control $panel Shared "Shared $n"
+        foreach($subscriber in @($a,$b,$c,$i)){
+            Wait-Condition { $null -ne (Find-Button $subscriber "Live $n") } "signal $n"
+        }
         Invoke-Control $panel Dismiss
         Wait-Condition { ![Client]::IsWindow($panel) } panel_closed
     }

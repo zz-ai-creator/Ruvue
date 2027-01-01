@@ -222,6 +222,27 @@ impl TaskPort {
         }
         Ok(id)
     }
+    pub(crate) fn notification(&self, owner: &Arc<Key>) -> Outcome<Notifier> {
+        let id = self.register(owner, None, false)?;
+        let mut registry = self.0.registry.lock().unwrap();
+        let route = registry.slots.get_mut(&id).unwrap();
+        route.frame = false;
+        route.notification = Some(false);
+        Ok(Notifier {
+            shared: Arc::downgrade(&self.0),
+            id,
+        })
+    }
+    pub(crate) fn claim_notification(&self, id: usize) -> bool {
+        self.0
+            .registry
+            .lock()
+            .unwrap()
+            .slots
+            .get_mut(&id)
+            .and_then(|r| r.notification.as_mut())
+            .is_some_and(std::mem::take)
+    }
     pub(crate) fn remove(&self, id: usize) {
         let mut r = self.0.registry.lock().unwrap();
         if let Some(route) = r.slots.remove(&id) {
@@ -346,7 +367,7 @@ impl TaskPort {
 #[derive(Clone)]
 pub struct Notifier {
     shared: std::sync::Weak<Shared>,
-    id: usize,
+    pub(crate) id: usize,
 }
 impl Notifier {
     /// True if queued or already pending. This does not acknowledge delivery.
@@ -601,13 +622,8 @@ impl<S> Tasks<S> {
         callback: impl FnMut(&mut S) + 'static,
     ) -> Outcome<Notifier> {
         self.cancel(key);
-        let id = self.port.register(&self.owner, None, false)?;
-        {
-            let mut r = self.port.0.registry.lock().unwrap();
-            let route = r.slots.get_mut(&id).unwrap();
-            route.frame = false;
-            route.notification = Some(false);
-        }
+        let notifier = self.port.notification(&self.owner)?;
+        let id = notifier.id;
         self.entries.insert(
             id,
             Entry {
@@ -615,10 +631,7 @@ impl<S> Tasks<S> {
                 callback: Callback::Notify(Box::new(callback)),
             },
         );
-        Ok(Notifier {
-            shared: Arc::downgrade(&self.port.0),
-            id,
-        })
+        Ok(notifier)
     }
     /// Run once after the next host frame. Reusing the key supersedes pending
     /// work. This callback is local to the component and needs no timer.
@@ -889,19 +902,9 @@ impl<S> Tasks<S> {
                 if scheduled {
                     return false;
                 }
-                let mut registry = self.port.0.registry.lock().unwrap();
-                let Some(pending) = registry
-                    .slots
-                    .get_mut(&id)
-                    .and_then(|r| r.notification.as_mut())
-                else {
-                    return false;
-                };
-                if !*pending {
+                if !self.port.claim_notification(id) {
                     return false;
                 }
-                *pending = false;
-                drop(registry);
                 callback(state);
                 return true;
             }

@@ -18,26 +18,29 @@
     <button @click="quit()">Quit</button>
     <button @click="panel()">Panel</button>
     <text>Count {{ count }}</text>
+    <button @click="observe()">Live {{ shared_count }}</button>
     </template>
   </template>
 <script lang="rust">
 use app::Host;
 use crate::views::ChildPanel;
-use std::sync::{Arc,atomic::AtomicUsize};
+use std::sync::Arc;
 use electron::{BrowserWindow, BrowserWindowOptions, WindowEvent};
-struct State { standalone:bool,controls:bool, count: i32, peer: Option<electron::WindowId> }
+struct State { shared:Arc<app::Signal<i32>>,standalone:bool,controls:bool, count: i32, peer: Option<electron::WindowId> }
 fn init(host:&Host) -> State {
     let mut standalone=false;
+    let mut shared=Arc::new(app::Signal::new(0));
     if let Ok(w)=host.browser_window(){
         let app=w.app().unwrap();
         let info=w.info().unwrap();
-        if info.opener.is_none(){app.provide(Arc::new(AtomicUsize::new(0))).unwrap();}
+        if info.opener.is_none(){app.provide(shared.clone()).unwrap();}else{shared=app.shared().unwrap();}
         standalone=info.data=="Panel";
     }
-    State { standalone, controls:!standalone, count:0, peer:None }
+    State { shared,standalone, controls:!standalone, count:0, peer:None }
 }
 fn title(h: &Host, text: String) { let _=h.browser_window().and_then(|w|w.set_title(text)); }
 impl State {
+    fn shared_count(&self)->i32 {self.shared.get()}
     fn observe(&mut self, tasks: &mut Tasks<Self>) {
         let h = tasks.host();
         let Ok(w)=h.browser_window() else { return }; let Ok(info)=w.info() else{return};

@@ -14543,6 +14543,22 @@
       "f32",
       "f64"
     ],
+    "signals": {
+      "batch": "app::batch, outermost thread-local wake coalescing, values immediately visible",
+      "delivery": "one lazy task route per view, latest value, no automatic subscriptions in actions or init",
+      "lifetime": "dependencies replaced on getter evaluation and removed on unmount",
+      "read": {
+        "get": "clone value",
+        "snapshot": "Arc<T>",
+        "subscribe": "projected Rust getter only"
+      },
+      "rust": "app::Signal<T>",
+      "scope": "shared handle, App::provide/shared for per-run stores",
+      "write": {
+        "set": "PartialEq, distinct only",
+        "update": "Clone, atomic, always publishes, no locks or signal access in callback"
+      }
+    },
     "slotData": {
       "patterns": [
         "flat",

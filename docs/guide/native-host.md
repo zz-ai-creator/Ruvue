@@ -78,6 +78,15 @@ close supports a deferred guard and resolve_close with a request number. destroy
 
 An entry accepts empty content, text, components or multiple siblings. The host supplies html and body. No main element is required. Static width, height and title on the outer template supply launch options. Attributes on the outer template belong to the document. When imported as a component, only its content is mounted. Put reusable styles and events on content elements. Imported fragments cannot implicitly forward attributes, listeners or structural directives.
 
-Use `fn init(host: &app::Host) -> State` at the entry to choose compiled views before projection. Offline hosts can return NotReady. Imported components use mounted for host services. Each window starts its own worker and component instances. App::provide registers a service once per concrete type per run. App::shared retrieves its Arc without automatic subscriptions.
+Use `fn init(host: &app::Host) -> State` at the entry to choose compiled views before projection. Offline hosts can return NotReady. Imported components use mounted for host services. Each window starts its own worker and component instances. App::provide registers a service once per concrete type per run. App::shared retrieves its Arc. Plain services do not subscribe views.
 
 BrowserWindow::post_message moves WindowMessage (Text, Bytes, Integer or Flag) between opener and child. Text and byte payloads are limited to 65536 bytes. Match WindowEvent::Message in take_events. See [Windows](../../examples/host-api/Windows.rv) and [ChildPanel](../../examples/host-api/ChildPanel.rv).
+
+## Reactive state across windows
+
+Keep selection and transient UI state in the local State. Put shared fields in a Rust store using `ruvue::app::Signal<T>`. Register it once with `app.provide(Arc::new(store))` and obtain it in other windows with `app.shared::<Store>()?`. See [subscriber](../../examples/host-api/Windows.rv) and [writer](../../examples/host-api/ChildPanel.rv).
+
+- During a projected getter, `get()` clones the value and `snapshot()` returns an immutable Arc. Dependencies follow actual reads on each evaluation. Initialization, event handlers and ordinary reads outside projection do not subscribe.
+- `set(value)` returns whether the value changed. Equality must be pure and may run repeatedly during contention. `update(|v| ...)` runs under the value lock and always publishes on return. Keep it short. The closure and its Clone and Drop implementations must avoid other locks, signal access and panics.
+- `app::batch(|| ...)` delays notifications on the current thread until the outermost batch exits. Writes remain immediately visible. Group fields requiring atomic consistency into a single Signal.
+- The first subscription reserves one notification slot from the view task limit. All components and rows share it. Exhaustion returns Busy during projection. The worker invalidates affected fields and reads the latest values. Unmount releases subscriptions. Use WindowMessage for commands that require individual delivery.

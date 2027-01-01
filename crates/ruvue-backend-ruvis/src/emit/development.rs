@@ -1026,8 +1026,8 @@ fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module)
     };
     let imports = if m.actions.values().chain(m.hooks.values()).any(|a| a.tasks) {
         "#[allow(unused_imports)] use super::ruvue_runtime::{tasks::{Tasks,TaskError,Cancellation,Notifier},app,web,electron,events::dom::prelude::*};"
-    } else if !emitting.is_empty() {
-        "#[allow(unused_imports)] use super::ruvue_runtime::{web,electron,events::dom::prelude::*};"
+    } else if !emitting.is_empty() || m.init_host || !m.getters.is_empty() {
+        "#[allow(unused_imports)] use super::ruvue_runtime::{app,web,electron,events::dom::prelude::*};"
     } else {
         ""
     };
@@ -1474,6 +1474,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<Strin
     }"#} else {""})
         .replace("/* @listener_names */",&format!("{listener_actions:?}"))
         .replace("/* @action_names */",&format!("{timer_actions:?}"))
+        .replace("/* @has_getters */",if getters.is_empty(){"false"}else{"true"})
         .replace("/* @getters */", &getters)
         .replace("// @read", &read)
         .replace("// @sparse_rows",&comparisons)

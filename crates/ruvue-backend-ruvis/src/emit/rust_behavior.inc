@@ -12,6 +12,7 @@ impl Component for Instance {
     // @lifecycle
     // @task_impl
     fn direct_fields(&self)->bool {true}
+    fn has_getters(&self)->bool { /* @has_getters */ }
     fn is_getter(&self,index:usize)->bool { [/* @getters */].contains(&index) }
     fn update(&mut self,props:&[Scalar])->Result<()>{
         let next=Parameters::from_values(props)?;

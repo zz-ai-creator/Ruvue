@@ -56,6 +56,7 @@ fn callbacks_run_only_after_ack_and_repeated_publication_is_bounded() {
 
 #[derive(Default)]
 struct State {
+    signals: Option<std::sync::Arc<Signals>>,
     trace_name: Option<&'static str>,
     tasks: Option<Tasks<String>>,
     value: String,
@@ -142,9 +143,20 @@ impl Component for State {
             .deliver(&mut self.value, id, clock)
     }
     fn is_getter(&self, i: usize) -> bool {
-        i == 0
+        i == 0 || self.signals.is_some()
     }
     fn read(&self, i: usize) -> Result<Scalar> {
+        if let Some(s) = &self.signals {
+            return Ok(Scalar::String(if i == 0 {
+                if s.select.get() {
+                    s.right.get()
+                } else {
+                    s.left.get()
+                }
+            } else {
+                s.other.get()
+            }));
+        }
         Ok(match i {
             0 => Scalar::String(self.value.clone()),
             1 => Scalar::Bool(!self.hidden),
@@ -1247,4 +1259,153 @@ fn native_text_delta_keeps_order_and_falls_back_on_dense_and_guarded_views() {
     let (mut dense, _) = NativeView::mount_host(&p, &[create], false).unwrap();
     dense.action("inc", &[]).unwrap();
     assert_eq!(dense.settle().unwrap().entries.len(), 128);
+}
+
+#[derive(Default)]
+struct Signals {
+    select: ruvue_runtime::app::Signal<bool>,
+    left: ruvue_runtime::app::Signal<String>,
+    right: ruvue_runtime::app::Signal<String>,
+    other: ruvue_runtime::app::Signal<String>,
+}
+#[test]
+fn cross_window_signals_follow_getter_dependencies_and_retire() {
+    use ruvue_runtime::Behavior;
+    use ruvue_runtime::app::{Host, WindowLease, batch};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    fn make(_: &[Scalar], host: &Host) -> Result<Box<dyn Component>> {
+        Ok(Box::new(State {
+            signals: Some(
+                host.browser_window()
+                    .unwrap()
+                    .app()
+                    .unwrap()
+                    .shared()
+                    .unwrap(),
+            ),
+            ..Default::default()
+        }))
+    }
+    fn mount(signals: Arc<Signals>) -> (NativeView, TaskPort, WindowLease, Arc<AtomicUsize>) {
+        let wakes = Arc::new(AtomicUsize::new(0));
+        let count = wakes.clone();
+        let port = TaskPort::new(move || {
+            count.fetch_add(1, Ordering::SeqCst);
+        });
+        let lease = WindowLease::root(true);
+        lease.bind(port.host());
+        port.host()
+            .browser_window()
+            .unwrap()
+            .app()
+            .unwrap()
+            .provide(signals)
+            .unwrap();
+        let mut p = plan();
+        p.sites.truncate(1);
+        p.events.clear();
+        p.slots = (0..8)
+            .map(|i| slot(0, Type::String, Expr::Read(i)))
+            .collect();
+        let (view, _) = NativeView::mount_with_tasks(&p, &[make], false, port.clone()).unwrap();
+        (view, port, lease, wakes)
+    }
+    fn take(view: &mut NativeView, port: &TaskPort, expected: &str) {
+        let id = port.next(None).unwrap().unwrap();
+        view.begin_profile().unwrap();
+        view.action("__rvTaskReady", &[Value::Number(id as f64)])
+            .unwrap();
+        let patch = view.settle().unwrap();
+        assert_eq!(patch.entries, [(0, text(expected))]);
+        assert_eq!(view.native_profile().reads, 1);
+        assert_eq!(port.next(None).unwrap(), None);
+    }
+    let s = Arc::new(Signals::default());
+    let (mut a, pa, _la, wa) = mount(s.clone());
+    let (mut b, pb, _lb, wb) = mount(s.clone());
+    let (independent, pc, _lc, _) = mount(Default::default());
+    assert!(!s.left.set(String::new()));
+    s.right.set("inactive".into());
+    assert_eq!(pa.next(None).unwrap(), None);
+    batch(|| {
+        s.left.set("one".into());
+        batch(|| s.left.update(|s| s.push_str(" two")));
+        assert_eq!(wa.load(Ordering::SeqCst), 0);
+    });
+    assert_eq!(wa.load(Ordering::SeqCst), 1);
+    assert_eq!(wb.load(Ordering::SeqCst), 1);
+    take(&mut a, &pa, "one two");
+    take(&mut b, &pb, "one two");
+    s.select.set(true);
+    take(&mut a, &pa, "inactive");
+    take(&mut b, &pb, "inactive");
+    s.left.set("stale".into());
+    assert!(pa.next(None).unwrap().is_none());
+    drop(a);
+    std::thread::spawn(move || {
+        for n in 0..1000 {
+            s.right.set(n.to_string());
+        }
+    })
+    .join()
+    .unwrap();
+    take(&mut b, &pb, "999");
+    assert!(pa.next(None).unwrap().is_none());
+    assert!(pc.next(None).unwrap().is_none());
+    drop(independent);
+    let signals = Arc::new(Signals::default());
+    let port = TaskPort::default();
+    let lease = WindowLease::root(true);
+    lease.bind(port.host());
+    port.host()
+        .browser_window()
+        .unwrap()
+        .app()
+        .unwrap()
+        .provide(signals.clone())
+        .unwrap();
+    let mut p = plan();
+    p.sites.truncate(1);
+    p.events.clear();
+    p.slots = vec![
+        slot(0, Type::String, Expr::Read(0)),
+        slot(0, Type::String, Expr::Read(0)),
+    ];
+    let owner = port.clone();
+    let mut worker = Worker::mount(
+        move |_| NativeView::mount_with_tasks(&p, &[make], false, owner),
+        &[Kind::String, Kind::String],
+        vec![text(""), text("")],
+        || {},
+    )
+    .unwrap();
+    worker.checkpoint(WAIT).unwrap();
+    let mut candidate = plan();
+    candidate.sites.truncate(1);
+    candidate.events.clear();
+    candidate.slots = vec![slot(
+        0,
+        Type::String,
+        Expr::Const(Scalar::String("candidate".into())),
+    )];
+    worker
+        .try_reproject(&candidate, &[Kind::String], |_| {
+            signals.left.set("during rollback".into());
+            Err(Error::Busy)
+        })
+        .unwrap_err();
+    let id = port.next(None).unwrap().unwrap();
+    worker
+        .push(
+            "__rvTaskReady",
+            vec![Value::Number(id as f64)],
+            Policy::Ordered,
+        )
+        .unwrap();
+    let output = flush(&mut worker);
+    assert_eq!(entry(&output, 0), &text("during rollback"));
+    assert_eq!(entry(&output, 1), &text("during rollback"));
 }

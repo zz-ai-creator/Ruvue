@@ -1,14 +1,18 @@
 <template><section><button @click="shared()">Shared</button><button @click="close()">Dismiss</button></section></template>
 <script lang="rust">
-use std::sync::atomic::{AtomicUsize,Ordering};
+
 #[derive(Default)]
 struct State { }
 impl State {
     fn close(&mut self,tasks:&mut Tasks<Self>){tasks.host().browser_window().unwrap().destroy().unwrap();}
     fn shared(&mut self,tasks:&mut Tasks<Self>){
         let win=tasks.host().browser_window().unwrap();
-        let value=win.app().unwrap().shared::<AtomicUsize>().unwrap();
-        let n=value.fetch_add(1,Ordering::SeqCst)+1;
+        let value=win.app().unwrap().shared::<app::Signal<i32>>().unwrap();
+        app::batch(|| {
+            value.update(|n|*n+=2);
+            value.update(|n|*n-=1);
+        });
+        let n=value.get();
         win.set_title(format!("Shared {n}")).unwrap();
     }
 }

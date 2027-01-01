@@ -113,6 +113,8 @@ mod file_clipboard;
 pub use file_clipboard::*;
 mod collections;
 pub use collections::*;
+pub(crate) mod signal;
+pub use signal::{Signal, batch};
 mod windows;
 pub use windows::*;
 mod tools;

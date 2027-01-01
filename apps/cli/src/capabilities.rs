@@ -97,6 +97,14 @@ pub(crate) fn capabilities() -> Value {
             "linking": false,
         },
     });
+    rust_view["signals"] = json!({
+        "rust":"app::Signal<T>","scope":"shared handle, App::provide/shared for per-run stores",
+        "read":{"get":"clone value","snapshot":"Arc<T>","subscribe":"projected Rust getter only"},
+        "write":{"set":"PartialEq, distinct only","update":"Clone, atomic, always publishes, no locks or signal access in callback"},
+        "batch":"app::batch, outermost thread-local wake coalescing, values immediately visible",
+        "delivery":"one lazy task route per view, latest value, no automatic subscriptions in actions or init",
+        "lifetime":"dependencies replaced on getter evaluation and removed on unmount"
+    });
     rust_view["template"] = json!({"content":["empty","text","element","component","fragment"],"requiredRoot":false,"document":["html","body"],"launch":["title","width","height"],"entryInitializer":"init(&app::Host)","fragmentFallthrough":false,"templateAttributes":"document only, excluded when imported"});
     rust_view["componentRoot"] = json!({
         "class": true,

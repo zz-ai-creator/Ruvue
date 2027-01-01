@@ -78,6 +78,15 @@ close 请求可拦截，guard_close 开启后以 CloseRequested 序号调用 res
 
 入口模板允许空内容、文本、任意已支持元素、组件和多个相邻节点。宿主提供 html 和 body，无需 main。外层 template 的静态 width、height、title 提供启动参数，导入为组件时不创建窗口。外层 template 的 class、style、事件等仅属于入口文档。导入组件只挂载内容，需要复用的样式和事件写在内容元素上。多根组件不隐式透传属性、事件和结构指令。
 
-根入口可用 `fn init(host: &app::Host) -> State` 在首次投影前选择已编译视图。离线宿主可能返回 NotReady。组件通过 mounted 访问宿主服务。每个窗口的 Worker 和组件实例独立。通过 App::provide 注册应用内唯一的具体类型服务，通过 App::shared 取得 Arc。共享服务不会自动触发重绘。
+根入口可用 `fn init(host: &app::Host) -> State` 在首次投影前选择已编译视图。离线宿主可能返回 NotReady。组件通过 mounted 访问宿主服务。每个窗口的 Worker 和组件实例独立。通过 App::provide 注册应用内唯一的具体类型服务，通过 App::shared 取得 Arc。普通共享服务不会自动触发重绘。
 
 BrowserWindow::post_message 在创建者与子窗之间移动 WindowMessage。支持 Text、Bytes、Integer、Flag，文本和字节上限 65536 字节。通过 take_events 匹配 WindowEvent::Message。参见 [Windows](../../examples/host-api/Windows.rv) 和 [ChildPanel](../../examples/host-api/ChildPanel.rv)。
+
+## 跨窗口响应式状态
+
+窗口内的输入框、选中项和弹窗状态保留在各自的 State。跨窗口共享的业务数据可放在同一个 Rust 结构体中，每个独立变化的字段使用 `ruvue::app::Signal<T>`。由根窗口通过 `app.provide(Arc::new(store))` 注册一次，其他窗口用 `app.shared::<Store>()?` 获取。无需全局单例。参见 [窗口订阅](../../examples/host-api/Windows.rv) 和 [面板写入](../../examples/host-api/ChildPanel.rv)。
+
+- 模板读取 Rust getter 时，`get()` 克隆当前值，`snapshot()` 返回共享的不可变 Arc。每次重新求值按实际读取更新依赖。初始化、事件和普通 Rust 读取不会建立订阅。
+- `set(value)` 按 PartialEq 去重，返回是否发生变化。比较须无副作用，并发写入时可能重复比较。`update(|v| ...)` 在锁内修改，返回后始终通知。回调及其中的 Clone 和 Drop 必须短小，不可获取其他锁、访问信号或执行可能 panic 的操作。
+- `app::batch(|| ...)` 将当前线程的通知推迟到最外层结束。写入即时可见，其他线程仍能读取和更新。需要原子一致性的字段放入同一个 Signal。
+- 首次订阅占用该视图任务容量中的一个通知槽。所有组件与列表行共用，容量耗尽时投影返回 Busy。收到通知后 Worker 按字段失效，读取最新值，中间值可能合并。组件卸载后自动退订。需要逐条交付的命令使用 WindowMessage。
