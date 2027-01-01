@@ -1,0 +1,43 @@
+name: MI65 native window measurements
+on:
+  push:
+    branches: [codex/mi65-window-measure]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ed2dd63cc1d9242f7c74ed108da52efdd9d09362
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/ci_skia.py
+      - run: cargo build --locked -p ruvue-cli
+      - name: Window lifecycle and native benchmark
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:RUVIS_PATH = (Resolve-Path vendor/ruvis).Path
+          $cli = (Resolve-Path target/debug/ruvue.exe).Path
+          git rev-parse HEAD
+          python tools/window_lifecycle.py $cli
+          if ($LASTEXITCODE) {throw 'Lifecycle failed'}
+          $metadata = & $cli build examples/host-api/Windows.rv --engine native --json
+          if ($LASTEXITCODE) {throw 'Window host build failed'}
+          $app = ($metadata | ConvertFrom-Json).executable
+          & ./tools/host-windows.ps1 -Binary $app -Benchmark | Tee-Object -FilePath windows.jsonl
+          $rows = Get-Content windows.jsonl | ForEach-Object {$_ | ConvertFrom-Json}
+          if (($rows.windows -join ',') -ne '1,4,10') {throw 'Incomplete sample'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: windows.jsonl
+          if-no-files-found: error
