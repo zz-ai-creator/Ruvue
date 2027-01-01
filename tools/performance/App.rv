@@ -28,7 +28,7 @@ impl State {
   </template>
 <style scoped>
 .flexLayout { display: flex; }
-.column { display: flex; flex-direction: column; }
+.column { height: 100vh; display: flex; flex-direction: column; }
 .fixed { box-sizing: border-box; height: 32px; flex: none; align-items: center; }
 .list { display: flex; flex: 1 1 auto; min-height: 0px; overflow-y: auto; flex-direction: column; }
 </style>
