@@ -1,0 +1,46 @@
+<template title="Lifecycle" width="240px" height="120px">
+  <text>Window lifecycle</text>
+</template>
+<script lang="rust">
+use app::Host;
+use electron::{AppLifecycle, BrowserWindow, BrowserWindowOptions, WindowLifecycle};
+use std::io::Write;
+
+struct State {}
+fn mark(name: &str) {
+    let mut f = std::fs::OpenOptions::new().create(true).append(true)
+        .open(std::env::var_os("RUVUE_LIFECYCLE_TRACE").unwrap()).unwrap();
+    writeln!(f, "{name}").unwrap();
+}
+fn init(host: &Host) -> State {
+    let root = host.browser_window().unwrap();
+    if root.info().unwrap().opener.is_some() { return State {}; }
+    let app = root.app().unwrap();
+    app.once(AppLifecycle::Ready, |_| mark("ready")).unwrap();
+    app.once(AppLifecycle::BeforeQuit, |e| {
+        mark("veto");
+        e.prevent_default();
+    }).unwrap();
+    app.once(AppLifecycle::WindowAllClosed, |_| mark("unexpected")).unwrap();
+    app.once(AppLifecycle::WillQuit, |_| mark("will")).unwrap();
+    app.once(AppLifecycle::Quit, |_| mark("quit")).unwrap();
+    root.once(WindowLifecycle::Closed, |_| mark("root-closed")).unwrap();
+    let owner = root.clone();
+    root.once(WindowLifecycle::ReadyToShow, move |_| {
+        mark("root");
+        let child = BrowserWindow::new(&owner, BrowserWindowOptions {
+            parent: Some(owner.id()), show: false, ..Default::default()
+        }).unwrap();
+        child.once(WindowLifecycle::Closed, |_| mark("child-closed")).unwrap();
+        let check = child.clone();
+        let run = app.clone();
+        child.once(WindowLifecycle::ReadyToShow, move |_| {
+            if check.is_visible() == Ok(false) { mark("hidden"); }
+            check.show().unwrap();
+            run.quit().unwrap();
+            run.quit().unwrap();
+        }).unwrap();
+    }).unwrap();
+    State {}
+}
+</script>

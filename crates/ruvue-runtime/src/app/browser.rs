@@ -66,6 +66,8 @@ pub struct BrowserWindowOptions {
     pub height: u32,
     pub parent: Option<WindowId>,
     pub modal: bool,
+    /// Show on creation. Hidden non-modal windows still render a first frame.
+    pub show: bool,
     pub data: String,
 }
 impl Default for BrowserWindowOptions {
@@ -76,8 +78,40 @@ impl Default for BrowserWindowOptions {
             height: 600,
             parent: None,
             modal: false,
+            show: true,
             data: String::new(),
         }
+    }
+}
+/// Application lifecycle events. WillQuit is observational in this Lite profile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppLifecycle {
+    Ready,
+    BeforeQuit,
+    WindowAllClosed,
+    WillQuit,
+    Quit,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowLifecycle {
+    ReadyToShow,
+    Close,
+    Closed,
+}
+/// Opaque identity for removing a listener from its originating emitter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ListenerId(pub(crate) u64);
+/// Only synchronous BeforeQuit and Close notifications may be cancelled.
+pub struct LifecycleEvent {
+    pub(crate) cancelable: bool,
+    pub(crate) prevented: bool,
+}
+impl LifecycleEvent {
+    pub fn prevent_default(&mut self) {
+        self.prevented |= self.cancelable;
+    }
+    pub fn default_prevented(&self) -> bool {
+        self.prevented
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

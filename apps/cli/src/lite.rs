@@ -122,8 +122,20 @@ fn semantics(key: &str) -> Option<Value> {
             "once at first presentation or inline when ready, nonblocking Rust callback",
             "capacity or terminated run",
         ),
+        "app.on" | "app.once" | "BrowserWindow.on" | "BrowserWindow.once" => (
+            "register in order; once removed before synchronous dispatch; no replay; returns ListenerId; max 128 listeners per emitter",
+            "Destroyed, Capacity or Unsupported; callbacks must not block, panic vetoes cancellable events",
+        ),
+        "app.off" | "BrowserWindow.off" => (
+            "remove by event and ListenerId, current emission keeps its snapshot",
+            "false for unknown token, Destroyed after retirement",
+        ),
+        "Event.preventDefault" | "Event.defaultPrevented" => (
+            "borrowed LifecycleEvent; synchronous cancellation for BeforeQuit and Close only",
+            "no cancellation after last window; WillQuit observational",
+        ),
         "app.quit" => (
-            "request cancellable closes in reverse creation order",
+            "synchronous BeforeQuit veto then cancellable closes in reverse creation order; WillQuit and Quit after last close",
             "busy, unsupported or rejected. Cancellation stops remaining requests",
         ),
         "BrowserWindow.getAllWindows" => (
@@ -343,7 +355,9 @@ fn describe_parameter(p: &mut Value, key: &str) {
             p["fields"] = fields.into();
             p["additionalProperties"] = false.into();
         }
-        "ScrollBehavior" | "ScrollAlignment" | "SelectionDirection" => {
+        "ListenerId"=>p["placeholder"]=json!({"rustType":"ListenerId"}),
+        t if t.starts_with("impl Fn (") && t.contains("LifecycleEvent")=>p["placeholder"]=json!({"rustType":"LifecycleCallback"}),
+        "AppLifecycle" | "WindowLifecycle" | "ScrollBehavior" | "ScrollAlignment" | "SelectionDirection" => {
             p["allowed"] = RUST[&ty]["variants"].clone();
         }
         "String" if key == "FontFace" => {
@@ -397,6 +411,8 @@ fn describe_parameter(p: &mut Value, key: &str) {
             fields["title"]["maxBytes"]=RUST["BrowserWindow::MAX_TITLE_BYTES"].clone();
             fields["title"]["nul"]=false.into();
             fields["data"]["maxBytes"]=65536.into();
+            fields["show"]["falseRequires"]="hidden_frame".into();
+            fields["show"]["falseExcludes"]="modal".into();
             fields["modal"]["whenTrueRequires"]="parent".into();
             fields["parent"]["nullable"]=true.into();
             fields["parent"]["placeholder"]=json!({"rustType":"WindowId","of":"opener"});
@@ -544,6 +560,8 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
                 && p["max"].as_u64().is_some_and(|max| n <= max)
         }),
         "impl FnOnce () + Send + 'static" => *v == json!({"rustType":"ReadyCallback"}),
+        "ListenerId" => *v == p["placeholder"],
+        t if t.starts_with("impl Fn (") && t.contains("LifecycleEvent") => *v == p["placeholder"],
         "WindowId" => *v == p["placeholder"],
         "&BrowserWindow" => *v == json!({"rustType":"BrowserWindow"}),
         "Option<WindowId>" => {
@@ -624,7 +642,7 @@ impl<'de> serde::Deserialize<'de> for Strict {
     }
 }
 
-fn check(signature: &Value, args: &str) -> std::result::Result<(), String> {
+fn check(signature: &Value, args: &str, platform: &str) -> std::result::Result<(), String> {
     let values: Vec<Strict> = serde_json::from_str(args).map_err(|e| e.to_string())?;
     let params = signature["parameters"]
         .as_array()
@@ -639,6 +657,12 @@ fn check(signature: &Value, args: &str) -> std::result::Result<(), String> {
     }
     for (p, v) in params.iter().zip(values) {
         validate(p, &v.0, p["name"].as_str().unwrap())?;
+        if p["type"] == "BrowserWindowOptions"
+            && v.0["show"] == false
+            && (v.0["modal"] == true || PLATFORMS[platform]["hidden_frame"] != true)
+        {
+            return Err("Unsupported".into());
+        }
     }
     Ok(())
 }
@@ -678,7 +702,16 @@ fn audit_key(path: &str) -> Option<&'static str> {
         "Element::set_scroll_top" => "Element.scrollTop",
         "Element::set_value" => "Element.value",
         "Window::mark_with_detail" => "Performance.mark",
-        "AppEvent::WindowAllClosed" => "app.event.window-all-closed",
+        "AppLifecycle::Ready" => "app.event.ready",
+        "AppLifecycle::BeforeQuit" => "app.event.before-quit",
+        "AppLifecycle::WillQuit" => "app.event.will-quit",
+        "AppLifecycle::Quit" => "app.event.quit",
+        "WindowLifecycle::ReadyToShow" => "BrowserWindow.event.ready-to-show",
+        "WindowLifecycle::Close" => "BrowserWindow.event.close",
+        "WindowLifecycle::Closed" => "BrowserWindow.event.closed",
+        "AppLifecycle::WindowAllClosed" | "AppEvent::WindowAllClosed" => {
+            "app.event.window-all-closed"
+        }
         "WindowEvent::NativeThemeUpdated" => "nativeTheme.event.updated",
         "WindowEvent::DisplayAdded" => "screen.event.display-added",
         "WindowEvent::DisplayRemoved" => "screen.event.display-removed",
@@ -878,8 +911,12 @@ fn member(name: Option<&str>, args: Option<&str>, api: &Value, platform: &str) -
             && desktop
             && path == key
         {
-            out["delivery"] =
-                json!({"owner":owner,"model":"observation queue, not a synchronous callback"});
+            out["delivery"] = match owner {
+                "app" | "BrowserWindow" => {
+                    json!({"owner":owner,"model":"synchronous typed lifecycle callback","cancelable":matches!(key.as_str(),"app.event.before-quit"|"BrowserWindow.event.close"),"registration":format!("electron.{owner}.on")})
+                }
+                _ => json!({"owner":owner,"model":"observation queue, not a synchronous callback"}),
+            };
         }
         reject = "unreleased or excluded member";
         let record = if module == "url" && profile == "web" {
@@ -887,6 +924,14 @@ fn member(name: Option<&str>, args: Option<&str>, api: &Value, platform: &str) -
         } else if desktop {
             match key.as_str() {
                 "app.isReady" => Some("App::is_ready"),
+                "app.on" => Some("App::on"),
+                "app.once" => Some("App::once"),
+                "app.off" => Some("App::off"),
+                "BrowserWindow.on" => Some("BrowserWindow::on"),
+                "BrowserWindow.once" => Some("BrowserWindow::once"),
+                "BrowserWindow.off" => Some("BrowserWindow::off"),
+                "Event.preventDefault" => Some("LifecycleEvent::prevent_default"),
+                "Event.defaultPrevented" => Some("LifecycleEvent::default_prevented"),
                 "app.quit" => Some("App::quit"),
                 "app.whenReady" => Some("App::when_ready"),
                 "BrowserWindow.getAllWindows" => Some("App::get_all_windows"),
@@ -956,6 +1001,8 @@ fn member(name: Option<&str>, args: Option<&str>, api: &Value, platform: &str) -
  "BrowserWindow.isDestroyed"|"app.isReady"|"BrowserWindow.getContentSize"=>"synchronous snapshot",
  "Menu.buildFromTemplate"=>"synchronous construction",
  "Tray.isDestroyed"|"nativeTheme.shouldUseDarkColors"=>"synchronous snapshot",
+ "app.on"|"app.once"|"app.off"|"BrowserWindow.on"|"BrowserWindow.once"|"BrowserWindow.off"|"Event.preventDefault"|"Event.defaultPrevented"=>"synchronous",
+ "app.quit"=>"synchronous BeforeQuit then queued window requests",
  "app.whenReady"=>"first presentation or inline",
  _=>"dispatch only, OS completion not confirmed"
  }}))
@@ -1045,7 +1092,7 @@ fn member(name: Option<&str>, args: Option<&str>, api: &Value, platform: &str) -
                     } else {
                         sig
                     };
-                    match check(selected, args) {
+                    match check(selected, args, platform) {
                         Ok(()) => {
                             out["binding"] = selected["binding"].clone();
                             out["decision"] = "allow".into();

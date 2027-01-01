@@ -152,7 +152,7 @@ impl State {
     fn approve(&mut self, tasks: &mut Tasks<Self>) { self.decide(tasks.host(), true); }
     fn open(&mut self, h: &Host, name: &str, owned: bool, modal: bool) {
         let Ok(w)=h.browser_window() else{return}; if let Ok(child)=BrowserWindow::new(&w,BrowserWindowOptions {
-            title: name.into(), width:420,height:540,parent:owned.then_some(w.id()),modal, data: name.into()
+            show:true,title: name.into(), width:420,height:540,parent:owned.then_some(w.id()),modal, data: name.into()
         }) { self.step=0; self.peer=Some(child.id()); }
     }
     fn panel(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Panel",true,false); }

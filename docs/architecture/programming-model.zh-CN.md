@@ -127,7 +127,28 @@ Electron 是桌面行为参照。以下是候选范围，当前桌面命令均�
 | 只读 | nativeTheme | 已观测的窗口深色偏好 |
 | 暂缓 | Notification、NativeImage、应用菜单栏 | 不提供后台服务 |
 
-关闭路径必须先发出可取消 close，再按结果释放，最后一次性发出 closed。当前 request_close、guard_close、resolve_close 是协调机制，直接 close 可绕过守卫，不能直接映射 close 或 destroy。测试重复请求、取消后再关、父子窗口及关闭后调用。桌面事件按对象注册和移除，不走 DOM 捕获冒泡。保持 Rust 错误可判别，区分未就绪、已销毁、权限拒绝、平台不支持和队列拒绝。
+### 生命周期与同步取消
+
+`App` 和 `BrowserWindow` 通过 `on`、`once` 注册类型化回调，`off` 按事件与注册返回的 `ListenerId` 移除。每个对象最多 128 项，按注册顺序同步派发，派发中解绑从下一次起生效。一次性监听器在进入回调前移除。回调须满足 Send + Sync，不能阻塞，线程取决于触发方。通知不重放；应用已就绪时 `when_ready` 内联执行。
+
+- 首次成功呈现后依次派发 `AppLifecycle::Ready`、已排队的 `when_ready` 回调、首窗 `WindowLifecycle::ReadyToShow`。这是 Lite 的应用就绪时点。其他窗口各自在首次呈现后通知一次。Windows 子窗可设 `show: false` 隐藏首绘并在回调中调用 `show()`。隐藏模态窗和未适配平台明确拒绝。
+- `close()` 及原生关闭请求先同步派发 `WindowLifecycle::Close`。调用 `prevent_default()` 取消本次请求及正在进行的应用退出。未取消时才进入原生延迟确认机制。强制 `destroy()` 跳过取消。窗口身份注销后派发 `Closed`。
+- `app.quit()` 先同步派发可取消的 `AppLifecycle::BeforeQuit`，再按创建逆序逐窗请求关闭。任何窗口否决会停止剩余步骤，已关闭的窗口不恢复。
+- 主动退出略过 `WindowAllClosed`，自然关闭最后一窗会通知它。随后依次通知 `WillQuit`、`Quit`。Lite 当前不维持零窗口循环，最后两个阶段仅供观察，不能用 `WillQuit` 阻止退出。事件队列供原生观察，不能追溯取消。
+
+```rust,ignore
+use ruvue::electron::{AppLifecycle, BrowserWindow, BrowserWindowOptions, WindowLifecycle};
+let child = BrowserWindow::new(&parent, BrowserWindowOptions {
+    show: false,
+    ..Default::default()
+})?;
+let handle = child.clone();
+child.once(WindowLifecycle::ReadyToShow, move |_| { let _ = handle.show(); })?;
+let token = app.on(AppLifecycle::BeforeQuit, move |event| {
+    if unsaved.load(std::sync::atomic::Ordering::Acquire) { event.prevent_default(); }
+})?;
+app.off(AppLifecycle::BeforeQuit, token)?;
+```
 
 窗口命令中的 decorations、monitor、drag、redraw、updateInterval 按原生语义单独评估。post_window 等受限消息保留宿主权限边界，不仿制进程 IPC。仅评估 WebContents 的焦点编辑命令子集。排除 Node、Chromium、完整 WebContents、preload、session、DevTools、remote 及 JS 进程模型。
 

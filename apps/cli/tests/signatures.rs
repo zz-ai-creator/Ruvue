@@ -87,7 +87,11 @@ fn scan(dir: &Path, index: &mut Index) {
                     }
                     if matches!(
                         e.ident.to_string().as_str(),
-                        "ScrollBehavior" | "ScrollAlignment" | "SelectionDirection"
+                        "AppLifecycle"
+                            | "WindowLifecycle"
+                            | "ScrollBehavior"
+                            | "ScrollAlignment"
+                            | "SelectionDirection"
                     ) {
                         let values: Vec<_> =
                             e.variants.iter().map(|v| v.ident.to_string()).collect();
@@ -258,6 +262,7 @@ fn generated_signatures_match_rust() {
         ("width", json!(o.width)),
         ("height", json!(o.height)),
         ("data", json!(o.data)),
+        ("show", json!(o.show)),
         ("modal", json!(o.modal)),
         ("parent", json!(o.parent)),
     ] {
@@ -353,7 +358,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
             .as_array()
             .unwrap()
             .len(),
-        105
+        113
     );
     for member in base["liteContract"]["allowedMembers"].as_array().unwrap() {
         let result = api(&[member.as_str().unwrap()], true);
@@ -368,6 +373,22 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
         ("electron.BrowserWindow.setIcon", r#"[{"byteLength":4096}]"#),
         ("electron.BrowserWindow.setAlwaysOnTop", "[true]"),
         ("electron.BrowserWindow.setSkipTaskbar", "[false]"),
+        (
+            "electron.app.once",
+            r#"["BeforeQuit",{"rustType":"LifecycleCallback"}]"#,
+        ),
+        (
+            "electron.BrowserWindow.on",
+            r#"["ReadyToShow",{"rustType":"LifecycleCallback"}]"#,
+        ),
+        (
+            "electron.BrowserWindow.off",
+            r#"["Close",{"rustType":"ListenerId"}]"#,
+        ),
+        (
+            "electron.BrowserWindow.constructor",
+            r#"[{"rustType":"BrowserWindow"},{"show":false}]"#,
+        ),
         ("electron.BrowserWindow.show", "[]"),
         ("electron.BrowserWindow.hide", "[]"),
         ("electron.BrowserWindow.focus", "[]"),
@@ -562,6 +583,45 @@ fn native_calls_are_bound_to_the_actual_signature() {
 
 #[test]
 fn facade_and_platform_contracts_are_closed() {
+    api(
+        &[
+            "electron.app.on",
+            "--arguments",
+            r#"["Close",{"rustType":"LifecycleCallback"}]"#,
+        ],
+        false,
+    );
+    api(
+        &[
+            "electron.BrowserWindow.on",
+            "--arguments",
+            r#"["Ready",{"rustType":"LifecycleCallback"}]"#,
+        ],
+        false,
+    );
+    api(
+        &[
+            "electron.BrowserWindow.constructor",
+            "--arguments",
+            r#"[{"rustType":"BrowserWindow"},{"show":false,"modal":true,"parent":{"rustType":"WindowId","of":"opener"}}]"#,
+        ],
+        false,
+    );
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_ruvue"))
+        .args([
+            "api",
+            "electron.BrowserWindow.constructor",
+            "--platform",
+            "linux",
+            "--json",
+            "--arguments",
+            r#"[{"rustType":"BrowserWindow"},{"show":false}]"#,
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let item: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(item["reason"], "Unsupported");
     for method in ["getTitle", "isResizable", "isAlwaysOnTop"] {
         let item = api(&[&format!("electron.BrowserWindow.{method}")], true);
         assert_eq!(item["nativeBinding"]["timing"], "synchronous snapshot");

@@ -95,6 +95,36 @@ impl App {
     }
     pub fn quit(&self) -> Outcome<()> {
         let book = self.book.upgrade().ok_or(WindowError::Destroyed)?;
+        let before = {
+            let mut b = book.lock().unwrap();
+            if b.before_quit || b.quitting.is_some() {
+                return Err(WindowError::Busy);
+            }
+            if b.entries.is_empty() {
+                return Err(WindowError::Destroyed);
+            }
+            if b.entries.values().any(|e| e.sender.is_none()) {
+                return Err(WindowError::NotReady);
+            }
+            if b.entries.values().any(|e| !e.info.desktop_events) {
+                return Err(WindowError::Unsupported);
+            }
+            if b.entries
+                .values()
+                .any(|e| e.info.pending_close.is_some() || e.dispatching_close)
+            {
+                return Err(WindowError::Busy);
+            }
+            b.before_quit = true;
+            b.listeners.take(AppLifecycle::BeforeQuit)
+        };
+        let veto = before.emit(true);
+        if veto {
+            let mut b = book.lock().unwrap();
+            b.before_quit = false;
+            b.lifecycle.lock().unwrap().notify(AppEvent::QuitCancelled);
+            return Ok(());
+        }
         next_close(&book, None)
     }
 }
@@ -102,6 +132,9 @@ impl App {
 pub(super) fn next_close(book: &Arc<Mutex<Directory>>, previous: Option<WindowId>) -> Outcome<()> {
     let (id, send, epoch) = {
         let mut b = book.lock().unwrap();
+        if previous.is_none() {
+            b.before_quit = false;
+        }
         if b.quitting != previous {
             return Err(WindowError::Busy);
         }
@@ -278,7 +311,10 @@ impl BrowserWindow {
             let p = b.entries.get(&opener.id).ok_or(WindowError::Destroyed)?;
             let send = p.sender.clone().ok_or(WindowError::NotReady)?;
             let events = p.driver;
-            if b.quitting.is_some() {
+            if !options.show && (options.modal || !events.is_some_and(|d| d.hidden_frame)) {
+                return Err(WindowError::Unsupported);
+            }
+            if b.quitting.is_some() || b.before_quit {
                 return Err(WindowError::Busy);
             }
             if b.entries.len() >= 64 {
@@ -399,6 +435,9 @@ impl BrowserWindow {
     }
     pub fn close(&self) -> Outcome<()> {
         let send = self.entry(|e| {
+            if e.dispatching_close {
+                return Err(WindowError::Busy);
+            }
             if !e.info.desktop_events {
                 return Err(WindowError::Unsupported);
             }

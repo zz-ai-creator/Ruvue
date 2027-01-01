@@ -2,6 +2,7 @@
   "linux": {
     "cursor": false,
     "frame": false,
+    "hidden_frame": false,
     "icon": false,
     "popup": false,
     "properties": false,
@@ -13,6 +14,7 @@
   "macos": {
     "cursor": false,
     "frame": false,
+    "hidden_frame": false,
     "icon": false,
     "popup": false,
     "properties": true,
@@ -24,6 +26,7 @@
   "windows": {
     "cursor": true,
     "frame": true,
+    "hidden_frame": true,
     "icon": true,
     "popup": true,
     "properties": true,

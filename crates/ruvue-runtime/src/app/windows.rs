@@ -138,6 +138,7 @@ pub struct DesktopCapabilities {
     pub tray: bool,
     pub frame: bool,
     pub cursor: bool,
+    pub hidden_frame: bool,
     pub properties: bool,
     pub icon: bool,
     pub taskbar: bool,
@@ -150,6 +151,7 @@ fn test_driver() -> Option<DesktopCapabilities> {
         tray: true,
         frame: true,
         cursor: true,
+        hidden_frame: true,
         properties: true,
         icon: true,
         taskbar: true,
@@ -157,6 +159,8 @@ fn test_driver() -> Option<DesktopCapabilities> {
     })
 }
 struct Entry {
+    listeners: Listeners<WindowLifecycle>,
+    dispatching_close: bool,
     frame_limits: [Option<[u32; 2]>; 2],
     sending_limits: bool,
     driver: Option<DesktopCapabilities>,
@@ -175,6 +179,20 @@ struct Entry {
     query_serial: u64,
 }
 impl Entry {
+    fn duplicate_close(&mut self, serial: u64) -> bool {
+        // Ruvis issues a new serial only after retiring the last request.
+        // Delivery may re-enter before resolve_close returns from the send.
+        if let Some(old) = self.info.pending_close {
+            if serial <= old {
+                return true;
+            }
+            self.events
+                .retain(|ev| !matches!(ev,WindowEvent::CloseRequested{request} if *request==old));
+            self.resolving = false;
+            self.info.pending_close = None;
+        }
+        false
+    }
     fn new(
         id: WindowId,
         opener: Option<WindowId>,
@@ -185,6 +203,8 @@ impl Entry {
             driver,
             frame_limits: [None; 2],
             sending_limits: false,
+            listeners: Default::default(),
+            dispatching_close: false,
             host: Weak::new(),
             resolving: false,
             guard: false,
@@ -253,6 +273,8 @@ impl Entry {
 }
 #[derive(Default)]
 pub(super) struct Directory {
+    listeners: Listeners<AppLifecycle>,
+    before_quit: bool,
     services: std::collections::HashMap<std::any::TypeId, Arc<dyn std::any::Any + Send + Sync>>,
     waiting: Vec<Box<dyn FnOnce() + Send>>,
     lifecycle: Arc<Mutex<Lifecycle>>,
@@ -317,23 +339,38 @@ impl WindowLease {
             .and_then(|i| book.entries.get_mut(&i))
             .and_then(|e| e.notify(WindowEvent::ChildReady { id: self.id }));
         let mut state = book.lifecycle.lock().unwrap();
-        if !state.ready {
+        let first = !state.ready;
+        if first {
             state.ready = true;
             state.notify(AppEvent::Ready)
         }
         drop(state);
+        let app_ready = first.then(|| book.listeners.take(AppLifecycle::Ready));
         let waiting = std::mem::take(&mut book.waiting);
         drop(book);
-        wake(target);
+        if let Some(batch) = app_ready {
+            batch.emit(false);
+        }
         for callback in waiting {
             callback()
         }
+        let window_ready = self
+            .book
+            .lock()
+            .unwrap()
+            .entries
+            .get_mut(&self.id)
+            .map(|entry| entry.listeners.take(WindowLifecycle::ReadyToShow));
+        if let Some(batch) = window_ready {
+            batch.emit(false);
+        }
+        wake(target);
     }
 }
 impl Drop for WindowLease {
     fn drop(&mut self) {
         let mut book = self.book.lock().unwrap();
-        let Some(old) = book.entries.remove(&self.id) else {
+        let Some(mut old) = book.entries.remove(&self.id) else {
             return;
         };
         let id = self.id;
@@ -350,6 +387,9 @@ impl Drop for WindowLease {
                 })
             });
         let advance = book.quitting == Some(id);
+        let closed = presented.then(|| old.listeners.take(WindowLifecycle::Closed));
+        let terminal = book.entries.is_empty();
+        let all = terminal && book.quitting.is_none();
         let mut state = book.lifecycle.lock().unwrap();
         if presented {
             state.notify(AppEvent::Closed(id))
@@ -370,6 +410,22 @@ impl Drop for WindowLease {
             )
         });
         drop(book);
+        if let Some(batch) = closed {
+            batch.emit(false);
+        }
+        if terminal {
+            let emit = |event| {
+                let batch = self.book.lock().unwrap().listeners.take(event);
+                batch.emit(false);
+            };
+            if all {
+                emit(AppLifecycle::WindowAllClosed);
+            }
+            emit(AppLifecycle::WillQuit);
+            emit(AppLifecycle::Quit);
+            let listeners = std::mem::take(&mut self.book.lock().unwrap().listeners);
+            drop(listeners);
+        }
         drop(retired);
         wake(target);
         if advance {
@@ -465,16 +521,8 @@ impl Host {
             if !e.guard || e.sender.is_none() {
                 return false;
             }
-            // Ruvis issues a new serial only after retiring the last request.
-            // Delivery may re-enter before resolve_close returns from the send.
-            if let Some(old) = e.info.pending_close {
-                if serial <= old {
-                    return true;
-                }
-                e.events.retain(
-                    |ev| !matches!(ev,WindowEvent::CloseRequested{request} if *request==old),
-                );
-                e.resolving = false;
+            if e.duplicate_close(serial) {
+                return true;
             }
             let request = serial;
             e.info.pending_close = Some(request);
@@ -580,6 +628,9 @@ impl Host {
     }
 }
 
+mod lifecycle;
+use super::browser::{AppLifecycle, WindowLifecycle};
+use lifecycle::Listeners;
 mod registry;
 mod shell;
 pub use shell::{Menu, MenuItem, NativeTheme, ShellCommand, Tray};
@@ -733,6 +784,7 @@ mod tests {
 
     fn options() -> BrowserWindowOptions {
         BrowserWindowOptions {
+            show: true,
             title: "test".into(),
             width: 200,
             height: 100,
@@ -780,6 +832,111 @@ mod tests {
         }
         parent.browser_window().unwrap().take_events().unwrap();
         (parent, root, children)
+    }
+    #[test]
+    fn lifecycle_order_and_removal() {
+        let root = WindowLease::root(test_driver());
+        let h = Host::default();
+        root.bind(&h);
+        let w = h.browser_window().unwrap();
+        let app = w.app().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let t = tx.clone();
+        app.once(AppLifecycle::Ready, move |_| t.send("ready").unwrap())
+            .unwrap();
+        let t = tx.clone();
+        w.once(WindowLifecycle::ReadyToShow, move |_| {
+            t.send("first").unwrap()
+        })
+        .unwrap();
+        let cancel = w
+            .once(WindowLifecycle::ReadyToShow, |_| panic!("removed"))
+            .unwrap();
+        let window = w.clone();
+        let t = tx.clone();
+        app.when_ready(move || {
+            assert!(window.off(WindowLifecycle::ReadyToShow, cancel).unwrap());
+            window
+                .on(WindowLifecycle::ReadyToShow, move |_| {
+                    t.send("late").unwrap()
+                })
+                .unwrap();
+        })
+        .unwrap();
+        let skip = app.on(AppLifecycle::Quit, |_| panic!("removed")).unwrap();
+        assert!(app.off(AppLifecycle::Quit, skip).unwrap());
+        assert!(!app.off(AppLifecycle::Quit, skip).unwrap());
+        for (kind, msg) in [
+            (AppLifecycle::WindowAllClosed, "all"),
+            (AppLifecycle::WillQuit, "will"),
+            (AppLifecycle::Quit, "quit"),
+        ] {
+            let t = tx.clone();
+            app.on(kind, move |_| t.send(msg).unwrap()).unwrap();
+        }
+        let stale = w.clone();
+        w.on(WindowLifecycle::Closed, move |_| {
+            tx.send(if stale.is_destroyed() {
+                "closed"
+            } else {
+                "live"
+            })
+            .unwrap()
+        })
+        .unwrap();
+        root.ready(|_| true);
+        root.ready(|_| true);
+        drop(root);
+        assert_eq!(
+            rx.try_iter().collect::<Vec<_>>(),
+            ["ready", "first", "late", "closed", "all", "will", "quit"]
+        );
+    }
+    #[test]
+    fn lifecycle_veto_and_retry() {
+        let (h, root, mut children) = family(2);
+        let (child, lease) = children.pop().unwrap();
+        let w = child.browser_window().unwrap();
+        let app = w.app().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let check = app.clone();
+        let t = tx.clone();
+        app.once(AppLifecycle::BeforeQuit, move |e| {
+            e.prevent_default();
+            t.send((e.default_prevented(), check.quit())).unwrap();
+        })
+        .unwrap();
+        app.quit().unwrap();
+        assert_eq!(rx.try_recv().unwrap(), (true, Err(WindowError::Busy)));
+        let id = w
+            .on(WindowLifecycle::Close, |e| e.prevent_default())
+            .unwrap();
+        assert!(w.off(WindowLifecycle::Close, id).unwrap());
+        assert!(!w.off(WindowLifecycle::Close, id).unwrap());
+        let c = w.clone();
+        w.once(WindowLifecycle::Close, move |e| {
+            e.prevent_default();
+            tx.send((e.default_prevented(), c.close())).unwrap();
+        })
+        .unwrap();
+        app.quit().unwrap();
+        assert!(child.prevent_window_close(1));
+        assert_eq!(rx.try_recv().unwrap(), (true, Err(WindowError::Busy)));
+        app.quit().unwrap();
+        assert!(!child.prevent_window_close(2));
+        drop(lease);
+        assert!(!h.prevent_window_close(3));
+        drop(root);
+        let events = app.take_events();
+        assert_eq!(
+            events
+                .iter()
+                .filter(|x| **x == AppEvent::QuitCancelled)
+                .count(),
+            2
+        );
+        assert!(!events.contains(&AppEvent::WindowAllClosed));
+        assert_eq!(events.last(), Some(&AppEvent::Quit));
     }
     #[test]
     fn commands_do_not_predict_observations_or_clear_maximization_on_restore() {
@@ -1091,6 +1248,7 @@ mod tests {
         root.ready(move |cmd| {
             if matches!(cmd, DesktopCommand::Resolve(1, false)) {
                 let w = reentrant.browser_window().unwrap();
+                assert!(!reentrant.prevent_window_close(2));
                 assert!(reentrant.close_requested(2));
                 w.resolve_close(2, false).unwrap();
                 w.app().unwrap().quit().unwrap();
@@ -1118,6 +1276,7 @@ mod tests {
         let reentrant = h.clone();
         root.ready(move |cmd| {
             if matches!(cmd, DesktopCommand::Resolve(1, false)) {
+                assert!(!reentrant.prevent_window_close(2));
                 assert!(reentrant.close_requested(2));
             }
             true

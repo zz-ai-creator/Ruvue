@@ -5,7 +5,7 @@ mod system_windows {
     use ruvue_runtime::app::{Host as Port,WindowEvent as Event,WindowSnapshot,Monitor};
     pub fn driver()->ruvue_runtime::app::DesktopCapabilities{
         let d=desktop::capabilities();
-        ruvue_runtime::app::DesktopCapabilities{popup:d.popup,tray:d.tray,frame:d.frame,cursor:d.cursor,properties:d.properties,icon:d.icon,topmost:d.topmost,taskbar:d.taskbar}
+        ruvue_runtime::app::DesktopCapabilities{popup:d.popup,tray:d.tray,frame:d.frame,cursor:d.cursor,hidden_frame:d.hidden_frame,properties:d.properties,icon:d.icon,topmost:d.topmost,taskbar:d.taskbar}
     }
     // Opened precedes the first presentation. Keep only the latest observation until binding.
     #[derive(Default)]
@@ -70,9 +70,12 @@ mod system_windows {
                 DesktopEvent::Changed(s)=>(s,Event::Changed),
                 DesktopEvent::Snapshot(s)=>(s,Event::Snapshot),
                 DesktopEvent::CloseRequested(id)=>{
-                    if routes.live.get(&i).is_some_and(|p|p.close_requested(id)){
+                    if let Some(p)=routes.live.get(&i) {
+                        if p.prevent_window_close(id){return CloseDecision::Cancel;}
+                        if p.close_requested(id){
                         w.update(Vec::new);
                         return CloseDecision::Defer;
+                        }
                     }
                     return CloseDecision::Allow;
                 }

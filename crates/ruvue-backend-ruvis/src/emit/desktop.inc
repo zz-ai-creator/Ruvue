@@ -315,7 +315,9 @@ type Presentation=Box<dyn FnMut(&Scene,&ui::Stats,&desktop::Wake,&WindowState)>;
 fn dispatch_desktop(w:&desktop::Wake,cmd:DesktopCommand)->bool{
     match cmd{
         DesktopCommand::Open(options,lease)=>w.open_window(options.parent.is_some(),options.modal,move ||{
-            make_window(options.title,(options.width,options.height),lease,Box::new(|_,_,_,_|{}))
+            let mut spec=make_window(options.title,(options.width,options.height),lease,Box::new(|_,_,_,_|{}));
+            spec.initially_visible=options.show;
+            spec
         }),
         DesktopCommand::Notify=>w.update(Vec::new),
         command=>system_windows::command(w,command)

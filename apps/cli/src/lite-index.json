@@ -54,6 +54,11 @@
     "\u6210\u5458",
     "partial"
   ],
+  "BrowserWindow.event.close": [
+    "electron/browser-window",
+    "\u4e8b\u4ef6",
+    "partial"
+  ],
   "BrowserWindow.event.closed": [
     "electron/base-window",
     "\u4e8b\u4ef6",
@@ -62,7 +67,7 @@
   "BrowserWindow.event.ready-to-show": [
     "electron/browser-window",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.focus": [
     "electron/base-window",
@@ -175,6 +180,21 @@
     "partial"
   ],
   "BrowserWindow.minimize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.off": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.on": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.once": [
     "electron/base-window",
     "\u6210\u5458",
     "partial"
@@ -1479,6 +1499,16 @@
     "HTMLInputElement",
     "partial"
   ],
+  "Event.defaultPrevented": [
+    "electron/event",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "Event.preventDefault": [
+    "electron/event",
+    "\u6210\u5458",
+    "partial"
+  ],
   "FontFace": [
     "css-font-loading",
     "FontFace",
@@ -2009,12 +2039,47 @@
     "WindowOrWorkerGlobalScope",
     "partial"
   ],
+  "app.event.before-quit": [
+    "electron/app",
+    "\u4e8b\u4ef6",
+    "partial"
+  ],
+  "app.event.quit": [
+    "electron/app",
+    "\u4e8b\u4ef6",
+    "partial"
+  ],
+  "app.event.ready": [
+    "electron/app",
+    "\u4e8b\u4ef6",
+    "partial"
+  ],
+  "app.event.will-quit": [
+    "electron/app",
+    "\u4e8b\u4ef6",
+    "partial"
+  ],
   "app.event.window-all-closed": [
     "electron/app",
     "\u4e8b\u4ef6",
     "partial"
   ],
   "app.isReady": [
+    "electron/app",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "app.off": [
+    "electron/app",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "app.on": [
+    "electron/app",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "app.once": [
     "electron/app",
     "\u6210\u5458",
     "partial"
