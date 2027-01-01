@@ -1,32 +1,9 @@
 {
   "version": 1,
   "roots": [
-    "window"
+    "div"
   ],
   "primitives": {
-    "window": {
-      "contract": {
-        "properties": {
-          "title": {
-            "access": "Input",
-            "ty": "String",
-            "required": false
-          },
-          "width": {
-            "access": "Input",
-            "ty": "Length",
-            "required": false
-          },
-          "height": {
-            "access": "Input",
-            "ty": "Length",
-            "required": false
-          }
-        },
-        "slot": true,
-        "events": {}
-      }
-    },
     "div": {
       "contract": { "properties": {}, "slot": true, "events": {} }
     },

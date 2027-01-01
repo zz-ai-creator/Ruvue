@@ -542,7 +542,7 @@
     "style::selector_list_tests::substituted_animation_name_and_timing_bind_after_cascade": ["desktop", "desktop", "features", "workspace"],
     "style::selector_list_tests::unsupported_external_keyframe_channel_keeps_independent_tracks": ["desktop", "desktop", "features", "workspace"],
     "style::selector_list_tests::variant_shorthand_respects_important_and_independent_features": ["desktop", "desktop", "features", "workspace"],
-    "style::selector_list_tests::window_override_preserves_document_rem_and_ancestor_edges": ["desktop", "desktop", "features", "workspace"],
+    "style::selector_list_tests::body_override_preserves_document_rem_and_ancestor_edges": ["desktop", "desktop", "features", "workspace"],
     "style::typography::feature_groups_preserve_explicit_settings_and_reject_conflicts": ["desktop", "desktop", "features", "workspace"],
     "style::typography::mixed_variants_reset_only_variant_groups": ["desktop", "desktop", "features", "workspace"],
     "style::typography::validated_tags_and_last_value_win": ["desktop", "desktop", "features", "workspace"],
