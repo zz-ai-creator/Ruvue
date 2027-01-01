@@ -14638,7 +14638,24 @@
       "requiresSameBuildConfiguration": true,
       "rustCompilation": false
     },
-    "watch": true
+    "watch": true,
+    "windowRuntime": {
+      "capacity": {
+        "appEvents": 128,
+        "eventsPerWindow": 128,
+        "messageBytes": 65536,
+        "windows": 64
+      },
+      "identity": "opaque run and serial, never resolve display strings",
+      "messages": "opener/child only, reject at 127 queued events, reserve close slot",
+      "quit": "reverse creation order, cancellable per window, no rollback of closed windows",
+      "termination": "last window retires services, WindowAllClosed only outside quit, then Quit",
+      "unsupported": [
+        "before-quit",
+        "will-quit",
+        "independent event loops"
+      ]
+    }
   },
   "schemaVersion": 1
 }

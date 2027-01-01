@@ -131,6 +131,7 @@ pub(super) struct Directory {
     waiting: Vec<Box<dyn FnOnce() + Send>>,
     lifecycle: Arc<Mutex<Lifecycle>>,
     quitting: Option<WindowId>,
+    quit_epoch: u64,
     serial: u64,
     entries: BTreeMap<WindowId, Entry>,
 }
@@ -235,7 +236,15 @@ impl Drop for WindowLease {
             state.notify(AppEvent::Quit);
         }
         drop(state);
+        // Last-window cleanup must not run application destructors under either lock.
+        let retired = book.entries.is_empty().then(|| {
+            (
+                std::mem::take(&mut book.services),
+                std::mem::take(&mut book.waiting),
+            )
+        });
         drop(book);
+        drop(retired);
         wake(target);
         if advance {
             let _ = next_close(&self.book, Some(id));
@@ -598,10 +607,36 @@ mod tests {
             [AppEvent::Ready, AppEvent::QuitCancelled]
         );
         drop(lease);
+        assert!(matches!(child.app(), Err(WindowError::Destroyed)));
         assert!(app.is_ready());
         parent.resolve_close(2, false).unwrap();
         app.quit().unwrap();
     }
+    #[test]
+    fn reentrant_veto_cannot_cancel_a_new_quit_epoch() {
+        let h = Host::default();
+        let root = WindowLease::root(true);
+        root.bind(&h);
+        let reentrant = h.clone();
+        root.ready(move |cmd| {
+            if matches!(cmd, DesktopCommand::Resolve(1, false)) {
+                let w = reentrant.browser_window().unwrap();
+                assert!(reentrant.close_requested(2));
+                w.resolve_close(2, false).unwrap();
+                w.app().unwrap().quit().unwrap();
+            }
+            true
+        });
+        let w = h.browser_window().unwrap();
+        let app = w.app().unwrap();
+        w.guard_close(true).unwrap();
+        app.quit().unwrap();
+        assert!(h.close_requested(1));
+        w.resolve_close(1, false).unwrap();
+        assert_eq!(app.take_events(), [AppEvent::Ready, AppEvent::QuitCancelled]);
+        assert_eq!(app.quit(), Err(WindowError::Busy));
+    }
+
     #[test]
     fn reentrant_close_keeps_the_new_serial() {
         let h = Host::default();
@@ -712,6 +747,56 @@ mod tests {
         assert!(other.resolve_close(33, true).is_err());
         assert_eq!(other.info().unwrap().pending_close, Some(33));
     }
+    #[test]
+    fn owner_veto_stops_quit_but_stale_veto_does_not_cancel_retry() {
+        let (p, _root, children) = family(2);
+        let w = p.browser_window().unwrap();
+        let app = w.app().unwrap();
+        w.guard_close(true).unwrap();
+        app.quit().unwrap();
+        assert!(p.close_requested(7));
+        w.resolve_close(7, false).unwrap();
+        assert_eq!(app.take_events(), [AppEvent::Ready, AppEvent::QuitCancelled]);
+        app.quit().unwrap();
+        assert_eq!(w.resolve_close(7, false), Err(WindowError::StaleRequest));
+        drop(children);
+        assert_eq!(app.quit(), Err(WindowError::Busy));
+    }
+
+    #[test]
+    fn repeated_runs_retire_services_and_reject_stale_ids() {
+        let mut previous = None;
+        for _ in 0..1000 {
+            let (h, lease, _) = family(1);
+            let w = h.browser_window().unwrap();
+            let app = w.app().unwrap();
+            if let Some(id) = previous {
+                assert!(app.from_id(id).is_none());
+                assert_eq!(
+                    w.post_message(id, WindowMessage::Integer(1)),
+                    Err(WindowError::Destroyed)
+                );
+            }
+            previous = Some(w.id());
+            let value = Arc::new(42);
+            let weak = Arc::downgrade(&value);
+            app.provide(value).unwrap();
+            drop(lease);
+            assert!(w.is_destroyed() && !app.is_ready());
+            assert!(weak.upgrade().is_none());
+            assert_eq!(
+                app.take_events(),
+                [
+                    AppEvent::Ready,
+                    AppEvent::Closed(w.id()),
+                    AppEvent::WindowAllClosed,
+                    AppEvent::Quit
+                ]
+            );
+            assert!(app.take_events().is_empty());
+        }
+    }
+
     #[test]
     fn app_quit_cancels_then_retries_child_first() {
         let (p, root, mut children) = family(2);

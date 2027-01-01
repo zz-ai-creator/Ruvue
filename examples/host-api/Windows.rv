@@ -17,6 +17,7 @@
     <button @click="close()">Close</button>
     <button @click="quit()">Quit</button>
     <button @click="panel()">Panel</button>
+    <button @click="burst()">Burst</button>
     <text>Count {{ count }}</text>
     <button @click="observe()">Live {{ shared_count }}</button>
     </template>
@@ -40,6 +41,11 @@ fn init(host:&Host) -> State {
 }
 fn title(h: &Host, text: String) { let _=h.browser_window().and_then(|w|w.set_title(text)); }
 impl State {
+    fn burst(&mut self) {
+        app::batch(|| {
+            for _ in 0..10_000 { self.shared.update(|n| *n+=1); }
+        });
+    }
     fn shared_count(&self)->i32 {self.shared.get()}
     fn observe(&mut self, tasks: &mut Tasks<Self>) {
         let h = tasks.host();

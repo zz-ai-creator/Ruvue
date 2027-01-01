@@ -1324,6 +1324,18 @@ fn cross_window_signals_follow_getter_dependencies_and_retire() {
         assert_eq!(port.next(None).unwrap(), None);
     }
     let s = Arc::new(Signals::default());
+    let churn = Arc::new(Signals::default());
+    for i in 0..1000 {
+        let (view, port, lease, wakes) = mount(churn.clone());
+        churn.left.set(i.to_string());
+        assert_eq!(wakes.load(Ordering::SeqCst), 1);
+        drop(view);
+        drop(lease);
+        churn.left.set("retired".into());
+        assert_eq!(wakes.load(Ordering::SeqCst), 1);
+        assert!(port.next(None).unwrap().is_none());
+    }
+    assert_eq!(Arc::strong_count(&churn), 1);
     let (mut a, pa, _la, wa) = mount(s.clone());
     let (mut b, pb, _lb, wb) = mount(s.clone());
     let (independent, pc, _lc, _) = mount(Default::default());
@@ -1346,13 +1358,13 @@ fn cross_window_signals_follow_getter_dependencies_and_retire() {
     assert!(pa.next(None).unwrap().is_none());
     drop(a);
     std::thread::spawn(move || {
-        for n in 0..1000 {
+        for n in 0..10_000 {
             s.right.set(n.to_string());
         }
     })
     .join()
     .unwrap();
-    take(&mut b, &pb, "999");
+    take(&mut b, &pb, "9999");
     assert!(pa.next(None).unwrap().is_none());
     assert!(pc.next(None).unwrap().is_none());
     drop(independent);

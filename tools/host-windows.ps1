@@ -1,4 +1,4 @@
-param([string]$Binary, [int]$Cycles=0)
+param([string]$Binary, [int]$Cycles=0, [switch]$Benchmark)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -84,9 +84,55 @@ function Test-Observation($Win,$Prefix,$Flags){
     $value="$size@$([regex]::Escape($scale)) [1-9][0-9]* $Flags"
     Invoke-Control $Win Observe "$Prefix $value"
 }
+$launch=[Diagnostics.Stopwatch]::StartNew()
 $app=Start-Process -FilePath $Binary -PassThru -WindowStyle Normal
 try{
     [void]$app.Handle
+    if($Benchmark){
+        $wins=@()
+        $value=0
+        foreach($count in 1,4,10){
+            while($wins.Count -lt $count){
+                $name='Windows lab'
+                if($wins.Count){
+                    $name='Independent'
+                    (Find-Button $wins[0] Independent).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+                }
+                Wait-Condition { [Client]::Find($app.Id,$name) -ne [IntPtr]::Zero } $name
+                $handle=[Client]::Find($app.Id,$name)
+                Wait-Condition { $null -ne (Find-Button $handle "Live $value") } "mounted $handle"
+                $wins+=$handle
+                $mount=$launch.Elapsed.TotalMilliseconds
+                # Give the next independent window an unambiguous title lookup.
+                (Find-Button $handle Count).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Wait-Condition { [Client]::Title($handle) -eq 'Count 1' } rename
+            }
+            $burst=(Find-Button $wins[0] Burst).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
+            $samples=foreach($trial in 1..5){
+                $value+=10000
+                $clock=[Diagnostics.Stopwatch]::StartNew()
+                $burst.Invoke()
+                foreach($win in $wins){
+                    Wait-Condition { $null -ne (Find-Button $win "Live $value") } "subscriber $win $value"
+                }
+                $clock.Elapsed.TotalMilliseconds
+            }
+            $scan=[Diagnostics.Stopwatch]::StartNew()
+            foreach($win in $wins){
+                if(!(Find-Button $win "Live $value")){throw "unstable subscriber $win"}
+            }
+            $scan.Stop()
+            $app.Refresh()
+            $cpu=$app.TotalProcessorTime
+            Start-Sleep -Milliseconds 1000
+            $app.Refresh()
+            [pscustomobject]@{windows=$count;stageMountMs=$mount;burstMs=$samples;readbackMs=$scan.Elapsed.TotalMilliseconds;privateBytes=$app.PrivateMemorySize64;workingSet=$app.WorkingSet64;peakWorkingSet=$app.PeakWorkingSet64;idleCpuMs=($app.TotalProcessorTime-$cpu).TotalMilliseconds} | ConvertTo-Json -Compress
+            $launch.Restart()
+        }
+        (Find-Button $wins[0] Quit).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        if(!$app.WaitForExit(10000) -or $app.ExitCode -ne 0){throw "benchmark exit $($app.ExitCode)"}
+        return
+    }
     $a=Find-Client 'Windows lab'
     Test-Observation $a 'w0 - ' 'false false'
     $enabled='true'
@@ -178,6 +224,9 @@ try{
         $timer.Stop()
         Invoke-Control $child Close
         Wait-Condition { ![Client]::IsWindow($child) } release
+        # The previous title can also match the pattern before this invoke completes.
+        $prior=[regex]::Escape([Client]::Title($i))
+        Invoke-Control $i Receive ("(?!$prior`$)" + 'Events Ready (w[0-9]+)/Closed \1')
         $app.Refresh()
         Write-Output "cycle $j $($timer.Elapsed.TotalMilliseconds) $($app.PrivateMemorySize64)"
     }

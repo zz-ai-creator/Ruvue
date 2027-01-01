@@ -97,6 +97,14 @@ pub(crate) fn capabilities() -> Value {
             "linking": false,
         },
     });
+    rust_view["windowRuntime"] = json!({
+        "identity":"opaque run and serial, never resolve display strings",
+        "capacity":{"windows":64,"eventsPerWindow":128,"appEvents":128,"messageBytes":65536},
+        "messages":"opener/child only, reject at 127 queued events, reserve close slot",
+        "quit":"reverse creation order, cancellable per window, no rollback of closed windows",
+        "termination":"last window retires services, WindowAllClosed only outside quit, then Quit",
+        "unsupported":["before-quit","will-quit","independent event loops"]
+    });
     rust_view["signals"] = json!({
         "rust":"app::Signal<T>","scope":"shared handle, App::provide/shared for per-run stores",
         "read":{"get":"clone value","snapshot":"Arc<T>","subscribe":"projected Rust getter only"},

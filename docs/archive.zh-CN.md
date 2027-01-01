@@ -58,7 +58,7 @@
 
 ## 架构 (10)
 
-- [AP0–AP7 原生应用编程模型决策](architecture/ap-model.zh-CN.md) · `architecture/ap-model.zh-CN.md`
+- [Rust 原生多窗口运行时](architecture/ap-model.zh-CN.md) · `architecture/ap-model.zh-CN.md`
 - [原生能力与 Web 脚本契约](architecture/api-contract.zh-CN.md) · `architecture/api-contract.zh-CN.md`
 - [双入口迁移盘点](architecture/api-inventory.zh-CN.md) · `architecture/api-inventory.zh-CN.md`
 - [展示资源访问与 URL 契约审计](architecture/display-resources.zh-CN.md) · `architecture/display-resources.zh-CN.md`

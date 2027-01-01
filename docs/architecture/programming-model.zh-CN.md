@@ -24,6 +24,8 @@ Ruvis、Ruvue、Rufluent 只承担界面呈现、直接交互及二者必要的�
 
 ## 两个标准入口
 
+当前可用范围见[多窗口运行时](ap-model.zh-CN.md)和机器契约。下表是职责规划。共享服务和 Signal 由 `ruvue::app` 提供，属于原生状态机制。
+
 应用按操作对象选入口。页面内容使用 `ruvue::web`，桌面应用和系统窗口使用 `ruvue::electron`。Lite 表示有明确边界的规范子集，不增加 lite 模块、运行时或第三个窗口入口。Vue 只规定组件、模板与响应式语法。应用仍是原生 Rust，使用同一份状态、逻辑树和渲染资源，无需浏览器、Node 或脚本引擎。
 
 | 想做什么 | 目标对象 | 边界 |
@@ -43,8 +45,8 @@ fn find_editor(document: &web::Document) -> Option<web::Element> {
     document.get_element_by_id("editor")
 }
 
-fn minimize(window: &electron::BrowserWindow) -> Result<(), electron::Error> {
-    window.minimize()
+fn close(window: &electron::BrowserWindow) -> Result<(), electron::WindowError> {
+    window.close()
 }
 ```
 

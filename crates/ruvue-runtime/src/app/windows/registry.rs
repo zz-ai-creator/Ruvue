@@ -100,7 +100,7 @@ impl App {
 }
 // Newer children must receive their own cancellable close before owners.
 pub(super) fn next_close(book: &Arc<Mutex<Directory>>, previous: Option<WindowId>) -> Outcome<()> {
-    let (id, send) = {
+    let (id, send, epoch) = {
         let mut b = book.lock().unwrap();
         if b.quitting != previous {
             return Err(WindowError::Busy);
@@ -125,18 +125,21 @@ pub(super) fn next_close(book: &Arc<Mutex<Directory>>, previous: Option<WindowId
             return Ok(());
         };
         let send = e.sender.clone().ok_or(WindowError::NotReady)?;
+        if previous.is_none() {
+            b.quit_epoch = b.quit_epoch.checked_add(1).ok_or(WindowError::Capacity)?;
+        }
         b.quitting = Some(id);
-        (id, send)
+        (id, send, b.quit_epoch)
     };
     if send(DesktopCommand::RequestClose) {
         return Ok(());
     }
-    cancel_quit(book, id);
+    cancel_quit(book, id, epoch);
     Err(WindowError::Rejected)
 }
-fn cancel_quit(book: &Mutex<Directory>, id: WindowId) {
+fn cancel_quit(book: &Mutex<Directory>, id: WindowId, epoch: u64) {
     let mut b = book.lock().unwrap();
-    if b.quitting == Some(id) {
+    if b.quit_epoch == epoch && b.quitting == Some(id) {
         b.quitting = None;
         b.lifecycle.lock().unwrap().notify(AppEvent::QuitCancelled);
     }
@@ -165,7 +168,11 @@ impl BrowserWindow {
     }
     pub fn app(&self) -> Outcome<App> {
         let book = self.directory()?;
-        let state = book.lock().unwrap().lifecycle.clone();
+        let registry = book.lock().unwrap();
+        if !registry.entries.contains_key(&self.id) {
+            return Err(WindowError::Destroyed);
+        }
+        let state = registry.lifecycle.clone();
         Ok(App {
             state,
             book: self.book.clone(),
@@ -336,14 +343,16 @@ impl BrowserWindow {
     }
     pub fn resolve_close(&self, request: u64, allow: bool) -> Outcome<()> {
         let book = self.directory()?;
-        let send = self.entry(|e| {
+        let (send, epoch) = {
+            let mut b = book.lock().unwrap();
+            let e = b.entries.get_mut(&self.id).ok_or(WindowError::Destroyed)?;
             if e.info.pending_close != Some(request) || e.resolving {
                 return Err(WindowError::StaleRequest);
             }
             let send = e.sender.clone().ok_or(WindowError::NotReady)?;
             e.resolving = true;
-            Ok(send)
-        })?;
+            (send, b.quit_epoch)
+        };
         let sent = send(DesktopCommand::Resolve(request, allow));
         let mut b = book.lock().unwrap();
         if let Some(e) = b.entries.get_mut(&self.id)
@@ -357,7 +366,9 @@ impl BrowserWindow {
                 );
             }
         }
-        if sent && !allow && b.quitting.take().is_some() {
+        // Any current veto stops the application-wide exit, including an
+        // owner closed separately while a child is processing its request.
+        if sent && !allow && b.quit_epoch == epoch && b.quitting.take().is_some() {
             b.lifecycle.lock().unwrap().notify(AppEvent::QuitCancelled)
         }
         sent.then_some(()).ok_or(WindowError::Rejected)
