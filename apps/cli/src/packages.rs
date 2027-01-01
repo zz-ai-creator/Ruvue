@@ -71,13 +71,22 @@ pub fn projects(o: &Options) -> Result<Vec<Project>> {
     let Some(manifest) = discover(o)? else {
         return Ok(vec![]);
     };
-    let members = metadata(&manifest, false)?;
+    // Named prepare always needs the resolved graph. Limit selection to workspace
+    // members even when external packages have Ruvue metadata.
+    let resolved = o.command == "prepare" && o.package.is_some();
+    let members = metadata(&manifest, resolved)?;
+    let workspace_ids: BTreeSet<_> = members["workspace_members"]
+        .as_array()
+        .ok_or("Missing workspace members")?
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
     let mut ids = vec![];
     for p in members["packages"]
         .as_array()
         .ok_or("Missing Cargo members")?
     {
-        if p["metadata"]["ruvue"].is_null() {
+        if p["metadata"]["ruvue"].is_null() || !workspace_ids.contains(field(p, "id")?) {
             continue;
         }
         if o.workspace
@@ -105,7 +114,11 @@ pub fn projects(o: &Options) -> Result<Vec<Project>> {
         }
         return Ok(vec![]);
     }
-    let data = metadata(&manifest, true)?;
+    let data = if resolved {
+        members
+    } else {
+        metadata(&manifest, true)?
+    };
     let packages: Map<_> = data["packages"]
         .as_array()
         .unwrap()

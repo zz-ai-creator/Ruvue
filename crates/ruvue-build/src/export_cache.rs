@@ -67,6 +67,8 @@ pub(super) fn generate(project: &project::Project) -> Result<(String, usize, Val
     }
     let mut initial = BTreeMap::new();
     snapshot(&package.root.join("src"), &mut initial)?;
+    // Additions and removals can change which local import resolves.
+    key.update(serde_json::to_vec(&initial.keys().collect::<Vec<_>>())?);
     for file in project.inputs() {
         if file.is_file() {
             key.update(hash(&file)?);
@@ -95,10 +97,11 @@ pub(super) fn generate(project: &project::Project) -> Result<(String, usize, Val
         let mut seen = BTreeSet::new();
         let module = project.export_module(file, &mut seen, &resolver)?;
         let part = LibraryPart::new(&module);
-        // Composite exports can resolve other components. Revisit their topology.
-        if module.modules.is_empty()
-            && module.imports.is_empty()
-            && module.external.is_none()
+        // load_library records transitive component paths and stylesheet inputs.
+        // Reject external scripts, redirected paths and incomplete local closures.
+        if module
+            .declarations()
+            .all(|m| m.external.is_none() && m.library.is_empty() && seen.contains(&m.path))
             && seen
                 .iter()
                 .all(|p| initial.contains_key(p) && p.canonicalize().as_ref().ok() == Some(p))
@@ -125,17 +128,19 @@ pub(super) fn generate(project: &project::Project) -> Result<(String, usize, Val
     if package.exports.is_empty() {
         return Err("No Rust or static component exports".into());
     }
-    if cache
-        .entries
-        .values()
-        .flat_map(|e| &e.files)
-        .any(|(p, h)| hash(p).ok().as_ref() != Some(h))
-    {
+    let mut final_files = BTreeMap::new();
+    snapshot(&package.root.join("src"), &mut final_files)?;
+    if initial != final_files {
         return Err("Component changed during prepare, retry".into());
     }
-    let bytes = serde_json::to_vec(&cache)?;
-    fs::create_dir_all(path.parent().unwrap())?;
-    let _ = fs::write(path, [&Sha256::digest(&bytes)[..], &bytes].concat());
+    if reused != cache.entries.len() {
+        let mut bytes = vec![0; 32];
+        serde_json::to_writer(&mut bytes, &cache)?;
+        let digest = Sha256::digest(&bytes[32..]);
+        bytes[..32].copy_from_slice(&digest);
+        fs::create_dir_all(path.parent().unwrap())?;
+        let _ = fs::write(path, bytes);
+    }
     let getters: Vec<_> = cache
         .entries
         .values()

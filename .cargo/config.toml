@@ -6,6 +6,10 @@ ui-debug = "build --locked --profile dev-debug -p ruvue-cli"
 debug = 0
 incremental = true
 
+# The development compiler hashes its own binary and cached exports on each prepare.
+[profile.dev.package.sha2]
+opt-level = 3
+
 [profile.dev-debug]
 inherits = "dev"
 debug = 2
