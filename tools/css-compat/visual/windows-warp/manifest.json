@@ -1,6 +1,6 @@
 {
   "schema": "ru-visual-v1",
-  "inputsSha256": "7aca1bf2665c9a8a1fcb7b7361b742d130d75fec59661a01aec516d618afcd02",
+  "inputsSha256": "12ab34902b11c71bf66c644f0ab2346d0bc91684b853cac180fc268e2c4f8c21",
   "environment": {
     "platform": "win32",
     "profile": "windows-warp-v1",

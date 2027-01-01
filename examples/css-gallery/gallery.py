@@ -38,11 +38,14 @@ def compare(cli, browser, name):
     folder.mkdir(parents=True, exist_ok=True)
     app = ROOT / (name + ".rv")
     src = app.read_text(encoding="utf8")
-    markup = src.split("<template>")[1].split("</template>")[0]
+    template = re.search(r"<template\b[^>]*>(.*?)</template>", src, re.DOTALL)
+    if not template:
+        raise ValueError(f"Missing gallery template in {app}")
+    markup = template.group(1)
     styles = re.findall(r'<style src="([^"]+)"></style>', src)
     html = '<!doctype html><meta charset="utf-8"><base href="../../">'
     html += ''.join(f'<link rel="stylesheet" href="{s}">' for s in styles)
-    html += '<style>body{margin:0}window{display:block}</style>' + markup
+    html += '<style>body{margin:0}</style>' + markup
     reference = folder / "reference.html"
     reference.write_text(html, encoding="utf8")
     for state in ("base", "focus", "settled"):

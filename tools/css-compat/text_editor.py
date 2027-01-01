@@ -40,7 +40,7 @@ from native_hosts import NativeHosts
 def exercise(cli,out,modern):
     out.mkdir(parents=True,exist_ok=True)
     axes='font-variation-settings:"wght" 620;letter-spacing:4px;' if modern else ""
-    selection="input {user-select:none} window:has(:checked) input {user-select:text}" if modern else ""
+    selection="input {user-select:none} body:has(:checked) input {user-select:text}" if modern else ""
     markup="""<template width="360px" height="320px" lang="en">
 <p>Left <span class="probe">ABC 123</span> right</p>
 <p class="wrap">one two abcdefghijklmnopqrstuvwxyz0123456789</p>
