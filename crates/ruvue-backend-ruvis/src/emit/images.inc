@@ -1,10 +1,29 @@
 type ResourceBytes = Result<std::borrow::Cow<'static, [u8]>, String>;
 type ResourceFile = (&'static str, bool, fn(&ruvue_runtime::resources::Cancellation) -> ResourceBytes);
-struct FontSpec {family:&'static str,file:ResourceFile}
+struct FontSpec {family:&'static str,alias:&'static str,files:ViewTable<ResourceFile>}
 fn css_font_declared(specs:&[Template],family:&str)->bool{
     specs.first().is_some_and(|root|root.fonts.iter().any(|f|f.family.eq_ignore_ascii_case(family)))
 }
-struct FontSlot {request:ResourceRequest,face:Option<ui::Typeface>}
+struct FontSlot {
+    request:ResourceRequest,
+    face:Option<ui::Typeface>,
+    files:ViewTable<ResourceFile>,
+    index:usize,
+}
+impl FontSlot {
+    fn request_for(file:&ResourceFile)->ResourceRequest{
+        ResourceRequest{font:true,authored:String::new(),file:Some(file.clone()),identity:std::sync::Arc::from(&file.0[..]),ticket:None,done:false}
+    }
+    fn matches(&self,spec:&FontSpec)->bool{
+        self.files.len()==spec.files.len() && self.files.iter().zip(spec.files.iter()).all(|(a,b)|a.0==b.0 && a.1==b.1)
+    }
+    fn advance(&mut self)->bool{
+        let Some(file)=self.files.get(self.index+1) else{return false};
+        self.index+=1;
+        self.request=Self::request_for(file);
+        true
+    }
+}
 enum Decoded {Image(ui::Image), Font(ui::Typeface)}
 struct ImageSpec {
     src: Option<&'static str>,
@@ -270,12 +289,12 @@ impl Images {
             let mut old=std::mem::take(&mut self.fonts);
             for (index,spec) in faces.iter().enumerate(){
                 if index>=16 || needed&(1u16<<index)==0 {continue}
-                if old.get(&spec.family[..]).is_some_and(|s|s.request.identity.as_ref()==&spec.file.0[..] && s.request.file.as_ref().is_some_and(|f|f.1==spec.file.1)){
-                    let (name,slot)=old.remove_entry(&spec.family[..]).unwrap();
+                if old.get(&spec.alias[..]).is_some_and(|s|s.matches(spec)){
+                    let (name,slot)=old.remove_entry(&spec.alias[..]).unwrap();
                     self.fonts.insert(name,slot);
                 }else{
-                    let request=ResourceRequest{font:true,authored:String::new(),file:Some(spec.file.clone()),identity:std::sync::Arc::from(&spec.file.0[..]),ticket:None,done:false};
-                    self.fonts.insert(spec.family.to_string(),FontSlot{request,face:None});
+                    let request=FontSlot::request_for(&spec.files[0]);
+                    self.fonts.insert(spec.alias.to_string(),FontSlot{request,face:None,files:Clone::clone(&spec.files),index:0});
                 }
             }
             for (family,slot) in old{
@@ -351,7 +370,7 @@ impl Images {
                         Ok(_)=>slot.face=Some(face.clone()),
                         Err(e)=>eprintln!("CSS font {family}: {e:?}"),
                     },
-                    Err(e)=>eprintln!("CSS font {family}: {e}"),
+                    Err(e)=>if !slot.advance(){eprintln!("CSS font {family}: {e}")},
                     _=>return Err("Mismatched resource delivery".into())
                 }
             }

@@ -400,10 +400,11 @@ record!(Bridge {
 record!(Image { literal, paths });
 record!(FontSource {
     family,
-    key,
-    path,
-    copy
+    min,
+    max,
+    files
 });
+record!(FontFile { key, path, copy });
 // Keep the optional text field in its original wire order. Split at
 // the actual cursor positions so variable-width fields around it remain
 // part of the key, including the mask that distinguishes absence.
@@ -1828,9 +1829,13 @@ mod tests {
         let mut view = decode(&shared_fixture()).unwrap();
         let font = |key: &str| FontSource {
             family: "Brand".into(),
-            key: key.into(),
-            path: None,
-            copy: false,
+            min: 400,
+            max: 400,
+            files: vec![FontFile {
+                key: key.into(),
+                path: None,
+                copy: false,
+            }],
         };
         view.nodes[0]
             .bindings
@@ -1853,6 +1858,17 @@ mod tests {
         }
         view.nodes[0].bindings.fonts[0] = font("@assets/item.ttf");
         assert!(view.validate_tables().is_ok());
+        view.nodes[0]
+            .bindings
+            .fonts
+            .push(font("@assets/second.ttf"));
+        assert!(view.validate_tables().is_err());
+        view.nodes[0].bindings.fonts[1].min = 500;
+        view.nodes[0].bindings.fonts[1].max = 900;
+        assert!(view.validate_tables().is_ok());
+        view.nodes[0].bindings.fonts[1].files.clear();
+        assert!(view.validate_tables().is_err());
+        view.nodes[0].bindings.fonts.pop();
         view.nodes[1].bindings.font_masks = vec![2];
         assert!(view.validate_tables().is_err());
         view.nodes[1].bindings.font_masks = vec![1, 1];

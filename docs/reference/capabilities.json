@@ -2079,6 +2079,90 @@
     "v-for",
     "v-show"
   ],
+  "displayResources": {
+    "Font": {
+      "cssFontFace": {
+        "delivery": "on mounted style use, asynchronous registration, fallback while pending or failed",
+        "family": "one supported non-generic ASCII identifier per face",
+        "familyList": "ordered",
+        "fontDisplay": [
+          "swap"
+        ],
+        "fontStyle": [
+          "normal"
+        ],
+        "fontWeight": [
+          "normal",
+          "bold",
+          "integer 1–1000",
+          "two endpoints 1–1000"
+        ],
+        "formats": [
+          "truetype",
+          "opentype"
+        ],
+        "reject": [
+          "local()",
+          "unicode-range",
+          "conditional rules",
+          "overlapping weight descriptors",
+          "conflicting automatic wght coordinates in one run"
+        ],
+        "scope": "top-level",
+        "src": "1–8 ordered url() candidates, unsupported format hints skipped, retry on load or decode failure",
+        "variation": "wght clamped to matched range unless explicitly set"
+      },
+      "maxBytes": 16777216,
+      "maxFacesPerDocument": 16,
+      "native": {
+        "arguments": [
+          "key",
+          "family",
+          "source",
+          "manifest",
+          "apply"
+        ],
+        "async": "Tasks::load_font",
+        "registration": "explicit document.fonts.add",
+        "replacement": "latest per task key",
+        "sync": "ruvue::resources::font_face"
+      },
+      "uses": [
+        "ruvue::resources::font_face",
+        "Tasks::load_font",
+        "@font-face"
+      ]
+    },
+    "Image": {
+      "background": "single cover no-repeat div",
+      "delivery": "shared image worker",
+      "maxBytes": 33554432,
+      "uses": [
+        "img.src",
+        "background-image:url()"
+      ]
+    },
+    "builtInNetwork": false,
+    "denied": [
+      "file",
+      "data",
+      "javascript",
+      "blob",
+      "about",
+      "absolute filesystem paths"
+    ],
+    "external": "authority URL without credentials, whitespace, controls or backslashes; application authorizes schemes and origins",
+    "fallback": false,
+    "identity": "package manifest key or canonical URL href",
+    "package": [
+      "asset:///",
+      "/assets/",
+      "@assets/"
+    ],
+    "provider": "ruvue::resources::ResourceProvider",
+    "register": "ruvue::resources::set_resource_provider",
+    "registration": "once-before-run-exclusive-with-set_image_loader"
+  },
   "dynamicStyles": {
     "arrays": true,
     "keys": [

@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const FORMAT: usize = 12;
-pub const IR_VERSION: u32 = 48;
+pub const IR_VERSION: u32 = 49;
 
 pub fn format_name() -> String {
     format!("rvui-binary-v{FORMAT}")
@@ -108,6 +108,27 @@ pub struct DragMode(pub Option<(bool, String)>);
 #[derive(Serialize, Deserialize, PartialEq)]
 pub struct FontSource {
     pub family: String,
+    pub min: u16,
+    pub max: u16,
+    pub files: Vec<FontFile>,
+}
+impl FontSource {
+    pub fn alias(&self) -> String {
+        format!(
+            ":rv:{}:{}:{}",
+            self.family.to_ascii_lowercase(),
+            self.min,
+            self.max
+        )
+    }
+    pub fn overlaps(&self, other: &Self) -> bool {
+        self.family.eq_ignore_ascii_case(&other.family)
+            && self.min <= other.max
+            && other.min <= self.max
+    }
+}
+#[derive(Serialize, Deserialize, PartialEq)]
+pub struct FontFile {
     pub key: String,
     pub path: Option<String>,
     pub copy: bool,
@@ -635,14 +656,12 @@ impl AsRef<Bindings> for Bindings {
     }
 }
 
-impl FontSource {
+impl FontFile {
     // RVUI is a trusted build artifact. Source paths are compiler-manifest paths,
     // not user URLs. Provider URLs must already be canonical and policy-checked.
     fn valid(&self) -> bool {
         use ruvue_web::resource::{Resource, resolve_resource};
-        if !ruvue_web::valid_font_family(&self.family) {
-            return false;
-        }
+
         let mut key = self.key.as_str();
         if let Some((version, id)) = key.split_once('\0') {
             if self.path.is_none() || version.parse::<u64>().is_err() {
@@ -722,10 +741,13 @@ impl<B: AsRef<Bindings>> View<B> {
         }
         if i == 0
             && faces.iter().enumerate().any(|(idx, f)| {
-                !f.valid()
-                    || faces[..idx]
-                        .iter()
-                        .any(|other| other.family.eq_ignore_ascii_case(&f.family))
+                !ruvue_web::valid_font_family(&f.family)
+                    || f.min == 0
+                    || f.max > 1000
+                    || f.min > f.max
+                    || !(1..=8).contains(&f.files.len())
+                    || !f.files.iter().all(FontFile::valid)
+                    || faces[..idx].iter().any(|other| other.overlaps(f))
             })
         {
             return false;

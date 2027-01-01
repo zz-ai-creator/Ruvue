@@ -293,13 +293,15 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         text: b.text.bind(),
         // @binding_start
         fonts:table(b.fonts.iter().map(|font|{
+            FontSpec{family:font.family.clone(),alias:font.alias(),files:table(font.files.iter().map(|font| -> ResourceFile {
             let path=font.path.clone();
             let key=font.key.clone();
-            FontSpec{family:font.family.clone(),file:(font.key.clone(),path.is_none(),std::sync::Arc::new(move |cancelled|{
+            (font.key.clone(),path.is_none(),std::sync::Arc::new(move |cancelled|{
                 if let Some(path)=&path{
                     ruvue_runtime::resources::read_bounded(std::path::Path::new(path),ruvue_runtime::resources::ResourceKind::Font)
                         .map(std::borrow::Cow::Owned).map_err(|_|String::from("Font resource unavailable"))
                 }else{ruvue_runtime::resources::external_font(&key,cancelled)}
+            }))
             }))}
         })),
         font_masks:table(b.font_masks.iter().copied()),

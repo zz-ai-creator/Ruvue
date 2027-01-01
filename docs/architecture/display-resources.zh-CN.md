@@ -10,7 +10,7 @@
 - U1 使用纯 Rust parsec-url 0.4.1。原有间接依赖 url 2.5.9 在相同的 987 个解析向量中出现 59 处差异，不能直接作为标准实现。URL 与参数集合共享同一份记录，查询列表延迟解析。getter 为跨锁持有而返回自有字符串，修改参数时需重新序列化查询。公开字符串构造与属性写入，尚无序列、记录初始化器或可变迭代器。CLI 的参数验证只检查类型与签名，解析失败按对应方法报告。
 - 验收数据来自 [WPT url/resources](https://github.com/web-platform-tests/wpt/tree/52f566c6b35484e59055aabe7ec7314bc90188a1/url/resources)，两份文件及许可证在 crates/ruvue-web/tests/wpt。tools/web-seal.py 核对摘要，Rust 测试核对数量和结果。987 个解析、284 个 setter 不代表完整浏览器行为或全部 Web IDL。
 - U2 仅为图片和字体资源解析增加 /assets/ 与 asset:///。二者映射到各包实际配置的资源目录，使用同一 @assets/ 清单键，保留包命名空间。拒绝非空主机、越界、点段、查询、片段、编码分隔与二次解码。静态和动态图片沿用有限表，动态键不能触发磁盘搜索。字体导出通过 package.metadata.ruvue.fonts 声明，只识别 TTF/OTF。清单 kind 按扩展名分类，不替代解码。RVUI 47 以可选路径区分开发文件与应用提供器，旧格式需要重新生成。copy 的开发视图仍读取源文件，静态 CLI 交付使用分发目录。Cargo 应用不支持 copy。
-- 通用 URL 不触发请求。图片和 CSS 背景共用工作线程，字体通过显式清单和同步字节读取接入。应用注册 ResourceProvider 可处理两种资源，ImageLoader 仅处理图片。未找到包内资源不回退到外部加载。详见[资源调用约束](../images.zh-CN.md)。RVUI 48 增加根字体清单和样式变体掩码。仅加载来自可信构建的开发文档，路径由编译器解析，RVUI 不充当文件沙箱。应用仍须逐项授权外部包键和 URL。顶层单来源 @font-face 与 Tasks::load_font 已接入，见[字体范围](../web-api.zh-CN.md#文档字体)。自动下载和任意本地路径未开放。以下规划与现行入口冲突时，以当前机器契约为准。
+- 通用 URL 不触发请求。图片和 CSS 背景共用工作线程，字体通过显式清单和同步字节读取接入。应用注册 ResourceProvider 可处理两种资源，ImageLoader 仅处理图片。未找到包内资源不回退到外部加载。详见[资源调用约束](../images.zh-CN.md)。RVUI 49 在根字体清单中记录字重范围和有序来源，样式变体掩码只引用匹配字面。仅加载来自可信构建的开发文档，路径由编译器解析，RVUI 不充当文件沙箱。应用仍须逐项授权外部包键和 URL。顶层多来源 @font-face 与 Tasks::load_font 已接入，见[字体范围](../web-api.zh-CN.md#文档字体)。自动下载和任意本地路径未开放。以下规划与现行入口冲突时，以当前机器契约为准。
 
 ## 决策
 
@@ -26,7 +26,7 @@
 | [图片传输](../../crates/ruvue-runtime/src/images.rs) | 全进程 OnceLock 注册 ImageLoader，load 返回 Vec，load_cancellable 默认回到 load。没有内置传输 | external_image 与工作线程共享加载和大小检查 |
 | [生成宿主](../../crates/ruvue-backend-ruvis/src/emit/images.inc) | 两端容量各 2 的有界队列，相同文件键或源串共享在途票据，最后订阅者释放时取消。成功解码的图片可复用 | CSS background 同步 get 和解码，有独立 32 MiB 缓存。copy 或 external 可能阻塞 UI。两个入口不能简单共享图片事件或直接统一缓存 |
 | [SVG](../../crates/ruvue-backend-ruvis/src/emit/runtime.inc) | 外部 SVG 随 Image::decode 走普通图片。内联模板经 template、painted 和 svg_for_web，依赖动态几何与当前色 | [Ruvis](../../vendor/ruvis/crates/ruvis/src/ui.rs) 两种 SVG 路径有不同的像素处理。保留禁止外部子资源的限制，内部 #id 不触发提供器 |
-| [文档字体](../../crates/ruvue-runtime/src/app/references/fonts.rs) | FontFace 消费 Vec，Arc 保持对象身份。[UI 端](../../crates/ruvue-backend-ruvis/src/emit/web.inc) 添加时解码，持有 Typeface，撤销失效。16 个对象、每份 16 MiB、同族单对象 | 无 CSS 字体来源、同族多样式或异步完成语义。当前解码在 UI 线程。不得把 URI 当成字体字节，也不能在同步监听中修改集合 |
+| [文档字体](../../crates/ruvue-runtime/src/app/references/fonts.rs) | FontFace 消费 Vec，Arc 保持对象身份。[UI 端](../../crates/ruvue-backend-ruvis/src/emit/web.inc) 添加时解码，持有 Typeface，撤销失效。16 个对象、每份 16 MiB、同族单对象 | CSS 字面由资源线程解码，按同族不重叠字重匹配。手动注册在 UI 线程解码。不得把 URI 当成字体字节，也不能在同步监听中修改集合 |
 
 ## URL 与 Web IDL Lite
 

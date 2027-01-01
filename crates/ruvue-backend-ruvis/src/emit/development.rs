@@ -524,7 +524,7 @@ impl Program {
                 "styles: &'static [(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)]",
                 "styles: ViewTable<(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)>",
             )
-            .replace("struct FontSpec {family:&'static str,", "struct FontSpec {family:String,")
+            .replace("struct FontSpec {family:&'static str,alias:&'static str,", "struct FontSpec {family:String,alias:String,")
             .replace(
                 "type ResourceFile = (&'static str,",
                 "type ResourceFile = (String,",

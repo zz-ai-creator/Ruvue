@@ -1728,7 +1728,9 @@ fn mark_starting(rule: &mut StyleRule) -> Parsed<()> {
     Ok(())
 }
 fn font_rule(p: &mut Parser<'_>) -> Parsed<FontRule> {
-    let (mut family, mut url) = (None, None);
+    let mut family = None;
+    let mut urls = Vec::new();
+    let mut weight = (400, 400);
     while !p.is_exhausted() {
         if p.try_parse(|q| q.expect_semicolon()).is_ok() {
             continue;
@@ -1738,24 +1740,51 @@ fn font_rule(p: &mut Parser<'_>) -> Parsed<FontRule> {
         match key.to_ascii_lowercase().as_str() {
             "font-family" => family = Some(p.expect_ident_or_string()?.to_string()),
             "src" => {
-                url = Some(p.expect_url()?.to_string());
-                if p.try_parse(|q| q.expect_function_matching("format"))
-                    .is_ok()
-                {
-                    p.parse_nested_block(|q| -> Parsed<()> {
-                        match q.expect_ident_or_string()?.to_ascii_lowercase().as_str() {
-                            "truetype" | "opentype" => Ok(()),
-                            _ => Err(ParseError::unexpected_token()),
-                        }
-                    })?;
+                urls.clear();
+                let mut count = 0;
+                loop {
+                    count += 1;
+                    let url = p.expect_url()?.to_string();
+                    if url.is_empty() || count > 8 {
+                        return Err(ParseError::unexpected_token());
+                    }
+                    let supported = if p
+                        .try_parse(|q| q.expect_function_matching("format"))
+                        .is_ok()
+                    {
+                        p.parse_nested_block(|q| -> Parsed<bool> {
+                            Ok(matches!(
+                                q.expect_ident_or_string()?.to_ascii_lowercase().as_str(),
+                                "truetype" | "opentype"
+                            ))
+                        })?
+                    } else {
+                        true
+                    };
+                    if supported {
+                        urls.push(url)
+                    }
+                    if p.try_parse(|q| q.expect_comma()).is_err() {
+                        break;
+                    }
                 }
             }
             "font-weight" => {
-                if p.try_parse(|q| q.expect_ident_matching("normal")).is_err()
-                    && p.expect_integer()? != 400
-                {
-                    return Err(ParseError::unexpected_token());
+                fn value(p: &mut Parser<'_>) -> Parsed<u16> {
+                    if p.try_parse(|q| q.expect_ident_matching("normal")).is_ok() {
+                        return Ok(400);
+                    }
+                    if p.try_parse(|q| q.expect_ident_matching("bold")).is_ok() {
+                        return Ok(700);
+                    }
+                    match p.expect_integer()? {
+                        v @ 1..=1000 => Ok(v as u16),
+                        _ => Err(ParseError::unexpected_token()),
+                    }
                 }
+                let a = value(p)?;
+                let z = p.try_parse(value).unwrap_or(a);
+                weight = (a.min(z), a.max(z));
             }
             "font-style" => p.expect_ident_matching("normal")?,
             "font-display" => p.expect_ident_matching("swap")?,
@@ -1767,9 +1796,10 @@ fn font_rule(p: &mut Parser<'_>) -> Parsed<FontRule> {
     }
     Ok(FontRule {
         family: family.ok_or_else(ParseError::unexpected_token)?,
-        url: url
-            .filter(|s| !s.is_empty())
+        urls: (!urls.is_empty())
+            .then_some(urls)
             .ok_or_else(ParseError::unexpected_token)?,
+        weight,
     })
 }
 
@@ -2278,7 +2308,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         if matches!(media, Group::FontFace) {
             let byte = self.base + start.position().byte_index();
             let mut rule = marker(vec![], byte);
-            rule.font_face=Some(Box::new(font_rule(p).map_err(|_|ParseError::custom(Error::new(byte,"Expected @font-face with font-family, one url(), normal style/weight and optional font-display:swap")))?));
+            rule.font_face=Some(Box::new(font_rule(p).map_err(|_|ParseError::custom(Error::new(byte,"Expected @font-face with font-family, 1–8 URL candidates (TTF/OTF), normal style, integer weights 1–1000 and optional font-display:swap")))?));
             return Ok(vec![rule]);
         }
         if let Group::Property(name) = &media {
@@ -4450,13 +4480,20 @@ mod recovery_tests {
     #[test]
     fn font_face_descriptors_are_explicit() {
         let rules=parse(r#"@font-face{font-family:"Brand";src:url("item.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}"#,0).unwrap();
+        let range=parse("@font-face{font-family:A;font-weight:bold 100; src:url(a) format(woff2), url(b), url(c) format(opentype)}",0).unwrap();
+        let face = range[0].font_face.as_ref().unwrap();
+        assert_eq!(face.weight, (100, 700));
+        assert_eq!(face.urls, ["b", "c"]);
         let font = rules[0].font_face.as_ref().unwrap();
-        assert_eq!((&*font.family, &*font.url), ("Brand", "item.ttf"));
+        assert_eq!((&*font.family, &*font.urls[0]), ("Brand", "item.ttf"));
         for src in [
             "local(Arial)",
-            "url(a),url(b)",
+            "url(a),",
+            "url(a);font-weight:0",
+            "url(a);font-weight:1 500 900",
+            "url(a),url(b),url(c),url(d),url(e),url(f),url(g),url(h),url(i)",
             "url(a) format(woff2)",
-            "url(a);font-weight:bold",
+            "url(a);font-weight:1001",
             "url(a);font-display:block",
             "url(a);unicode-range:U+42",
         ] {

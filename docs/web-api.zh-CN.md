@@ -35,7 +35,18 @@ assert_eq!(url.href(), "asset:///icons/logo.svg?label=a+b");
 .title { font-family: BrandText, "Segoe UI", sans-serif; }
 ~~~
 
-顶层 `@font-face` 每族限一个来源，按声明文件解析相对路径。支持单个 `url()`、TTF/OTF、可选 `format("truetype")` 或 `format("opentype")`、normal 或 400 的字重、normal 字形和 swap 显示策略。不支持条件规则、`local()`、多个 src 候选、字符区间和字重范围。按挂载节点计算样式需要异步读取，等待和失败时使用候选列表回退。同一字体资源共享在途加载。最后一个引用离开时取消在途任务或撤销注册。CSS 保留的族名不能通过 `document.fonts.add` 再注册。CSS 与手动注册合计上限 16 个。
+顶层 `@font-face` 按声明文件解析相对路径。同族可声明多个互不重叠的字重，支持 normal、bold、1–1000 的整数或两个端点。字重按 CSS Fonts 的查找顺序匹配。范围声明会将请求值限制在范围内并传给可变字体的 `wght` 轴，显式 `font-variation-settings` 优先。单段文字共享轴设置，多个可变候选若需不同的自动轴值会在编译时诊断。使用相同范围或显式指定轴值。
+
+~~~css
+@font-face {
+  font-family: BrandVariable;
+  src: url("./fonts/Brand.ttf") format("truetype"), url("./fonts/Backup.otf");
+  font-weight: 100 900;
+}
+.heading { font-family: BrandVariable, sans-serif; font-weight: 650; }
+~~~
+
+每条规则按顺序接受 1–8 个 `url()`，支持 TTF/OTF、normal 字形和 swap 显示策略。跳过不支持的格式提示，至少需要一个可用格式。包内路径必须通过构建检查。读取或解码失败再尝试下一来源，成功即停止。外部来源需显式注册 Provider。不支持条件规则、`local()` 或字符区间。按挂载节点计算样式需要异步读取，等待和失败时使用候选列表回退。同一字体资源共享在途加载。最后一个引用离开时取消在途任务或撤销注册。CSS 保留的族名不能通过 `document.fonts.add` 再注册。CSS 与手动注册合计上限 16 个。
 
 Rust 组件可以调用 `tasks.load_font(key, family, source, manifest, apply)`。同一任务键仅交付最新结果，卸载时取消。清单使用生成宿主内的 `ruvue_font_asset`，仅需外部 URL 时传 `|_| None`。应用通过 `ResourceProvider` 授权外部资源。回调收到 `Result<FontFace, String>`，可选择向文档注册。加载成功只代表取得了符合大小限制的字节，解码在注册时执行。
 

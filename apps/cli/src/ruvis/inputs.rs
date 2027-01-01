@@ -146,7 +146,10 @@ impl Inputs {
                 .and_then(|v| v.get_mut("fonts"))
                 .and_then(|v| v.as_array_mut())
             {
-                for font in fonts {
+                for font in fonts
+                    .iter_mut()
+                    .flat_map(|face| face["files"].as_array_mut().into_iter().flatten())
+                {
                     if let Some(path) = font["path"].as_str()
                         && let Some(version) = self.versions.get(Path::new(path))
                         && let Some(key) = font["key"].as_str()
@@ -199,14 +202,14 @@ fn same_path_font_edit_versions_only_local_sources() {
     fs::write(&file, [2]).unwrap();
     inputs.scan(false).unwrap();
     assert!(inputs.resources_pending);
-    let mut view = serde_json::json!({"nodes":[{"bindings":{"fonts":[{"path":file,"key":"@assets/a.ttf"},{"path":null,"key":"https://example.org/a.ttf"}]}}]});
+    let mut view = serde_json::json!({"nodes":[{"bindings":{"fonts":[{"files":[{"path":file,"key":"@assets/a.ttf"},{"path":null,"key":"https://example.org/a.ttf"}]}]}}]});
     inputs.version_resources(&mut view);
     assert_ne!(
-        view["nodes"][0]["bindings"]["fonts"][0]["key"],
+        view["nodes"][0]["bindings"]["fonts"][0]["files"][0]["key"],
         "@assets/a.ttf"
     );
     assert_eq!(
-        view["nodes"][0]["bindings"]["fonts"][1]["key"],
+        view["nodes"][0]["bindings"]["fonts"][0]["files"][1]["key"],
         "https://example.org/a.ttf"
     );
     fs::remove_file(file).unwrap();

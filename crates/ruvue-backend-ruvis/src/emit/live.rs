@@ -2658,14 +2658,22 @@ fn compile_inner(
                 "Expected top-level @font-face with a supported family identifier".into(),
             ));
         }
-        let source = images::font(file, &face.family, &face.url, &resolver, &mut font_inputs)
-            .map_err(fail)?;
-        if let Some(prev) = fonts
-            .iter()
-            .find(|f| f.family.eq_ignore_ascii_case(&face.family))
-        {
+        let source = ruvue_view::binary::FontSource {
+            family: face.family.clone(),
+            min: face.weight.0,
+            max: face.weight.1,
+            files: face
+                .urls
+                .iter()
+                .map(|url| images::font(file, url, &resolver, &mut font_inputs))
+                .collect::<Result<_, _>>()
+                .map_err(fail)?,
+        };
+        if let Some(prev) = fonts.iter().find(|f| f.overlaps(&source)) {
             if prev != &source {
-                return Err(fail("Only one @font-face per family is supported".into()));
+                return Err(fail(
+                    "Overlapping @font-face weight descriptors in one family".into(),
+                ));
             }
         } else {
             if fonts.len() >= 16 {
@@ -2953,7 +2961,7 @@ fn compile_inner(
         Diagnostic::new(path, &src, at, message)
     };
     let lowering = std::time::Instant::now();
-    let ui = lower_with_features(&c, switches, diagnostic, features, revision.as_deref_mut())?;
+    let mut ui = lower_with_features(&c, switches, diagnostic, features, revision.as_deref_mut())?;
     let finish = std::time::Instant::now();
     for (link, node) in pass.links.iter_mut().zip(&ui.nodes) {
         let mut names = BTreeSet::new();
@@ -2990,27 +2998,30 @@ fn compile_inner(
     }
     if !fonts.is_empty() {
         pass.inputs.extend(font_inputs);
-        for (link, node) in pass.links.iter_mut().zip(&ui.nodes) {
-            let masks: Vec<u16> = node
-                .live_styles
-                .iter()
-                .map(|style| {
-                    fonts.iter().enumerate().fold(0, |mask, (i, font)| {
-                        if style
-                            .families
-                            .iter()
-                            .any(|f| f.eq_ignore_ascii_case(&font.family))
-                        {
-                            mask | (1 << i)
-                        } else {
-                            mask
+        // Apply only after inheritance. Never put renderer aliases into the revision cache.
+        let mut shared = std::collections::HashMap::new();
+        for (link, node) in pass.links.iter_mut().zip(&mut ui.nodes) {
+            let id = node.live_styles.as_ptr();
+            let (_, styles, masks) = match shared.entry(id) {
+                std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    let original = node.live_styles.clone();
+                    let masks: Vec<u16> = original.iter().map(|s| s.font_mask(&fonts)).collect();
+                    let mut styles = original.clone();
+                    e.insert(if masks.iter().any(|&m| m != 0) {
+                        for style in Arc::make_mut(&mut styles) {
+                            style.bind_faces(&fonts).map_err(|message| {
+                                Diagnostic::new(path, &src, 0, message.into())
+                            })?;
                         }
+                        (original, styles, masks)
+                    } else {
+                        (original, styles, Vec::new())
                     })
-                })
-                .collect();
-            if masks.iter().any(|m| *m != 0) {
-                link.font_masks = masks;
-            }
+                }
+            };
+            node.live_styles = styles.clone();
+            link.font_masks.clone_from(masks);
         }
         pass.links[0].fonts = fonts;
     }

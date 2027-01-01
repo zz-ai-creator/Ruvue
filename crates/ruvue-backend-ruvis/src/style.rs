@@ -7639,3 +7639,5 @@ mod selector_list_tests {
         assert_eq!(size(&component.root, 1), Some(12.));
     }
 }
+
+mod font_matching;

@@ -35,11 +35,15 @@ entry = "src/App.rv"
 use ruvue_runtime::resources::{ResourceKind,ResourceProvider,set_resource_provider};
 use std::sync::atomic::{AtomicBool,Ordering};
 struct Provider(AtomicBool);
+static REQUESTS:std::sync::Mutex<Vec<String>>=std::sync::Mutex::new(Vec::new());
 impl ResourceProvider for Provider {
     fn load(&self, kind:ResourceKind, id:&str, _: &AtomicBool)->Result<Vec<u8>,String>{
+        REQUESTS.lock().unwrap().push(id.to_owned());
         match (kind,id) {
             (ResourceKind::Font,"https://example.org/face.ttf") if !self.0.swap(true,Ordering::AcqRel) =>
                 Ok(std::fs::read(std::env::var_os("RUVUE_TEST_FONT").unwrap()).unwrap()),
+            (ResourceKind::Font,"demo://bold")=>Ok(std::fs::read(std::env::var_os("RUVUE_TEST_FONT").unwrap()).unwrap()),
+            (ResourceKind::Font,"demo://corrupt")=>Ok(vec![0;24]),
             (ResourceKind::Font,"demo://invalid")=> Ok(vec![0;24]),
             _=>Err("unexpected or duplicate request".into())
         }
@@ -52,6 +56,10 @@ impl State {
         let face=web::FontFace::new("bRaNd".into(),vec![1,2,3]).unwrap();
         assert!(matches!(fonts.add(&face),Err(web::WebError::FontFamilyConflict)));
         assert!(!fonts.has(&face).unwrap());
+        let trace=REQUESTS.lock().unwrap();
+        assert_eq!(trace.iter().filter(|s|s.as_str()=="demo://bold").count(),1);
+        assert_eq!(trace.iter().filter(|s|s.as_str()=="https://example.org/face.ttf").count(),1);
+        assert_eq!(trace.iter().filter(|s|!matches!(s.as_str(),"demo://invalid"|"demo://bold"|"https://example.org/face.ttf")).map(String::as_str).collect::<Vec<_>>(),["demo://unavailable","demo://corrupt"]);
         self.status="Reserved".into();
     }
 }
@@ -60,11 +68,18 @@ fn init()->State{
     State {status:String::new()}
 }
 </script>
-<template><window width="460px" height="280px">
+<template><window width="460px" height="630px">
 <div class="local">WWii AV office 123456789</div>
 <div class="remote">WWii AV office 123456789</div>
 <div class="second">WWii AV office 123456789</div>
 <div class="fallback">WWii AV office 123456789</div>
+<div class="regular">WWii AV office 123456789</div>
+<div class="heavy">WWii AV office 123456789</div>
+<div class="range">WWii AV office 123456789</div>
+<div class="explicit">WWii AV office 123456789</div>
+<div class="override">WWii AV office 123456789</div>
+<div class="retry">WWii AV office 123456789</div>
+<div class="reference">WWii AV office 123456789</div>
 <button @click="conflict()">Probe</button>
 <text>{{ status }}</text>
 </window></template>
@@ -73,6 +88,17 @@ fn init()->State{
 @font-face { font-family: Remote; src: url(HTTPS://EXAMPLE.org:443/face.ttf) }
 @font-face { font-family: Other; src: url("https://example.org/face.ttf") }
 @font-face { font-family: Broken; src: url("demo://invalid") }
+@font-face {font-family: Multi; font-weight:400; src:url("asset:///local%20face.ttf")}
+@font-face {font-family: multi; font-weight:bold; src:url("demo://bold")}
+@font-face {font-family: Variable; font-weight:100 900; src:url("asset:///local%20face.ttf")}
+@font-face {font-family: Retry; src:url("demo://skip") format("woff2"),url("demo://unavailable"),url("demo://corrupt"),url("asset:///local%20face.ttf"),url("demo://late")}
+.reference {font-family:Brand,sans-serif;font-weight:700}
+.regular {font-family:Multi,sans-serif}
+.heavy {font-family:Multi,sans-serif;font-weight:700}
+.range {font-family:Variable,sans-serif;font-weight:650}
+.explicit {font-family:Variable,sans-serif;font-weight:650;font-variation-settings:"wght" 650}
+.override {font-family:Variable,sans-serif;font-weight:650;font-variation-settings:"wght" 400}
+.retry {font-family:Retry,sans-serif}
 div {width:460px;height:50px;font-size:24px}
 .local {font-family:Brand, sans-serif}
 .remote {font-family:Remote, sans-serif}
@@ -89,10 +115,12 @@ div {width:460px;height:50px;font-size:24px}
             raise RuntimeError(str(report)[-5000:])
         with Image.open(app / name) as im:
             frame = im.convert("RGB")
-            rows = [frame.crop((0,y,460,y+50)).tobytes() for y in range(0,200,50)]
-            if not (rows[0] == rows[1] == rows[2] and rows[0] != rows[3]):
+            rows = [frame.crop((0,y,460,y+50)).tobytes() for y in range(0,550,50)]
+            if not (rows[0] == rows[1] == rows[2] and rows[0] != rows[3]
+                    and rows[4] == rows[0] == rows[9] and rows[5] == rows[10]
+                    and rows[6] == rows[7] and rows[6] != rows[8]):
                 raise RuntimeError(f"{mode} font loading or fallback mismatch {[rows.index(r) for r in rows]}")
             frames.append(frame.tobytes())
-        print(mode, "local, shared provider, ordered family fallback passed", flush=True)
+        print(mode, "local, shared provider, family, weights, axis override and source fallback passed", flush=True)
     if frames[0] != frames[1]:
         raise RuntimeError("Font delivery paths disagree")

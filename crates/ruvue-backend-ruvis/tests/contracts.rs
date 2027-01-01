@@ -2647,6 +2647,9 @@ fn font_rules_resolve_from_the_stylesheet_and_reject_ambiguous_faces() {
             .contains(&project.0.join("theme/brand.ttf").canonicalize().unwrap())
     );
     for bad in [
+        "@font-face{font-family:A;src:url(demo://bad);font-weight:100 300}@font-face{font-family:B;src:url(demo://ok);font-weight:100 900}div{font-family:A,B;font-weight:650}",
+        "@font-face{font-family:A;src:url(demo://ok),url(file:///secret.ttf)}",
+        "@font-face{font-family:A;src:url(demo://a);font-weight:100 650}@font-face{font-family:a;src:url(demo://b);font-weight:650 900}",
         "@font-face{font-family:Brand;src:url(file:///secret.ttf)}",
         "@font-face{font-family:Brand;src:url(https://pw@example.org/a.ttf)}",
         "@font-face{font-family:Brand;src:url(asset:///../a.ttf)}",

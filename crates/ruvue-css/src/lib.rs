@@ -203,7 +203,8 @@ pub struct CssScope {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct FontRule {
     pub family: String,
-    pub url: String,
+    pub urls: Vec<String>,
+    pub weight: (u16, u16),
 }
 
 #[derive(Debug, Clone, Serialize)]

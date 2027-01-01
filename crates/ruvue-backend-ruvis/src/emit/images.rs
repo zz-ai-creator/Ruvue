@@ -154,11 +154,10 @@ pub(super) fn spec(source: Option<&Source>, node: &StaticNode) -> String {
 
 pub(super) fn font(
     file: &Path,
-    family: &str,
     url: &str,
     resolver: &Resolver,
     inputs: &mut BTreeSet<PathBuf>,
-) -> Result<ruvue_view::binary::FontSource, String> {
+) -> Result<ruvue_view::binary::FontFile, String> {
     let (key, path, copy) = match ruvue_compiler::resolve_resource(url)? {
         ruvue_compiler::Resource::External(url) => (url.into_owned(), None, false),
         ruvue_compiler::Resource::Package(name) => {
@@ -184,31 +183,34 @@ pub(super) fn font(
             )
         }
     };
-    Ok(ruvue_view::binary::FontSource {
-        family: family.to_owned(),
-        key,
-        path,
-        copy,
-    })
+    Ok(ruvue_view::binary::FontFile { key, path, copy })
 }
 pub(super) fn font_specs(fonts: &[ruvue_view::binary::FontSource]) -> String {
     let mut out = String::from("&[");
     for font in fonts {
-        let key = &font.key;
-        let load = match &font.path {
-            None => format!("ruvue_runtime::resources::external_font({key:?},_cancelled)"),
-            Some(_) if font.copy => {
-                format!("ruvue_asset({key:?}).ok_or_else(||String::from(\"Missing copied font\"))")
-            }
-            Some(file) => format!("Ok(std::borrow::Cow::Borrowed(&include_bytes!({file:?})[..]))"),
-        };
         write!(
             out,
-            "FontSpec{{family:{:?},file:({key:?},{},|_cancelled|{load})}},",
+            "FontSpec{{family:{:?},alias:{:?},files:&[",
             font.family,
-            font.path.is_none()
+            font.alias()
         )
         .unwrap();
+        for font in &font.files {
+            let key = &font.key;
+            let load = match &font.path {
+                None => format!("ruvue_runtime::resources::external_font({key:?},_cancelled)"),
+                Some(_) if font.copy => {
+                    format!(
+                        "ruvue_asset({key:?}).ok_or_else(||String::from(\"Missing copied font\"))"
+                    )
+                }
+                Some(file) => {
+                    format!("Ok(std::borrow::Cow::Borrowed(&include_bytes!({file:?})[..]))")
+                }
+            };
+            write!(out, "({key:?},{},|_cancelled|{load}),", font.path.is_none()).unwrap();
+        }
+        out.push_str("]},");
     }
     out.push(']');
     out

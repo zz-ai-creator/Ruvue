@@ -20,6 +20,7 @@ use ruvue_runtime::images::css_url as background_url;
 enum Inline {
     BackgroundImage(Option<String>),
 }
+type ViewTable<T> = &'static [T];
 struct Template {
     fonts: &'static [FontSpec],
     font_masks: &'static [u16],
@@ -209,11 +210,12 @@ fn css_face_retires_on_unmount_and_stale_jobs_cannot_register() {
     static FONTS: [Template; 1] = [Template {
         fonts: &[FontSpec {
             family: "Brand",
-            file: ("@assets/brand.ttf", false, |_| {
+            alias: "Brand",
+            files: &[("@assets/brand.ttf", false, |_| {
                 Ok(std::borrow::Cow::Borrowed(include_bytes!(
                     "../../vendor/ruvis/tools/settings/InterVariable.ttf"
                 )))
-            }),
+            })],
         }],
         font_masks: &[1],
         interaction: [((), (), (), (), (), (), (), (), (), None)],
@@ -253,8 +255,49 @@ fn css_face_retires_on_unmount_and_stale_jobs_cannot_register() {
     jobs.sync(&mut scene, &rows, &FONTS).unwrap();
     assert!(jobs.pump(&mut scene, true).unwrap().is_empty());
     let face = jobs.fonts["Brand"].face.clone().unwrap();
+    // Keep the same descriptor, change the ordered source list.
+    // Old completions must not survive the source list change.
+    static REVISED: [Template; 1] = [Template {
+        fonts: &[FontSpec {
+            family: "Brand",
+            alias: "Brand",
+            files: &[
+                ("demo://broken", true, |_| Err("failed".into())),
+                ("@assets/brand.ttf", false, |_| {
+                    Ok(std::borrow::Cow::Borrowed(include_bytes!(
+                        "../../vendor/ruvis/tools/settings/InterVariable.ttf"
+                    )))
+                }),
+            ],
+        }],
+        font_masks: &[1],
+        interaction: [((), (), (), (), (), (), (), (), (), None)],
+        editor_style: |_| (16., 400, Default::default()),
+        background_image: None,
+        image: None,
+    }];
+    jobs.sync(&mut scene, &rows, &REVISED).unwrap();
+    assert!(!scene.unregister_font("Brand", &face).unwrap());
+    jobs.pump(&mut scene, true).unwrap();
+    assert_eq!(jobs.fonts["Brand"].index, 1);
+    let face = jobs.fonts["Brand"].face.clone().unwrap();
+    jobs.sync(&mut scene, &rows, &REVISED).unwrap();
+    assert!(!jobs.pending());
     rows.remove(&key);
     jobs.sync(&mut scene, &rows, &FONTS).unwrap();
     assert!(jobs.fonts.is_empty());
     assert!(!scene.unregister_font("Brand", &face).unwrap());
+}
+
+#[test]
+fn font_associations_are_independent_and_reversible() {
+    let bytes = &include_bytes!("../../vendor/ruvis/tools/settings/InterVariable.ttf")[..];
+    let face = ui::Typeface::from_bytes(bytes).unwrap();
+    let other = ui::Typeface::from_bytes(bytes.to_vec()).unwrap();
+    let mut scene = Scene::new(100, 100, 1.).unwrap();
+    scene.register_font("Probe", &face).unwrap();
+    scene.register_font("Probe", &other).unwrap();
+    assert!(scene.unregister_font("Probe", &face).unwrap());
+    assert!(!scene.unregister_font("Probe", &face).unwrap());
+    assert!(scene.unregister_font("Probe", &other).unwrap());
 }
