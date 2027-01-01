@@ -8,7 +8,7 @@ impl State {
     }
 }
 </script>
-<template width="320px" height="480px">
+<template width="320px" height="480px" style="display: flex; flex-direction: column">
     <button @click="toggle()">Toggle</button>
     <SlotChoice marker="A" name="Neither" :label="label"/>
     <SlotChoice marker="B" name="Icon" :label="label">

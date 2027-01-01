@@ -20,6 +20,8 @@ fn back(s:&mut State){s.status="Back".into()}
 <style scoped>
 .flexLayout { display: flex; }
 .page {
+  display: flex;
+  flex-direction: column;
   --gap: 1rem;
   --accent: var(--primary);
   --primary: navy;

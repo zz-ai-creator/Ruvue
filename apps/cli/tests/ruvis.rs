@@ -437,6 +437,7 @@ fn web_keyboard_and_pointer_routes() {
 fn taffy_layout_geometry() {
     let source = "crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.rv";
     let tree = cli(&root(), &["tree", source, "--backend", "ruvis"], true);
+    // The implicit document adds two boxes before the fixture body.
     let nodes = tree["elements"].as_array().unwrap();
     for (index, expected) in [
         (2, [0, 0, 180, 30]),
@@ -449,7 +450,7 @@ fn taffy_layout_geometry() {
     ] {
         for (key, value) in ["x", "y", "width", "height"].into_iter().zip(expected) {
             assert_eq!(
-                nodes[index]["bounds"][key].as_f64(),
+                nodes[index + 2]["bounds"][key].as_f64(),
                 Some(f64::from(value)),
                 "element {index} {key}"
             );
@@ -462,9 +463,10 @@ fn taffy_layout_geometry() {
 fn float_clear_legacy_alignment_and_balanced_lines() {
     let source = "crates/ruvue-backend-ruvis/tests/fixtures/parity/Flow.rv";
     let tree = cli(&root(), &["tree", source, "--backend", "ruvis"], true);
+    // The implicit document adds two boxes before the fixture body.
     let nodes = tree["elements"].as_array().unwrap();
     let position = |index: usize| {
-        let b = &nodes[index]["bounds"];
+        let b = &nodes[index + 2]["bounds"];
         [b["x"].as_f64().unwrap(), b["y"].as_f64().unwrap()]
     };
     assert_eq!([2, 3, 4].map(position), [[0., 0.], [140., 0.], [0., 30.]]);
@@ -496,7 +498,7 @@ fn wrapping_text_uses_the_full_block_width_beside_a_float() {
             &["tree", entry, "--backend", "ruvis", "--scale", scale],
             true,
         );
-        let text = &tree["elements"][2];
+        let text = &tree["elements"][4];
         assert_eq!(text["type"], "text");
         assert_eq!(text["bounds"]["x"], 0.0);
         assert_eq!(text["bounds"]["width"], 200.0);

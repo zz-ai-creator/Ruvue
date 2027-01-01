@@ -11,6 +11,6 @@ impl State {
     <button class="other" aria-label="Outside" @click="add()"><text>{{ count }}</text></button>
   </template>
 <style scoped>
-.root { flex-direction: column; }
+.root { display: flex; flex-direction: column; }
 .other { display: flex; height: 32px; }
 </style>
