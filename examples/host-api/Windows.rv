@@ -17,6 +17,8 @@
     <button @click="close()">Close</button>
     <button @click="quit()">Quit</button>
     <button @click="panel()">Panel</button>
+    <button @click="frame()">Frame</button>
+    <button @click="display()">Display</button>
     <button @click="control()">Control child</button>
     <button @click="burst()">Burst</button>
     <text>Count {{ count }}</text>
@@ -42,6 +44,23 @@ fn init(host:&Host) -> State {
 }
 fn title(h: &Host, text: String) { let _=h.browser_window().and_then(|w|w.set_title(text)); }
 impl State {
+    fn frame(&mut self,tasks:&mut Tasks<Self>) {
+        let Ok(win)=tasks.host().browser_window() else{return};
+        let Ok(primary)=win.screen().get_primary_display() else{return};
+        let Some(area)=primary.work_area() else{return};
+        let bounds=electron::Rectangle{x:area.x+24,y:area.y+32,width:520,height:500};
+        if win.set_bounds(bounds).is_ok(){let _=win.set_title(format!("Frame {} {}",bounds.x,bounds.y));}
+    }
+    fn display(&mut self,tasks:&mut Tasks<Self>) {
+        let Ok(win)=tasks.host().browser_window() else{return};
+        let Ok(bounds)=win.get_bounds() else{return};
+        let screen=win.screen();
+        let Ok(display)=screen.get_display_matching(bounds) else{return};
+        let Ok(outputs)=screen.get_all_displays() else{return};
+        if outputs.iter().any(|d|d.id()==display.id()) && win.get_content_bounds().is_ok(){
+            let _=win.set_title(format!("Display {} {} {} {} {}",bounds.x,bounds.y,bounds.width,bounds.height,outputs.len()));
+        }
+    }
     fn control(&mut self, tasks:&mut Tasks<Self>) {
         let Ok(win)=tasks.host().browser_window() else{return};
         let Ok(children)=win.get_child_windows() else{return};

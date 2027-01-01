@@ -67,9 +67,14 @@
   "BrowserWindow.getBounds": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.getChildWindows": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.getContentBounds": [
     "electron/base-window",
     "\u6210\u5458",
     "partial"
@@ -84,10 +89,15 @@
     "\u6210\u5458",
     "partial"
   ],
+  "BrowserWindow.getPosition": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
   "BrowserWindow.getSize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.getTitle": [
     "electron/base-window",
@@ -152,7 +162,7 @@
   "BrowserWindow.setBounds": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.setContentSize": [
     "electron/base-window",
@@ -174,6 +184,11 @@
     "\u6210\u5458",
     "planned"
   ],
+  "BrowserWindow.setPosition": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
   "BrowserWindow.setResizable": [
     "electron/base-window",
     "\u6210\u5458",
@@ -182,7 +197,7 @@
   "BrowserWindow.setSize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.setTitle": [
     "electron/base-window",
@@ -977,22 +992,22 @@
   "Display.bounds": [
     "electron/structures/display",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "Display.id": [
     "electron/structures/display",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "Display.scaleFactor": [
     "electron/structures/display",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "Display.workArea": [
     "electron/structures/display",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "Document.activeElement": [
     "html",
@@ -2022,12 +2037,27 @@
   "screen.getAllDisplays": [
     "electron/screen",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "screen.getCursorScreenPoint": [
+    "electron/screen",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "screen.getDisplayMatching": [
+    "electron/screen",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "screen.getDisplayNearestPoint": [
+    "electron/screen",
+    "\u6210\u5458",
+    "partial"
   ],
   "screen.getPrimaryDisplay": [
     "electron/screen",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "session": [
     "electron/session",

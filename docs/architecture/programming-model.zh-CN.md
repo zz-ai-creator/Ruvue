@@ -64,7 +64,7 @@ Web 和 Electron 决定术语、对象归属和可观察行为。Rust 方法、�
 | `document.activeElement`、`element.scrollTop` | `document.active_element()`、`element.scroll_top()` | 实时属性用同名读取方法，不额外增加 get |
 | `element.scrollTop = y` | `element.set_scroll_top(y)` | 仅可写属性提供 set_ 方法，遵守原属性写入行为 |
 | `new BrowserWindow(options)`、`win.setTitle(title)` | `BrowserWindow::new(options)`、`win.set_title(title)` | 构造器使用 new，已有标准方法仅分词 |
-| `app.whenReady()`、`screen.getPrimaryDisplay()` | `app.when_ready()`、`screen.get_primary_display()` | 保留对象边界，等待结果按契约使用 .await |
+| `app.whenReady()`、`screen.getPrimaryDisplay()` | `app.when_ready()`、`screen.get_primary_display()` | 就绪使用回调，屏幕查询同步读取观测 |
 | `nativeTheme`、`backgroundColor` | `native_theme`、`background_color` | Rust 对象变量和选项字段分词，外部协议键照原样传输 |
 
 普通值使用字段，关键字用 `r#type` 等原始标识符。重载、缩写或属性写入出现同名冲突时先审定参数类型及语义，不能自动合并不同操作。尚未解决的项保持未开放。迁移不提供 camelCase 别名、旧路径转发或重复的 getter。
@@ -86,7 +86,7 @@ Web 和 Electron 决定术语、对象归属和可观察行为。Rust 方法、�
 | [CLI](../../apps/cli/src/web_api.rs) | 接口登记混合构造器、成员、观察扩展及原生操作。同步读取可能只取上次提交值 | 标准名、Rust 路径、可用性、数值单位、时序及验证证据分别登记 |
 | [事件契约](../events-standard.zh-CN.md) | 事件清单含多个接口与宿主触发条件 | 事件字段、来源、传播与默认动作逐项验证，事件名存在不代表所有控件均能触发 |
 
-宿主修订 10 下，Web 请求队列容量 256，接受期限 1000 ms，接受后仍可能等待 UI。桌面事件容量 128，须具备 desktop-events 能力。窗口数上限 64，消息上限 65536 字节。保留现有限制的诊断，不能将其解释为上游标准保证。锁内不调用用户回调，不能让等待 UI 的线程同时承担完成该请求所需的派发。
+宿主修订 12 下，Web 请求队列容量 256，接受期限 1000 ms，接受后仍可能等待 UI。桌面事件容量 128，须具备 desktop-events 能力。窗口数上限 64，消息上限 65536 字节。保留现有限制的诊断，不能将其解释为上游标准保证。锁内不调用用户回调，不能让等待 UI 的线程同时承担完成该请求所需的派发。
 
 ## Web IDL Lite
 

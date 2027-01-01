@@ -12534,6 +12534,22 @@
       "electron.BrowserWindow.isFullScreen",
       "electron.BrowserWindow.getParentWindow",
       "electron.BrowserWindow.getChildWindows",
+      "electron.BrowserWindow.getBounds",
+      "electron.BrowserWindow.getContentBounds",
+      "electron.BrowserWindow.setBounds",
+      "electron.BrowserWindow.getSize",
+      "electron.BrowserWindow.setSize",
+      "electron.BrowserWindow.getPosition",
+      "electron.BrowserWindow.setPosition",
+      "electron.screen.getPrimaryDisplay",
+      "electron.screen.getAllDisplays",
+      "electron.screen.getDisplayNearestPoint",
+      "electron.screen.getDisplayMatching",
+      "electron.screen.getCursorScreenPoint",
+      "electron.Display.id",
+      "electron.Display.bounds",
+      "electron.Display.workArea",
+      "electron.Display.scaleFactor",
       "electron.BrowserWindow.close",
       "electron.BrowserWindow.destroy",
       "electron.BrowserWindow.isDestroyed",
@@ -12645,6 +12661,7 @@
       "coordinates": "DIP client, physical snapshot",
       "eventCapacity": 128,
       "eventsRequires": "desktop-events 1",
+      "frameRequires": "desktop-frame 1",
       "instances": "compiled component factories selected at entry initialization, independent workers",
       "maxWindows": 64,
       "messageBytes": 65536,
@@ -12657,6 +12674,20 @@
       "observation": "WindowSnapshot",
       "ownership": "opener or direct child",
       "registryEvents": true,
+      "screen": {
+        "coordinates": "desktop DIP, anchored at primary display",
+        "displayId": "event loop, stable across enumeration reorder",
+        "refresh": "query_snapshot, no polling",
+        "rust": "BrowserWindow::screen()",
+        "scope": "window observation stream",
+        "windowsOnly": [
+          "cursor",
+          "work_area",
+          "set_bounds",
+          "set_position",
+          "set_size"
+        ]
+      },
       "shared": "App::provide/shared per run",
       "watch": false
     },
@@ -14196,7 +14227,7 @@
       "metrics",
       "text"
     ],
-    "revision": 11,
+    "revision": 12,
     "runtime": [
       "native"
     ],
@@ -14227,6 +14258,9 @@
     "window": {
       "commandResult": "queued, not completion",
       "commands": [
+        "set_bounds",
+        "set_position",
+        "set_size",
         "show",
         "hide",
         "focus",
@@ -14249,6 +14283,10 @@
       "desktopOnly": true,
       "observationResult": "latest native snapshot or registry, missing state is Unavailable",
       "observations": [
+        "get_bounds",
+        "get_content_bounds",
+        "get_position",
+        "get_size",
         "get_content_size",
         "is_destroyed",
         "is_visible",
@@ -14260,6 +14298,9 @@
         "get_child_windows"
       ],
       "transitionEvents": [
+        "displayAdded",
+        "displayRemoved",
+        "displayMetricsChanged",
         "show",
         "hide",
         "focus",

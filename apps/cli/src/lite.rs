@@ -166,6 +166,34 @@ fn semantics(key: &str) -> Option<Value> {
             "direct owned registrations in creation order, including reservations",
             "Destroyed for retired handle",
         ),
+        "screen.getAllDisplays" | "screen.getPrimaryDisplay" => (
+            "read observed layout in desktop DIP from BrowserWindow::screen()",
+            "Unavailable without a usable layout or requested primary",
+        ),
+        "screen.getDisplayNearestPoint" | "screen.getDisplayMatching" => (
+            "desktop DIP, largest intersection then shortest distance, primary wins ties",
+            "invalid empty rectangle, missing layout or destroyed window",
+        ),
+        "screen.getCursorScreenPoint" => (
+            "Windows pointer at last observation in desktop DIP, refresh via query_snapshot",
+            "Unavailable for unsupported platform or missing sample",
+        ),
+        "Display.bounds" | "Display.scaleFactor" | "Display.id" | "Display.workArea" => (
+            "immutable observed display, DIP, scale factor, event-loop-local ID",
+            "work area may be None",
+        ),
+        "BrowserWindow.getBounds" | "BrowserWindow.getPosition" | "BrowserWindow.getSize" => (
+            "last observed outer frame in desktop DIP",
+            "Unavailable for missing geometry",
+        ),
+        "BrowserWindow.getContentBounds" => (
+            "last observed client rectangle in desktop DIP",
+            "Unavailable for missing geometry",
+        ),
+        "BrowserWindow.setBounds" | "BrowserWindow.setSize" | "BrowserWindow.setPosition" => (
+            "Windows outer frame request in DIP, full fields only, no animation",
+            "Unsupported elsewhere, invalid dimensions, unavailable observation or rejected command",
+        ),
         "BrowserWindow.close" => ("request cancellable close", "busy, unsupported or rejected"),
         "BrowserWindow.destroy" => (
             "request force close bypassing cancellation",
@@ -225,7 +253,7 @@ fn semantics(key: &str) -> Option<Value> {
         _ => return None,
     };
     Some(
-        json!({"effect":effect,"failure":errors,"host":"mounted desktop","lifetime":if key.starts_with("BrowserWindow."){"window lease"}else if key.starts_with("app."){"application run"}else{"current document instance"}}),
+        json!({"effect":effect,"failure":errors,"host":"mounted desktop","lifetime":if key.starts_with("Display."){"immutable observation"}else if key.starts_with("BrowserWindow.") || key.starts_with("screen."){"window lease"}else if key.starts_with("app."){"application run"}else{"current document instance"}}),
     )
 }
 
@@ -259,7 +287,21 @@ fn describe_parameter(p: &mut Value, key: &str) {
             p["validationExample"] = json!({"byteLength":1});
         }
         "&FontFace" => p["validationExample"] = json!({"rustType":"FontFace"}),
-        "u32" if key=="BrowserWindow.setContentSize"=>{p["min"]=1.into();p["max"]=16384.into();p["unit"]="DIP".into();}
+        "Point" | "Rectangle" => {
+            let mut fields = serde_json::Map::new();
+            for name in ["x","y","width","height"] {
+                if let Some(field)=RUST.get(format!("{ty}::{name}")){
+                    let mut member=json!({"type":field["field"],"name":name,"required":true,"unit":"DIP"});
+                    describe_parameter(&mut member,key);
+                    fields.insert(name.into(),member);
+                }
+            }
+            p["fields"]=fields.into();
+            p["additionalProperties"]=false.into();
+        }
+        "i32" => {p["min"]=i32::MIN.into();p["max"]=i32::MAX.into();p["unit"]="DIP".into();}
+        "u32" if key=="screen.getDisplayMatching"=>{p["min"]=1.into();p["max"]=u32::MAX.into();p["unit"]="DIP".into();}
+        "u32" if matches!(key,"BrowserWindow.setContentSize"|"BrowserWindow.setSize"|"BrowserWindow.setBounds")=>{p["min"]=1.into();p["max"]=16384.into();p["unit"]="DIP".into();}
         "impl FnOnce () + Send + 'static" => p["placeholder"]=json!({"rustType":"ReadyCallback"}),
         "&BrowserWindow"=>p["placeholder"]=json!({"rustType":"BrowserWindow"}),
         "BrowserWindowOptions"=>{p["options"]=json!({"width":[1,16384],"height":[1,16384],"unit":"client DIP","parent":"opener WindowId only","modal":"requires parent","titleMaxBytes":16384,"dataMaxBytes":65536});}
@@ -329,6 +371,11 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
         let input = v
             .as_object()
             .ok_or_else(|| format!("{path}: expected {ty} object"))?;
+        for (name, field) in fields {
+            if field["required"] == true && !input.contains_key(name) {
+                return Err(format!("{path}.{name}: missing field"));
+            }
+        }
         for (k, x) in input {
             let sub = fields
                 .get(k)
@@ -348,7 +395,10 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
                     .as_u64()
                     .is_some_and(|n| n > 0 && n <= p["maxBytes"].as_u64().unwrap_or(0))
         }
-        "u32" if p.get("min").is_some() => v.as_u64().is_some_and(|n| (1..=16384).contains(&n)),
+        "i32" => v.as_i64().is_some_and(|n| i32::try_from(n).is_ok()),
+        "u32" if p.get("min").is_some() => v
+            .as_u64()
+            .is_some_and(|n| n > 0 && n <= p["max"].as_u64().unwrap_or(0)),
         "impl FnOnce () + Send + 'static" => *v == json!({"rustType":"ReadyCallback"}),
         "&BrowserWindow" => *v == json!({"rustType":"BrowserWindow"}),
         "BrowserWindowOptions" => v.as_object().is_some_and(|o| {
@@ -519,6 +569,22 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                 "BrowserWindow.isFullScreen" => Some("BrowserWindow::is_full_screen"),
                 "BrowserWindow.getParentWindow" => Some("BrowserWindow::get_parent_window"),
                 "BrowserWindow.getChildWindows" => Some("BrowserWindow::get_child_windows"),
+                "BrowserWindow.getBounds" => Some("BrowserWindow::get_bounds"),
+                "BrowserWindow.getContentBounds" => Some("BrowserWindow::get_content_bounds"),
+                "BrowserWindow.setBounds" => Some("BrowserWindow::set_bounds"),
+                "BrowserWindow.getSize" => Some("BrowserWindow::get_size"),
+                "BrowserWindow.setSize" => Some("BrowserWindow::set_size"),
+                "BrowserWindow.getPosition" => Some("BrowserWindow::get_position"),
+                "BrowserWindow.setPosition" => Some("BrowserWindow::set_position"),
+                "screen.getPrimaryDisplay" => Some("Screen::get_primary_display"),
+                "screen.getAllDisplays" => Some("Screen::get_all_displays"),
+                "screen.getDisplayNearestPoint" => Some("Screen::get_display_nearest_point"),
+                "screen.getDisplayMatching" => Some("Screen::get_display_matching"),
+                "screen.getCursorScreenPoint" => Some("Screen::get_cursor_screen_point"),
+                "Display.id" => Some("Display::id"),
+                "Display.bounds" => Some("Display::bounds"),
+                "Display.workArea" => Some("Display::work_area"),
+                "Display.scaleFactor" => Some("Display::scale_factor"),
                 "BrowserWindow.close" => Some("BrowserWindow::close"),
                 "BrowserWindow.destroy" => Some("BrowserWindow::destroy"),
                 "BrowserWindow.isDestroyed" => Some("BrowserWindow::is_destroyed"),
@@ -529,6 +595,7 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                 _ => None,
             }.map(|binding| json!({"rust":binding,"level":"partial","timing":match key.as_str(){
  "BrowserWindow.isVisible"|"BrowserWindow.isFocused"|"BrowserWindow.isMinimized"|"BrowserWindow.isMaximized"|"BrowserWindow.isFullScreen"|"BrowserWindow.getParentWindow"|"BrowserWindow.getChildWindows"|
+ "BrowserWindow.getBounds"|"BrowserWindow.getContentBounds"|"BrowserWindow.getSize"|"BrowserWindow.getPosition"|"screen.getPrimaryDisplay"|"screen.getAllDisplays"|"screen.getDisplayNearestPoint"|"screen.getDisplayMatching"|"screen.getCursorScreenPoint"|"Display.id"|"Display.bounds"|"Display.workArea"|"Display.scaleFactor"|
  "BrowserWindow.isDestroyed"|"app.isReady"|"BrowserWindow.getContentSize"=>"synchronous snapshot",
  "app.whenReady"=>"first presentation or inline",
  _=>"dispatch only, OS completion not confirmed"

@@ -162,6 +162,10 @@ fn generated_signatures_match_rust() {
                 | "FontFaceSet::delete"
         ) || k.starts_with("Url::")
             || k.starts_with("UrlSearchParams::")
+            || k.starts_with("Screen::")
+            || k.starts_with("Display::")
+            || k.starts_with("Rectangle::")
+            || k.starts_with("Point::")
             || k.starts_with("BrowserWindow::")
             || k.starts_with("App::")
             || k.starts_with("ScrollOptions::")
@@ -235,6 +239,22 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
         assert_eq!(api(&[name, "--arguments", args], true)["decision"], "allow");
     }
     for (name, args) in [
+        (
+            "electron.BrowserWindow.setBounds",
+            r#"[{"x":1,"y":0,"width":2}]"#,
+        ),
+        (
+            "electron.BrowserWindow.setBounds",
+            r#"[{"x":1,"y":0,"width":16385,"height":1}]"#,
+        ),
+        (
+            "electron.screen.getDisplayNearestPoint",
+            r#"[{"x":2147483648,"y":0}]"#,
+        ),
+        (
+            "electron.screen.getDisplayNearestPoint",
+            r#"[{"x":1,"y":0,"z":2}]"#,
+        ),
         ("web.URL.origin", r#"["x"]"#),
         ("web.URL.href", "[true]"),
         ("web.URLSearchParams", "[{}]"),
@@ -253,7 +273,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
             .as_array()
             .unwrap()
             .len(),
-        69
+        85
     );
     for member in base["liteContract"]["allowedMembers"].as_array().unwrap() {
         let result = api(&[member.as_str().unwrap()], true);
@@ -278,6 +298,21 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
         ("electron.BrowserWindow.isFullScreen", "[]"),
         ("electron.BrowserWindow.getParentWindow", "[]"),
         ("electron.BrowserWindow.getChildWindows", "[]"),
+        ("electron.BrowserWindow.getBounds", "[]"),
+        ("electron.BrowserWindow.setPosition", "[-1600,0]"),
+        (
+            "electron.BrowserWindow.setBounds",
+            r#"[{"x":-1,"y":0,"width":300,"height":400}]"#,
+        ),
+        (
+            "electron.screen.getDisplayNearestPoint",
+            r#"[{"x":-1,"y":0}]"#,
+        ),
+        (
+            "electron.screen.getDisplayMatching",
+            r#"[{"x":0,"y":0,"width":20000,"height":1}]"#,
+        ),
+        ("electron.Display.bounds", "[]"),
         ("electron.BrowserWindow.close", "[]"),
         ("electron.BrowserWindow.setContentSize", "[800,600]"),
         ("electron.BrowserWindow.isDestroyed", "[]"),
@@ -328,7 +363,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
     );
     for key in [
         "web.Element.scrollTo",
-        "electron.BrowserWindow.getBounds",
+        "electron.BrowserWindow.setContentBounds",
         "web.Window.fetch",
         "native.Document.getElementByID",
         "native.Clipboard.readText",

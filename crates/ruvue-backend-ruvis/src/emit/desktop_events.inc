@@ -30,8 +30,8 @@ mod system_windows {
         WindowSnapshot{
             index:s.index,owner:s.owner,modal:s.modal,blocked:s.blocked,focused:s.focused,
             maximized:s.maximized,fullscreen:s.fullscreen,visible:s.visible,minimized:s.minimized,
-            dark:s.dark,position:s.position,size:s.size,scale:s.scale,current_monitor:s.current_monitor,
-            monitors:s.monitors.into_iter().map(|m|Monitor{name:m.name,position:m.position,size:m.size,scale:m.scale,primary:m.primary}).collect()
+            dark:s.dark,position:s.position,outer_size:s.outer_size,client_position:s.client_position,cursor:s.cursor,size:s.size,scale:s.scale,current_monitor:s.current_monitor,
+            monitors:s.monitors.into_iter().map(|m|Monitor{id:m.id,work_area:m.work_area,name:m.name,position:m.position,size:m.size,scale:m.scale,primary:m.primary}).collect()
         }
     }
     fn observe(w:&desktop::Wake,event:DesktopEvent)->CloseDecision{

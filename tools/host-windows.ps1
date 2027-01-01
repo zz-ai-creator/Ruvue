@@ -25,6 +25,14 @@ public static class Client {
     [DllImport("user32")] static extern bool GetClientRect(IntPtr h,[Out]int[] rect);
     [DllImport("user32")] public static extern int GetDpiForWindow(IntPtr h);
     [DllImport("user32")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
+    [DllImport("user32")] static extern bool GetWindowRect(IntPtr h,[Out]int[] rect);
+    public static bool Frame(IntPtr h,int x,int y){
+        var r=new int[4];
+        if(!GetWindowRect(h,r)) return false;
+        var scale=GetDpiForWindow(h)/96.0;
+        return Math.Abs(r[0]-x*scale)<=0.5 && Math.Abs(r[1]-y*scale)<=0.5 &&
+            Math.Abs(r[2]-r[0]-520*scale)<=0.5 && Math.Abs(r[3]-r[1]-500*scale)<=0.5;
+    }
     public static string Size(IntPtr h){
         int[] rect=new int[4];GetClientRect(h,rect);return rect[2]+"x"+rect[3];
     }
@@ -143,6 +151,12 @@ try{
     Invoke-Control $a Query "Query $enabled"
     Start-Sleep -Milliseconds 100
     Invoke-Control $a Receive 'Events Snapshot'
+    Invoke-Control $a Frame 'Frame -?[0-9]+ -?[0-9]+'
+    $coords=[Client]::Title($a).Split(' ')
+    Wait-Condition { [Client]::Frame($a,$coords[1],$coords[2]) } frame
+    Invoke-Control $a Query "Query $enabled"
+    Invoke-Control $a Receive 'Events Snapshot'
+    Invoke-Control $a Display "Display $($coords[1]) $($coords[2]) 520 500 [1-9][0-9]*"
     Invoke-Control $a Count 'Count 1'
     $previous=[Client]::Size($a)
     Invoke-Control $a Resize

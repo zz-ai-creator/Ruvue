@@ -20,6 +20,8 @@ pub struct WindowInfo {
 }
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct Monitor {
+    pub id: u64,
+    pub work_area: Option<[i32; 4]>,
     pub name: Option<String>,
     pub position: [i32; 2],
     pub size: [u32; 2],
@@ -40,6 +42,9 @@ pub struct WindowSnapshot {
     pub minimized: Option<bool>,
     pub dark: Option<bool>,
     pub position: Option<[i32; 2]>,
+    pub outer_size: [u32; 2],
+    pub client_position: Option<[i32; 2]>,
+    pub cursor: Option<[i32; 2]>,
     pub size: [u32; 2],
     pub scale: f64,
     pub current_monitor: Option<usize>,
@@ -63,6 +68,9 @@ pub enum WindowEvent {
     LeaveFullScreen,
     Resize,
     Move,
+    DisplayAdded { id: u64 },
+    DisplayRemoved { id: u64 },
+    DisplayMetricsChanged { id: u64 },
     Snapshot,
     CloseRequested { request: u64 },
     ChildReady { id: WindowId },
@@ -409,7 +417,13 @@ impl Host {
                         e.notify(if b { on } else { off });
                     }
                 }
-                if old.size != snapshot.size || old.scale != snapshot.scale {
+                screen::transitions(&old.monitors, &snapshot.monitors, |ev| {
+                    e.notify(ev);
+                });
+                if old.size != snapshot.size
+                    || old.outer_size != snapshot.outer_size
+                    || old.scale != snapshot.scale
+                {
                     e.notify(Resize);
                 }
                 if matches!((old.position,snapshot.position),(Some(a),Some(b)) if a != b) {
@@ -456,8 +470,10 @@ impl Host {
 }
 
 mod registry;
+mod screen;
 pub(super) use registry::Lifecycle;
 use registry::next_close;
+pub use screen::{Display, Point, Rectangle, Screen};
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -479,6 +495,9 @@ mod tests {
             minimized: None,
             dark: None,
             position: None,
+            outer_size: [660, 520],
+            client_position: None,
+            cursor: None,
             size: [640, 480],
             scale: 1.,
             current_monitor: None,

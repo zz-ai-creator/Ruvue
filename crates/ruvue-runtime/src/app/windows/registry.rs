@@ -149,7 +149,7 @@ impl BrowserWindow {
     fn directory(&self) -> Outcome<Arc<Mutex<Directory>>> {
         self.book.upgrade().ok_or(WindowError::Destroyed)
     }
-    fn entry<T>(&self, f: impl FnOnce(&mut Entry) -> Outcome<T>) -> Outcome<T> {
+    pub(super) fn entry<T>(&self, f: impl FnOnce(&mut Entry) -> Outcome<T>) -> Outcome<T> {
         let book = self.directory()?;
         let mut b = book.lock().unwrap();
         f(b.entries.get_mut(&self.id).ok_or(WindowError::Destroyed)?)
@@ -195,7 +195,10 @@ impl BrowserWindow {
     }
     // Read only scalar fields under the registry lock. A snapshot also owns
     // the monitor list and should not be cloned for a boolean query.
-    fn observed<T>(&self, read: impl FnOnce(&WindowSnapshot) -> Option<T>) -> Outcome<T> {
+    pub(super) fn observed<T>(
+        &self,
+        read: impl FnOnce(&WindowSnapshot) -> Option<T>,
+    ) -> Outcome<T> {
         self.entry(|e| {
             e.snapshot
                 .as_ref()
@@ -331,7 +334,7 @@ impl BrowserWindow {
         wake(notify);
         Ok(())
     }
-    fn command(&self, op: WindowCommand) -> Outcome<()> {
+    pub(super) fn command(&self, op: WindowCommand) -> Outcome<()> {
         if !op.valid() {
             return Err(WindowError::InvalidArgument);
         }

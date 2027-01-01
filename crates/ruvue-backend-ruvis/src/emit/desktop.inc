@@ -446,6 +446,8 @@ fn desktop_parts(
                     Title(t) => W::Title(t),
                     Minimize(b) => W::Minimize(b),
                     Maximize(b) => W::Maximize(b),
+                    #[cfg(windows)]
+                    Frame(p,s) => W::Frame(p,s),
                     Focus => W::Focus,
                     Visible(b) => W::Visible(b),
                     Drag => W::Drag,
