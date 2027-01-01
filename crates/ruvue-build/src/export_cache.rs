@@ -57,9 +57,12 @@ pub(super) fn generate(project: &project::Project) -> Result<(String, usize)> {
     let path = package.root.join("target/ruvue/exports.cache");
     let mut key = Sha256::new();
     key.update(hash(&env::current_exe()?)?);
-    key.update(serde_json::to_vec(&(&project.id, &project.packages))?);
-    for pkg in project.packages.values() {
-        key.update(serde_json::to_vec(&pkg.rust_names)?);
+    // The CLI batch can shrink to a single affected consumer on the next edit.
+    // Use the same dependency closure as Project::resolver, excluding sibling roots.
+    key.update(project.id.as_bytes());
+    for id in project.reachable() {
+        let pkg = &project.packages[id];
+        key.update(serde_json::to_vec(&(id, pkg, &pkg.rust_names))?);
     }
     let mut initial = BTreeMap::new();
     snapshot(&package.root.join("src"), &mut initial)?;
