@@ -193,6 +193,58 @@ impl BrowserWindow {
     pub fn snapshot(&self) -> Outcome<WindowSnapshot> {
         self.entry(|e| e.snapshot.clone().ok_or(WindowError::Unavailable))
     }
+    // Read only scalar fields under the registry lock. A snapshot also owns
+    // the monitor list and should not be cloned for a boolean query.
+    fn observed<T>(&self, read: impl FnOnce(&WindowSnapshot) -> Option<T>) -> Outcome<T> {
+        self.entry(|e| {
+            e.snapshot
+                .as_ref()
+                .and_then(read)
+                .ok_or(WindowError::Unavailable)
+        })
+    }
+    pub fn is_visible(&self) -> Outcome<bool> {
+        self.observed(|s| s.visible)
+    }
+    pub fn is_focused(&self) -> Outcome<bool> {
+        self.observed(|s| Some(s.focused))
+    }
+    pub fn is_minimized(&self) -> Outcome<bool> {
+        self.observed(|s| s.minimized)
+    }
+    pub fn is_maximized(&self) -> Outcome<bool> {
+        self.observed(|s| Some(s.maximized))
+    }
+    pub fn is_full_screen(&self) -> Outcome<bool> {
+        self.observed(|s| Some(s.fullscreen))
+    }
+    pub fn get_parent_window(&self) -> Outcome<Option<Self>> {
+        let book = self.directory()?;
+        let b = book.lock().unwrap();
+        let info = &b.entries.get(&self.id).ok_or(WindowError::Destroyed)?.info;
+        Ok(info
+            .opener
+            .filter(|id| info.owned && b.entries.contains_key(id))
+            .map(|id| Self {
+                id,
+                book: self.book.clone(),
+            }))
+    }
+    pub fn get_child_windows(&self) -> Outcome<Vec<Self>> {
+        let book = self.directory()?;
+        let b = book.lock().unwrap();
+        if !b.entries.contains_key(&self.id) {
+            return Err(WindowError::Destroyed);
+        }
+        Ok(b.entries
+            .values()
+            .filter(|e| e.info.owned && e.info.opener == Some(self.id))
+            .map(|e| Self {
+                id: e.info.id,
+                book: self.book.clone(),
+            })
+            .collect())
+    }
     pub fn get_content_size(&self) -> Outcome<[f64; 2]> {
         self.entry(|e| {
             let s = e.snapshot.as_ref().ok_or(WindowError::Unavailable)?;
@@ -287,6 +339,33 @@ impl BrowserWindow {
             .submit_window(op)
             .then_some(())
             .ok_or(WindowError::Rejected)
+    }
+    /// Ordered requests. If focus is rejected the visibility request still stands.
+    pub fn show(&self) -> Outcome<()> {
+        self.command(WindowCommand::Visible(true))?;
+        self.focus()
+    }
+    pub fn hide(&self) -> Outcome<()> {
+        self.command(WindowCommand::Visible(false))
+    }
+    pub fn focus(&self) -> Outcome<()> {
+        self.command(WindowCommand::Focus)
+    }
+    pub fn minimize(&self) -> Outcome<()> {
+        self.command(WindowCommand::Minimize(true))
+    }
+    pub fn restore(&self) -> Outcome<()> {
+        self.command(WindowCommand::Minimize(false))
+    }
+    pub fn maximize(&self) -> Outcome<()> {
+        self.command(WindowCommand::Visible(true))?;
+        self.command(WindowCommand::Maximize(true))
+    }
+    pub fn unmaximize(&self) -> Outcome<()> {
+        self.command(WindowCommand::Maximize(false))
+    }
+    pub fn set_resizable(&self, resizable: bool) -> Outcome<()> {
+        self.command(WindowCommand::Resizable(resizable))
     }
     pub fn set_title(&self, title: String) -> Outcome<()> {
         self.command(WindowCommand::Title(title))

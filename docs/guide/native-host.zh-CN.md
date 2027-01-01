@@ -72,6 +72,10 @@ ruvue capabilities --json
 
 `BrowserWindow::new(&win, options)` 预留同入口窗口。width 和 height 为 1–16384 的客户区 DIP，默认 800×600。parent 只能指定当前 opener 的 ID，modal 需要 parent。标题禁止 NUL，最多 16384 个 UTF-8 字节，data 最多 65536 字节。每次运行最多 64 个注册项。ChildReady 或 OpenFailed 报告结果。set_content_size 请求逻辑客户区，get_content_size 将最近一次客户区物理尺寸除以窗口缩放。snapshot 的外框物理位置可缺失，不能直接作为跨屏 DIP。命令 Ok 仅表示受理。
 
+`show()` 依次请求显示和聚焦，`hide()` 请求隐藏，`focus()` 只请求聚焦。`maximize()` 请求显示并最大化，不显式聚焦。第二步被拒绝时第一步仍可能生效。`restore()` 仅解除最小化，取消最大化用 `unmaximize()`。`set_resizable(bool)` 控制交互缩放。系统有权拒绝聚焦等操作。
+
+`is_visible()`、`is_focused()`、`is_minimized()`、`is_maximized()` 和 `is_full_screen()` 读取最近的系统快照，缺失返回 Unavailable。需要更新时调用 `query_snapshot()` 并等待 Snapshot。相邻快照中已知状态变化才产生对应 WindowEvent。Resize 表示客户区物理尺寸或缩放变化，Move 对应外框物理位置变化。没有外框 DIP 或标题回读。`get_parent_window()` 和 `get_child_windows()` 只返回注册表中的直接所有权关系，包含已预留的子窗，独立窗口的 opener 不算父窗。
+
 close 请求可拦截，guard_close 开启后以 CloseRequested 序号调用 resolve_close。destroy 跳过取消。quit 按创建逆序逐窗请求关闭，取消时停止后续请求，已关闭窗口不会恢复。App::take_events 排空共享的 128 项近期通知，普通末窗产生 WindowAllClosed，主动退出跳过该项。窗口和应用事件各自只有一个消费队列。单窗口监视模式不承诺子窗口和关闭拦截。未提供 Chromium、独立第二事件循环、完整 Electron 退出钩子或外框几何接口。
 
 ## 窗口内容与状态

@@ -51,6 +51,18 @@ pub enum WindowEvent {
     Ready,
     Opened,
     Changed,
+    Show,
+    Hide,
+    Focus,
+    Blur,
+    Minimize,
+    Restore,
+    Maximize,
+    Unmaximize,
+    EnterFullScreen,
+    LeaveFullScreen,
+    Resize,
+    Move,
     Snapshot,
     CloseRequested { request: u64 },
     ChildReady { id: WindowId },
@@ -371,6 +383,39 @@ impl Host {
                 .as_ref()
                 .is_some_and(|s| s.fullscreen != snapshot.fullscreen);
             let refused = confirmation == Some(true) && !snapshot.fullscreen;
+            // An initial or missing observation is not a transition.
+            if let Some(old) = e.snapshot.take() {
+                use WindowEvent::*;
+                for (from, to, on, off) in [
+                    (old.visible, snapshot.visible, Show, Hide),
+                    (Some(old.focused), Some(snapshot.focused), Focus, Blur),
+                    (old.minimized, snapshot.minimized, Minimize, Restore),
+                    (
+                        Some(old.maximized),
+                        Some(snapshot.maximized),
+                        Maximize,
+                        Unmaximize,
+                    ),
+                    (
+                        Some(old.fullscreen),
+                        Some(snapshot.fullscreen),
+                        EnterFullScreen,
+                        LeaveFullScreen,
+                    ),
+                ] {
+                    if let (Some(a), Some(b)) = (from, to)
+                        && a != b
+                    {
+                        e.notify(if b { on } else { off });
+                    }
+                }
+                if old.size != snapshot.size || old.scale != snapshot.scale {
+                    e.notify(Resize);
+                }
+                if matches!((old.position,snapshot.position),(Some(a),Some(b)) if a != b) {
+                    e.notify(Move);
+                }
+            }
             e.snapshot = Some(snapshot);
             if confirmation.is_none() {
                 e.notify(event);
@@ -453,7 +498,11 @@ mod tests {
         h.observe_window(s.clone(), WindowEvent::Snapshot);
         assert_eq!(
             h.browser_window().unwrap().take_events().unwrap(),
-            [WindowEvent::Changed, WindowEvent::Snapshot]
+            [
+                WindowEvent::Resize,
+                WindowEvent::Changed,
+                WindowEvent::Snapshot
+            ]
         );
         assert!(h.take_fullscreen_events().is_empty());
         h.observe_window(s.clone(), WindowEvent::Snapshot);
@@ -479,6 +528,67 @@ mod tests {
         h.observe_window(s, WindowEvent::Changed);
         assert!(h.document().fullscreen_element().is_none());
         assert_eq!(h.take_fullscreen_events(), [Fullscreenchange]);
+        let win = h.browser_window().unwrap();
+        let events = win.take_events().unwrap();
+        assert_eq!(
+            events
+                .iter()
+                .filter(|e| matches!(e, WindowEvent::EnterFullScreen))
+                .count(),
+            1
+        );
+        assert!(events.contains(&WindowEvent::LeaveFullScreen));
+        assert_eq!(win.is_full_screen(), Ok(false));
+        assert_eq!(win.is_minimized(), Err(WindowError::Unavailable));
+        let mut observed = win.snapshot().unwrap();
+        observed.visible = Some(false);
+        observed.focused = false;
+        observed.maximized = true;
+        observed.minimized = Some(false);
+        h.observe_window(observed.clone(), WindowEvent::Changed);
+        h.observe_window(observed.clone(), WindowEvent::Changed);
+        assert_eq!(
+            win.take_events().unwrap(),
+            [
+                WindowEvent::Hide,
+                WindowEvent::Blur,
+                WindowEvent::Maximize,
+                WindowEvent::Changed
+            ]
+        );
+        assert_eq!(win.is_visible(), Ok(false));
+        assert_eq!(win.is_focused(), Ok(false));
+        assert_eq!(win.is_maximized(), Ok(true));
+        observed.minimized = Some(true);
+        h.observe_window(observed, WindowEvent::Changed);
+        assert_eq!(win.is_minimized(), Ok(true));
+        assert_eq!(
+            win.take_events().unwrap(),
+            [WindowEvent::Minimize, WindowEvent::Changed]
+        );
+        let mut observed = win.snapshot().unwrap();
+        observed.visible = Some(true);
+        observed.focused = true;
+        observed.minimized = Some(false);
+        observed.maximized = false;
+        observed.position = Some([-80, 20]);
+        h.observe_window(observed.clone(), WindowEvent::Changed);
+        assert_eq!(
+            win.take_events().unwrap(),
+            [
+                WindowEvent::Show,
+                WindowEvent::Focus,
+                WindowEvent::Restore,
+                WindowEvent::Unmaximize,
+                WindowEvent::Changed
+            ]
+        );
+        observed.position = Some([-120, 20]);
+        h.observe_window(observed, WindowEvent::Changed);
+        assert_eq!(
+            win.take_events().unwrap(),
+            [WindowEvent::Move, WindowEvent::Changed]
+        );
         let offline = Host::default();
         assert!(!offline.submit_window(WindowCommand::Fullscreen(true)));
         assert!(!offline.submit_window(WindowCommand::Fullscreen(false)));
@@ -536,6 +646,82 @@ mod tests {
         parent.browser_window().unwrap().take_events().unwrap();
         (parent, root, children)
     }
+    #[test]
+    fn commands_do_not_predict_observations_or_clear_maximization_on_restore() {
+        let (h, lease, _) = family(1);
+        let w = h.browser_window().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        h.connect(move |op| tx.send(op).is_ok());
+        w.hide().unwrap();
+        w.show().unwrap();
+        w.maximize().unwrap();
+        w.minimize().unwrap();
+        w.restore().unwrap();
+        w.unmaximize().unwrap();
+        w.set_resizable(false).unwrap();
+        use WindowCommand::*;
+        assert!(matches!(
+            rx.try_iter().collect::<Vec<_>>().as_slice(),
+            [
+                Visible(false),
+                Visible(true),
+                Focus,
+                Visible(true),
+                Maximize(true),
+                Minimize(true),
+                Minimize(false),
+                Maximize(false),
+                Resizable(false)
+            ]
+        ));
+        for flag in [
+            w.is_visible(),
+            w.is_minimized(),
+            w.is_focused(),
+            w.is_maximized(),
+            w.is_full_screen(),
+        ] {
+            assert_eq!(flag, Err(WindowError::Unavailable));
+        }
+        h.connect(|op| !matches!(op, Focus));
+        assert_eq!(w.show(), Err(WindowError::Rejected));
+        drop(lease);
+        assert_eq!(w.is_visible(), Err(WindowError::Destroyed));
+        assert_eq!(w.restore(), Err(WindowError::Destroyed));
+        assert!(matches!(w.get_parent_window(), Err(WindowError::Destroyed)));
+        assert!(matches!(w.get_child_windows(), Err(WindowError::Destroyed)));
+    }
+
+    #[test]
+    fn independent_openers_are_not_window_parents() {
+        let (h, _lease, children) = family(3);
+        let parent = h.browser_window().unwrap();
+        let windows = parent.get_child_windows().unwrap();
+        assert_eq!(windows.len(), 2);
+        assert_eq!(
+            windows[0].get_parent_window().unwrap().unwrap().id(),
+            parent.id()
+        );
+        assert!(parent.get_parent_window().unwrap().is_none());
+        drop(children);
+        assert!(parent.get_child_windows().unwrap().is_empty());
+        let root = WindowLease::root(true);
+        let host = Host::default();
+        root.bind(&host);
+        let (tx, rx) = std::sync::mpsc::channel();
+        root.ready(move |cmd| {
+            if let DesktopCommand::Open(_, lease) = cmd {
+                tx.send(lease).unwrap();
+            }
+            true
+        });
+        let opener = host.browser_window().unwrap();
+        let child = BrowserWindow::new(&opener, options()).unwrap();
+        let _lease = rx.recv().unwrap();
+        assert!(child.get_parent_window().unwrap().is_none());
+        assert!(opener.get_child_windows().unwrap().is_empty());
+    }
+
     #[test]
     fn ownership_bounds_and_teardown() {
         let (p, _root, mut c) = family(64);
@@ -633,7 +819,10 @@ mod tests {
         app.quit().unwrap();
         assert!(h.close_requested(1));
         w.resolve_close(1, false).unwrap();
-        assert_eq!(app.take_events(), [AppEvent::Ready, AppEvent::QuitCancelled]);
+        assert_eq!(
+            app.take_events(),
+            [AppEvent::Ready, AppEvent::QuitCancelled]
+        );
         assert_eq!(app.quit(), Err(WindowError::Busy));
     }
 
@@ -756,7 +945,10 @@ mod tests {
         app.quit().unwrap();
         assert!(p.close_requested(7));
         w.resolve_close(7, false).unwrap();
-        assert_eq!(app.take_events(), [AppEvent::Ready, AppEvent::QuitCancelled]);
+        assert_eq!(
+            app.take_events(),
+            [AppEvent::Ready, AppEvent::QuitCancelled]
+        );
         app.quit().unwrap();
         assert_eq!(w.resolve_close(7, false), Err(WindowError::StaleRequest));
         drop(children);

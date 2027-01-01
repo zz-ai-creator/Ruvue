@@ -62,14 +62,24 @@
   "BrowserWindow.focus": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.getBounds": [
     "electron/base-window",
     "\u6210\u5458",
     "planned"
   ],
+  "BrowserWindow.getChildWindows": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
   "BrowserWindow.getContentSize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.getParentWindow": [
     "electron/base-window",
     "\u6210\u5458",
     "partial"
@@ -87,7 +97,7 @@
   "BrowserWindow.hide": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isDestroyed": [
     "electron/base-window",
@@ -97,22 +107,22 @@
   "BrowserWindow.isFocused": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isFullScreen": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isMaximized": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isMinimized": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isResizable": [
     "electron/base-window",
@@ -122,22 +132,22 @@
   "BrowserWindow.isVisible": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.maximize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.minimize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.restore": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.setBounds": [
     "electron/base-window",
@@ -167,7 +177,7 @@
   "BrowserWindow.setResizable": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.setSize": [
     "electron/base-window",
@@ -182,12 +192,12 @@
   "BrowserWindow.show": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.unmaximize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "CanvasGradient.addColorStop": [
     "html",

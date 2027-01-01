@@ -17,7 +17,6 @@ pub enum WindowCommand {
     Title(String),
     Minimize(bool),
     Maximize(bool),
-    Restore,
     Visible(bool),
     Focus,
     Close,

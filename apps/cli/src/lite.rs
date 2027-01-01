@@ -130,6 +130,42 @@ fn semantics(key: &str) -> Option<Value> {
             "reserve an independent window and select its compiled view at initialization, Ready confirms presentation",
             "invalid options, stale opener, capacity, transport rejection or later OpenFailed",
         ),
+        "BrowserWindow.show" => (
+            "request visibility then focus",
+            "focus may fail after visibility is queued",
+        ),
+        "BrowserWindow.maximize" => (
+            "request visibility then maximize without explicit focus",
+            "maximize may fail after visibility is queued",
+        ),
+        "BrowserWindow.restore" => (
+            "clear minimization, keep maximization",
+            "not ready, destroyed or rejected",
+        ),
+        "BrowserWindow.hide"
+        | "BrowserWindow.focus"
+        | "BrowserWindow.minimize"
+        | "BrowserWindow.unmaximize"
+        | "BrowserWindow.setResizable" => (
+            "submit native window request, observe actual changes via window events",
+            "not ready, destroyed or rejected",
+        ),
+        "BrowserWindow.isVisible"
+        | "BrowserWindow.isFocused"
+        | "BrowserWindow.isMinimized"
+        | "BrowserWindow.isMaximized"
+        | "BrowserWindow.isFullScreen" => (
+            "read latest observed flag, request query_snapshot for asynchronous refresh",
+            "Unavailable for missing observation, Destroyed for retired handle",
+        ),
+        "BrowserWindow.getParentWindow" => (
+            "registered owner or None, independent opener excluded",
+            "Destroyed for retired handle",
+        ),
+        "BrowserWindow.getChildWindows" => (
+            "direct owned registrations in creation order, including reservations",
+            "Destroyed for retired handle",
+        ),
         "BrowserWindow.close" => ("request cancellable close", "busy, unsupported or rejected"),
         "BrowserWindow.destroy" => (
             "request force close bypassing cancellation",
@@ -468,6 +504,21 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                 "app.quit" => Some("App::quit"),
                 "app.whenReady" => Some("App::when_ready"),
                 "BrowserWindow.constructor" => Some("BrowserWindow::new"),
+                "BrowserWindow.show" => Some("BrowserWindow::show"),
+                "BrowserWindow.hide" => Some("BrowserWindow::hide"),
+                "BrowserWindow.focus" => Some("BrowserWindow::focus"),
+                "BrowserWindow.minimize" => Some("BrowserWindow::minimize"),
+                "BrowserWindow.restore" => Some("BrowserWindow::restore"),
+                "BrowserWindow.maximize" => Some("BrowserWindow::maximize"),
+                "BrowserWindow.unmaximize" => Some("BrowserWindow::unmaximize"),
+                "BrowserWindow.setResizable" => Some("BrowserWindow::set_resizable"),
+                "BrowserWindow.isVisible" => Some("BrowserWindow::is_visible"),
+                "BrowserWindow.isFocused" => Some("BrowserWindow::is_focused"),
+                "BrowserWindow.isMinimized" => Some("BrowserWindow::is_minimized"),
+                "BrowserWindow.isMaximized" => Some("BrowserWindow::is_maximized"),
+                "BrowserWindow.isFullScreen" => Some("BrowserWindow::is_full_screen"),
+                "BrowserWindow.getParentWindow" => Some("BrowserWindow::get_parent_window"),
+                "BrowserWindow.getChildWindows" => Some("BrowserWindow::get_child_windows"),
                 "BrowserWindow.close" => Some("BrowserWindow::close"),
                 "BrowserWindow.destroy" => Some("BrowserWindow::destroy"),
                 "BrowserWindow.isDestroyed" => Some("BrowserWindow::is_destroyed"),
@@ -477,6 +528,7 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                 "BrowserWindow.setFullScreen" => Some("BrowserWindow::set_full_screen"),
                 _ => None,
             }.map(|binding| json!({"rust":binding,"level":"partial","timing":match key.as_str(){
+ "BrowserWindow.isVisible"|"BrowserWindow.isFocused"|"BrowserWindow.isMinimized"|"BrowserWindow.isMaximized"|"BrowserWindow.isFullScreen"|"BrowserWindow.getParentWindow"|"BrowserWindow.getChildWindows"|
  "BrowserWindow.isDestroyed"|"app.isReady"|"BrowserWindow.getContentSize"=>"synchronous snapshot",
  "app.whenReady"=>"first presentation or inline",
  _=>"dispatch only, OS completion not confirmed"

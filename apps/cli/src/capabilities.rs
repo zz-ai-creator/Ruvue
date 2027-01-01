@@ -207,14 +207,14 @@ pub(crate) fn capabilities() -> Value {
             "numericLength":"logical-px"}
     });
     capabilities["nativeHost"] = json!({
-        "revision":10,"rust":"Tasks::host","rendererVersion":"0.2.6",
+        "revision":11,"rust":"Tasks::host","rendererVersion":"0.2.6",
         "document":web_api::document(),
         "desktop":{"eventsRequires":"desktop-events 1","registryEvents":true,"instances":"compiled component factories selected at entry initialization, independent workers","shared":"App::provide/shared per run","messages":["Text","Bytes","Integer","Flag"],"watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, destroy bypasses guard","coordinates":"DIP client, physical snapshot","observation":"WindowSnapshot"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"contextBatch":{"method":"Element::submit_canvas","limit":128,"result":"bool","commands":"Vec<Paint>"},"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
         "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"runtime":["native"],
         "rustTasks":["after","every","debounce","throttle","cancel","pending","after_frame","on_notify","after_action","set_timeout_action","watch_host","on_web_ready","listen_document","click","dispatch_event","latest","ordered"],
-        "window":{"desktopOnly":true,"returns":"queued","commands":["set_title","set_content_size","close","destroy","set_full_screen","request_redraw","query_snapshot","guard_close","resolve_close","post_message"]},
+        "window":{"desktopOnly":true,"commandResult":"queued, not completion","observationResult":"latest native snapshot or registry, missing state is Unavailable","transitionEvents":["show","hide","focus","blur","minimize","restore","maximize","unmaximize","enterFullScreen","leaveFullScreen","move","resize"],"observations":["get_content_size","is_destroyed","is_visible","is_focused","is_minimized","is_maximized","is_full_screen","get_parent_window","get_child_windows"],"commands":["show","hide","focus","minimize","restore","maximize","unmaximize","set_resizable","set_title","set_content_size","close","destroy","set_full_screen","request_redraw","query_snapshot","guard_close","resolve_close","post_message"]},
         "clipboard":{"methods":["readText","writeText"],"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
         "collection":{"target":"empty div","key":"u32","range":"zero-based half-open","maxRows":100000,"maxCells":65536},
         "diagnostics":{"scope":"window","samples":"latest","unit":"ns","default":false},

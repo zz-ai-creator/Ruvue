@@ -89,7 +89,12 @@ with tempfile.TemporaryDirectory() as folder:
     exercise(entry, "native", scenario)
 
 cap = run("capabilities")
-assert cap["nativeHost"]["window"]["returns"] == "queued"
+window = cap["nativeHost"]["window"]
+assert window["commandResult"] == "queued, not completion"
+assert "Unavailable" in window["observationResult"]
+assert {"show", "hide", "restore", "unmaximize"} <= set(window["commands"])
+assert {"is_visible", "get_child_windows"} <= set(window["observations"])
+assert {"focus", "blur", "enterFullScreen", "leaveFullScreen"} <= set(window["transitionEvents"])
 exercise(example / "App.rv", "native", example / "smoke.json")
 exercise(example / "Drawing.rv", "native", example / "drawing.json")
 exercise(example / "Scoped.rv", "native", example / "scoped.json")

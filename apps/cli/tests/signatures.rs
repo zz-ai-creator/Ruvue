@@ -253,7 +253,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
             .as_array()
             .unwrap()
             .len(),
-        54
+        69
     );
     for member in base["liteContract"]["allowedMembers"].as_array().unwrap() {
         let result = api(&[member.as_str().unwrap()], true);
@@ -263,6 +263,21 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
         ("web.Document.getElementById", r#"["root"]"#),
         ("electron.BrowserWindow.setTitle", r#"["Demo"]"#),
         ("electron.BrowserWindow.setFullScreen", "[false]"),
+        ("electron.BrowserWindow.show", "[]"),
+        ("electron.BrowserWindow.hide", "[]"),
+        ("electron.BrowserWindow.focus", "[]"),
+        ("electron.BrowserWindow.minimize", "[]"),
+        ("electron.BrowserWindow.restore", "[]"),
+        ("electron.BrowserWindow.maximize", "[]"),
+        ("electron.BrowserWindow.unmaximize", "[]"),
+        ("electron.BrowserWindow.setResizable", "[true]"),
+        ("electron.BrowserWindow.isVisible", "[]"),
+        ("electron.BrowserWindow.isFocused", "[]"),
+        ("electron.BrowserWindow.isMinimized", "[]"),
+        ("electron.BrowserWindow.isMaximized", "[]"),
+        ("electron.BrowserWindow.isFullScreen", "[]"),
+        ("electron.BrowserWindow.getParentWindow", "[]"),
+        ("electron.BrowserWindow.getChildWindows", "[]"),
         ("electron.BrowserWindow.close", "[]"),
         ("electron.BrowserWindow.setContentSize", "[800,600]"),
         ("electron.BrowserWindow.isDestroyed", "[]"),

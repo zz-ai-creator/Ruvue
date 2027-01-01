@@ -17,6 +17,7 @@
     <button @click="close()">Close</button>
     <button @click="quit()">Quit</button>
     <button @click="panel()">Panel</button>
+    <button @click="control()">Control child</button>
     <button @click="burst()">Burst</button>
     <text>Count {{ count }}</text>
     <button @click="observe()">Live {{ shared_count }}</button>
@@ -27,7 +28,7 @@ use app::Host;
 use crate::views::ChildPanel;
 use std::sync::Arc;
 use electron::{BrowserWindow, BrowserWindowOptions, WindowEvent};
-struct State { shared:Arc<app::Signal<i32>>,standalone:bool,controls:bool, count: i32, peer: Option<electron::WindowId> }
+struct State { step:usize, shared:Arc<app::Signal<i32>>,standalone:bool,controls:bool, count: i32, peer: Option<electron::WindowId> }
 fn init(host:&Host) -> State {
     let mut standalone=false;
     let mut shared=Arc::new(app::Signal::new(0));
@@ -37,10 +38,32 @@ fn init(host:&Host) -> State {
         if info.opener.is_none(){app.provide(shared.clone()).unwrap();}else{shared=app.shared().unwrap();}
         standalone=info.data=="Panel";
     }
-    State { shared,standalone, controls:!standalone, count:0, peer:None }
+    State { step:0, shared,standalone, controls:!standalone, count:0, peer:None }
 }
 fn title(h: &Host, text: String) { let _=h.browser_window().and_then(|w|w.set_title(text)); }
 impl State {
+    fn control(&mut self, tasks:&mut Tasks<Self>) {
+        let Ok(win)=tasks.host().browser_window() else{return};
+        let Ok(children)=win.get_child_windows() else{return};
+        let Some(child)=children.last() else{return};
+        if child.get_parent_window().ok().flatten().map(|p|p.id())!=Some(win.id()){return;}
+        let result=match self.step {
+            0=>child.hide(),
+            1=>child.show(),
+            2=>child.maximize(),
+            3=>child.minimize(),
+            4=>child.restore(),
+            5=>child.unmaximize(),
+            6=>child.minimize(),
+            7=>child.restore(),
+            8=>child.set_resizable(false),
+            _=>child.set_resizable(true),
+        };
+        if result.is_ok(){
+            self.step=(self.step+1)%10;
+            title(tasks.host(),format!("Control {}",self.step));
+        }
+    }
     fn burst(&mut self) {
         app::batch(|| {
             for _ in 0..10_000 { self.shared.update(|n| *n+=1); }
@@ -74,7 +97,7 @@ impl State {
     fn open(&mut self, h: &Host, name: &str, owned: bool, modal: bool) {
         let Ok(w)=h.browser_window() else{return}; if let Ok(child)=BrowserWindow::new(&w,BrowserWindowOptions {
             title: name.into(), width:420,height:440,parent:owned.then_some(w.id()),modal, data: name.into()
-        }) { self.peer=Some(child.id()); }
+        }) { self.step=0; self.peer=Some(child.id()); }
     }
     fn panel(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Panel",true,false); }
     fn child(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Child",true,false); }

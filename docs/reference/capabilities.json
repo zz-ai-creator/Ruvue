@@ -12519,6 +12519,21 @@
       "electron.app.quit",
       "electron.app.whenReady",
       "electron.BrowserWindow.constructor",
+      "electron.BrowserWindow.show",
+      "electron.BrowserWindow.hide",
+      "electron.BrowserWindow.focus",
+      "electron.BrowserWindow.minimize",
+      "electron.BrowserWindow.restore",
+      "electron.BrowserWindow.maximize",
+      "electron.BrowserWindow.unmaximize",
+      "electron.BrowserWindow.setResizable",
+      "electron.BrowserWindow.isVisible",
+      "electron.BrowserWindow.isFocused",
+      "electron.BrowserWindow.isMinimized",
+      "electron.BrowserWindow.isMaximized",
+      "electron.BrowserWindow.isFullScreen",
+      "electron.BrowserWindow.getParentWindow",
+      "electron.BrowserWindow.getChildWindows",
       "electron.BrowserWindow.close",
       "electron.BrowserWindow.destroy",
       "electron.BrowserWindow.isDestroyed",
@@ -14181,7 +14196,7 @@
       "metrics",
       "text"
     ],
-    "revision": 10,
+    "revision": 11,
     "runtime": [
       "native"
     ],
@@ -14210,7 +14225,16 @@
       "viewport"
     ],
     "window": {
+      "commandResult": "queued, not completion",
       "commands": [
+        "show",
+        "hide",
+        "focus",
+        "minimize",
+        "restore",
+        "maximize",
+        "unmaximize",
+        "set_resizable",
         "set_title",
         "set_content_size",
         "close",
@@ -14223,7 +14247,32 @@
         "post_message"
       ],
       "desktopOnly": true,
-      "returns": "queued"
+      "observationResult": "latest native snapshot or registry, missing state is Unavailable",
+      "observations": [
+        "get_content_size",
+        "is_destroyed",
+        "is_visible",
+        "is_focused",
+        "is_minimized",
+        "is_maximized",
+        "is_full_screen",
+        "get_parent_window",
+        "get_child_windows"
+      ],
+      "transitionEvents": [
+        "show",
+        "hide",
+        "focus",
+        "blur",
+        "minimize",
+        "restore",
+        "maximize",
+        "unmaximize",
+        "enterFullScreen",
+        "leaveFullScreen",
+        "move",
+        "resize"
+      ]
     }
   },
   "rustView": {

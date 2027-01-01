@@ -72,6 +72,10 @@ Obtain a weak window handle with `tasks.host().browser_window()?` and its app wi
 
 `BrowserWindow::new(&win, options)` reserves a same-entry window. Width and height are client DIP from 1 to 16384, default 800 by 600. Modal windows require the opener as parent. The title excludes NUL and is limited to 16384 UTF-8 bytes. Data is limited to 65536 bytes. A run holds up to 64 reservations. Wait for ChildReady or OpenFailed. Commands return dispatch acceptance or WindowError. get_content_size divides the last physical client size by scale. Optional physical outer positions are not global DIP.
 
+`show()` requests visibility then focus. `hide()` requests hiding and `focus()` only requests focus. `maximize()` requests visibility then maximization without explicitly requesting focus. A rejected second command leaves the first queued. `restore()` clears minimization only. Use `unmaximize()` to leave maximized mode and `set_resizable(bool)` to control interactive resizing. The OS may decline focus.
+
+`is_visible()`, `is_focused()`, `is_minimized()`, `is_maximized()` and `is_full_screen()` read the last observation. Missing flags return Unavailable. Request a refresh with `query_snapshot()` and wait for Snapshot. WindowEvent transitions require two known observations. Resize tracks physical client size or scale and Move tracks physical frame position. Frame DIP bounds and title readback are unavailable. `get_parent_window()` and `get_child_windows()` use direct registry ownership including reservations, excluding independent openers.
+
 close supports a deferred guard and resolve_close with a request number. destroy bypasses cancellation. quit requests closes newest first. Cancellation stops further requests without restoring closed windows. App::take_events drains a shared 128-event history. Normal last-window closure produces WindowAllClosed, explicit quit skips it. Single-window watch does not promise child windows or close interception. Full Electron quit hooks and outer geometry are outside this subset.
 
 ## Window content and state

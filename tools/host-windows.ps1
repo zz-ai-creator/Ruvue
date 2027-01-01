@@ -11,6 +11,10 @@ public static class Client {
     [DllImport("user32")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32")] public static extern bool ShowWindowAsync(IntPtr h,int mode);
     [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32")] public static extern bool IsIconic(IntPtr h);
+    [DllImport("user32")] public static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32",EntryPoint="GetWindowLongW")] static extern int GetWindowLong(IntPtr h,int index);
+    public static bool Resizable(IntPtr h){return (GetWindowLong(h,-16)&0x40000)!=0;}
     delegate bool Visit(IntPtr h,IntPtr arg);
     [DllImport("user32")] static extern bool EnumWindows(Visit v,IntPtr arg);
     [DllImport("user32")] static extern int GetWindowThreadProcessId(IntPtr h,out int pid);
@@ -151,6 +155,26 @@ try{
     Test-Observation $b 'w1 w0 Child' 'true false'
     Invoke-Control $a Receive 'Events Ready w1'
     if(Find-Button $a Shared){throw 'unexpected child view in opener'}
+    Invoke-Control $a 'Control child' 'Control 1'
+    Wait-Condition { ![Client]::IsWindowVisible($b) } hide
+    Invoke-Control $a 'Control child' 'Control 2'
+    Wait-Condition { [Client]::IsWindowVisible($b) } show
+    Invoke-Control $a 'Control child' 'Control 3'
+    Wait-Condition { [Client]::IsZoomed($b) } maximize
+    Invoke-Control $a 'Control child' 'Control 4'
+    Wait-Condition { [Client]::IsIconic($b) } minimizeMaximized
+    Invoke-Control $a 'Control child' 'Control 5'
+    Wait-Condition { ![Client]::IsIconic($b) -and [Client]::IsZoomed($b) } restoreMaximized
+    Invoke-Control $a 'Control child' 'Control 6'
+    Wait-Condition { ![Client]::IsZoomed($b) } unmaximize
+    Invoke-Control $a 'Control child' 'Control 7'
+    Wait-Condition { [Client]::IsIconic($b) } minimize
+    Invoke-Control $a 'Control child' 'Control 8'
+    Wait-Condition { ![Client]::IsIconic($b) } restore
+    Invoke-Control $a 'Control child' 'Control 9'
+    Wait-Condition { ![Client]::Resizable($b) } fixed
+    Invoke-Control $a 'Control child' 'Control 0'
+    Wait-Condition { [Client]::Resizable($b) } resizable
     Invoke-Control $b Count 'Count 1'
     Invoke-Control $a Count 'Count 2'
     Invoke-Control $a Send 'Sent true'

@@ -446,9 +446,6 @@ fn desktop_parts(
                     Title(t) => W::Title(t),
                     Minimize(b) => W::Minimize(b),
                     Maximize(b) => W::Maximize(b),
-                    Restore => {
-                        return proxy.command(W::Minimize(false)) && proxy.command(W::Maximize(false));
-                    }
                     Focus => W::Focus,
                     Visible(b) => W::Visible(b),
                     Drag => W::Drag,
