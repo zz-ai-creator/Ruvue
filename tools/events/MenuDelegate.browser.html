@@ -24,7 +24,7 @@ function record(){
 }
 </script>
 <template>
-  <window width="320px" height="240px">
+  <div data-viewport width="320px" height="240px">
     <button id="before">Before</button>
     <div id="menu" role="menu" aria-label="Actions" @click="record()">
       <button id="copy" @blur="depart()" @focusout="depart()" role="menuitem" tabindex="-1" @click="choose()">Copy</button>
@@ -34,7 +34,7 @@ function record(){
     <button>After</button>
     <button id="hidden" style="display:none">Invisible</button>
     <text>Log{{ log }}!</text>
-  </window>
+  </div>
 </template>
 <style>
 div {display:flex;flex-direction:column}

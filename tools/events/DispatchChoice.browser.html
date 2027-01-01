@@ -1,12 +1,12 @@
 <template>
-  <window width="640px" height="240px">
+  <div data-viewport width="640px" height="240px">
     <input id="box" type="checkbox" aria-label="Box" v-model="checked"
       @keyup.a="$event.currentTarget.click()" @click="clicked" @input="input" @change="change"/>
     <button @click="run">Run</button>
     <button @click="other">Other</button>
     <text>Trace{{ trace }}!</text>
     <text v-if="checked">Selected</text>
-  </window>
+  </div>
 </template>
 <script>
 const checked=ref(false)

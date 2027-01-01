@@ -1,10 +1,8 @@
-<template>
-  <window width="400px" height="260px">
+<template width="400px" height="260px">
     <div class="panel"><div id="surface"/></div>
     <button @click="read">Measure</button>
     <text>Log {{ status }}!</text>
-  </window>
-</template>
+  </template>
 <style>
 .panel { width: 200px; height: 80px; overflow: auto; display: flex; flex-direction: column; }
 #surface { width: 400px; height: 280px; flex-shrink: 0; transform: translateX(20px); }

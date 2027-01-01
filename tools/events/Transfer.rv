@@ -12,13 +12,11 @@ impl State {
     fn message(&self)->String {format!("Log{}",self.log)}
 }
 </script>
-<template>
-  <window width="640px" height="200px">
+<template width="640px" height="200px">
     <div class="source" draggable="true" @dragstart.prevent.once="veto()" @dragstart="begin()" @drag="moving()" @dragend="finish()">Source</div>
     <div class="target" @dragenter="enter()" @dragover.prevent="accept()" @drop.prevent="receive($event.clientX)">Target</div>
     <text>{{ message }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .source,.target {width:180px;height:60px;background:#aaaaaa;}
 </style>

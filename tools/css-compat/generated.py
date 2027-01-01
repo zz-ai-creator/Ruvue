@@ -34,8 +34,8 @@ def prepare(browser, out, options):
 } }
 """
     (out / "App.rv").write_text(
-        '<template><window width="320px" height="160px">' + markup +
-        '</window></template><style src="library.css"></style>', encoding="utf8")
+        '<template width="320px" height="160px">' + markup +
+        '</template><style src="library.css"></style>', encoding="utf8")
     (out / "library.css").write_text(css, encoding="utf8")
     steps = []
     for name in ("base", "focus", "blur"):

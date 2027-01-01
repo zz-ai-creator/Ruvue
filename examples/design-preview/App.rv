@@ -4,8 +4,7 @@ use crate::views::Ticket;
 struct State {}
 </script>
 
-<template>
-  <window class="page" title="山海列车" width="400px" height="480px">
+<template class="page" title="山海列车" width="400px" height="480px">
     <div class="header">
       <text class="brand">山海列车</text>
       <text class="edition">RAIL  /  01</text>
@@ -18,8 +17,7 @@ struct State {}
       </div>
     </Ticket>
     <text class="note">设计预览示例 · 非乘车凭证</text>
-  </window>
-</template>
+  </template>
 
 <style scoped>
 .page { display: flex; flex-direction: column; gap: 22px; padding: 28px; background: #edece5; color: #163e38; }

@@ -316,7 +316,7 @@ pub(super) fn run() {
         ui::Appearance::Light
     });
     let (notify, progress) = std::sync::mpsc::sync_channel(1);
-    let mut bridge = Bridge::start(false, move || {
+    let mut bridge = Bridge::start(false, |_|{}, move || {
         let _ = notify.try_send(());
     })
     .unwrap();

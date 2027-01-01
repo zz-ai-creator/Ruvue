@@ -127,7 +127,7 @@ fn semantics(key: &str) -> Option<Value> {
             "busy, unsupported or rejected. Cancellation stops remaining requests",
         ),
         "BrowserWindow.constructor" => (
-            "reserve a window of the opener's view, Ready confirms presentation",
+            "reserve an independent window and select its compiled view at initialization, Ready confirms presentation",
             "invalid options, stale opener, capacity, transport rejection or later OpenFailed",
         ),
         "BrowserWindow.close" => ("request cancellable close", "busy, unsupported or rejected"),

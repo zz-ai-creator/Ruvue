@@ -11,16 +11,14 @@ In `A🙂B` the emoji occupies two UTF-16 code units. Replace the range `1..3`, 
 [App.rv](../../examples/host-api/App.rv)
 
 ```vue
-<template>
-  <window title="Native host" width="400px" height="260px">
+<template title="Native host" width="400px" height="260px">
     <input id="note" aria-label="Note" v-model="note"/>
     <button @click="edit()">Replace emoji</button>
     <button @click="undo()">Undo</button>
     <button @click="schedule()">Schedule</button>
     <text>Value {{ note }}</text>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 
 <script lang="rust">
 struct State { note: String, status: String }
@@ -75,3 +73,11 @@ Obtain a weak window handle with `tasks.host().browser_window()?` and its app wi
 `BrowserWindow::new(&win, options)` reserves a same-entry window. Width and height are client DIP from 1 to 16384, default 800 by 600. Modal windows require the opener as parent. The title excludes NUL and is limited to 16384 UTF-8 bytes. Data is limited to 65536 bytes. A run holds up to 64 reservations. Wait for ChildReady or OpenFailed. Commands return dispatch acceptance or WindowError. get_content_size divides the last physical client size by scale. Optional physical outer positions are not global DIP.
 
 close supports a deferred guard and resolve_close with a request number. destroy bypasses cancellation. quit requests closes newest first. Cancellation stops further requests without restoring closed windows. App::take_events drains a shared 128-event history. Normal last-window closure produces WindowAllClosed, explicit quit skips it. Single-window watch does not promise child windows or close interception. Full Electron quit hooks and outer geometry are outside this subset.
+
+## Window content and state
+
+An entry accepts empty content, text, components or multiple siblings. The host supplies html and body. No main element is required. Static width, height and title on the outer template supply launch options. Attributes on the outer template belong to the document. When imported as a component, only its content is mounted. Put reusable styles and events on content elements. Imported fragments cannot implicitly forward attributes, listeners or structural directives.
+
+Use `fn init(host: &app::Host) -> State` at the entry to choose compiled views before projection. Offline hosts can return NotReady. Imported components use mounted for host services. Each window starts its own worker and component instances. App::provide registers a service once per concrete type per run. App::shared retrieves its Arc without automatic subscriptions.
+
+BrowserWindow::post_message moves WindowMessage (Text, Bytes, Integer or Flag) between opener and child. Text and byte payloads are limited to 65536 bytes. Match WindowEvent::Message in take_events. See [Windows](../../examples/host-api/Windows.rv) and [ChildPanel](../../examples/host-api/ChildPanel.rv).

@@ -1,5 +1,4 @@
-<template>
-  <window width="380px" height="480px" title="Event identity">
+<template width="380px" height="480px" title="Event identity">
     <button v-for="item in rows" :key="item" class="row" @click="clicked()">{{ item }}</button>
     <button @click="bind()">Bind</button>
     <button @click="reverse()">Reverse</button>
@@ -7,8 +6,7 @@
     <button @click="remove()">Remove</button>
     <button @click="restore()">Restore</button>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State {

@@ -7,10 +7,10 @@ from native_hosts import NativeHosts
 
 
 def prepare(browser, out, options):
-    (out / "App.rv").write_text("""<template><window width="400px" height="300px">
+    (out / "App.rv").write_text("""<template width="400px" height="300px">
 <select aria-label="Mode" v-model="mode"><option value="">First</option><option value="b">Second</option></select>
 <button aria-expanded="true">Independent</button>
-</window></template>
+</template>
 <script lang="rust">
 #[derive(Default)]
 struct State { mode: String }

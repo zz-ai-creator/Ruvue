@@ -23,10 +23,8 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="400px" height="240px">
+<template width="400px" height="240px">
     <div id="owner" :role="owner_role" aria-label="Options" data-empty=""><a href="#local" data-id="notice" :data-kind="kind" id="target">Local</a></div>
     <button @click="read()">Update</button>
     <div>Log{{ log }}!</div>
-  </window>
-</template>
+  </template>

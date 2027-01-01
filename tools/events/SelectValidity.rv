@@ -8,8 +8,7 @@ impl State {
     fn invalid(&mut self){self.log.push_str(" I")}
 }
 </script>
-<template>
-  <window width="400px" height="320px">
+<template width="400px" height="320px">
     <form @submit.prevent="sent()" @invalid.capture="invalid()">
       <select aria-label="Format" required v-model="choice">
         <option value="" selected>Choose</option>
@@ -22,5 +21,4 @@ impl State {
     </form>
     <text>Log{{ log }}</text>
     <text>Model:{{ choice }}</text>
-  </window>
-</template>
+  </template>

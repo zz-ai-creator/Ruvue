@@ -1,13 +1,11 @@
-<template>
-  <window title="Rows" width="360px" height="300px">
+<template title="Rows" width="360px" height="300px">
     <div v-for="row in rows" :key="row.id" class="row"><text>{{ row.id }}</text></div>
     <button @click="reverse()">Reverse</button>
     <button @click="inspect()">Inspect</button>
     <button @click="clear()">Clear</button>
     <button @click="restore()">Restore</button>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 struct Row { id: String }
 struct State { rows: Vec<Row>, pinned: Option<web::Element>, status: String }

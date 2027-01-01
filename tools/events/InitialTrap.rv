@@ -1,5 +1,4 @@
-<template>
- <window width="480px" height="300px">
+<template width="480px" height="300px">
   <button @click="hit()">Before</button>
   <div class="anchor">
     <button @click="toggle()">More</button>
@@ -11,8 +10,7 @@
   </div>
   <button @click="hit()">After</button>
   <text>Hits{{ count }}</text>
- </window>
-</template>
+ </template>
 <script lang="rust">
 
 struct State { open:bool, count:i32 }

@@ -9,9 +9,9 @@ function see(e){
 }
 </script>
 <template>
- <window width="920px" height="180px">
+ <div data-viewport width="920px" height="180px">
   <input aria-label="Title" @input.capture="see" @input="see" v-model="title"/>
   <text>Title:{{ title }}</text>
   <text>Log{{ log }}</text>
- </window>
+ </div>
 </template>

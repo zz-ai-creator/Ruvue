@@ -3,12 +3,10 @@ struct State { count: i32 }
 fn init() -> State { State { count: 0 } }
 fn activate(s:&mut State) { s.count += 1; }
 </script>
-<template>
-  <window class="page" width="238px" height="106px">
+<template class="page" width="238px" height="106px">
     <a id="jump" class="link" href="#target" @click="activate()">Open details</a>
     <div id="target" class="value">{{ count }}</div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .page { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #ffffff; color: #000000; font-family: "Segoe UI", sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; }
 .link { display: block; color: #174488; text-decoration: underline; }

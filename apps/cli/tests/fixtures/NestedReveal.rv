@@ -1,5 +1,4 @@
-<template>
-  <window width="320px" height="320px">
+<template width="320px" height="320px">
     <div class="scroll" id="outer">
       <div class="scroll" id="inner">
         <div class="gap"/>
@@ -10,8 +9,7 @@
     <button @click="reveal()">Reveal</button>
     <button @click="check()">Check</button>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { status: String }

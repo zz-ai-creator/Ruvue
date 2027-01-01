@@ -36,8 +36,7 @@ impl State {
  fn mark(&mut self,key:String){self.log.push_str(&key)}
 }
 </script>
-<template>
- <window width="520px" height="450px">
+<template width="520px" height="450px">
   <div id="pad" @pointerdown="start" @pointerup="mark('p')" @gotpointercapture="mark('g')" @lostpointercapture="mark('l')" style="height:60px;width:140px;background:#abcdef">Pad</div>
   <div id="out" @pointerup="mark('O')" style="height:60px;width:140px;background:#fedcba">Outside</div>
   <div id="owner" v-if="!hide" @gotpointercapture="mark('G')" @lostpointercapture="mark('L')" @pointerup="mark('U')" @pointercancel="mark('C')" style="width:140px;height:40px">Receiver</div>
@@ -46,6 +45,5 @@ impl State {
   <button @click="mode_set('remove')">Remove</button>
   <button @click="mode_set('normal')">Normal</button>
   <text>Capture{{ log }}!</text>
- </window>
-</template>
+ </template>
 <style>button{height:30px;width:120px}</style>

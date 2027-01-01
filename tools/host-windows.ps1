@@ -104,6 +104,7 @@ try{
     $b=Find-Client Child
     Test-Observation $b 'w1 w0 Child' 'true false'
     Invoke-Control $a Receive 'Events Ready w1'
+    if(Find-Button $a Shared){throw 'unexpected child view in opener'}
     Invoke-Control $b Count 'Count 1'
     Invoke-Control $a Count 'Count 2'
     Invoke-Control $a Send 'Sent true'
@@ -132,10 +133,21 @@ try{
     Test-Observation $i 'w3 w0 Independent' 'false false'
     Invoke-Control $a Child
     $b=Find-Client Child
+    if(Find-Button $a Shared){throw 'unexpected child view in opener'}
     Invoke-Control $b Count 'Count 1'
     Invoke-Control $b Child
     $c=Find-Client Child
     Test-Observation $c 'w5 w4 Child' 'true false'
+    foreach($n in 1,2){
+        Invoke-Control $a Panel
+        Wait-Condition { [Client]::Find($app.Id,'Panel') -ne [IntPtr]::Zero } panel
+        $panel=[Client]::Find($app.Id,'Panel')
+        Wait-Condition { $null -ne (Find-Button $panel Shared) } panel_ready
+        if(Find-Button $panel Count){throw 'opener controls leaked into panel'}
+        Invoke-Control $panel Shared "Shared $n"
+        Invoke-Control $panel Dismiss
+        Wait-Condition { ![Client]::IsWindow($panel) } panel_closed
+    }
     $app.Refresh()
     $peak=$app.PrivateMemorySize64
     Invoke-Control $a Close

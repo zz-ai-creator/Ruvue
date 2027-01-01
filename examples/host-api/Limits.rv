@@ -1,11 +1,9 @@
-<template>
-  <window title="Host boundaries" width="380px" height="240px">
+<template title="Host boundaries" width="380px" height="240px">
     <input id="locked" aria-label="Read only" v-model="value" readonly/>
     <div v-show="visible"><button id="child" @click="hide()">Hide</button></div>
     <button @click="verify()">Verify</button>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 struct State { value: String, visible: bool, status: String }
 fn init() -> State { State { value: "Locked".into(), visible: true, status: "Ready".into() } }

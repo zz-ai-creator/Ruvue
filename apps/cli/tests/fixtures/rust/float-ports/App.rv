@@ -1,11 +1,9 @@
-<template>
-  <window width="400px" height="220px">
+<template width="400px" height="220px">
     <div>
       <Meter v-model="price" :factor="scale" @measured="measured"/>
       <text>Total {{ price }} measured {{ reading }}</text>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::Meter;
 struct State { price: f64, scale: f32, reading: f32 }

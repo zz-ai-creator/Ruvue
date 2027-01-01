@@ -6,9 +6,7 @@ impl State {
  fn summary(&self)->String{format!("Total {}",self.count)}
 }
 </script>
-<template>
- <window width="240px" height="160px">
+<template width="240px" height="160px">
   <div style="width:160px;height:80px;background-color:#3388cc" @contextmenu.prevent="press($event.clientX, $event.clientY)" @auxclick.prevent="press($event.clientX, $event.button)" @pointerdown.once.prevent="press($event.clientX, $event.clientY)"/>
   <text>{{ summary }}</text>
- </window>
-</template>
+ </template>

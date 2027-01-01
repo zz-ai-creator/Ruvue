@@ -1,13 +1,11 @@
-<template>
-  <window width="360px" height="300px">
+<template width="360px" height="300px">
     <div role="tree" aria-label="Files" @keydown="outer" @click="clicked" @change="changed" @input="input">
       <div role="treeitem" tabindex="0" aria-label="Projects" @keydown="key">
         <input id="check" type="checkbox" aria-label="Check" tabindex="-1" :checked="selected"/>
       </div>
     </div>
     <span>Log{{ log }}!</span>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { selected:bool, log:String }

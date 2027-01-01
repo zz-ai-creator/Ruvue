@@ -41,7 +41,7 @@ def check(cli, browser, out, name, pad, margin, gap, color):
             page.goto(path.as_uri())
             page.screenshot(path=out / (file + ".png"))
     source = out / "App.rv"
-    source.write_text(f'<template><window width="160px" height="96px">{MARKUP}</window></template>'
+    source.write_text(f'<template width="160px" height="96px">{MARKUP}</template>'
                       f'<style>{css}</style>', encoding="utf8")
     target = out / "native.png"
     target.unlink(missing_ok=True)
@@ -93,7 +93,7 @@ impl State {
     }
 }
 </script>
-<template><window width="160px" height="144px"><div class="panel"><canvas id="c" class="plot"/></div><button @click="draw()">Draw</button></window></template>
+<template width="160px" height="144px"><div class="panel"><canvas id="c" class="plot"/></div><button @click="draw()">Draw</button></template>
 <style>.panel { width:160px; height:96px; background-color:#ffffff } .plot { width:160px; height:96px }</style>
 """, encoding="utf8")
     steps = []

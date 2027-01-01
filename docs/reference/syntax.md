@@ -5,11 +5,9 @@
 ## State and click
 
 ```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
+<template title="Counter" width="320px" height="180px">
     <button @click="add()">Count {{ count }}</button>
-  </window>
-</template>
+  </template>
 ```
 
 **[Rust](../../examples/languages/Rust.rv)**
@@ -32,8 +30,7 @@ impl State {
 ## Text editing and getters
 
 ```vue
-<template>
-  <window title="Hello, Ruvue!" width="520px" height="350px" class="app">
+<template title="Hello, Ruvue!" width="520px" height="350px" class="app">
     <div class="page">
       <text class="title">Hello, Ruvue!</text>
       <text>Project name</text>
@@ -41,8 +38,7 @@ impl State {
       <text>{{ greeting }}</text>
       <div class="action" aria-label="Reset" @click="reset()"><text>Reset</text></div>
     </div>
-  </window>
-</template>
+  </template>
 ```
 
 **[Rust](../../examples/hello-world/Rust.rv)**
@@ -70,8 +66,7 @@ impl State {
 ## Boolean models and classes
 
 ```vue
-<template>
-  <window title="Counter" width="520px" height="240px" class="app">
+<template title="Counter" width="520px" height="240px" class="app">
     <div class="page">
       <text class="title">Counter</text>
       <text>{{ summary }}</text>
@@ -80,8 +75,7 @@ impl State {
         <div class="action flexLayout" @click="increment()" aria-label="Increment"><text>Increment</text></div>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 ```
 
 **[Rust](../../examples/counter/Rust.rv)**
@@ -110,8 +104,7 @@ impl State {
 ## Parent state and child inputs
 
 ```vue
-<template>
-  <window title="Preview settings" width="520px" height="370px" class="app">
+<template title="Preview settings" width="520px" height="370px" class="app">
     <div class="page">
       <text class="title">Preview settings</text>
       <text>Edit either name field</text>
@@ -124,8 +117,7 @@ impl State {
         <div class="action" aria-label="Reset" @click="reset()"><text>Reset</text></div>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 ```
 
 **[Rust](../../examples/bindings/Rust.rv)**
@@ -220,8 +212,7 @@ impl State {
 ## Receive an event
 
 ```vue
-<template>
-  <window title="Print preset" width="520px" height="410px" class="app">
+<template title="Print preset" width="520px" height="410px" class="app">
     <div class="page">
       <text class="title">Print preset</text>
       <DraftRust @confirmed="show" @submitted="save"/>
@@ -229,8 +220,7 @@ impl State {
       <text>{{ name }}</text>
       <div class="row"><text>Copies</text><text>{{ amount }}</text><text>Submissions</text><text>{{ total }}</text></div>
     </div>
-  </window>
-</template>
+  </template>
 ```
 
 **[Rust](../../examples/events/Rust.rv)**
@@ -272,8 +262,7 @@ impl State {
 ## Import and slots
 
 ```vue
-<template>
-  <window title="Component imports" width="520px" height="350px" class="app">
+<template title="Component imports" width="520px" height="350px" class="app">
     <div class="page">
       <text class="title">Component imports</text>
       <Panel>
@@ -282,8 +271,7 @@ impl State {
         <switch v-model="save" aria-label="Autosave" class="action" :class="{ on: save }"><text>Autosave</text></switch>
       </Panel>
     </div>
-  </window>
-</template>
+  </template>
 ```
 
 **[Rust](../../examples/registry/Rust.rv)**

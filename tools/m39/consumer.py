@@ -14,7 +14,7 @@ source = """<script lang="rust">
 struct State { name: String }
 impl State { fn open(&mut self) { self.name = "Opened".into(); } }
 </script>
-<template><window><div role="button" tabindex="0" :aria-label="name" @click="open()"></div></window></template>
+<template><div role="button" tabindex="0" :aria-label="name" @click="open()"></div></template>
 <style src="./local.css"></style>
 """
 

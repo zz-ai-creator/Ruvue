@@ -12,7 +12,7 @@ here = Path(__file__).parent
 source = (here / "DetachedFocus.browser.html").read_text(encoding="utf8")
 setup = source.split('<script>', 1)[1].split("</script>", 1)[0]
 template = source.split("<template>", 1)[1].split("</template>", 1)[0]
-template = template.replace("<window ", "<div ").replace("</window>", "</div>")
+
 steps = json.loads((here / "detachedfocus.json").read_bytes())
 
 with sync_playwright() as pw:

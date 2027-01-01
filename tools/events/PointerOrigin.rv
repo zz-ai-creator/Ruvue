@@ -1,5 +1,4 @@
-<template>
- <window width="360px" height="320px">
+<template width="360px" height="320px">
   <div class="page">
    <button>Before</button>
    <div class="middle"><button>Inside</button></div>
@@ -9,8 +8,7 @@
    <div class="cancel" @mousedown.prevent="mark()"></div>
   </div>
   <text>Log {{ log }}!</text>
- </window>
-</template>
+ </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { log:String }

@@ -46,13 +46,13 @@ def prepare(browser, out, slot):
         assert hashlib.sha256(sheet.read_bytes()).hexdigest() == digest
         app = (root / "Placeholder.rv").read_bytes()
         (out / "App.rv").write_bytes(app)
-        html = app.decode().split("<template>")[1].split("</template>")[0]
+        html = app.decode().split("<template",1)[1].split(">",1)[1].split("</template>")[0]
         style = sheet.read_text(encoding="utf8")
     else:
         html, style = markup, css
         (out / "App.rv").write_text(
-            '<template><window width="320px" height="160px">' + markup +
-            '</window></template><script lang="rust">type State=String;</script>'
+            '<template width="320px" height="160px">' + markup +
+            '</template><script lang="rust">type State=String;</script>'
             '<style src="library.css"></style>', encoding="utf8")
         (out / "library.css").write_text(css, encoding="utf8")
         if slot != "standard":

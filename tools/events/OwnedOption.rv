@@ -1,5 +1,4 @@
-<template>
-<window width="340px" height="220px">
+<template width="340px" height="220px">
  <div id="owner" :aria-owns="relations" @keydown="delegated">
    <button :role="kind" :aria-selected="selected" :aria-pressed="pressed" @click="toggle()">Ben</button>
    <div role="button" aria-label="Open People" :aria-expanded="open" @click="toggle()">Open</div>
@@ -9,7 +8,6 @@
  </div>
  <button>After</button>
  <text>Log{{ log }}!</text>
-</window>
 </template>
 <script lang="rust">
 #[derive(Default)]

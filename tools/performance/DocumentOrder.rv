@@ -1,5 +1,4 @@
-<template>
-  <window width="440px" height="450px">
+<template width="440px" height="450px">
     <button @click="check()">Check</button>
     <button @click="edit()">Edit</button>
     <button @click="reverse()">Reverse</button>
@@ -7,8 +6,7 @@
     <div class="part">Middle</div>
     <div class="part" v-for="item in others" :key="item.id">{{ item.title }}</div>
     <text>Checks {{ checks }}</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 struct Row { id: i32, title: String }
 struct State { rows: Vec<Row>, others: Vec<Row>, checks: i32 }

@@ -7,13 +7,13 @@ from native_hosts import NativeHosts
 import json
 
 def prepare(browser, out, options):
-    (out / "App.rv").write_text("""<template><window width="360px" height="240px">
+    (out / "App.rv").write_text("""<template width="360px" height="240px">
 <div class="stage">
 <text class="variant">111111 08088</text>
 <text class="feature">111111 08088</text>
 <text class="reset">111111 08088</text>
 <text class="plain">111111 08088</text>
-</div></window></template>
+</div></template>
 <script lang="rust">type State=bool;</script>
 <style>
 .stage {display:flex;flex-direction:column;width:360px;height:240px;background:white;

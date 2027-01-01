@@ -1,5 +1,4 @@
-<template>
-  <window title="Rust models" width="460px" height="580px">
+<template title="Rust models" width="460px" height="580px">
     <div class="stack">
       <Field :model-value="title" @update:modelValue="request" @change="changed" />
       <text>Value {{ title }}</text>
@@ -15,8 +14,7 @@
       <Stepper v-model:count="count" @update:count="observe" />
       <text>Count {{ count }}</text>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::{Field, Flag, Line, Stepper};
 

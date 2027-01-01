@@ -1,5 +1,4 @@
-<template>
-  <window width="360px" height="240px">
+<template width="360px" height="240px">
     <button @click="toggle()">Toggle</button>
     <div :role="owner" aria-label="Colors" tabindex="0" :aria-activedescendant="active" @keydown="read">
       <div role="group" aria-labelledby="heading">
@@ -9,8 +8,7 @@
     </div>
     <button>After</button>
     <text>Log {{ log }}!</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { menu:bool, log:String }

@@ -68,7 +68,7 @@ fn init()->State{
     State {status:String::new()}
 }
 </script>
-<template><window width="460px" height="630px">
+<template width="460px" height="630px">
 <div class="local">WWii AV office 123456789</div>
 <div class="remote">WWii AV office 123456789</div>
 <div class="second">WWii AV office 123456789</div>
@@ -82,7 +82,7 @@ fn init()->State{
 <div class="reference">WWii AV office 123456789</div>
 <button @click="conflict()">Probe</button>
 <text>{{ status }}</text>
-</window></template>
+</template>
 <style>
 @font-face { font-family: Brand; src: url("asset:///local%20face.ttf") format("truetype"); font-display:swap }
 @font-face { font-family: Remote; src: url(HTTPS://EXAMPLE.org:443/face.ttf) }

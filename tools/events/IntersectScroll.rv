@@ -17,16 +17,14 @@ impl State {
     fn hide(&mut self,tasks:&mut Tasks<Self>){assert!(tasks.host().document().get_element_by_id("clip").unwrap().scroll_to(app::ScrollOptions{left:Some(30.),..Default::default()}));}
 }
 </script>
-<template>
-  <window width="400px" height="300px">
+<template width="400px" height="300px">
     <div id="clip" class="clip"><div id="box" class="sample" :class="{ wide: wide }" v-show="!hidden"/></div>
     <button @click="start()">Start</button>
     <button @click="change()">Change</button>
     <button @click="hide()">More</button>
     <button @click="stop()">Stop</button>
     <text>Seen{{ status }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .clip {position:relative;overflow:scroll;width:100px;height:40px;}
 .sample {position:absolute;left:100px;top:0;width:40px;height:40px;}

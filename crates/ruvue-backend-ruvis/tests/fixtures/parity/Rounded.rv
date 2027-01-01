@@ -1,8 +1,6 @@
-<template>
-  <window width="120px" height="80px" class="page">
+<template width="120px" height="80px" class="page">
     <div class="panel" />
-  </window>
-</template>
+  </template>
 <style scoped>
 .page { background: #ffffff; }
 .panel { display: flex; width: 100px; height: 60px; border-radius: 12px; background: #202020; }

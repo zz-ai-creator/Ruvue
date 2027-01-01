@@ -1,5 +1,4 @@
-<template>
-  <window width="360px" height="280px">
+<template width="360px" height="280px">
     <div class="field">
       <button type="button" role="combobox" tabindex="0" aria-label="Colors" :aria-expanded="open" :aria-controls="controls" :aria-activedescendant="active" :aria-valuetext="value" @click="toggle()">{{ value }}</button>
     </div>
@@ -9,8 +8,7 @@
       </div>
     </dialog>
     <button>After</button>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { open:bool, chosen:bool }

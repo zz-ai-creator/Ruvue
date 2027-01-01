@@ -32,6 +32,13 @@ impl std::fmt::Display for WindowId {
         write!(f, "w{}", self.slot)
     }
 }
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub enum WindowMessage {
+    Text(String),
+    Bytes(Vec<u8>),
+    Integer(i64),
+    Flag(bool),
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowError {
     NotReady,

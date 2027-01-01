@@ -30,9 +30,9 @@ body {margin:0}
 .mask {mask-image:linear-gradient(to right,black 0% 25%,transparent 75% 100%)}
 """
     (out / "App.rv").write_text(
-        '<template><window width="320px" height="140px">' +
+        '<template width="320px" height="140px">' +
         markup.replace('<input ', '<input v-model="state" ') +
-        '</window></template><script lang="rust">type State=bool;</script><style>' +
+        '</template><script lang="rust">type State=bool;</script><style>' +
         css + '</style>', encoding="utf8")
     steps = []
     frames = ["base", "changed", "reset"]

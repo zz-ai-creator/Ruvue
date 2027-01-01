@@ -14,16 +14,16 @@ out.mkdir(parents=True, exist_ok=True)
 sheet = (root / "node_modules/daisyui/components/collapse.css").read_bytes()
 assert hashlib.sha256(sheet).hexdigest() == "3cdca4c463e745c4cfc545f7d952b5715068e2da1180e4111bd0ea0b4a3323ea"
 (out / "collapse.css").write_bytes(sheet)
-markup = """<window width="320px" height="200px">
+markup = """<div class="comparison-root">
 <div tabindex="0" class="collapse">
   <div class="collapse-title">Expand</div>
   <div class="collapse-content"><div class="marker"></div></div>
 </div>
 <button>After</button>
-</window>"""
+</div>"""
 css = """body {margin:0} .marker {background:#be2353;width:56px;height:20px}
 button {background:#168c4b;width:80px;height:32px;}"""
-(out / "App.rv").write_text(f'<template>{markup}</template><style src="collapse.css"></style><style>{css}</style>', encoding="utf8")
+(out / "App.rv").write_text(f'<template width="320px" height="200px">{markup}</template><style src="collapse.css"></style><style>{css}</style>', encoding="utf8")
 frames = [("initial",False), ("focus",True), ("blur",True)]
 steps = []
 with sync_playwright() as pw:

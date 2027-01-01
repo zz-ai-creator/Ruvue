@@ -1,5 +1,4 @@
-<template>
-  <window width="400px" height="220px">
+<template width="400px" height="220px">
     <nav dir="rtl" aria-label="Trail">
       <a id="link" class="crumb" href="#location" :aria-current="page" @click.prevent="check()">
         <span aria-hidden="true">+</span><span>Article</span>
@@ -8,8 +7,7 @@
       <text>{{ log }}</text>
       <text>{{ direction }}</text>
     </nav>
-  </window>
-</template>
+  </template>
 <style scoped>
 .crumb { display:flex; direction:ltr; height:40px }
 .crumb:dir(rtl) { background-color:#112233 }

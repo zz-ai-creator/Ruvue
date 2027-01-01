@@ -43,8 +43,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="500px" height="460px">
+<template width="500px" height="460px">
     <div @input="bubble" @keydown="read_key">
       <input aria-label="Reject" :value.prop="value" @input="ignore"/>
       <input aria-label="Native" :value="value" @input="ignore"/>
@@ -55,8 +54,7 @@ impl State {
     <input aria-label="Long" id="overflowing" :class="{ zero: explicit }" :value.prop="value" @input="ignore"/>
     <button @click="sample">Sample</button>
     <text>{{ result }}</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 div { display:flex; flex-direction:column; }
 input { width: 164px; height:32px; }

@@ -9,8 +9,7 @@ impl State {
     fn choose(&mut self) { self.picked = true }
 }
 </script>
-<template>
-  <window width="320px" height="240px">
+<template width="320px" height="240px">
     <div class="row">
       <button class="trigger" aria-label="Actions" aria-haspopup="menu" :aria-expanded="open" aria-controls="commands" @click="show()">Actions</button>
       <dialog class="host" popover="auto" width="138px" gap="0px" height="130px" v-model="open">
@@ -27,8 +26,7 @@ impl State {
       <div tabindex="0" class="trigger" aria-label="After" @click="close()"><text>After</text></div>
     </div>
     <text>{{ calls }}</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 .row { display: flex; flex-direction: row; gap: 16px; padding: 16px; align-items: flex-start; }
 .trigger { display: flex; width: 96px; height: 32px; }

@@ -1,11 +1,9 @@
-<template>
-  <window title="Timeline" width="720px" height="420px">
+<template title="Timeline" width="720px" height="420px">
     <div class="desk">
       <button @click="toggle()">Toggle timeline</button>
       <Timeline v-if="shown"/>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use kit::views::Timeline;
 struct State { shown: bool }

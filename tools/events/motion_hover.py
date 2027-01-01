@@ -13,7 +13,7 @@ def main():
     src = Path(__file__).with_name("MotionHover.browser.html").read_text(encoding="utf8")
     script = src.split('<script>')[1].split("</script>")[0]
     template = src.split("<template>")[1].split("</template>")[0]
-    template = template.replace("<window ", "<div ").replace("</window>", "</div>")
+
     css = src.split("<style>")[1].split("</style>")[0]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=args.browser)

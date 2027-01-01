@@ -23,14 +23,12 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="480px" height="300px">
+<template width="480px" height="300px">
     <div class="panel" id="first" @scroll="observe()"><div id="content" class="content"/></div>
     <div class="panel" id="second" @scroll="other()"><div class="content"/></div>
     <text>{{ first }}</text>
     <text>{{ second }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .panel { width: 200px; height: 80px; overflow: auto; display: flex; flex-direction: column; }
 .content { width: 400px; height: 280px; flex-shrink: 0; }

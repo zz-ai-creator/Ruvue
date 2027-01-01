@@ -21,8 +21,8 @@ text {display:block;box-sizing:border-box;width:320px;height:60px;letter-spacing
 .long {padding-left:24px;font-size:24px;font-style:italic;font-weight:700;font-family:Arial,sans-serif;line-height:36px}
 .control {padding-left:24px;font-size:24px;line-height:36px}
 """
-    (out / "App.rv").write_text('<template><window width="320px" height="180px">'+markup+
-        '</window></template><script lang="rust">type State=bool;</script><style>'+css+'</style>',encoding="utf8")
+    (out / "App.rv").write_text('<template width="320px" height="180px">'+markup+
+        '</template><script lang="rust">type State=bool;</script><style>'+css+'</style>',encoding="utf8")
 
     def check(name,path):
         image=Image.open(path).convert("RGB")

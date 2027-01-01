@@ -11,16 +11,14 @@
 [App.rv](../../examples/host-api/App.rv)
 
 ```vue
-<template>
-  <window title="Native host" width="400px" height="260px">
+<template title="Native host" width="400px" height="260px">
     <input id="note" aria-label="Note" v-model="note"/>
     <button @click="edit()">Replace emoji</button>
     <button @click="undo()">Undo</button>
     <button @click="schedule()">Schedule</button>
     <text>Value {{ note }}</text>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 
 <script lang="rust">
 struct State { note: String, status: String }
@@ -75,3 +73,11 @@ ruvue capabilities --json
 `BrowserWindow::new(&win, options)` 预留同入口窗口。width 和 height 为 1–16384 的客户区 DIP，默认 800×600。parent 只能指定当前 opener 的 ID，modal 需要 parent。标题禁止 NUL，最多 16384 个 UTF-8 字节，data 最多 65536 字节。每次运行最多 64 个注册项。ChildReady 或 OpenFailed 报告结果。set_content_size 请求逻辑客户区，get_content_size 将最近一次客户区物理尺寸除以窗口缩放。snapshot 的外框物理位置可缺失，不能直接作为跨屏 DIP。命令 Ok 仅表示受理。
 
 close 请求可拦截，guard_close 开启后以 CloseRequested 序号调用 resolve_close。destroy 跳过取消。quit 按创建逆序逐窗请求关闭，取消时停止后续请求，已关闭窗口不会恢复。App::take_events 排空共享的 128 项近期通知，普通末窗产生 WindowAllClosed，主动退出跳过该项。窗口和应用事件各自只有一个消费队列。单窗口监视模式不承诺子窗口和关闭拦截。未提供 Chromium、独立第二事件循环、完整 Electron 退出钩子或外框几何接口。
+
+## 窗口内容与状态
+
+入口模板允许空内容、文本、任意已支持元素、组件和多个相邻节点。宿主提供 html 和 body，无需 main。外层 template 的静态 width、height、title 提供启动参数，导入为组件时不创建窗口。外层 template 的 class、style、事件等仅属于入口文档。导入组件只挂载内容，需要复用的样式和事件写在内容元素上。多根组件不隐式透传属性、事件和结构指令。
+
+根入口可用 `fn init(host: &app::Host) -> State` 在首次投影前选择已编译视图。离线宿主可能返回 NotReady。组件通过 mounted 访问宿主服务。每个窗口的 Worker 和组件实例独立。通过 App::provide 注册应用内唯一的具体类型服务，通过 App::shared 取得 Arc。共享服务不会自动触发重绘。
+
+BrowserWindow::post_message 在创建者与子窗之间移动 WindowMessage。支持 Text、Bytes、Integer、Flag，文本和字节上限 65536 字节。通过 take_events 匹配 WindowEvent::Message。参见 [Windows](../../examples/host-api/Windows.rv) 和 [ChildPanel](../../examples/host-api/ChildPanel.rv)。

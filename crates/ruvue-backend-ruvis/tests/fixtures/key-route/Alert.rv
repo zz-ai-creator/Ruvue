@@ -6,8 +6,7 @@ impl State {
     fn change(&mut self) { self.message = "Required".into() }
 }
 </script>
-<template>
-  <window width="260px" height="160px">
+<template width="260px" height="160px">
     <div v-if="error" id="problem" role="alert">
       <text aria-hidden="true">!</text>
       <text>{{ message }}</text>
@@ -16,5 +15,4 @@ impl State {
     <input aria-label="Name" aria-describedby="problem" v-model="value"/>
     <button @click="change()">Change</button>
     <button @click="toggle()">Toggle</button>
-  </window>
-</template>
+  </template>

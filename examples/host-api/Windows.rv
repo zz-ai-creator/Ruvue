@@ -1,5 +1,6 @@
-<template>
-  <window title="Windows lab" width="420px" height="440px">
+<template title="Windows lab" width="420px" height="440px">
+    <ChildPanel v-if="standalone"/>
+    <template v-if="controls">
     <button @click="observe()">Observe</button>
     <button @click="query()">Query</button>
     <button @click="guard()">Guard</button>
@@ -15,14 +16,26 @@
     <button @click="resize()">Resize</button>
     <button @click="close()">Close</button>
     <button @click="quit()">Quit</button>
+    <button @click="panel()">Panel</button>
     <text>Count {{ count }}</text>
-  </window>
-</template>
+    </template>
+  </template>
 <script lang="rust">
 use app::Host;
+use crate::views::ChildPanel;
+use std::sync::{Arc,atomic::AtomicUsize};
 use electron::{BrowserWindow, BrowserWindowOptions, WindowEvent};
-struct State { count: i32, peer: Option<electron::WindowId> }
-fn init() -> State { State { count: 0, peer: None } }
+struct State { standalone:bool,controls:bool, count: i32, peer: Option<electron::WindowId> }
+fn init(host:&Host) -> State {
+    let mut standalone=false;
+    if let Ok(w)=host.browser_window(){
+        let app=w.app().unwrap();
+        let info=w.info().unwrap();
+        if info.opener.is_none(){app.provide(Arc::new(AtomicUsize::new(0))).unwrap();}
+        standalone=info.data=="Panel";
+    }
+    State { standalone, controls:!standalone, count:0, peer:None }
+}
 fn title(h: &Host, text: String) { let _=h.browser_window().and_then(|w|w.set_title(text)); }
 impl State {
     fn observe(&mut self, tasks: &mut Tasks<Self>) {
@@ -54,6 +67,7 @@ impl State {
             title: name.into(), width:420,height:440,parent:owned.then_some(w.id()),modal, data: name.into()
         }) { self.peer=Some(child.id()); }
     }
+    fn panel(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Panel",true,false); }
     fn child(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Child",true,false); }
     fn modal(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Modal",true,true); }
     fn independent(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Independent",false,false); }
@@ -61,7 +75,7 @@ impl State {
         let h = tasks.host();
         let Ok(win)=h.browser_window() else{return}; if let Ok(w)=win.info(){
             let peer = w.opener.or(self.peer);
-            title(h, format!("Sent {}", peer.is_some_and(|id|win.post_message(id,"Hello").is_ok())));
+            title(h, format!("Sent {}", peer.is_some_and(|id|win.post_message(id,electron::WindowMessage::Text("Hello".into())).is_ok())));
         }
     }
     fn receive(&mut self, tasks: &mut Tasks<Self>) {
@@ -69,7 +83,7 @@ impl State {
         let mut messages = Vec::new();
         for event in h.browser_window().and_then(|w|w.take_events()).unwrap_or_default() {
             match event {
-                WindowEvent::Message {from,body} => messages.push(format!("{from} {body}")),
+                WindowEvent::Message {from,body:electron::WindowMessage::Text(text)} => messages.push(format!("{from} {text}")),
                 WindowEvent::ChildReady {id} => messages.push(format!("Ready {id}")),
                 WindowEvent::ChildClosed {id} => messages.push(format!("Closed {id}")),
                 WindowEvent::CloseRequested {..} => messages.push("Closing".into()),

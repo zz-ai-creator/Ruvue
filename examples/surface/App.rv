@@ -22,13 +22,11 @@ impl State {
 }
 </script>
 
-<template>
-  <window title="Surface layout" width="640px" height="480px" class="page">
+<template title="Surface layout" width="640px" height="480px" class="page">
     <button @click="change()">Change aspect ratio</button>
     <surface class="stage" :source="preview" :width="width" :height="height" id="stage" />
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 
 <style scoped>
 .page { display: flex; flex-direction: column; padding: 20px; gap: 12px; }

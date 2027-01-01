@@ -668,7 +668,7 @@ pub(crate) fn summary() -> Value {
         ]
     });
     css["documentCascade"] = json!({
-        "order":["html", "body", "window"], "remRoot":"html", "independentLayout":true
+        "order":["html", "body"], "remRoot":"html", "independentLayout":true
     });
     css["fixedLengths"] = json!(["px", "in", "cm", "mm", "q", "pt", "pc"]);
     css["angles"] = json!(["deg", "grad", "rad", "turn"]);

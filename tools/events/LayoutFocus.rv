@@ -5,13 +5,11 @@ impl State {
     fn hide(&mut self) { self.hidden = true; }
 }
 </script>
-<template>
-  <window width="320px" height="200px">
+<template width="320px" height="200px">
     <button id="first">First</button>
     <div v-show="!hidden"><button @click="hide()">Hide</button></div>
     <button>Last</button>
-  </window>
-</template>
+  </template>
 <style>
 button { width: 144px; height: 32px; background: #ffffff; }
 button:focus-visible { outline: none; }

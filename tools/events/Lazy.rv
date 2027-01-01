@@ -8,8 +8,7 @@ impl State {
     fn replace(&mut self){self.title="Set".into();}
 }
 </script>
-<template>
-  <window width="640px" height="300px">
+<template width="640px" height="300px">
     <input aria-label="Title" @input="observe($event.target.value)" @change.capture="commit($event.target.value)" @change="commit($event.target.value)" v-model.lazy="title" @keydown.escape="block()"/>
     <textarea aria-label="Notes" v-model.lazy="notes"/>
     <button @click="replace()">Replace</button>
@@ -17,5 +16,4 @@ impl State {
     <text>Title:{{ title }}</text>
     <text>Notes:{{ notes }}</text>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>

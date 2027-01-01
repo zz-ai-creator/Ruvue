@@ -206,7 +206,7 @@ with tempfile.TemporaryDirectory() as tmp:
             key, value = pair.split(":", 1)
             content = {"button": "<button>Test</button>", "text": "<text>Test</text>",
                        "textarea": '<textarea aria-label="Edit" v-model="state"/>'}.get(node, "<div/>")
-            path.write_text(f'<template><window>{content}</window></template>\n'
+            path.write_text(f'<template>{content}</template>\n'
                             '<script lang="rust">type State=String;</script>\n'
                             f'<style>{node} {{ {key}: {value}; }}</style>', encoding="utf8")
             result = cli("context", path, diagnostic=True)
@@ -354,7 +354,7 @@ print("Tags", len(contracts), "CSS", len(probes), {s: sum(p["status"] == s for p
       for s in ("accepted", "warning", "rejected")})
 
 groups = [
-    ("Window and layout", "窗口与布局", "window div section article header footer main aside figure figcaption blockquote address hgroup dl dt dd search ul ol li"),
+    ("Window and layout", "窗口与布局", "div section article header footer main aside figure figcaption blockquote address hgroup dl dt dd search ul ol li"),
     ("Text and navigation", "文字与导航", "nav a text span strong b em i u ins small mark code kbd samp var cite abbr time data dfn p br hr h1 h2 h3 h4 h5 h6"),
     ("Tables", "表格", "table thead tbody tr th td"),
     ("Forms and state", "表单与状态", "form label input textarea button switch select option progress fieldset legend output details summary"),
@@ -363,7 +363,6 @@ groups = [
 if sorted(t for _, _, tags in groups for t in tags.split()) != sorted(contracts):
     raise SystemExit("Update the tag groups")
 notes = {
-    "window": "单个根窗口，宽高使用整数像素。",
     "div": "默认块布局。弹性布局需声明 display:flex，控件旁的独立文字用 text。",
     "nav": "默认 Navigation，禁止重复指定角色和直接激活。",
     "a": "href 使用静态值，应用负责导航。",
@@ -510,7 +509,7 @@ for zh in (False, True):
         for lang,rel in [("Rust",left)]:
             src = (ROOT / "examples" / (rel + ".rv")).read_text(encoding="utf8")
             if lang == "Rust":
-                template = re.search(r"<template>.*?</template>", src, re.S)[0]
+                template = re.search(r"<template\b[^>]*>.*?</template>", src, re.S)[0]
                 syntax.append("```vue\n" + template + "\n```")
             script_block = re.search(r"<script[^>]*>.*?</script>", src, re.S)[0]
             expected="rust"

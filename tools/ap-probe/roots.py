@@ -8,4 +8,4 @@ with tempfile.TemporaryDirectory(dir=root / "target") as tmp:
         p = subprocess.run([cli, "context", app, "--json"], capture_output=True)
         result = json.loads(p.stdout)
         print(repr(body), result["ok"], [d["message"] for d in result["diagnostics"]][:1])
-        assert result["ok"] == (body == "<window/>"), body
+        assert result["ok"] == (body != "<window/>"), body

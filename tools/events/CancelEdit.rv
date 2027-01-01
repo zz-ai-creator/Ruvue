@@ -11,10 +11,8 @@ impl State {
     fn input(&mut self){self.log.push('I');}
 }
 </script>
-<template>
-  <window width="400px" height="180px">
+<template width="400px" height="180px">
     <input aria-label="Memo" v-model="value" @compositionstart="start" @compositionend="ended" @compositionupdate="update()" @input="input()"/>
     <text>Trace {{ log }}|end</text>
     <text>Phases {{ phases }}!</text>
-  </window>
-</template>
+  </template>

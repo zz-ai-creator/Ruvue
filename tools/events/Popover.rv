@@ -12,8 +12,7 @@ impl State {
     fn message(&self)->String {format!("Log{}",self.log)}
 }
 </script>
-<template>
-  <window width="600px" height="320px">
+<template width="600px" height="320px">
     <div @beforetoggle.capture="capture()" @beforetoggle="unexpected()" @toggle="unexpected()">
       <button id="show" type="button" popovertarget="p" @click.prevent.once="veto()">Open</button>
       <section id="p" popover="auto" @beforetoggle.prevent.once="veto()" @beforetoggle="before($event.cancelable,$event.defaultPrevented,$event.source.id)" @toggle="changed($event.oldState,$event.newState,$event.source.id)">
@@ -21,6 +20,5 @@ impl State {
       </section>
     </div>
     <text>{{ message }}</text>
-  </window>
-</template>
+  </template>
 <style>section {width:160px;height:90px}button {width:90px;height:40px}</style>

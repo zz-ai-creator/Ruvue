@@ -11,8 +11,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="820px" height="520px" @formdata="collect($event.formData)">
+<template width="820px" height="520px" @formdata="collect($event.formData)">
     <input form="main" aria-label="First" name="tag" v-model="first"/>
     <form id="main" aria-label="Main" @submit.prevent.once="cancel()">
       <input aria-label="Second" name="tag" readonly v-model="second"/>
@@ -28,8 +27,7 @@ impl State {
       <button type="submit" name="action" value="send">Send</button>
     </form>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 form { display:flex; flex-direction:column; gap:4px; }
 input, button { width:160px; height:34px; }

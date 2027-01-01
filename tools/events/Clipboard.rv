@@ -3,10 +3,8 @@
 struct State { draft:String, trace:String }
 impl State { fn mark(&mut self, s:String){self.trace.push_str(&s);} }
 </script>
-<template>
- <window width="320px" height="200px">
+<template width="320px" height="200px">
   <input aria-label="Name" v-model="draft" @copy="mark('C')" @cut.once.prevent="mark('X')" @paste.once.prevent="mark('V')"/>
   <text>Value {{ draft }}</text>
   <text>Log {{ trace }}</text>
- </window>
-</template>
+ </template>

@@ -9,14 +9,12 @@ impl State {
     fn bubble(&mut self) { self.status.push_str(" unexpected"); }
 }
 </script>
-<template>
-  <window width="480px" height="300px">
+<template width="480px" height="300px">
     <div @scroll.capture="notice($event.target.scrollLeft,$event.target.scrollTop,$event.currentTarget.scrollTop)" @scrollend.capture="end($event.target.scrollTop)" @scroll="bubble()">
       <div class="panel"><div class="content"/></div>
     </div>
     <text>Log{{ status }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .panel { width:200px; height:80px; overflow:auto; display:flex; flex-direction:column; }
 .content { width:400px; height:280px; flex-shrink:0; }

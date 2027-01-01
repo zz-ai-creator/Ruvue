@@ -17,9 +17,9 @@ def native_source(markup, css, scripted=False, external=False):
         script = '<script lang="rust">struct State {state:bool} fn init()->State {State{state:false}} impl State {}</script>'
     style = '<style src="style.css"></style>' if external else '<style>' + css + '</style>'
     return (
-        '<template><window width="320px" height="140px">' +
+        '<template width="320px" height="140px">' +
         markup.replace('<input ', '<input v-model="state" ') +
-        '</window></template>' + script + style)
+        '</template>' + script + style)
 
 
 def browser_source(markup, css):

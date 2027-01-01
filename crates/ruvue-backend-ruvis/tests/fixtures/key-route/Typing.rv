@@ -2,9 +2,7 @@
 struct State { value: String }
 fn init() -> State { State { value: "".into() } }
 </script>
-<template>
-  <window width="240px" height="100px">
+<template width="240px" height="100px">
     <input aria-label="Entry" class="entry" v-model="value"/>
-  </window>
-</template>
+  </template>
 <style scoped>.entry { box-sizing: border-box; width: 133.25px; height: 32px; }</style>

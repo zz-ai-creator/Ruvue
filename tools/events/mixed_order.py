@@ -11,7 +11,7 @@ args = parser.parse_args()
 here = Path(__file__).parent
 fixture = (here / "MixedOrder.browser.html").read_text(encoding="utf8")
 script = fixture.split('<script>', 1)[1].split("</script>", 1)[0]
-buttons = fixture.split('<window', 1)[1].split('>', 1)[1].split('<text>', 1)[0]
+buttons = fixture.split('<div data-viewport', 1)[1].split('>', 1)[1].split('<text>', 1)[0]
 scenario = json.loads((here / "mixedorder.json").read_text(encoding="utf8"))
 OUT.mkdir(exist_ok=True, parents=True)
 with sync_playwright() as pw:

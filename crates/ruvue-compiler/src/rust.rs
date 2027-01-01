@@ -120,6 +120,7 @@ pub struct Module {
     pub forwarded: BTreeMap<String, (usize, String)>,
     pub emits: BTreeMap<String, (String, Vec<Type>)>,
     pub init_props: bool,
+    pub init_host: bool,
     pub has_state: bool,
     pub imports: BTreeMap<String, String>,
     pub modules: Vec<Module>,
@@ -585,7 +586,8 @@ impl Module {
         let name = s.ident.to_string();
         if !method && name == "init" {
             self.init = true;
-            self.init_props = !s.inputs.is_empty();
+            self.init_host = matches!(s.inputs.first(), Some(FnArg::Typed(p)) if matches!(&*p.ty,SynType::Reference(r) if matches!(&*r.elem,SynType::Path(t) if t.path.segments.last().is_some_and(|s|s.ident=="Host"))));
+            self.init_props = !self.init_host && !s.inputs.is_empty();
             return Ok(());
         }
         if !s.generics.params.is_empty() || s.asyncness.is_some() || s.unsafety.is_some() {

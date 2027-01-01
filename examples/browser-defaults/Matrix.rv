@@ -10,8 +10,7 @@ fn init() -> State { State {
     locked: false,
 } }
 </script>
-<template>
-  <window class="matrix" width="640px" height="384px">
+<template class="matrix" width="640px" height="384px">
     <div class="slot"><text id="arial" class="arial">Arial 12px · Abc 012345</text></div>
     <div class="slot"><text id="serif" class="serif">Times New Roman 24</text></div>
     <div class="slot"><text id="cjk" class="cjk">中文混排 Ruvue 2026</text></div>
@@ -24,8 +23,7 @@ fn init() -> State { State {
       <input id="second" type="checkbox" aria-label="Second" v-model="second" />
       <input id="locked" type="checkbox" aria-label="Locked" v-model="locked" disabled="" />
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .matrix { display: grid; grid-template-columns: 320px 320px; grid-auto-rows: 96px; background: #ffffff; color: #14263b; }
 .slot { box-sizing: border-box; display: flex; padding: 12px; align-items: center; gap: 24px; }

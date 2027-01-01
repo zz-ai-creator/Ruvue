@@ -1,12 +1,10 @@
-<template>
-  <window width="280px" height="160px">
+<template width="280px" height="160px">
     <input type="range" aria-label="Volume" :min="low" :max="high" :step="increment" :value="volume"
         @input="slide" @change="commit"/>
     <text>Current {{ volume }} Final {{ saved }}</text>
     <input type="range" aria-label="Rejected" :value="locked" @input="proposal" @change="commit"/>
     <text>Requests{{ requests }}!</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 struct State { low:f64, high:f64, increment:f64, volume:f64, saved:f64, locked:f64, requests:String }
 impl Default for State {

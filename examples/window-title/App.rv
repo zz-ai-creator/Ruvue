@@ -14,15 +14,13 @@ impl State {
 }
 </script>
 
-<template>
-    <window title="Counter" width="440px" height="200px">
+<template title="Counter" width="440px" height="200px">
         <div class="stack">
             <button @click="next()">Increment</button>
             <text>{{ count }}</text>
             <text>{{ message }}</text>
         </div>
-    </window>
-</template>
+    </template>
 
 <style scoped>
 .stack { display: flex; flex-direction: column; gap: 12px; padding: 16px; }

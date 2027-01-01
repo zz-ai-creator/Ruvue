@@ -7,9 +7,9 @@ from pathlib import Path
 from PIL import Image, ImageChops
 from native_hosts import NativeHosts
 
-APP = """<template><window width="400px" height="200px">
+APP = """<template width="400px" height="200px">
 <textarea aria-label="Article" v-model="state"/>
-</window></template>
+</template>
 <script lang="rust">type State=String;</script>
 <style>textarea {width:360px;height:144px;font-size:16px;line-height:22px}</style>"""
 

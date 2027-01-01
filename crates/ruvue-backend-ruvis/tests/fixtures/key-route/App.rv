@@ -3,9 +3,7 @@ use crate::views::Choice;
 struct State { ready: bool }
 fn init() -> State { State { ready: true } }
 </script>
-<template>
-  <window width="400px" height="200px">
+<template width="400px" height="200px">
     <Choice label="First" />
     <Choice label="Second" />
-  </window>
-</template>
+  </template>

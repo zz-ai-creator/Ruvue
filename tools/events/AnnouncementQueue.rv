@@ -1,5 +1,4 @@
-<template>
-<window width="540px" height="360px">
+<template width="540px" height="360px">
 <button @click="start()">Post</button>
 <div role="list" id="box">
 <div class="item" id="a" role="listitem" tabindex="0" aria-label="First" @keydown.enter="start()">Saved</div>
@@ -8,7 +7,7 @@
 </div>
 <button @click="verify()">Verify</button>
 <div>Log{{ log }}!</div>
-</window></template>
+</template>
 <script lang="rust">
 #[derive(Default)]
 struct State { log:String, tickets:Vec<u64> }

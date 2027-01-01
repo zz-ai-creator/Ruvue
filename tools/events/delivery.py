@@ -32,8 +32,7 @@ impl State {
 }
 </script>
 """
-VIEW = """<template>
-  <window width="980px" height="880px" LISTENERS>
+VIEW = """<template width="980px" height="880px" LISTENERS>
     <button style="width:160px;height:64px">Tap</button>
     <text style="user-select:text;width:160px;height:36px">Selectable</text>
     <div class="panel"><div class="content"/></div>
@@ -55,8 +54,7 @@ VIEW = """<template>
     <img :src="source" alt="Preview" width="32px" height="32px"/>
     <button @click="enter()">Enter</button>
     <text id="audit">Seen{{ log }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .panel {width:200px;height:80px;overflow:auto;display:flex;flex-direction:column;}
 .content {width:400px;height:280px;flex-shrink:0;}
@@ -86,13 +84,11 @@ STEPS = [
 ]
 
 
-BOUNDARY = """<template>
-  <window width="480px" height="320px" @fullscreenchange="record" @fullscreenerror="record"
+BOUNDARY = """<template width="480px" height="320px" @fullscreenchange="record" @fullscreenerror="record"
           @abort.capture="record" @load.capture="record" @error.capture="record">
     <DeliveryDriver/>
     <text id="audit">Seen{{ log }}</text>
-  </window>
-</template>
+  </template>
 """
 RUST_BOUNDARY = """<script lang="rust">
 use crate::views::DeliveryDriver;

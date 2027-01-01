@@ -21,16 +21,14 @@ impl State {
     fn change(&mut self){self.wide=!self.wide;}
 }
 </script>
-<template>
-  <window width="400px" height="300px">
+<template width="400px" height="300px">
     <div id="box" class="sample" :class="{ wide:wide, stacked:stacked }">
       <div class="item"/><div class="item"/>
     </div>
     <button @click="start()">Start</button>
     <button @click="change()">Change</button>
     <text>Size {{ status }}!</text>
-  </window>
-</template>
+  </template>
 <style>
 .sample {display:flex;flex-direction:row;width:120px;height:64px;box-sizing:border-box;border:2px solid black;padding:0px 12px 0px 8px;}
 .item {width:80px;flex-shrink:0;height:24px;}

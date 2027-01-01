@@ -9,8 +9,7 @@ impl State {
     fn back(&mut self) { self.nested = false }
 }
 </script>
-<template>
-  <window width="480px" height="320px">
+<template width="480px" height="320px">
     <div class="row">
       <button @click="show()">Open</button>
       <dialog v-model="open" width="100%" height="100%">
@@ -34,8 +33,7 @@ impl State {
       </dialog>
       <button>After</button>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .row { display:flex; padding:16px; }
 .viewport { display:flex; width:100%; height:100%; align-items:center; justify-content:center; }

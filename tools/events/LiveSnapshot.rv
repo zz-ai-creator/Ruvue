@@ -1,7 +1,7 @@
-<template><window width="340px" height="260px"><div id="live">
+<template width="340px" height="260px"><div id="live">
 <button @click="say()">Say</button>
 <button @click="pair()">Pair</button>
-</div></window></template>
+</div></template>
 <script lang="rust">
 #[derive(Default)]
 struct State {}

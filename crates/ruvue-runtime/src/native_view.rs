@@ -180,7 +180,7 @@ pub trait Component {
     fn call(&mut self, name: &str, args: &[Scalar]) -> Result<Emissions>;
     fn update(&mut self, props: &[Scalar]) -> Result<()>;
 }
-pub type Factory = fn(&[Scalar]) -> Result<Box<dyn Component>>;
+pub type Factory = fn(&[Scalar], &crate::app::Host) -> Result<Box<dyn Component>>;
 fn error(msg: &str) -> Error {
     Error::Type(msg.into())
 }
@@ -697,7 +697,7 @@ impl NativeView {
                 .get(module)
                 .ok_or_else(|| error("Missing component factory"))?;
             self.dirty.mark(site, key.clone(), None);
-            let mut component = create(props)?;
+            let mut component = create(props, self.tasks.host())?;
             component.bind_host(self.tasks.host());
             component.bind_tasks(&self.tasks, &key)?;
             if component.has_hooks() {

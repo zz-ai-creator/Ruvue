@@ -1,13 +1,11 @@
-<template>
-  <window width="440px" height="260px">
+<template width="440px" height="260px">
     <div id="parent" @notify="bubble" @click="outer">
       <button id="port" @notify="receive" @probe="probe">Port</button>
       <button id="send" @click="send">Send</button>
     </div>
     <text>Log {{ log }}.</text>
     <text>Count {{ count }}.</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { log:String, count:i32 }

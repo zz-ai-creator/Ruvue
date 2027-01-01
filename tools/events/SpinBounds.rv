@@ -18,8 +18,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="500px" height="540px">
+<template width="500px" height="540px">
     <input id="count" role="spinbutton" aria-label="Count" v-model="text"
            aria-valuemin="0" :aria-valuemax="max" :aria-valuenow="raw" aria-valuetext="Pending"/>
     <input role="spinbutton" aria-label="Empty" v-model="empty" aria-valuemin="3" aria-valuemax="7"/>
@@ -32,5 +31,4 @@ impl State {
     <button @click="limit('5')">Narrow</button>
     <button @click="clear()">Clear</button>
     <button @click="reflect()">Reflect</button>
-  </window>
-</template>
+  </template>

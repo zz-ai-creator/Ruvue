@@ -24,10 +24,10 @@ with tempfile.TemporaryDirectory() as temp:
     folder = Path(temp)
     # Matrix vectors run directly in ruvue-runtime/tests/web_geometry.rs.
     check(folder, "native", """
-<template><window width="320px" height="240px">
+<template width="320px" height="240px">
   <button @click="start()">Start</button><text>layouts {{ count }}</text>
   <div v-for="row in rows" :key="row" class="box"/>
-</window></template>
+</template>
 <script lang="rust">
 #[derive(Default)]
 struct State { count:i32, rows:Vec<String> }
@@ -52,10 +52,10 @@ impl State {
 """, [{"click":"Start"},{"advanceMs":40},{"assertVisible":"layouts 1025"}])
     keys = ",".join(f'"k{i}"' for i in range(1024))
     check(folder, "native", """
-<template><window width="320px" height="240px">
+<template width="320px" height="240px">
   <button @click="start()">Start</button>
   <text>frames {{ count }}</text>
-</window></template>
+</template>
 <script lang="rust">
 #[derive(Default)]
 struct State { count:i32 }
@@ -92,7 +92,7 @@ impl State {
 }
 </script>""".replace("KEYS",keys),encoding="utf-8")
     check(folder,"native","""
-<template><window width="320px" height="240px"><Child/></window></template>
+<template width="320px" height="240px"><Child/></template>
 <script lang="rust">
 use crate::views::Child;
 #[derive(Default)]

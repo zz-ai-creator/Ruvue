@@ -1,12 +1,10 @@
-<template>
-  <window width="320px" height="260px">
+<template width="320px" height="260px">
     <div @change="bubble">
       <input type="checkbox" aria-label="Check" :checked="selected" :indeterminate="mixed" @click.prevent.once="cancel()" @change="changed"/>
     </div>
     <input type="checkbox" aria-label="Independent" :checked="selected" :required="selected" @change="changed" style="opacity:0"/>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { selected:bool, status:String }

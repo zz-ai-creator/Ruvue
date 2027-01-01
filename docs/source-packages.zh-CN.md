@@ -27,15 +27,13 @@ fn init() -> State {
 }
 </script>
 
-<template>
-  <window title="Reader" width="320px" height="180px">
+<template title="Reader" width="320px" height="180px">
     <div class="stack">
       <Greeting />
       <text>Reader application</text>
       <text>{{ result }}</text>
     </div>
-  </window>
-</template>
+  </template>
 
 <style scoped>
 @import "kit/theme.css";

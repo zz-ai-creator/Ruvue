@@ -60,7 +60,7 @@ impl Component for Instance {
         }
     }
 }
-pub(in super::super) fn create(values:&[Scalar])->Result<Box<dyn Component>>{
+pub(in super::super) fn create(values:&[Scalar],_host:&super::super::ruvue_runtime::app::Host)->Result<Box<dyn Component>>{
     let params=Parameters::from_values(values)?;
     let state=/* @init */;
     Ok(Box::new(Instance(/* @slot */,params /* @task_init */)))

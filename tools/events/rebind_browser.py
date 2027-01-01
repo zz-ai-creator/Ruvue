@@ -68,7 +68,7 @@ def replay(browser, vue, template, script, steps):
 
 def replay_once(browser, here):
     fixture = (here / "RebindOnce.rv").read_text(encoding="utf8")
-    template = fixture.split("<window", 1)[1].split(">", 1)[1].split("</window>", 1)[0]
+    template = fixture.split("<template", 1)[1].split(">", 1)[1].rsplit("</template>", 1)[0]
     styles = fixture.split("<style scoped>", 1)[1].split("</style>", 1)[0]
     steps = json.loads((here / "rebindonce.json").read_bytes())
     page = browser.new_page(offline=True)
@@ -114,7 +114,7 @@ def replay_once(browser, here):
 def replay_dialog(browser, here):
     fixture = (here / "RebindDialog.rv").read_text(encoding="utf8")
     # The browser uses showModal() for the initially open native dialog.
-    markup = fixture.split("<window", 1)[1].split(">", 1)[1].split("</window>", 1)[0]
+    markup = fixture.split("<template", 1)[1].split(">", 1)[1].rsplit("</template>", 1)[0]
     markup = markup.replace(' v-model="shown"', '')
     steps = json.loads((here / "rebinddialog.json").read_bytes())
     rows={}
@@ -177,7 +177,7 @@ def main():
         results = {}
         for name in ("Rebind", "RebindDynamic"):
             fixture = (here / f"{name}.browser.html").read_text(encoding="utf8")
-            template = fixture.split("<window", 1)[1].split(">", 1)[1].split("<text>", 1)[0]
+            template = fixture.split("<div data-viewport", 1)[1].split(">", 1)[1].split("<text>", 1)[0]
             script = fixture.split('<script>', 1)[1].split("</script>", 1)[0]
             steps = json.loads((here / f"{name.lower()}.json").read_bytes())
             _, html = replay(browser, False, template, script, steps)

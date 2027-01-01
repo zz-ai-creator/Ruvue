@@ -1,5 +1,4 @@
-<template>
-  <window title="Motion lab" width="400px" height="420px">
+<template title="Motion lab" width="400px" height="420px">
     <button id="play" @click="start()">Play</button>
     <canvas id="grid" class="tile"/>
     <drawing id="art" class="tile"/>
@@ -9,8 +8,7 @@
     <button @click="finish()">Finish</button>
     <button @click="report()">Report</button>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .tile { width: 120px; height: 80px; }
 </style>

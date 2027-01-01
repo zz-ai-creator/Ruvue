@@ -23,8 +23,8 @@ body {margin:0}
     script = ('<script lang="rust">struct State {state:bool} fn init()->State {State{state:false}} impl State {}</script>' if ("--script" in options)
               else '<script lang="rust">type State=bool;</script>')
     (out / "App.rv").write_text(
-        '<template><window width="200px" height="180px">' + template +
-        '</window></template>' + script + '<style>' +
+        '<template width="200px" height="180px">' + template +
+        '</template>' + script + '<style>' +
         css + '</style>', encoding="utf8")
     steps = []
     frames = ["base", "changed", "reset"]

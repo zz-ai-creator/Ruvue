@@ -12,10 +12,10 @@ function choice(e){
 }
 </script>
 <template>
- <window width="480px" height="240px">
+ <div data-viewport width="480px" height="240px">
   <div id="panel" @click.capture="record" @click="record">
    <input id="opt" type="checkbox" aria-label="Accept" v-model="accepted" @click="choice"/>
   </div>
   <text>Log{{ log }}</text>
- </window>
+ </div>
 </template>

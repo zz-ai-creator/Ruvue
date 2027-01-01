@@ -18,8 +18,7 @@ impl State {
  fn remove(&mut self,key:String){self.people.retain(|person|person.id!=key);}
 }
 </script>
-<template>
-  <window title="Ruvue Layout" width="740px" height="460px" class="theme" :class="{ dark: dark, compact: compact }">
+<template title="Ruvue Layout" width="740px" height="460px" class="theme" :class="{ dark: dark, compact: compact }">
     <div class="grid">
       <div class="sidebar">
         <text class="brand">Ruvue</text>
@@ -40,8 +39,7 @@ impl State {
         <Person v-for="person in people" :key="person.id" :label="person.name" :aria-label="person.name" @click="remove(person.id)"/>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 
 <style scoped>
 .flexLayout { display: flex; }

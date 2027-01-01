@@ -3,12 +3,10 @@ struct State { content:String, dark:bool }
 fn init()->State { State{content:"MMMM".into(),dark:true} }
 fn toggle(s:&mut State){s.dark=!s.dark}
 </script>
-<template>
-  <window width="240px" height="120px" class="page">
+<template width="240px" height="120px" class="page">
     <input aria-label="Content" v-model="content" class="field" :class="{ dark }" />
     <button tabindex="0" aria-label="Change colors" @click="toggle()" class="toggle">Change colors</button>
-  </window>
-</template>
+  </template>
 <style scoped>
 .page { display: flex; flex-direction: column; padding: 12px; background: #e0e0e0; }
 .field { box-sizing: border-box; height: 40px; padding: 0 8px; font-family: "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; line-height: 20px; background: #fff; color: #101010; border: 1px solid #666666; }

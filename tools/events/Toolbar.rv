@@ -1,5 +1,4 @@
-<template>
-  <window width="420px" height="320px">
+<template width="420px" height="320px">
     <div role="toolbar" aria-label="Edit" :aria-orientation="axis" @keydown.right.prevent="right" @click="activate">
       <button id="a">One</button>
       <button disabled>Disabled</button>
@@ -9,8 +8,7 @@
     <div role="toolbar" aria-labelledby="title"><button>More</button></div>
     <div role="toolbar"><button>Done</button></div>
     <text>Log {{ log }}!</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { log:String, vertical:bool }

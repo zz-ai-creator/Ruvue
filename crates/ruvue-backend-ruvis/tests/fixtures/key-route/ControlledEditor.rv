@@ -7,13 +7,11 @@ impl State {
     fn restore(&mut self) { self.amount = 3.0 }
 }
 </script>
-<template>
-  <window width="320px" height="240px">
+<template width="320px" height="240px">
     <div>
       <Quantity v-model="amount" :min="0"/>
       <input aria-label="Locked" :value="locked" @input="reject"/>
       <button aria-label="Restore" @click="restore()">Restore</button>
       <text>{{ attempt }}</text>
     </div>
-  </window>
-</template>
+  </template>

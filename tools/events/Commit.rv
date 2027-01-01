@@ -8,12 +8,10 @@ impl State {
     fn replace(&mut self){self.title="Set".into();}
 }
 </script>
-<template>
-  <window width="640px" height="300px">
+<template width="640px" height="300px">
     <input aria-label="Title" v-model="title" @change="commit($event.target.value)" @blur="leave()"/>
     <input aria-label="Next" v-model="other" @keydown.enter.prevent="block()" @change="commit($event.target.value)" @blur="leave()"/>
     <button @click="replace()">Replace</button>
     <textarea aria-label="Notes" v-model="notes" @change="commit($event.target.value)" @blur="leave()"/>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>

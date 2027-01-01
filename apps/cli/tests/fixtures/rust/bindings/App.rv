@@ -1,5 +1,4 @@
-<template>
-  <window title="Rust bindings" width="420px" height="540px">
+<template title="Rust bindings" width="420px" height="540px">
     <div class="stack">
       <text :class="[tone, wide ? { bold: true } : 'bold']">{{ status }}</text>
       <input v-for="item in options" :key="item.id" type="radio" :aria-label="item.name"
@@ -18,8 +17,7 @@
       <Action :aria-label="status + ' button'" :disabled="locked" id="trigger"
               style="height: 36px" :style="{ width: width + 'px' }" @click="resize()" />
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::{Action, Panel};
 struct OptionRow {

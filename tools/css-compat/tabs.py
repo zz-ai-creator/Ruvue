@@ -18,14 +18,14 @@ def prepare(browser, out, options):
     assert hashlib.sha256(sheet).hexdigest() == "5118f9549a2ba19bd5331468de15c4fffb2c3e5727d32bd2c975c2ebdb6eba30"
     (out / "tab.css").write_bytes(sheet)
     caption = "Toggle" if mixed else "<span>Toggle</span>"
-    markup = f"""<window width="320px" height="200px">
+    markup = f"""<div class="comparison-root">
 <div class="tabs">
   <label class="tab"><input type="checkbox" aria-label="Toggle" v-model="state"/>{caption}</label>
   <div class="tab-content"><div class="marker"></div></div>
 </div>
-</window>"""
-    css = """body {margin:0} window {font-family:Calibri} .marker {background:#be2353;width:56px;height:20px}"""
-    (out / "App.rv").write_text(f'<template>{markup}</template><script lang="rust">type State=bool;</script><style src="tab.css"></style><style>{css}</style>', encoding="utf8")
+</div>"""
+    css = """body {margin:0} .comparison-root {font-family:Calibri} .marker {background:#be2353;width:56px;height:20px}"""
+    (out / "App.rv").write_text(f'<template width="320px" height="200px">{markup}</template><script lang="rust">type State=bool;</script><style src="tab.css"></style><style>{css}</style>', encoding="utf8")
     frames = [("initial", []), ("selected", ["Tab", "Space"]), ("reset", ["Space"])]
     steps = []
     zones = {}

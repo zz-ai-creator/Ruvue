@@ -1,10 +1,8 @@
-<template>
-  <window title="Menu roles" width="320px" height="200px">
+<template title="Menu roles" width="320px" height="200px">
     <div role="menu" aria-label="Settings">
       <button type="button" :role="kind" :aria-checked="selected" @click="cycle">Option</button>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { index: i32 }

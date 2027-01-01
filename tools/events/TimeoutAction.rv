@@ -17,10 +17,8 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="320px" height="240px">
+<template width="320px" height="240px">
     <button @click="start()">Start</button>
     <button @click="stop()">Stop</button>
     <div>Count {{ count }}!</div>
-  </window>
-</template>
+  </template>

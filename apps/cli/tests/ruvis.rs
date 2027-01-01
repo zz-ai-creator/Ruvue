@@ -59,13 +59,9 @@ fn ruvis_selection_diagnostics_and_template() {
             .contains("run_with_frame")
     );
     cli(&dir, &["check", "--engine", "quickjs"], false);
-    fs::write(
-        dir.join("src/App.rv"),
-        "<template><window>\n<Bad/></window></template>",
-    )
-    .unwrap();
+    fs::write(dir.join("src/App.rv"), "<template>\n<Bad/></template>").unwrap();
     assert_eq!(cli(&dir, &["check"], false)["diagnostics"][0]["line"], 2);
-    fs::write(dir.join("src/App.rv"), "<template><window/></template>").unwrap();
+    fs::write(dir.join("src/App.rv"), "<template></template>").unwrap();
     assert_eq!(cli(&dir, &["ir"], true)["engine"], "native");
     cli(&dir, &["check", "--backend", "bad"], false);
     fs::remove_dir_all(dir).unwrap();
@@ -525,11 +521,11 @@ fn a_heading_does_not_hide_an_action_with_the_same_label() {
 #[derive(Default)] struct State { count:i32 }
 fn open(s:&mut State){s.count+=1}
 </script>
-<template><window><div class="page">
+<template><div class="page">
 <button class="action" aria-label="Fields" @click="open()">Fields</button>
 <text>Fields</text>
 <text>{{ count }}</text>
-</div></window></template>
+</div></template>
 <style scoped>.page { display: flex; flex-direction: column; gap: 8px; } .action { display: flex; }</style>"#,
     )
     .unwrap();
@@ -802,9 +798,9 @@ fn motion_preference_and_sampling_time() {
     fs::create_dir_all(&dir).unwrap();
     fs::write(
         dir.join("App.rv"),
-        r#"<template><window width="200px" height="80px">
+        r#"<template width="200px" height="80px">
         <div class="rail"><div class="tile" role="separator" aria-label="Moving"/></div>
-    </window></template>
+    </template>
     <style scoped>
     .rail { width: 200px; height: 20px; overflow: hidden; }
     .tile { width: 25%; height: 20px; animation: slide 2s linear infinite; }
@@ -854,9 +850,9 @@ type State = i32;
 fn init() -> State {{ 0 }}
 fn add(n: &mut State) {{ *n += 1; }}
 </script>
-<template><window{attribute}>
+<template{attribute}>
 <button @click="add()">One</button><button @click="add()">Two</button>
-</window></template>"#
+</template>"#
             ),
         )
         .unwrap();
@@ -875,7 +871,7 @@ fn add(n: &mut State) {{ *n += 1; }}
     }
     fs::write(
         dir.join("App.rv"),
-        r#"<template><window tab-boundary="wrap"/></template>"#,
+        r#"<template tab-boundary="wrap"></template>"#,
     )
     .unwrap();
     let bad = cli(&dir, &["check", "App.rv"], false);
@@ -891,10 +887,10 @@ fn add(n: &mut State) {{ *n += 1; }}
 type State = String;
 fn init() -> State { String::new() }
 </script>
-<template><window>
+<template>
 <input v-model="state" aria-label="Content"/>
 <input v-model="state" class="outer" aria-label="Border"/>
-</window></template>
+</template>
 <style scoped>
 input { width: 100px; height: 24px; border: 1px solid black; padding: 4px; }
 .outer { box-sizing: border-box; }

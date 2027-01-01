@@ -1,5 +1,4 @@
-<template>
-  <window title="Native tags" width="360px" height="320px">
+<template title="Native tags" width="360px" height="320px">
     <section class="stack">
       <strong>Count {{ state }}</strong>
       <progress aria-label="Completed" :value="state" max="10"/>
@@ -10,8 +9,7 @@
       </select>
       <nav aria-label="Actions"><button @click="increment()">Increment</button></nav>
     </section>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State {

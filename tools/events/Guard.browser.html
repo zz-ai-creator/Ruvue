@@ -11,7 +11,7 @@ function both(e){if (e.composed) e.preventDefault(); if (e.defaultPrevented) e.s
 function passive(e){e.preventDefault(); if (e.defaultPrevented) e.stopPropagation()}
 </script>
 <template>
-  <window width="400px" height="360px">
+  <div data-viewport width="400px" height="360px">
     <button @click="start()">Start</button>
     <div @click="outer()">
       <button @click.once="stopHere" @click="here()">Stop</button>
@@ -30,5 +30,5 @@ function passive(e){e.preventDefault(); if (e.defaultPrevented) e.stopPropagatio
       </details>
     </div>
     <text>Log{{ log }}</text>
-  </window>
+  </div>
 </template>

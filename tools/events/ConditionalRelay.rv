@@ -9,11 +9,9 @@ impl State {
     }
 }
 </script>
-<template>
-    <window width="320px" height="180px">
+<template width="320px" height="180px">
         <div @click="observe">
             <ConditionalButton @click.prevent.once="record(5)"/>
         </div>
         <text>Log {{ log }}!</text>
-    </window>
-</template>
+    </template>

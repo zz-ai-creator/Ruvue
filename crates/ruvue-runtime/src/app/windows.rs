@@ -3,7 +3,9 @@ use super::*;
 use std::sync::Weak;
 
 const LIMIT: usize = 128;
-use super::browser::{App, AppEvent, BrowserWindow, BrowserWindowOptions, WindowError, WindowId};
+use super::browser::{
+    App, AppEvent, BrowserWindow, BrowserWindowOptions, WindowError, WindowId, WindowMessage,
+};
 type Outcome<T> = Result<T, WindowError>;
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -54,7 +56,7 @@ pub enum WindowEvent {
     ChildReady { id: WindowId },
     ChildClosed { id: WindowId },
     OpenFailed { id: WindowId },
-    Message { from: WindowId, body: String },
+    Message { from: WindowId, body: WindowMessage },
 }
 #[doc(hidden)]
 pub enum DesktopCommand {
@@ -125,6 +127,7 @@ impl Entry {
 }
 #[derive(Default)]
 pub(super) struct Directory {
+    services: std::collections::HashMap<std::any::TypeId, Arc<dyn std::any::Any + Send + Sync>>,
     waiting: Vec<Box<dyn FnOnce() + Send>>,
     lifecycle: Arc<Mutex<Lifecycle>>,
     quitting: Option<WindowId>,
@@ -509,7 +512,10 @@ mod tests {
             let id = pending.id();
             assert!(!pending.is_ready());
             assert_eq!(id.to_string(), format!("w{i}"));
-            assert!(win.post_message(id, "early").is_err());
+            assert!(
+                win.post_message(id, WindowMessage::Text("early".into()))
+                    .is_err()
+            );
             let lease = rx.recv().unwrap();
             let host = Host::default();
             lease.bind(&host);
@@ -533,20 +539,27 @@ mod tests {
         let w = child.browser_window().unwrap();
         assert_eq!(w.info().unwrap().data, "你好");
         assert_eq!(
-            w.post_message(p.id().child(1), "sibling"),
+            w.post_message(p.id().child(1), WindowMessage::Text("sibling".into())),
             Err(WindowError::Forbidden)
         );
         assert_eq!(
-            w.post_message(p.id(), &"a".repeat(65537)),
+            w.post_message(p.id(), WindowMessage::Text("a".repeat(65537))),
             Err(WindowError::InvalidArgument)
         );
         for _ in 0..127 {
-            w.post_message(p.id(), "ok").unwrap();
+            w.post_message(p.id(), WindowMessage::Text("ok".into()))
+                .unwrap();
         }
-        assert_eq!(w.post_message(p.id(), "full"), Err(WindowError::Capacity));
+        assert_eq!(
+            w.post_message(p.id(), WindowMessage::Text("full".into())),
+            Err(WindowError::Capacity)
+        );
         drop(lease);
         assert!(w.is_destroyed());
-        assert_eq!(p.post_message(w.id(), "late"), Err(WindowError::Destroyed));
+        assert_eq!(
+            p.post_message(w.id(), WindowMessage::Text("late".into())),
+            Err(WindowError::Destroyed)
+        );
         let events = p.take_events().unwrap();
         assert_eq!(events.len(), 128);
         assert_eq!(
@@ -562,7 +575,9 @@ mod tests {
         let child = h.browser_window().unwrap();
         let app = parent.app().unwrap();
         for _ in 0..127 {
-            child.post_message(parent.id(), "x").unwrap();
+            child
+                .post_message(parent.id(), WindowMessage::Text("x".into()))
+                .unwrap();
         }
         parent.guard_close(true).unwrap();
         app.quit().unwrap();
@@ -729,6 +744,45 @@ mod tests {
         );
     }
     #[test]
+    fn services_and_messages_are_run_scoped() {
+        let (p, root, c) = family(2);
+        let w = p.browser_window().unwrap();
+        let child = c[0].0.browser_window().unwrap();
+        let app = w.app().unwrap();
+        let shared = Arc::new(42_u64);
+        app.provide(shared.clone()).unwrap();
+        assert_eq!(app.provide(shared.clone()), Err(WindowError::Busy));
+        assert!(Arc::ptr_eq(
+            &shared,
+            &child.app().unwrap().shared::<u64>().unwrap()
+        ));
+        let (other, _lease, _) = family(1);
+        assert!(
+            other
+                .browser_window()
+                .unwrap()
+                .app()
+                .unwrap()
+                .shared::<u64>()
+                .is_err()
+        );
+        w.post_message(child.id(), WindowMessage::Integer(42))
+            .unwrap();
+        let events = child.take_events().unwrap();
+        let WindowEvent::Message { from, body } = &events[0] else {
+            panic!()
+        };
+        assert_eq!(*from, w.id());
+        assert_eq!(body, &WindowMessage::Integer(42));
+        assert_eq!(
+            w.post_message(child.id(), WindowMessage::Bytes(vec![0; 65537])),
+            Err(WindowError::InvalidArgument)
+        );
+        drop(c);
+        drop(root);
+        assert!(app.shared::<u64>().is_err());
+    }
+    #[test]
     #[ignore = "release routing measurement"]
     fn routing_cost() {
         for n in [2, 16, 64] {
@@ -740,7 +794,8 @@ mod tests {
                 let mut samples = Vec::new();
                 for i in 0..1030 {
                     let now = std::time::Instant::now();
-                    p.post_message(id, &body).unwrap();
+                    p.post_message(id, WindowMessage::Text(body.clone()))
+                        .unwrap();
                     assert_eq!(
                         std::hint::black_box(
                             c[n - 2].0.browser_window().unwrap().take_events().unwrap()

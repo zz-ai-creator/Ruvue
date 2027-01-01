@@ -12,8 +12,7 @@ impl State {
     fn clear(&mut self) { self.described.clear() }
 }
 </script>
-<template>
-  <window width="360px" height="400px" class="page">
+<template width="360px" height="400px" class="page">
     <input class="field" id="email" aria-labelledby="title kind" v-model="value"
       :required="mandatory" :aria-describedby="described" />
     <div class="flexLayout" id="title"><text>{{ title }}</text></div>
@@ -32,8 +31,7 @@ impl State {
     <label for="note"><text>Notes</text></label>
     <input class="field" id="note" v-model="note" required />
     <div class="field flexLayout" aria-label="Clear" @click="clear()"><text>Clear</text></div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .page { flex-direction: column; }

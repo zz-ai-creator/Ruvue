@@ -8,8 +8,7 @@ impl State {
  }
 }
 </script>
-<template>
-  <window width="360px" height="220px" class="page">
+<template width="360px" height="220px" class="page">
     <input class="field" aria-label="Name" v-model="name" :readonly="locked"
       :placeholder="hint" :aria-invalid="locked" />
     <input class="field" aria-label="Code" v-model="code" readonly
@@ -17,8 +16,7 @@ impl State {
     <div class="field flexLayout" role="combobox" aria-label="Mode" @click="toggle()" :aria-invalid="locked">
       <text>Toggle</text>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .page { flex-direction: column; }

@@ -37,8 +37,7 @@ impl State {
     fn clear(&mut self) { self.users.clear(); }
 }
 </script>
-<template>
-  <window title="People" width="520px" height="400px" class="app">
+<template title="People" width="520px" height="400px" class="app">
     <div class="page">
       <text class="title">People</text>
       <Frame>
@@ -53,8 +52,7 @@ impl State {
         <div class="action" aria-label="Clear" @click="clear()"><text>Clear</text></div>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
 .page { display: flex; flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }

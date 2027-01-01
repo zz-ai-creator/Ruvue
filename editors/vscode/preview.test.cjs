@@ -76,12 +76,12 @@ test('preserves heading levels, inert links and only safe vector paths', () => {
   assert.doesNotMatch(html, /bad\(|command:run|foreignObject|onload|font:inherit/)
 })
 
-test('only the window sets border-box unless component CSS opts in', async () => {
-  const root = '<script lang="rust">use crate::views::Card;</script><template><window><Card/></window></template>'
+test('only the body sets border-box unless component CSS opts in', async () => {
+  const root = '<script lang="rust">use crate::views::Card;</script><template><Card/></template>'
   const html = await previewTree(root, 'App.rv', resolve,
     () => '<template><div><textarea/><input/><button>OK</button></div></template>')
   assert.doesNotMatch(html, /\*\s*\{\s*box-sizing|overflow:\s*hidden|font:\s*inherit/)
-  assert.match(html, /window\s*\{\s*box-sizing:\s*border-box/)
+  assert.match(html, /body\s*\{\s*box-sizing:\s*border-box/)
   assert.match(html, /<textarea><\/textarea><input><button>OK<\/button>/)
 })
 
@@ -156,4 +156,9 @@ test('CSS reference is scoped to a declaration and preserves renderer conditions
   assert.equal(css.visibility.requires, 'visibility=1')
   assert.match(describe({ ...at('overscroll-behavior-x'), renderer: { requires: 'axis=1', outcome: 'accepted' } }), /axis=1 → accepted/)
   assert.equal(cssProbeAt('<style src="x.css">a{width:0}</style>', 23), undefined)
+})
+
+test('fragment launch attributes apply to body without an extra box', async () => {
+  const html = await previewTree('<template class="sheet" width="320px" style="color:red"><main>A</main><div>B</div></template>', 'App.rv', resolve, () => '')
+  assert.match(html, /<body class="sheet" style="width:320px;color:red"><main>A<\/main><div>B<\/div>/)
 })

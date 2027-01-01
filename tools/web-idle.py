@@ -7,10 +7,8 @@ import sys
 import tempfile
 
 
-SOURCE = '''<template>
-<window title="Web idle test" width="260px" height="120px">
+SOURCE = '''<template title="Web idle test" width="260px" height="120px">
 <text id="probe">{{ status }}</text>
-</window>
 </template>
 <script lang="rust">
 #[derive(Default)]

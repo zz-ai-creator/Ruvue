@@ -382,9 +382,9 @@ mod tests {
 
     fn caption(css: &str) -> UiNode {
         let src = format!(
-            r#"<template><window><span class="caption" title="!">A</span></window></template><style scoped>{css}</style>"#
+            r#"<template><span class="caption" title="!">A</span></template><style scoped>{css}</style>"#
         );
-        let mut c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+        let mut c = ruvue_compiler::compile_entry(&src, std::path::Path::new(".")).unwrap();
         crate::style::prepare(&mut c.styles);
         expand(&mut c);
         c.root.children.remove(0)

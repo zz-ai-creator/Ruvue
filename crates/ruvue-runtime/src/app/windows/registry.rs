@@ -1,5 +1,4 @@
 use super::*;
-
 #[derive(Default)]
 pub(in crate::app) struct Lifecycle {
     pub(super) ready: bool,
@@ -15,6 +14,32 @@ impl Lifecycle {
     }
 }
 impl App {
+    /// Publish a service once per application. Initialisation and drop occur outside registry locks.
+    pub fn provide<T: Send + Sync + 'static>(&self, value: Arc<T>) -> Outcome<()> {
+        let book = self.book.upgrade().ok_or(WindowError::Destroyed)?;
+        let mut b = book.lock().unwrap();
+        if b.entries.is_empty() {
+            return Err(WindowError::Destroyed);
+        }
+        let key = std::any::TypeId::of::<T>();
+        if b.services.contains_key(&key) {
+            return Err(WindowError::Busy);
+        }
+        b.services.insert(key, value);
+        Ok(())
+    }
+    pub fn shared<T: Send + Sync + 'static>(&self) -> Outcome<Arc<T>> {
+        let book = self.book.upgrade().ok_or(WindowError::Destroyed)?;
+        let b = book.lock().unwrap();
+        if b.entries.is_empty() {
+            return Err(WindowError::Destroyed);
+        }
+        b.services
+            .get(&std::any::TypeId::of::<T>())
+            .cloned()
+            .and_then(|v| v.downcast().ok())
+            .ok_or(WindowError::Unavailable)
+    }
     /// Run once at first presentation, or inline when already ready.
     /// The callback must not block the UI thread.
     pub fn when_ready(&self, callback: impl FnOnce() + Send + 'static) -> Outcome<()> {
@@ -211,8 +236,13 @@ impl BrowserWindow {
             book: opener.book.clone(),
         })
     }
-    pub fn post_message(&self, id: WindowId, body: &str) -> Outcome<()> {
-        if body.len() > 65536 {
+    pub fn post_message(&self, id: WindowId, body: WindowMessage) -> Outcome<()> {
+        let size = match &body {
+            WindowMessage::Text(s) => s.len(),
+            WindowMessage::Bytes(b) => b.len(),
+            WindowMessage::Flag(_) | WindowMessage::Integer(_) => 0,
+        };
+        if size > 65536 {
             return Err(WindowError::InvalidArgument);
         }
         let book = self.directory()?;
@@ -236,7 +266,7 @@ impl BrowserWindow {
         }
         let notify = dest.notify(WindowEvent::Message {
             from: self.id,
-            body: body.into(),
+            body,
         });
         drop(b);
         wake(notify);

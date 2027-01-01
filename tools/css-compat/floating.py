@@ -19,7 +19,7 @@ def prepare(browser, out, options):
     (out / "library.css").write_bytes(sheet)
     app = (root / "Floating.rv").read_bytes()
     (out / "App.rv").write_bytes(app)
-    markup = app.decode().split("<template>")[1].split("</template>")[0]
+    markup = app.decode().split("<template",1)[1].split(">",1)[1].split("</template>")[0]
     frames = ["base", "focus", "filled", "clear", "empty"]
     steps = []
     with page_for(browser, 400, 200) as page:

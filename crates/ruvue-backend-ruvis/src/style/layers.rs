@@ -603,9 +603,9 @@ fn conic_requires_square_geometry_and_rejects_unrepresentable_stops() {
         ),
     ] {
         let source = format!(
-            r#"<template><window><div/></window></template><style>div{{background-image:{image};{size}}}</style>"#
+            r#"<template><div/></template><style>div{{background-image:{image};{size}}}</style>"#
         );
-        let c = ruvue_compiler::compile(&source, std::path::Path::new(".")).unwrap();
+        let c = ruvue_compiler::compile_entry(&source, std::path::Path::new(".")).unwrap();
         let refs = c.styles.iter().collect::<Vec<_>>();
         assert!(
             super::Style::lower(&c.root.children[0], &refs, None, &[], 0, 640.).is_err(),
@@ -805,14 +805,14 @@ fn radial_stop_lengths_use_horizontal_ending_radius() {
 
 #[test]
 fn radial_mask_uses_winning_variables_even_before_dimensions() {
-    let source = r#"<template><window><div/></window></template><style>
+    let source = r#"<template><div/></template><style>
         div { mask-image: radial-gradient(closest-side,
               transparent calc(100% - var(--stroke) - 1px),
               white calc(100% - var(--stroke)) calc(100% - 1px), transparent 100%);
               width:16px; height:32px; --stroke:3px }
         div { width:32px }
     </style>"#;
-    let c = ruvue_compiler::compile(source, std::path::Path::new(".")).unwrap();
+    let c = ruvue_compiler::compile_entry(source, std::path::Path::new(".")).unwrap();
     let refs = c.styles.iter().collect::<Vec<_>>();
     let style = super::Style::lower(&c.root.children[0], &refs, None, &[], 0, 640.).unwrap();
     let fill = style.effects.layer_mask.unwrap();

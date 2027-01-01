@@ -3,13 +3,13 @@ use std::path::Path;
 
 #[test]
 fn bound_direction_shares_default_layout_but_preserves_selector_and_inheritance() {
-    let source = r#"<template><window><div class="box" :dir="side"><div class="inner"/></div></window></template>
+    let source = r#"<template><div class="box" :dir="side"><div class="inner"/></div></template>
         <script lang="rust">#[derive(Default)] struct State {side:String}</script>
         <style>
             .box:hover { direction: rtl }
             .box[dir="ltr"] .inner { color: #123456 }
         </style>"#;
-    let mut c = ruvue_compiler::compile(source, Path::new(".")).unwrap();
+    let mut c = ruvue_compiler::compile_entry(source, Path::new(".")).unwrap();
     prepare(&mut c.styles);
     let rules = c.styles.iter().collect::<Vec<_>>();
     let node = &c.root.children[0];
@@ -46,13 +46,13 @@ fn bound_direction_shares_default_layout_but_preserves_selector_and_inheritance(
 
 #[test]
 fn cached_direction_keeps_explicit_selectors_and_css_overrides() {
-    let src = r#"<template><window><div class="box" :dir="side"><div class="inner"/></div></window></template>
+    let src = r#"<template><div class="box" :dir="side"><div class="inner"/></div></template>
         <script lang="rust">#[derive(Default)] struct State {side:String}</script>
         <style>
             .box[dir="ltr"] .inner { color: #123456 }
             .box[dir="rtl"] { padding: 3px }
         </style>"#;
-    let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+    let mut c = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
     prepare(&mut c.styles);
     let rules = c.styles.iter().collect::<Vec<_>>();
     let node = &c.root.children[0];
@@ -91,7 +91,7 @@ fn cached_direction_keeps_explicit_selectors_and_css_overrides() {
 
 #[test]
 fn cached_cascade_keeps_current_selector_paths_and_local_inputs() {
-    let src = r#"<template><window><div class="outer"><text class="inner">A</text></div></window></template>
+    let src = r#"<template><div class="outer"><text class="inner">A</text></div></template>
         <style>
             .outer { color: #112233; --gap: 3px }
             .outer:hover .inner { color: #abcdef }
@@ -100,7 +100,7 @@ fn cached_cascade_keeps_current_selector_paths_and_local_inputs() {
             @media (min-width: 480px) { .outer { color: #445566 } }
             @media (prefers-color-scheme: dark) { .outer { color: #778899 } }
         </style>"#;
-    let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+    let mut c = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
     prepare(&mut c.styles);
     let rules = c.styles.iter().collect::<Vec<_>>();
     let node = &c.root.children[0];
@@ -152,11 +152,11 @@ fn cached_cascade_keeps_current_selector_paths_and_local_inputs() {
 
 #[test]
 fn projected_cascades_restore_passive_values_and_guard_parent_reads() {
-    let source = r#"<template><window><div class="x"><div/></div></window></template>
+    let source = r#"<template><div class="x"><div/></div></template>
         <style>.x { line-height: 1; text-align: center; }
                .x:hover { color: #123456; }
         </style>"#;
-    let mut c = ruvue_compiler::compile(source, Path::new(".")).unwrap();
+    let mut c = ruvue_compiler::compile_entry(source, Path::new(".")).unwrap();
     prepare(&mut c.styles);
     let node = &c.root.children[0];
     let parents = [false, true].map(|on| Style {
@@ -199,7 +199,7 @@ fn projected_cascades_restore_passive_values_and_guard_parent_reads() {
         ".x { pointer-events: auto; }",
     ] {
         let src = source.replace("</style>", &format!("{extra}</style>"));
-        let mut c = ruvue_compiler::compile(&src, Path::new(".")).unwrap();
+        let mut c = ruvue_compiler::compile_entry(&src, Path::new(".")).unwrap();
         prepare(&mut c.styles);
         let rules = c.styles.iter().collect::<Vec<_>>();
         let guarded = project_parents(node, &c.styles, &parents, None, &rules);
@@ -209,8 +209,8 @@ fn projected_cascades_restore_passive_values_and_guard_parent_reads() {
 
 #[test]
 fn parent_and_disabled_defaults_survive_saturation() {
-    let c = ruvue_compiler::compile(
-        r#"<template><window><button>OK</button></window></template>"#,
+    let c = ruvue_compiler::compile_entry(
+        r#"<template><button>OK</button></template>"#,
         Path::new("."),
     )
     .unwrap();
@@ -241,8 +241,8 @@ fn parent_and_disabled_defaults_survive_saturation() {
 
 #[test]
 fn starting_rules_and_keyframes_keep_the_full_cascade() {
-    let mut c = ruvue_compiler::compile(
-        r#"<template><window><div class="box"/></window></template>
+    let mut c = ruvue_compiler::compile_entry(
+        r#"<template><div class="box"/></template>
         <style>.box { opacity: 0.5 }</style>"#,
         Path::new("."),
     )
@@ -259,8 +259,8 @@ fn starting_rules_and_keyframes_keep_the_full_cascade() {
 
 #[test]
 fn projected_matches_follow_nested_states_paths_and_parent_changes() {
-    let mut c = ruvue_compiler::compile(
-        r#"<template><window><div class="outer"><button class="inner">OK</button></div></window></template>
+    let mut c = ruvue_compiler::compile_entry(
+        r#"<template><div class="outer"><button class="inner">OK</button></div></template>
         <style>
             .outer:hover > .inner { color: red }
             .inner:not(:disabled):hover { background-color: blue }
@@ -271,7 +271,8 @@ fn projected_matches_follow_nested_states_paths_and_parent_changes() {
             @media (min-width: 480px) { .inner { width: 40px } }
         </style>"#,
         Path::new("."),
-    ).unwrap();
+    )
+    .unwrap();
     prepare(&mut c.styles);
     let rules = c.styles.iter().collect::<Vec<_>>();
     let outer = &c.root.children[0];
@@ -385,10 +386,10 @@ fn overwritten_outlines_share_only_the_cascade_and_preserve_selector_paths() {
         (".a:hover {outline:broken} .a:focus {outline:none}", false),
     ] {
         let src = format!(
-            r#"<template><window><button class="a"><span class="b">X</span></button></window></template>
+            r#"<template><button class="a"><span class="b">X</span></button></template>
             <style>{css} .a:hover .b {{color:blue}}</style>"#
         );
-        let mut c = ruvue_compiler::compile(&src, Path::new(".")).unwrap();
+        let mut c = ruvue_compiler::compile_entry(&src, Path::new(".")).unwrap();
         prepare(&mut c.styles);
         let rules: Vec<_> = c.styles.iter().collect();
         let node = &c.root.children[0];
@@ -418,8 +419,8 @@ fn overwritten_outlines_share_only_the_cascade_and_preserve_selector_paths() {
 
 #[test]
 fn dormant_token_reads_preserve_descendant_values_and_active_fallbacks() {
-    let mut component = ruvue_compiler::compile(
-        r#"<template><window><button class="item">Label</button></window></template>
+    let mut component = ruvue_compiler::compile_entry(
+        r#"<template><button class="item">Label</button></template>
         <style>
           .item { padding: var(--gap, 1px) }
           .item:hover { opacity: .8 }
@@ -469,8 +470,8 @@ fn dormant_token_reads_preserve_descendant_values_and_active_fallbacks() {
 
 #[test]
 fn token_reuse_tracks_inheritance_layers_and_new_variable_rules() {
-    let mut c = ruvue_compiler::compile(
-        r#"<template><window><div class="box"/></window></template><style>
+    let mut c = ruvue_compiler::compile_entry(
+        r#"<template><div class="box"/></template><style>
         @layer base { .box { --w: var(--parent); width: var(--w) } }
         @layer later { .box { --w: 42px } .box:hover { --w: revert-layer } }
         .box:focus { color: blue }
@@ -517,8 +518,8 @@ fn token_reuse_tracks_inheritance_layers_and_new_variable_rules() {
 
 #[test]
 fn descendant_token_writers_do_not_split_the_parent_cascade() {
-    let mut component = ruvue_compiler::compile(
-        r#"<template><window><div class="box"><div class="inner"/></div></window></template>
+    let mut component = ruvue_compiler::compile_entry(
+        r#"<template><div class="box"><div class="inner"/></div></template>
         <style>
           .box { padding: var(--gap) }
           .box:active { color: var(--missing, var(--text, red)) }
@@ -586,8 +587,8 @@ fn descendant_token_writers_do_not_split_the_parent_cascade() {
 
 #[test]
 fn direct_token_writers_share_only_with_identical_inputs() {
-    let mut c = ruvue_compiler::compile(
-        r#"<template><window><div class="row"><div class="label"/></div></window></template>
+    let mut c = ruvue_compiler::compile_entry(
+        r#"<template><div class="row"><div class="label"/></div></template>
         <style>
         @layer base { .row { --pad: var(--gap, var(--fallback)); padding: var(--pad, 0px) } }
         @layer later { .row { --pad: 4px } .row:hover { --pad: revert-layer } }
@@ -654,13 +655,13 @@ fn direct_token_writers_share_only_with_identical_inputs() {
 
 #[test]
 fn parent_column_stretch_only_distinguishes_editor_and_inherited_layout() {
-    let src = r#"<template><window><div class="outer"><button>B</button><div/><input/><textarea/><div class="uses"/></div></window></template>
+    let src = r#"<template><div class="outer"><button>B</button><div/><input/><textarea/><div class="uses"/></div></template>
         <style>
             .outer {display:flex;flex-direction:row}
             .outer:hover {flex-direction:column}
             .uses {flex-direction:inherit}
         </style>"#;
-    let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+    let mut c = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
     prepare(&mut c.styles);
     let rules = c.styles.iter().collect::<Vec<_>>();
     let outer = &c.root.children[0];
@@ -680,10 +681,10 @@ fn parent_column_stretch_only_distinguishes_editor_and_inherited_layout() {
 fn variable_layout_reads_only_reachable_inheritance() {
     let project = |css: &str, token: Option<&str>| {
         let src = format!(
-            r#"<template><window><div class="outer"><button class="inner">X</button></div></window></template>
+            r#"<template><div class="outer"><button class="inner">X</button></div></template>
         <style>.outer {{gap:4px}}.outer:hover {{gap:12px}} .inner {{{css}}}</style>"#
         );
-        let mut c = ruvue_compiler::compile(&src, Path::new(".")).unwrap();
+        let mut c = ruvue_compiler::compile_entry(&src, Path::new(".")).unwrap();
         prepare(&mut c.styles);
         let rules = c.styles.iter().collect::<Vec<_>>();
         let node = &c.root.children[0];

@@ -5,8 +5,6 @@ fn init()->State{State{locked:"Locked".into()}}
 enum Emit {Rejected(String)}
 fn reject(request:String)->Emit{Emit::Rejected(request)}
 </script>
-<template>
-  <window width="240px" height="140px">
+<template width="240px" height="140px">
     <LockedField :modelValue="locked" @update:modelValue="reject"/>
-  </window>
-</template>
+  </template>

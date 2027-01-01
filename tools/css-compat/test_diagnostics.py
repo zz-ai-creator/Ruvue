@@ -30,14 +30,14 @@ def compare_cli(cli, folder):
     accepted = [True, False, True, False, False, True, True, False, True, False, True]
     with contexts(cli) as stream, contexts(cli, serial=True) as serial:
         for (tag, css), expected in zip(samples, accepted, strict=True):
-            path.write_text(f'<template><window><{tag}>Sample</{tag}></window></template>'
+            path.write_text(f'<template><{tag}>Sample</{tag}></template>'
                             f'<style>/*中🙂*/{tag}{{{css}}}</style>', encoding="utf8")
             measured = stream(path)
             original = serial(path)
             assert measured["ok"] == original["ok"] == expected, (css, measured)
             assert measured["diagnostics"] == original["diagnostics"], css
     bad = folder / "invalid.rv"
-    bad.write_text("<template><window/></template><style>window{color:bad}</style>")
+    bad.write_text("<template></template><style>body{color:bad}</style>")
     check = [cli, "check", "--fast", "--json"]
     paths = [path, bad, path]
     requests = "".join(json.dumps(dict(id=i, entry=str(p))) + "\n" for i, p in enumerate(paths))

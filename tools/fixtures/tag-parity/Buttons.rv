@@ -1,10 +1,8 @@
-<template>
-  <window class="page" width="320px" height="60px">
+<template class="page" width="320px" height="60px">
     <button id="save" class="action">Save</button>
     <button id="delete" class="action" aria-label="Delete" disabled>Delete</button>
     <button id="cancel" class="action" aria-label="Dismiss">Cancel</button>
-  </window>
-</template>
+  </template>
 <style scoped>
 .page { display: flex; align-items: center; gap: 10px; padding: 12px; background: #ffffff; }
 .action {

@@ -25,13 +25,11 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="640px" height="280px" @formdata="read">
+<template width="640px" height="280px" @formdata="read">
     <form aria-label="Details" @formdata="write">
       <input aria-label="Name" name="field" v-model="value" @copy="copy" @paste="paste"/>
       <button type="submit">Send</button>
     </form>
     <text>Log{{ log }}</text>
     <text>Value {{ value }}</text>
-  </window>
-</template>
+  </template>

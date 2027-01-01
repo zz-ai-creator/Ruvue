@@ -9,8 +9,7 @@ impl State {
     fn changed(&mut self,value:String){self.log.push_str(&format!(" C{value}/{}",self.choice))}
 }
 </script>
-<template>
-  <window width="700px" height="320px">
+<template width="700px" height="320px">
     <form @change.capture.stop.once="block($event.target.value)" @input="input($event.target.value)" @change="changed($event.target.value)">
       <select aria-label="Format" v-model="choice">
         <option value="a">Alpha</option>
@@ -22,5 +21,4 @@ impl State {
     </form>
     <text>Model:{{ choice }}</text>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>

@@ -1,13 +1,11 @@
-<template>
-  <window width="400px" height="300px"><div>
+<template width="400px" height="300px"><div>
     <FieldConsumer/>
     <FieldProvider :required="required">
       <FieldConsumer/>
       <FieldConsumer :required="false"/>
     </FieldProvider>
     <button @click="toggle()">Toggle</button>
-  </div></window>
-</template>
+  </div></template>
 <script lang="rust">
 use crate::views::{FieldProvider,FieldConsumer};
 struct State { required: bool }

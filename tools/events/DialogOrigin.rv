@@ -8,16 +8,14 @@ impl State {
     fn focused(&mut self){self.log.push('F')}
 }
 </script>
-<template>
-  <window width="420px" height="300px">
+<template width="420px" height="300px">
     <div class="bar"><button @focus="focused()" @click="show()">Open</button></div>
     <dialog v-model="shown" width="100%" height="100%">
       <div><button>Toggle</button><button>Close</button></div>
     </dialog>
     <button @click="show()">Allow</button>
     <text>Log{{ log }}!</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 .bar {display:flex;height:40px;}
 button {height:32px;}

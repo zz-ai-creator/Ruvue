@@ -1,5 +1,4 @@
-<template>
-  <window width="420px" height="380px">
+<template width="420px" height="380px">
     <div class="stack">
       <text>Root {{ status }}</text>
       <button @click="edit()">Edit</button>
@@ -7,8 +6,7 @@
       <button @click="toggle()">Toggle</button>
       <Panel v-if="live" v-show="shown" :count="count" :name="name"/>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::Panel;
 struct State { live: bool, shown: bool, count: i32, name: String, status: String }

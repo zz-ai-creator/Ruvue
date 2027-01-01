@@ -1,8 +1,6 @@
-<template>
-  <window width="800px" height="600px">
+<template width="800px" height="600px">
     <div class="item"></div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .item { background-color: #123456; }
 </style>

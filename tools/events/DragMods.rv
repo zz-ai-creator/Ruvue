@@ -9,11 +9,9 @@ impl State {
  fn accept(&mut self){}
 }
 </script>
-<template>
- <window width="900px" height="200px">
+<template width="900px" height="200px">
   <div class="region" draggable="true" @drag.shift="moved()" @dragstart="record($event.dataTransfer.dropEffect,$event.shiftKey,$event.ctrlKey,$event.altKey,$event.metaKey)" @dragend="record($event.dataTransfer.dropEffect,$event.shiftKey,$event.ctrlKey,$event.altKey,$event.metaKey)">Source</div>
   <div class="region" @dragenter="record($event.dataTransfer.dropEffect,$event.shiftKey,$event.ctrlKey,$event.altKey,$event.metaKey)" @dragover.prevent="accept()" @drop.prevent="record($event.dataTransfer.dropEffect,$event.shiftKey,$event.ctrlKey,$event.altKey,$event.metaKey)">Target</div>
   <text>Log{{ log }}</text>
- </window>
-</template>
+ </template>
 <style>.region {width:180px;height:60px;background:#aaa;}</style>

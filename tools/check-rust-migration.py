@@ -9,9 +9,9 @@ import shutil
 import subprocess
 
 
-TEMPLATE = """<template><window width="240px" height="120px">
+TEMPLATE = """<template width="240px" height="120px">
 <div><text>Count {{ state }}</text><button @click="add()">Add</button></div>
-</window></template>
+</template>
 <style scoped>button { width: 80px; height: 32px; }</style>
 """
 NATIVE = """<script lang="rust">

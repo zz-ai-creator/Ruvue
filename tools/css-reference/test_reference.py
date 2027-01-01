@@ -58,24 +58,24 @@ def main():
         codes = [d["code"] for d in check("invalid.rv", 1, tool=missing)["diagnostics"]]
         assert codes == ["RV9001", "RV9105"], codes
         app = temp / "App.rv"
-        raw = '<template><window/></template>' + '\r\n<style>/*中🙂*/.chip{color:??;}</style>'
+        raw = '<template></template>' + '\r\n<style>/*中🙂*/.chip{color:??;}</style>'
         app.write_bytes(raw.encode())
         issue, = [d for d in check(app, 1)["diagnostics"] if d["code"] == "RV9103"]
         assert issue["line"] == 2 and issue["byte"] == raw.encode().index(b"color:")
         assert issue["column"] == raw.splitlines()[1].index("color:") + 1
-        app.write_text('<template><window/></template><style src="./theme.css"></style>')
+        app.write_text('<template></template><style src="./theme.css"></style>')
         (temp / "theme.css").write_text(".chip { color: red; }")
         assert check(app)["cssReference"]["sheets"] == 1
-        app.write_text('<template><window/></template><style>@import "theme.css";</style>')
+        app.write_text('<template></template><style>@import "theme.css";</style>')
         assert check(app)["cssReference"]["sheets"] == 2
-        app.write_text('<template><window/></template><style>.unused{color:bad;}</style>')
+        app.write_text('<template></template><style>.unused{color:bad;}</style>')
         assert check(app, enabled=False)["ok"]
         assert check(app, 1)["diagnostics"][0]["code"] == "RV9103"
-        app.write_text('<template><window/></template><style lang="scss">.x{}</style>')
+        app.write_text('<template></template><style lang="scss">.x{}</style>')
         assert check(app, 1)["cssReference"]["skipped"]
         accepted = json.loads((HERE / "accepted.json").read_text(encoding="utf-8"))
-        app.write_text('<template><window width="800px" height="600px">' + accepted["html"]
-                       + '</window></template><style>' + accepted["css"] + "</style>", encoding="utf-8")
+        app.write_text('<template width="800px" height="600px">' + accepted["html"]
+                       + '</template><style>' + accepted["css"] + "</style>", encoding="utf-8")
         assert check(app)["cssReference"]["issues"] == 0
         # Compare the current compiler directly for all statically resolved cases.
         # Six require mounted siblings, ancestors or a selected media breakpoint.

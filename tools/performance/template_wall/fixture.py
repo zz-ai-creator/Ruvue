@@ -60,7 +60,7 @@ def generate(folder: Path, rows: int, *, mode="wall"):
     folder.mkdir(parents=True, exist_ok=True)
     count = COLS * rows
     w, h = COLS * TILE_W, HEAD + TILE_H * rows
-    template = [f'<template>\n  <window width="{w}px" height="{h}px" class="wall">',
+    template = [f'<template width="{w}px" height="{h}px" class="wall">',
                 '    <div class="toolbar">',
                 '      <button class="action" @click="one()">One cell</button>',
                 '      <button class="action" @click="batch()">All labels</button>',
@@ -103,7 +103,7 @@ def generate(folder: Path, rows: int, *, mode="wall"):
                     css.append(f'.{name} {{ {body} }}')
                     emitted.add(name)
         template.append('    </div>')
-    template.append("  </window>\n</template>")
+    template.append("</template>")
     template = "\n".join(template)
     css = "\n".join(css)
     source = (MODEL + template + "\n<style scoped>\n" + css + "\n</style>\n").encode()

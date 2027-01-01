@@ -1,5 +1,4 @@
-<template>
- <window width="400px" height="340px">
+<template width="400px" height="340px">
   <button @click="cycle()">Before</button>
   <div role="grid" aria-label="Files" @keydown="key" @focusin="entered()" @click="clicked()">
    <div role="rowgroup">
@@ -11,8 +10,7 @@
   </div>
   <button>After</button>
   <text>Log {{ log }}!</text>
- </window>
-</template>
+ </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { phase:i32, log:String }

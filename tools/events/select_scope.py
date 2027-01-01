@@ -16,7 +16,7 @@ def fixture(name):
     script = source.split('<script>')[1].split('</script>')[0]
     script = "\n".join(line for line in script.splitlines() if not line.startswith("import "))
     template = source.split("<template>")[1].split("</template>")[0]
-    return script, template.replace("<window ", "<div ").replace("</window>", "</div>")
+    return script, template
 
 
 with sync_playwright() as pw:

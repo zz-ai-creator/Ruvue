@@ -1,5 +1,4 @@
-<template>
-  <window title="test" width="420px" height="560px">
+<template title="test" width="420px" height="560px">
     <div class="stack">
       <input type="checkbox" aria-label="Check" v-model="flag" @change="change($event.target.checked)" />
       <switch aria-label="Enable" v-model="flag"/>
@@ -16,8 +15,7 @@
       <input type="radio" aria-label="Blue" value="blue" v-model="color"/>
       <text>Color {{ color }}</text>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::Counter;
 #[derive(Default)]

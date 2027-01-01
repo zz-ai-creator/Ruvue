@@ -286,7 +286,7 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 
 ## 观察已挂载元素的尺寸
 
-窗口逻辑尺寸变化使用 `<window @resize="refresh()">`。要观察已挂载的
+窗口逻辑尺寸变化使用 `<template @resize="refresh()">`。要观察已挂载的
 `<div id="panel"/>`，在首次布局完成后调用下面的 start。Rust 方法放在
 状态类型的实现中，状态包含 `width: f64` 字段。
 

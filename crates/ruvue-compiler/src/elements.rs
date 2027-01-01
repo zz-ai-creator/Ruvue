@@ -3,7 +3,7 @@ use crate::{Role, UiNode};
 
 pub fn semantics(tag: &str) -> &'static str {
     match tag {
-        "window" | "switch" | "text" | "surface" | "canvas" | "drawing" => "native",
+        "switch" | "text" | "surface" | "canvas" | "drawing" => "native",
         "svg" => "svg-subset",
         _ => "html-subset",
     }
@@ -23,7 +23,6 @@ pub fn attribute_aliases(tag: &str) -> impl Iterator<Item = (&'static str, &'sta
 }
 
 pub const TAGS: &[&str] = &[
-    "window",
     "switch",
     "div",
     "button",
@@ -132,7 +131,7 @@ pub fn intrinsic_count(tag: &str, key: &str) -> bool {
 
 /// Literal attributes preserved for CSS matching or source inspection.
 pub fn metadata_attribute(tag: &str, key: &str) -> bool {
-    (key == "title" && tag != "window")
+    (key == "title" && tag != "$document")
         || key.starts_with("data-")
         || matches!(
             (tag, key),

@@ -1,10 +1,8 @@
-<template>
-  <window @keydown.home.prevent="swap()" @keydown.delete.prevent="remove()" @keydown.escape.prevent="restore()" width="360px" height="280px">
+<template @keydown.home.prevent="swap()" @keydown.delete.prevent="remove()" @keydown.escape.prevent="restore()" width="360px" height="280px">
     <div id="results" class="viewport">
       <ChoiceRow v-for="item in items" :key="item.id" :label="item.label"/>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::ChoiceRow;
 struct Item { id:i32, label:String }

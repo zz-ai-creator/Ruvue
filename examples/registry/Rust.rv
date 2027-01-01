@@ -10,8 +10,7 @@ fn init() -> State {
     State { name: "Hello Ruvue".into(), save: false }
 }
 </script>
-<template>
-  <window title="Component imports" width="520px" height="350px" class="app">
+<template title="Component imports" width="520px" height="350px" class="app">
     <div class="page">
       <text class="title">Component imports</text>
       <Panel>
@@ -20,8 +19,7 @@ fn init() -> State {
         <switch v-model="save" aria-label="Autosave" class="action" :class="{ on: save }"><text>Autosave</text></switch>
       </Panel>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
 .page { display: flex; flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }

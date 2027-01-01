@@ -1,5 +1,4 @@
-<template>
- <window width="340px" height="280px">
+<template width="340px" height="280px">
   <button @click="toggle()">Lock</button>
   <div role="menu" aria-label="Actions" @click="seen" @keydown="key">
    <a role="menuitem" :href="destination" tabindex="-1" :aria-disabled="locked" @click="follow">Copy</a>
@@ -7,8 +6,7 @@
   </div>
   <button>After</button>
   <text>Log {{ log }}!</text>
- </window>
-</template>
+ </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { locked:bool, log:String }

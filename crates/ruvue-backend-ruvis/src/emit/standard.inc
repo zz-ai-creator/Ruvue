@@ -857,7 +857,7 @@ impl Live {
             if rebinding {state.bound.remove(key);}
             let parent=m.logical_parent(&self.mounted,&self.specs).and_then(|(_,parent)|tree.element(parent.handle));
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
-            if spec.source_tag=="window" {
+            if matches!(spec.source_tag,"body"|"$viewport") && parent.is_none() {
                 state.fullscreen_root=Some(el);
                 if let Some(host)=&state.document_host{host.bind_fullscreen_root(m.instance);}
             }
@@ -928,7 +928,7 @@ impl Live {
                     tree.watch_change(el,plan.kind==Kind::Input && event.starts_with("__rvTextModel"));
                 }
                 if plan.kind==Kind::Resize {
-                    if spec.source_tag!="window"{return Err("resize targets window only".into())}
+                    if !matches!(spec.source_tag,"body"|"$viewport"){return Err("resize targets window only".into())}
                     state.resize=Some((el,None));
                 }
                 // @check_node_parent
@@ -1008,7 +1008,7 @@ impl Live {
                 previous.clear();
                 if ty.is_empty(){continue}
                 let kind=Kind::parse(ty).ok_or_else(||format!("Unknown dynamic event {ty} at byte {byte}"))?;
-                if kind==Kind::Resize && spec.source_tag!="window"{return Err(format!("resize targets window only at byte {byte}"))}
+                if kind==Kind::Resize && !matches!(spec.source_tag,"body"|"$viewport"){return Err(format!("resize targets window only at byte {byte}"))}
                 let queue=self.keys.clone();
                 let row=key.row().clone();
                 let version=m.versions[i].clone();

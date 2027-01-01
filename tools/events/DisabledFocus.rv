@@ -14,8 +14,7 @@ impl State {
  fn open(&mut self){self.modal=true}
 }
 </script>
-<template>
- <window width="480px" height="510px">
+<template width="480px" height="510px">
   <div class="stack">
    <button id="before" @focusin="mark('A')">Before</button>
    <input type="text" aria-label="Edit" v-model="text" :disabled="off" @input="stop()" @focusin="mark('I')" @focusout="mark('O')"/>
@@ -35,8 +34,7 @@ impl State {
     <button>Last</button>
    </div>
   </dialog>
- </window>
-</template>
+ </template>
 <style scoped>
 .stack {display:flex;flex-direction:column;width:100%;height:100%;}
 button,input {height:36px;}

@@ -81,15 +81,13 @@ An `.rv` file brings the template, behavior and styles together. This [counter](
 <summary>Rust · View the complete counter with scoped CSS</summary>
 
 ```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
+<template title="Counter" width="320px" height="180px">
     <div class="stack">
       <text>Count {{ state }}</text>
       <text>Double {{ doubled }}</text>
       <button @click="increment()">Increment</button>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 type State = i32;
 
@@ -116,11 +114,9 @@ fn doubled(n: &State) -> i32 {
 [**Rust**](languages/Rust.rv)
 
 ```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
+<template title="Counter" width="320px" height="180px">
     <button @click="add()">Count {{ count }}</button>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State {

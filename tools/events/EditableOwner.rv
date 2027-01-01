@@ -1,5 +1,4 @@
-<template>
-  <window width="360px" height="280px">
+<template width="360px" height="280px">
     <div class="field">
       <input type="text" role="combobox" aria-label="Colors" aria-autocomplete="list" :aria-expanded="open" :aria-controls="controls" :aria-activedescendant="active" v-model="query" @keydown.down.prevent="toggle()"/>
     </div>
@@ -9,8 +8,7 @@
       </div>
     </dialog>
     <button>After</button>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { open:bool, query:String }

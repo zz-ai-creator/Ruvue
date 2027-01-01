@@ -55,8 +55,7 @@ impl State {
     fn changed(&mut self,_e:Event) { self.log.push('C'); }
 }
 </script>
-<template>
- <window width="500px" height="300px">
+<template width="500px" height="300px">
     <div @focusin="entered">
       <input id="source" aria-label="Source" v-model="source" @input="redirect" @blur="leaving"/>
       <input id="dest" aria-label="Destination" v-model="dest" @focus="arrived" @keydown="assign" @change="changed"/>
@@ -64,5 +63,4 @@ impl State {
     <button>Done</button>
     <text>Trace {{ log }}!</text>
     <text>Models {{ source }}-{{ dest }}!</text>
- </window>
-</template>
+ </template>

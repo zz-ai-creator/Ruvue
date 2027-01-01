@@ -1,5 +1,4 @@
-<template>
-  <window width="400px" height="300px">
+<template width="400px" height="300px">
     <div style="display:flex;flex-direction:column;width:300px">
       <button style="height:40px" @click="toggle()">Toggle</button>
       <div :inert="locked"><button style="height:40px;width:200px" @click="hit()">Inside</button></div>
@@ -7,8 +6,7 @@
       <button style="height:40px">After</button>
       <text>Hits{{ count }}!</text>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State {locked:bool,count:i32}

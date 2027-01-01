@@ -8,14 +8,13 @@ from native_hosts import NativeHosts
 
 
 def prepare(browser, out, options):
-    (out / "App.rv").write_text("""<template>
-<window width="320px" height="180px">
+    (out / "App.rv").write_text("""<template width="320px" height="180px">
 <div class="stage">
 <div class="row"><text class="fit">Measure</text></div>
 <div class="row natural"><text>Measure</text></div>
 <div class="row"><text class="full">Measure</text></div>
 <div class="block"><div class="space"></div></div>
-</div></window></template>
+</div></template>
 <script lang="rust">type State=bool;</script>
 <style>
 body {margin:0}

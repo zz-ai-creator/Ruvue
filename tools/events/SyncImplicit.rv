@@ -1,11 +1,9 @@
-<template>
-  <window width="360px" height="240px">
+<template width="360px" height="240px">
     <div @notify="bubble" @click="outer">
       <button id="port" @click="send" @notify="receive">Dispatch</button>
     </div>
     <span>Log {{ log }}.</span>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { log: String }

@@ -215,7 +215,7 @@ impl Component for State {
         Ok(vec![])
     }
 }
-fn create(_: &[Scalar]) -> Result<Box<dyn Component>> {
+fn create(_: &[Scalar], _: &ruvue_runtime::app::Host) -> Result<Box<dyn Component>> {
     Ok(Box::new(State {
         items: vec!["a".into(), "b".into()],
         ..State::default()
@@ -242,8 +242,11 @@ fn lifecycle_waits_for_commit_and_preserves_the_live_tree_on_rollback() {
         p.events.clear();
         Box::leak(Box::new(p))
     }
-    let (mut view, _) =
-        NativeView::mount(tree(0, "fixed"), &[|_| traced("root"), |_| traced("child")]).unwrap();
+    let (mut view, _) = NativeView::mount(
+        tree(0, "fixed"),
+        &[|_, _| traced("root"), |_, _| traced("child")],
+    )
+    .unwrap();
     assert!(view.pending_commit());
     assert!(take().is_empty());
     view.after_commit().unwrap();
@@ -287,13 +290,13 @@ fn failing_child_cleanup_does_not_skip_parent_teardown() {
     let (mut view, _) = NativeView::mount(
         Box::leak(Box::new(p)),
         &[
-            |_| {
+            |_, _| {
                 Ok(Box::new(State {
                     trace_name: Some("root"),
                     ..State::default()
                 }))
             },
-            |_| {
+            |_, _| {
                 Ok(Box::new(State {
                     trace_name: Some("failing"),
                     ..State::default()
@@ -997,7 +1000,7 @@ fn scenario_trace_captures_unobserved_emissions_without_changing_delivery() {
 #[test]
 fn stable_source_changes_patch_cells_and_preserve_epoch_through_structural_fallback() {
     use ruvue_runtime::{Behavior, native_view::lists};
-    fn records(_: &[Scalar]) -> Result<Box<dyn Component>> {
+    fn records(_: &[Scalar], _: &ruvue_runtime::app::Host) -> Result<Box<dyn Component>> {
         Ok(Box::new(State {
             items: (b'a'..=b'z').map(|b| char::from(b).to_string()).collect(),
             titles: true,
@@ -1068,7 +1071,7 @@ fn stable_source_changes_patch_cells_and_preserve_epoch_through_structural_fallb
 
 #[test]
 fn mixed_list_corrects_mirror_when_the_action_keeps_the_authoritative_value() {
-    fn records(_: &[Scalar]) -> Result<Box<dyn Component>> {
+    fn records(_: &[Scalar], _: &ruvue_runtime::app::Host) -> Result<Box<dyn Component>> {
         Ok(Box::new(State {
             value: "A".into(),
             items: (b'a'..=b'z').map(|c| char::from(c).to_string()).collect(),

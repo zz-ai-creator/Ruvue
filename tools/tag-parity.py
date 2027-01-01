@@ -41,19 +41,19 @@ def actions(boxes):
 def capture(browser, case, scale, folder):
     # XML parsing requires values even for HTML boolean attributes.
     content = case.read_text(encoding="utf8").replace("<style scoped>", "<style>")
-    content = content[content.index("<template>"):]
+    content = content[content.index("<template"):]
     content = content.replace('@click="activate()"', 'data-click="activate"')
     root = ET.fromstring("<root>" + content.replace(" disabled>", ' disabled="">') + "</root>")
-    window = root.find("template/window")
+    window = root.find("template")
     viewport = {key: int(window.attrib.pop(key).removesuffix("px")) for key in ("width", "height")}
-    window.tag = "main"
+    window.tag = "body"
     if case.stem == "Activation":
         window.find("div[@id='count']").text = "0"
     page = browser.new_page(viewport=viewport, device_scale_factor=scale, color_scheme="light")
     try:
         # The reset standardizes only the viewport and sizing convention. All
         # divs without a display declaration use the browser's default layout.
-        reset = "*{box-sizing:border-box}body{margin:0}main{width:100vw;height:100vh}"
+        reset = "*{box-sizing:border-box}body{margin:0}body{width:100vw;height:100vh}"
         markup = ET.tostring(window, method="html", encoding="unicode")
         page.set_content("<!doctype html><style>" + reset + root.find("style").text + "</style>" + markup)
         if case.stem == "Activation":

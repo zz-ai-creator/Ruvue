@@ -5,16 +5,14 @@ impl State {
     fn toggle(&mut self) { self.active = !self.active; }
 }
 </script>
-<template>
-  <window class="stage" title="Motion" width="320px" height="240px">
+<template class="stage" title="Motion" width="320px" height="240px">
     <div class="rotor" />
     <div class="pulse" />
     <div class="fade" />
     <div class="zoom" />
     <div class="slide" :class="{ on: active }" />
     <button @click="toggle()" aria-label="Reverse">Reverse</button>
-  </window>
-</template>
+  </template>
 <style scoped>
 .stage { display: flex; flex-direction: column; padding: 16px; gap: 12px; background: white; }
 .rotor, .pulse, .fade, .zoom, .slide { width: 40px; height: 24px; background: #0055ff; }

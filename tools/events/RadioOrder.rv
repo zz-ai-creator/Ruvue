@@ -1,11 +1,9 @@
-<template>
- <window width="400px" height="280px">
+<template width="400px" height="280px">
   <div role="radiogroup" aria-label="Choices" @change="changed">
    <RadioPair v-for="n in count" :key="n" :number="n" name="pick" :selected="selected"/>
   </div>
   <text>Log{{ log }}!</text>
- </window>
-</template>
+ </template>
 <script lang="rust">
 use crate::views::RadioPair;
 struct State { selected:String, log:String, count:i32 }

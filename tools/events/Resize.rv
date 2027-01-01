@@ -6,8 +6,6 @@ impl State {
     fn message(&self)->String { format!("Log:{}",self.log) }
 }
 </script>
-<template>
-  <window width="240px" height="160px" @resize="record()">
+<template width="240px" height="160px" @resize="record()">
     <text>{{ message }}</text>
-  </window>
-</template>
+  </template>

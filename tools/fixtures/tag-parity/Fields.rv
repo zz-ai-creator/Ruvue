@@ -2,14 +2,12 @@
 struct State { name: String, notes: String }
 fn init() -> State { State { name: "".into(), notes: "".into() } }
 </script>
-<template>
-  <window class="page" width="300px" height="196px">
+<template class="page" width="300px" height="196px">
     <label id="name-label" class="label" for="name">Name</label>
     <input id="name" class="field" type="text" v-model="name" />
     <label id="notes-label" class="label" for="notes">Notes</label>
     <textarea id="notes" class="field notes" v-model="notes" />
-  </window>
-</template>
+  </template>
 <style scoped>
 .page { display: flex; flex-direction: column; padding: 12px; gap: 4px; background: #ffffff; color: #000000; font-family: "Segoe UI", sans-serif; font-size: 14px; line-height: 20px; }
 .label { height: 20px; }

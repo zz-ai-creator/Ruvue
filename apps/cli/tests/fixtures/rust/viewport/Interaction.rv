@@ -1,5 +1,4 @@
-<template>
-  <window title="Rust interaction reference" width="360px" height="320px">
+<template title="Rust interaction reference" width="360px" height="320px">
     <div class="stack">
       <button class="edge" @click="remove_later()">Before</button>
       <div class="viewport">
@@ -7,8 +6,7 @@
       </div>
       <button class="edge" @click="restore()">After</button>
     </div>
-  </window>
-</template>
+  </template>
 
 <script lang="rust">
 use crate::views::InteractionRow;

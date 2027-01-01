@@ -8,8 +8,7 @@ impl State {
  fn commit(&mut self,v:String){self.log.push_str(&format!(" C{v}"));}
 }
 </script>
-<template>
- <window width="800px" height="180px">
+<template width="800px" height="180px">
   <div @input.capture="record($event,$event.target.value,$event.inputType)" @input="record($event,$event.target.value,$event.inputType)" @change="commit($event.target.value)">
    <div><input aria-label="Title" v-model="title"/></div>
    <input type="checkbox" aria-label="Opt" value="opt" v-model="checked"/>
@@ -19,5 +18,4 @@ impl State {
   <button>Next</button>
   <text>Model {{ title }}</text>
   <text>Log{{ log }}</text>
- </window>
-</template>
+ </template>

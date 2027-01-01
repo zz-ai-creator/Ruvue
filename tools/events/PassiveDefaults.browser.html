@@ -1,11 +1,11 @@
 <template>
-  <window width="540px" height="280px">
+  <div data-viewport width="540px" height="280px">
     <div class="panel" @wheel="witness" @scroll="scrolled($event.target.scrollTop)"><div class="content"/></div>
     <button id="leaf">Leaf</button>
     <button @click="install">Install</button>
     <button @click="replay">Replay</button>
     <text>Log{{ log }}!</text>
-  </window>
+  </div>
 </template>
 <script>
 const log=ref("")

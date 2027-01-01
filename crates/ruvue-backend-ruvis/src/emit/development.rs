@@ -758,7 +758,7 @@ fn worker_source_for(installed: bool) -> String {
     .replace("\r\n", "\n");
     {
         shared.replace("// @dom_route_dispatch","// @standard_rust").replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
-        .replace("// @start\n","fn start(trace: bool, wake: impl Fn() + Send + 'static) -> WorkerResult<Self> {\n")
+        .replace("// @start\n","fn start(trace: bool, bind:impl FnOnce(&ruvue_runtime::app::Host), wake: impl Fn() + Send + 'static) -> WorkerResult<Self> {\n")
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
         .replace("// @request_rows",r#"
         if let Some(parent)=live.window_parent {
@@ -835,6 +835,7 @@ fn worker_source_for(installed: bool) -> String {
         let tasks=ruvue_runtime::tasks::TaskPort::new(move || signal.notify());
         if trace { tasks.enable_emission_trace(document().nodes.iter().any(|n|n.bindings.password)); }
         let app=tasks.host().clone();
+        bind(&app);
         // @enable_boxes
         // @ix_enable_boxes
         let port=tasks.clone();
@@ -1490,7 +1491,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<Strin
         .replace("/* @slot */",if tasks {"super::super::ruvue_runtime::tasks::listener::Slot::new(state)"} else {"state"})
         .replace(
             "/* @init */",
-            if m.init_props {
+            if m.init_host {"super::init(_host)"} else if m.init_props {
                 "super::init(&params.props)"
             } else if m.init {
                 "super::init()"
@@ -1511,7 +1512,7 @@ fn watch_budget_falls_back_to_exact_document() {
     let path = std::env::temp_dir().join(format!("rv-budget-{}.rv", std::process::id()));
     std::fs::write(
         &path,
-        r#"<template><window><div class="a"/><div class="b"/><button>OK</button></window></template>
+        r#"<template><div class="a"/><div class="b"/><button>OK</button></template>
 <script lang="rust">type State=i32; fn init()->State{1}</script>
 <style>.a{opacity:0}.b{opacity:-0} button {margin-left:2vw}</style>"#,
     )

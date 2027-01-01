@@ -13,9 +13,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="400px" height="200px" @fullscreenchange="changed()" @fullscreenerror="rejected">
+<template width="400px" height="200px" @fullscreenchange="changed()" @fullscreenerror="rejected">
     <button @click="enter()">Enter</button>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>

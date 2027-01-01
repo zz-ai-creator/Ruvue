@@ -1,5 +1,4 @@
-<template>
-  <window width="360px" height="200px">
+<template width="360px" height="200px">
     <div class="stack">
       <div class="entry" role="button" tabindex="0" :aria-label="item.name" v-for="item in rows" :key="item.slot"
            @click="select(item.id)" @keydown.prevent="row_key($event.key)" @contextmenu="context(item.id, $event.clientX, $event.clientY)"
@@ -11,8 +10,7 @@
       <div class="entry" @pointerdown="$event.currentTarget.setPointerCapture($event.pointerId)" @pointerdown.capture="press($event.clientX,$event.clientY)" @pointermove="plain($event.clientX,$event.clientY)" @pointerup="release()" @pointercancel="release()"><text>Plain</text></div>
       <text>{{ status }}</text>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 struct Item { slot:i32, id:i32, name:String }
 struct State { rows: Vec<Item>, status:String, origin:Option<(f64,f64)> }

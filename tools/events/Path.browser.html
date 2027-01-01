@@ -20,12 +20,12 @@ function record(e){
 }
 </script>
 <template>
-  <window width="420px" height="240px">
+  <div data-viewport width="420px" height="240px">
     <div id="panel" @click.capture="record" @click="record">
       <div @click="record">
         <button id="leaf" @click="record">Pick</button>
       </div>
     </div>
     <text>Log{{ log }}</text>
-  </window>
+  </div>
 </template>

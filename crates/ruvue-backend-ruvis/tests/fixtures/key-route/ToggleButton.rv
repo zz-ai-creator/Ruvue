@@ -5,10 +5,8 @@ impl State {
     fn toggle(&mut self) { self.pinned = !self.pinned }
 }
 </script>
-<template>
-  <window width="240px" height="120px">
+<template width="240px" height="120px">
     <button :aria-pressed="pinned" @click="toggle()">Pin</button>
     <button>Plain</button>
     <button aria-pressed="true" disabled>Fixed</button>
-  </window>
-</template>
+  </template>

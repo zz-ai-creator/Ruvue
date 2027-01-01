@@ -8,8 +8,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="320px" height="480px">
+<template width="320px" height="480px">
     <button @click="toggle()">Toggle</button>
     <SlotChoice marker="A" name="Neither" :label="label"/>
     <SlotChoice marker="B" name="Icon" :label="label">
@@ -20,5 +19,4 @@ impl State {
       <template #icon><text>Hidden art</text></template>
       <div><text>Nested</text><text>caption</text></div>
     </SlotChoice>
-  </window>
-</template>
+  </template>

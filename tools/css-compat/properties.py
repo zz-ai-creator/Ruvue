@@ -66,7 +66,7 @@ def stylesheet(tag, declaration):
 
 def check(path, tag, declaration):
     ty = "bool" if tag == "input" else "String"
-    path.write_text(f'<template><window>{tags[tag]}</window></template>'
+    path.write_text(f'<template>{tags[tag]}</template>'
                     f'<script lang="rust">type State={ty};</script>'
                     f'<style>{stylesheet(tag, declaration)}</style>', encoding="utf8")
     return outcome(context(path))

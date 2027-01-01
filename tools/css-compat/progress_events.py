@@ -8,9 +8,9 @@ cli, ruvis = (Path(arg).resolve() for arg in sys.argv[1:])
 out = Path(__file__).resolve().parents[2]/"target/css-progress-events"
 out.mkdir(parents=True,exist_ok=True)
 (out/"App.rv").write_text("""<script lang="rust">struct State {log:String} fn init()->State {State{log:"Log".into()}} impl State {fn record(&mut self){self.log += " S";}}</script>
-<template><window width="320px" height="240px">
+<template width="320px" height="240px">
 <progress aria-label="Load" value="0.5" @pointerdown.self="record()"></progress>
-<text>{{ log }}</text></window></template>
+<text>{{ log }}</text></template>
 <style>body{margin:0}progress{appearance:none;width:160px;height:32px}
 progress::-webkit-progress-bar{background:blue}
 progress::-webkit-progress-value{background:green}</style>""",encoding="utf8")

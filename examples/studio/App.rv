@@ -1,5 +1,4 @@
-<template>
-  <window title="Forma Studio" width="1100px" height="660px" class="app">
+<template title="Forma Studio" width="1100px" height="660px" class="app">
     <div class="bar">
       <img class="logo" src="./mark.svg" alt="" width="30px" height="30px" />
       <text class="wordmark">Forma Studio</text>
@@ -67,8 +66,7 @@
       <div class="spacer"/>
       <text>Ruvue   /   Rust + Drawing</text>
     </div>
-  </window>
-</template>
+  </template>
 
 <script lang="rust">
 use ruvue_runtime::graphics::{DrawingSource, Path};

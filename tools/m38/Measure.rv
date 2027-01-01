@@ -1,5 +1,4 @@
-<template>
-  <window width="500px" height="420px">
+<template width="500px" height="420px">
     <div id="rows" class="rows" @scroll="observe()"/>
     <button @click="load()">Load</button>
     <button @click="seek()">Seek</button>
@@ -8,8 +7,7 @@
     <button @click="report()">Report</button>
     <text>{{ viewport }}</text>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <style>.rows { width: 320px; height: 96px; }</style>
 <script lang="rust">
 use app::{Collection as C, Reply};

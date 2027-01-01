@@ -2,9 +2,9 @@
 
 [English](templates.md) · [文档](../README.zh-CN.md)
 
-新文件使用 `.rv`，仍可显式引用 `.vue` 和旧版 `.ruvue`。组件使用一个外层模板，可选脚本和样式。应用根使用 `window`，子组件返回内容。
+新文件使用 `.rv`，仍可显式引用 `.vue` 和旧版 `.ruvue`。组件使用一个外层模板，可选脚本和样式。内容可以为空、纯文本、任意受支持元素、组件或多个相邻节点，无需指定根元素。外层模板配置[入口文档](native-host.zh-CN.md#窗口内容与状态)。
 
-`window` 的静态属性 `tab-boundary` 控制非模态窗口中 Tab 和 Shift+Tab 到达首尾控件后的行为。默认 `exit` 清除焦点，`cycle` 回绕到另一端，`stop` 保持当前焦点。模态对话框保留独立焦点范围。
+外层 `template` 的静态属性 `tab-boundary` 控制非模态窗口中 Tab 和 Shift+Tab 到达首尾控件后的行为。默认 `exit` 清除焦点，`cycle` 回绕到另一端，`stop` 保持当前焦点。模态对话框保留独立焦点范围。
 
 ## 模板速查与 Vue 对照
 
@@ -28,7 +28,7 @@ Vue 官方参考包括[模板语法](https://cn.vuejs.org/guide/essentials/templ
 
 | 类别 | 原生标签 |
 | --- | --- |
-| 窗口与布局 | [`window`](../reference/elements.zh-CN.md#window) [`div`](../reference/elements.zh-CN.md#div) [`section`](../reference/elements.zh-CN.md#section) [`article`](../reference/elements.zh-CN.md#article) [`header`](../reference/elements.zh-CN.md#header) [`footer`](../reference/elements.zh-CN.md#footer) [`main`](../reference/elements.zh-CN.md#main) [`aside`](../reference/elements.zh-CN.md#aside) [`figure`](../reference/elements.zh-CN.md#figure) [`figcaption`](../reference/elements.zh-CN.md#figcaption) [`blockquote`](../reference/elements.zh-CN.md#blockquote) [`address`](../reference/elements.zh-CN.md#address) [`hgroup`](../reference/elements.zh-CN.md#hgroup) [`dl`](../reference/elements.zh-CN.md#dl) [`dt`](../reference/elements.zh-CN.md#dt) [`dd`](../reference/elements.zh-CN.md#dd) [`search`](../reference/elements.zh-CN.md#search) [`ul`](../reference/elements.zh-CN.md#ul) [`ol`](../reference/elements.zh-CN.md#ol) [`li`](../reference/elements.zh-CN.md#li) |
+| 窗口与布局 | [`div`](../reference/elements.zh-CN.md#div) [`section`](../reference/elements.zh-CN.md#section) [`article`](../reference/elements.zh-CN.md#article) [`header`](../reference/elements.zh-CN.md#header) [`footer`](../reference/elements.zh-CN.md#footer) [`main`](../reference/elements.zh-CN.md#main) [`aside`](../reference/elements.zh-CN.md#aside) [`figure`](../reference/elements.zh-CN.md#figure) [`figcaption`](../reference/elements.zh-CN.md#figcaption) [`blockquote`](../reference/elements.zh-CN.md#blockquote) [`address`](../reference/elements.zh-CN.md#address) [`hgroup`](../reference/elements.zh-CN.md#hgroup) [`dl`](../reference/elements.zh-CN.md#dl) [`dt`](../reference/elements.zh-CN.md#dt) [`dd`](../reference/elements.zh-CN.md#dd) [`search`](../reference/elements.zh-CN.md#search) [`ul`](../reference/elements.zh-CN.md#ul) [`ol`](../reference/elements.zh-CN.md#ol) [`li`](../reference/elements.zh-CN.md#li) |
 | 文字与导航 | [`nav`](../reference/elements.zh-CN.md#nav) [`a`](../reference/elements.zh-CN.md#a) [`text`](../reference/elements.zh-CN.md#text) [`span`](../reference/elements.zh-CN.md#span) [`strong`](../reference/elements.zh-CN.md#strong) [`b`](../reference/elements.zh-CN.md#b) [`em`](../reference/elements.zh-CN.md#em) [`i`](../reference/elements.zh-CN.md#i) [`u`](../reference/elements.zh-CN.md#u) [`ins`](../reference/elements.zh-CN.md#ins) [`small`](../reference/elements.zh-CN.md#small) [`mark`](../reference/elements.zh-CN.md#mark) [`code`](../reference/elements.zh-CN.md#code) [`kbd`](../reference/elements.zh-CN.md#kbd) [`samp`](../reference/elements.zh-CN.md#samp) [`var`](../reference/elements.zh-CN.md#var) [`cite`](../reference/elements.zh-CN.md#cite) [`abbr`](../reference/elements.zh-CN.md#abbr) [`time`](../reference/elements.zh-CN.md#time) [`data`](../reference/elements.zh-CN.md#data) [`dfn`](../reference/elements.zh-CN.md#dfn) [`p`](../reference/elements.zh-CN.md#p) [`br`](../reference/elements.zh-CN.md#br) [`hr`](../reference/elements.zh-CN.md#hr) [`h1`](../reference/elements.zh-CN.md#h1) [`h2`](../reference/elements.zh-CN.md#h2) [`h3`](../reference/elements.zh-CN.md#h3) [`h4`](../reference/elements.zh-CN.md#h4) [`h5`](../reference/elements.zh-CN.md#h5) [`h6`](../reference/elements.zh-CN.md#h6) |
 | 表格 | [`table`](../reference/elements.zh-CN.md#table) [`thead`](../reference/elements.zh-CN.md#thead) [`tbody`](../reference/elements.zh-CN.md#tbody) [`tr`](../reference/elements.zh-CN.md#tr) [`th`](../reference/elements.zh-CN.md#th) [`td`](../reference/elements.zh-CN.md#td) |
 | 表单与状态 | [`form`](../reference/elements.zh-CN.md#form) [`label`](../reference/elements.zh-CN.md#label) [`input`](../reference/elements.zh-CN.md#input) [`textarea`](../reference/elements.zh-CN.md#textarea) [`button`](../reference/elements.zh-CN.md#button) [`switch`](../reference/elements.zh-CN.md#switch) [`select`](../reference/elements.zh-CN.md#select) [`option`](../reference/elements.zh-CN.md#option) [`progress`](../reference/elements.zh-CN.md#progress) [`fieldset`](../reference/elements.zh-CN.md#fieldset) [`legend`](../reference/elements.zh-CN.md#legend) [`output`](../reference/elements.zh-CN.md#output) [`details`](../reference/elements.zh-CN.md#details) [`summary`](../reference/elements.zh-CN.md#summary) |
@@ -40,7 +40,7 @@ Vue 官方参考包括[模板语法](https://cn.vuejs.org/guide/essentials/templ
 
 ### 内置标签的行为边界
 
-内置标签的 HTML 属性名和已支持的枚举字面量按 ASCII 忽略大小写。起止标签仍须遵循 XML 配对规则。导入的组件及 PascalCase 原语保留 Props 拼写。ID、类名、路径、标签文字和表达式保持原值。内置 className 对应 class，label 的 htmlFor 对应 for。静态 data-* 和 title 保留为选择器元数据，绑定 data-* 需要匹配的 CSS 等值选择器。window 的 title 是窗口标题，其他 title 暂不弹出提示。
+内置标签的 HTML 属性名和已支持的枚举字面量按 ASCII 忽略大小写。起止标签仍须遵循 XML 配对规则。导入的组件及 PascalCase 原语保留 Props 拼写。ID、类名、路径、标签文字和表达式保持原值。内置 className 对应 class，label 的 htmlFor 对应 for。静态 data-* 和 title 保留为选择器元数据，绑定 data-* 需要匹配的 CSS 等值选择器。入口模板的 title 是窗口标题，其他 title 暂不弹出提示。
 
 - em、i、cite、var、dfn 默认斜体，u、ins 使用下划线，small 缩小字号。code、samp、kbd、mark 保留类型选择器，暂不支持逐段字体族或背景。time 的 datetime 与 data 的 value 是元数据。
 - 块布局别名保留原标签用于 CSS 匹配。列表有 list 和 listitem 角色，暂不生成项目符号或编号。fieldset 使用 group，需用 aria-label 或 aria-labelledby 指定名称。legend 仍是块，禁用需逐控件设置。output 只显示绑定值，不自动计算或播报。
@@ -103,8 +103,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 完整的[计数器](../../examples/counter/Rust.rv)还包含作用域 CSS。
 
 ```vue
-<template>
-  <window title="Counter" width="520px" height="240px" class="app">
+<template title="Counter" width="520px" height="240px" class="app">
     <div class="page">
       <text class="title">Counter</text>
       <text>{{ summary }}</text>
@@ -113,8 +112,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
         <div class="action flexLayout" @click="increment()" aria-label="Increment"><text>Increment</text></div>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 ```
 
 Rust 用 `&self` 读取状态、用 `&mut self` 执行动作。模板按名称读取 `summary`，不写 `summary()`。保持读取方法无副作用，避免依赖它的执行次数。

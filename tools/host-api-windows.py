@@ -13,11 +13,9 @@ user = c.windll.user32
 user.SetProcessDPIAware()
 user.FindWindowW.restype = w.HWND
 cli = Path(sys.argv[1]).resolve()
-template = """<template>
-  <window title="Window probe" width="320px" height="180px">
+template = """<template title="Window probe" width="320px" height="180px">
     <button @click="activate()">Inspect</button>
-  </window>
-</template>
+  </template>
 """
 rust = """<script lang="rust">
 type State = i32;

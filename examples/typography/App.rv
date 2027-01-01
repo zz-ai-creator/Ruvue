@@ -20,8 +20,7 @@ use crate::views::Display;
 struct State { selected: bool }
 fn toggle(s: &mut State) { s.selected = !s.selected; }
 </script>
-<template>
-  <window width="480px" height="540px" class="page">
+<template width="480px" height="540px" class="page">
     <Caption2 aria-label="Preview Caption2" @click="toggle()" :class="{ selected: selected }">Caption2</Caption2>
     <Caption2Strong aria-label="Preview Caption2Strong">Caption2Strong</Caption2Strong>
     <Caption1 aria-label="Preview Caption1">Caption1</Caption1>
@@ -39,6 +38,5 @@ fn toggle(s: &mut State) { s.selected = !s.selected; }
     <Title1 aria-label="Preview Title1">Title1</Title1>
     <LargeTitle aria-label="Preview LargeTitle">LargeTitle</LargeTitle>
     <Display aria-label="Preview Display">Display</Display>
-  </window>
-</template>
+  </template>
 <style scoped src="./overrides.css"></style>

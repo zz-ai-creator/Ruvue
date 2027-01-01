@@ -420,14 +420,12 @@ fn increment(n: &mut State) {
 </script>"#
             .to_string();
         let view = r#"
-<template>
-  <window title="Counter" width="320px" height="180px">
+<template title="Counter" width="320px" height="180px">
     <div class="stack">
       <text>{{ state }}</text>
       <button class="action" @click="increment()">Increment</button>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .stack { display: flex; flex-direction: column; padding: 24px; gap: 16px; }
 .action { display: flex; padding: 10px; background: #5242bc; color: #fff; border-radius: 8px; }

@@ -14,7 +14,7 @@ function record(e){
 }
 </script>
 <template>
-  <window width="380px" height="180px">
+  <div data-viewport width="380px" height="180px">
     <div @animationcancel="unexpected()">
       <div id="panel" v-if="!stopped" @animationcancel.capture="record" @animationcancel="record">
         <div id="leaf" class="box" @animationcancel="record"/>
@@ -22,7 +22,7 @@ function record(e){
     </div>
     <button @click="stop()">Stop</button>
     <text>Log{{ log }}!</text>
-  </window>
+  </div>
 </template>
 <style>
 @keyframes fade {from{opacity:0}to{opacity:1}}

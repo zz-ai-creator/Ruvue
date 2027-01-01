@@ -54,8 +54,7 @@ impl State {
     fn next(&mut self) {self.draft="bound".into();}
 }
 </script>
-<template>
- <window width="600px" height="420px">
+<template width="600px" height="420px">
   <input aria-label="Field" id="name" v-model="draft" @keydown="key" @input="input" @change="change"/>
   <textarea aria-label="Memo" id="memo" v-model="memo"/>
   <input aria-label="Password" id="pass" type="password" v-model="secret" @keydown="secure"/>
@@ -63,5 +62,4 @@ impl State {
   <text>Observed {{ trace }}!</text>
   <text>State {{ draft }} and {{ memo }}!</text>
   <text>Events {{ events }}!</text>
- </window>
-</template>
+ </template>

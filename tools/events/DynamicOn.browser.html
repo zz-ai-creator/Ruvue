@@ -8,9 +8,9 @@ function record(e){if(!("clientX" in e && "relatedTarget" in e && "button" in e)
 function once(){log.value+="!"}
 </script>
 <template>
- <window width="520px" height="200px">
+ <div data-viewport width="520px" height="200px">
   <button style="height:40px;width:100px" @click="toggle()">Switch</button>
   <button style="height:40px;width:100px" @click.capture.once="once()" @[name].once="record">Target</button>
   <text>Log{{ log }}</text>
- </window>
+ </div>
 </template>

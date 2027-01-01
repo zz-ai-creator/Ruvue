@@ -59,9 +59,9 @@ def compare(folder, native):
 def capture(browser, cli, name, scale):
     source = css.SOURCE.with_name(name + ".rv")
     root = ET.fromstring("<root>" + source.read_text(encoding="utf8").replace("<style scoped>", "<style>") + "</root>")
-    window = root.find("template/window")
+    window = root.find("template")
     viewport = {k: int(window.attrib.pop(k).removesuffix("px")) for k in ("width", "height")}
-    window.tag = "main"
+    window.tag = "body"
     for node in window.iter("text"):
         node.tag = "span"
     page = browser.new_page(viewport=viewport, device_scale_factor=scale)
@@ -71,7 +71,7 @@ def capture(browser, cli, name, scale):
         states.update(horizontal=(88, 70), vertical=(182, 88), clipped=(88, 88))
     steps, records = [], []
     try:
-        page.set_content("<!doctype html><style>*{box-sizing:border-box}body{margin:0}main{width:100vw;height:100vh}"
+        page.set_content("<!doctype html><style>*{box-sizing:border-box}body{margin:0}body{width:100vw;height:100vh}"
                          + root.find("style").text + "</style>" + ET.tostring(window, encoding="unicode", method="html"))
         for state, point in states.items():
             folder = Path(f"{prefix}-{state}")

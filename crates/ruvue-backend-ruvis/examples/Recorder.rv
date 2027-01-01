@@ -14,8 +14,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window title="Ruvue Recorder" width="540px" height="364px" class="app">
+<template title="Ruvue Recorder" width="540px" height="364px" class="app">
     <div class="card">
       <div class="header">
         <text class="title">Session timer</text>
@@ -35,8 +34,7 @@ impl State {
         <button class="primary flexLayout" @click="close_details()" aria-label="Close details">Close</button>
       </div>
     </dialog>
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .app { background: #eef0f7; padding: 24px; color: #252746; font-size: 16px; }

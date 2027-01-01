@@ -8,7 +8,7 @@ impl State {
     fn cancel(&mut self) { self.reset = true; self.fill = "10%".into() }
 }
 </script>
-<template><window width="420px" height="300px">
+<template width="420px" height="300px">
 <div class="rail" :class="{ large: large }">
 <div role="progressbar" aria-label="Fill" class="fill" :class="{ reset: reset }" :style="{width:fill}"/>
 </div>
@@ -16,7 +16,7 @@ impl State {
 <button @click="resize()">Resize</button>
 <button @click="reverse()">Reverse</button>
 <button @click="cancel()">Cancel</button>
-</window></template>
+</template>
 <style scoped>
 .rail { width:200px; height:20px; }
 .large { width:400px; }

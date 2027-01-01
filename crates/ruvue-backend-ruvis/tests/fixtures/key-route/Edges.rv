@@ -12,8 +12,7 @@ impl State {
     fn toggle(&mut self) { self.extra = !self.extra; self.rows.reverse() }
 }
 </script>
-<template>
-  <window width="300px" height="300px">
+<template width="300px" height="300px">
     <div>
       <EdgeBox>
         <div v-if="extra"/>
@@ -28,8 +27,7 @@ impl State {
         <button v-for="row in rows" :key="row.id" class="row" :aria-label="row.title">{{ row.title }}</button>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .nested { width: 42px; }
 .row { height: 24px; }

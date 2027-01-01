@@ -35,8 +35,8 @@ body {margin:0}
         script = """struct State {active:bool,radius:f64}
 impl Default for State {fn default()->Self{Self{active:false,radius:16.}}}"""
     (out / "App.rv").write_text(
-        '<template><window width="200px" height="180px">' + template +
-        '</window></template><script lang="rust">' + script + '</script><style>' +
+        '<template width="200px" height="180px">' + template +
+        '</template><script lang="rust">' + script + '</script><style>' +
         css + '</style>', encoding="utf8")
     steps = []
     frames = ["base", "changed", "reset"]

@@ -15,12 +15,10 @@ impl State {
     fn selecting(&mut self) { self.log.push('S'); }
 }
 </script>
-<template>
-  <window width="720px" height="240px">
+<template width="720px" height="240px">
     <div @touchstart="record" @touchmove="record" @touchend="record" @touchcancel="record">
       <button id="pad" style="width:160px;height:64px" @touchstart.prevent.once="block()" @click="clicked()">Tap</button>
     </div>
     <text style="user-select:text;width:160px;height:36px" @selectstart.prevent="selecting()">Selectable</text>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>

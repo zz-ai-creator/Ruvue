@@ -1,5 +1,4 @@
-<template>
-  <window width="320px" height="320px">
+<template width="320px" height="320px">
     <div id="table" class="pane"/>
     <div id="hidden" v-show="visible" class="pane"/>
     <div id="occupied"><text>Content</text></div>
@@ -7,8 +6,7 @@
     <button @click="probe()">Probe</button>
     <button @click="read()">Read</button>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .pane { width:200px; height:100px; }
 </style>

@@ -42,13 +42,13 @@ fn init()->State{
     State {}
 }
 </script>
-<template><window width="180px" height="120px">
+<template width="180px" height="120px">
 <img src="asset:///a%20b.svg" alt="First" width="20px" height="20px"/>
 <img src="/assets/a%20b.svg" alt="Second" width="20px" height="20px"/>
 <div style="width:20px;height:20px;background-image:url(asset:///a%20b.svg);background-size:cover;background-repeat:no-repeat"></div>
 <img src="HTTPS://EXAMPLE.org:443/dir/../a.svg" alt="Provider" width="20px" height="20px"/>
 <div style="width:20px;height:20px;background-image:url(https://example.org/a.svg);background-size:cover;background-repeat:no-repeat"></div>
-</window></template>""", encoding="utf8")
+</template>""", encoding="utf8")
     frames = []
     for mode in ("copy", "embed"):
         (app / "Cargo.toml").write_text(f"""[workspace]

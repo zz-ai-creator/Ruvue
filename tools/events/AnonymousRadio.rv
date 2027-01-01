@@ -1,13 +1,11 @@
-<template>
-  <window width="320px" height="240px">
+<template width="320px" height="240px">
     <div @change="changed">
       <input type="radio" value="A" aria-label="Alpha" :checked="first"/>
       <input type="radio" value="B" aria-label="Beta" :checked="second"/>
     </div>
     <button>After</button>
     <span>Log{{ log }}!</span>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { first: bool, second: bool, log: String }

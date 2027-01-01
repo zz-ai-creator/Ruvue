@@ -17,11 +17,9 @@ impl State {
 }
 </script>
 <template>
-  <window>
     <button @click="toggle()">Toggle</button>
     <div class="tile" :class="{ on: active }" />
-  </window>
-</template>
+  </template>
 <style>
 .tile { width: 40px; height: 24px; background: #0055ff;
         translate: 0px; transition: translate 200ms linear; }

@@ -10,7 +10,7 @@ from browser_case import chrome, page_for
 
 
 def compare_browser(browser, source, steps, conditional=False, class_binding=False, viewport_width=400, sheet=b'', shared_checks=False, aria_binding=False):
-    markup = source.split("<template>")[1].split("</template>")[0]
+    markup = source.split("<template",1)[1].split(">",1)[1].split("</template>")[0]
     css = sheet.decode() + source.split("<style>")[1].split("</style>")[0]
     with page_for(browser, viewport_width, 400) as page:
         page.set_content("<!doctype html><style>" + css + "</style>" + markup)
@@ -77,8 +77,7 @@ def modal_sheet():
 
 
 def fixtures(direct_focus=False):
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <div class="group wide:layout">
     <input class="controller" type="checkbox" v-model="state" aria-label="Ready"/>
     <button class="near">Near</button>
@@ -89,7 +88,7 @@ def fixtures(direct_focus=False):
     <input class="tri" type="checkbox" v-model="state" :indeterminate="state" aria-label="Tri"/>
     <button class="probe">Probe</button>
   </div>
-</window></template>
+</template>
 <script lang="rust">type State=bool;</script>
 <style>
 .group {display:flex;flex-direction:column;align-items:flex-start;--size:80px;}
@@ -127,17 +126,16 @@ input:checked ~ .far {width:102px;}
 
     # Geometry must track keyboard focus entering and leaving the group without
     # changing any model values. Verify both direct and inherited dependencies.
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <div class="box">
     <button class="a">One</button>
     <button class="b">Two</button>
   </div>
   <button class="c">Three</button>
   <div class="empty"></div><button class="d">Four</button>
-</window></template>
+</template>
 <style>
-window,.box {display:flex;flex-direction:column;align-items:flex-start;}
+body,.box {display:flex;flex-direction:column;align-items:flex-start;}
 button {width:70px;height:32px;}
 .box:has(>:nth-child(2)) {--two:37px;}
 .a {height:var(--two,30px);}
@@ -169,10 +167,9 @@ button {width:70px;height:32px;}
     yield "focus-alias", source, steps, None, None, "focusring alias, relative selector and rollback passed"
     source = original
     # The system preference remains independent of an author-specified color-scheme.
-    source = """<template>
-<window width="400px" height="200px">
+    source = """<template width="400px" height="200px">
   <div class="container"><button class="theme">Theme</button></div>
-</window></template>
+</template>
 <style>
 .container {display:flex;align-items:flex-start;color-scheme:light;}
 .theme {width:60px;height:36px;}
@@ -187,8 +184,7 @@ button {width:70px;height:32px;}
 
     # The input changes the filtered ordinal of later siblings. Matching both
     # alternatives must not count First twice. A nonmember still occupies a DOM slot.
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <div class="list" data-kind="items">
     <input class="controller" type="checkbox" aria-label="Include" v-model="state"/>
     <button class="member" data-row="yes">First</button>
@@ -196,7 +192,7 @@ button {width:70px;height:32px;}
     <button class="member">Second</button>
     <button data-row="yes">Third</button>
   </div>
-</window></template>
+</template>
 <script lang="rust">type State=bool;</script>
 <style>
 .list {display:flex;flex-direction:column;align-items:flex-start;}
@@ -229,15 +225,14 @@ button:nth-last-child(2 of .member, [data-row]) {height:41px!important;}
 
     # Rank in the complete sibling set, then apply the subject condition. A
     # conditional sibling changes child ranks but leaves button type ranks intact.
-    source = """<template>
-<window width="400px" height="360px">
+    source = """<template width="400px" height="360px">
   <input type="checkbox" aria-label="Insert" v-model="state"/>
   <div class="outer"><div class="row">
     <div class="spacer" v-if="state"></div>
     <button class="start">Start</button>
     <button class="end">End</button>
   </div></div>
-</window></template>
+</template>
 <script lang="rust">type State=bool;</script>
 <style>
 .outer,.row {display:flex;flex-direction:column;align-items:flex-start;}
@@ -264,8 +259,7 @@ button {width:80px;height:30px;}
 
     # The inner path shares its first ancestor with the outer selector. Child
     # edges must expire, and :where must not add the specificity of its path.
-    source = """<template>
-<window width="400px" height="360px">
+    source = """<template width="400px" height="360px">
   <div class="tree">
     <input type="checkbox" aria-label="Toggle" v-model="state"/>
     <div class="branch"><button class="item">Direct</button>
@@ -273,7 +267,7 @@ button {width:80px;height:30px;}
     </div>
     <button class="item">Outside</button>
   </div>
-</window></template>
+</template>
 <script lang="rust">type State=bool;</script>
 <style>
 .tree,.branch,.wrap {display:flex;flex-direction:column;align-items:flex-start;}
@@ -296,14 +290,13 @@ button {width:80px;height:30px;}
 
     # Check both orders of physical/logical cascade, min/max constraints and
     # resetting the maximum after live invalidation.
-    source = """<template>
-<window width="400px" height="360px">
+    source = """<template width="400px" height="360px">
   <div class="stack">
     <input type="checkbox" aria-label="Toggle" v-model="state"/>
     <button class="axis">Axis</button>
     <button class="limits">Limits</button>
   </div>
-</window></template>
+</template>
 <script lang="rust">type State=bool;</script>
 <style>
 .stack {display:flex;flex-direction:column;align-items:flex-start;}
@@ -327,14 +320,13 @@ button {width:80px;height:30px;}
 
     # A logical alternative and its surrounding state must hold on one node.
     # The second checkbox is deliberately wrapped and cannot satisfy a child query.
-    source = """<template>
-<window width="400px" height="360px">
+    source = """<template width="400px" height="360px">
   <div class="panel">
     <input type="checkbox" aria-label="Direct" v-model="state.direct"/>
     <div><input type="checkbox" aria-label="Nested" v-model="state.nested"/></div>
     <button class="probe">Probe</button>
   </div>
-</window></template>
+</template>
 <script lang="rust">#[derive(Default)] struct State { direct:bool, nested:bool }</script>
 <style>
 .panel {display:flex;flex-direction:column;align-items:flex-start;}
@@ -360,8 +352,7 @@ button {width:80px;height:30px;}
 
     # The condition belongs to the editor, not to the placeholder pseudo-element.
     # Empty text without a placeholder must not affect the group.
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <div class="fields">
     <input class="first" aria-label="First" placeholder="First hint" v-model="state.first"/>
     <button class="probe">Probe</button>
@@ -369,7 +360,7 @@ button {width:80px;height:30px;}
     <input aria-label="No hint" v-model="state.other"/>
     <button disabled>Locked</button>
   </div>
-</window></template>
+</template>
 <script lang="rust">#[derive(Default)] struct State { first:String, second:String, other:String }</script>
 <style>
 .fields {display:flex;flex-direction:column;align-items:flex-start;}
@@ -400,14 +391,12 @@ button {width:80px;height:30px;}
         steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
     yield "placeholder", source, steps, None, {}, "placeholder visibility across self, sibling, child and descendant passed"
 
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <button class="probe opposite">Default</button>
   <div dir="rtl" class="override">
     <button class="probe">Inherited</button>
     <button class="probe" dir="ltr">Reset</button>
   </div>
-</window>
 </template>
 <style>
 .opposite {direction:rtl;}
@@ -422,10 +411,8 @@ button {width:80px;height:30px;}
              for label, w, h in [("Default",110,30),("Inherited",140,42),("Reset",110,48)]]
     yield "direction", source, steps, None, {}, "semantic direction inheritance and CSS overrides passed"
 
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <button class="probe">Compound</button>
-</window>
 </template>
 <style>
 .probe {width:100px;height:40px;}
@@ -443,14 +430,12 @@ button {width:80px;height:30px;}
         steps.append({"assertBounds": dict(label="Compound", width=w, height=h, tolerance=0)})
     yield "pointer", source, steps, None, {}, "concurrent pointer and focus states passed"
 
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <div class="group">
     <input type="checkbox" aria-label="Skip" v-model="state.invalid"/>
     <input type="text" aria-label="Include" v-model="state.text"/>
     <button class="probe">Result</button>
   </div>
-</window>
 </template>
 <style>
 .group {display:flex;flex-direction:column;align-items:flex-start;}
@@ -466,14 +451,12 @@ button {width:80px;height:30px;}
     source='<script lang="rust">#[derive(Default)] struct State {invalid:bool,text:String}</script>'+source
     yield "exclusions", source, steps, None, {}, "relative exclusions with focus and filtered ranks passed"
 
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <div class="group">
     <input type="checkbox" aria-label="Toggle" v-model="state"/>
     <button class="item" :class="{ muted: state }">Item</button>
     <button class="probe">Result</button>
   </div>
-</window>
 </template>
 <script lang="rust">type State=bool;</script>
 <style>
@@ -495,14 +478,12 @@ button {width:80px;height:30px;}
         steps.append({"assertBounds": dict(label="Result", width=width, height=height, tolerance=0)})
     yield "class", source, steps, None, dict(class_binding=True), "negated state and local class changes passed"
 
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <div class="panel"><div class="group">
     <div class="row"><input type="checkbox" aria-label="First" v-model="state.first"/></div>
     <div class="row"><div class="inner"><input type="checkbox" aria-label="Last" v-model="state.last"/></div></div>
   </div>
   <button class="probe">Result</button></div>
-</window>
 </template>
 <script lang="rust">#[derive(Default)] struct State { first:bool, last:bool }</script>
 <style>
@@ -522,15 +503,13 @@ button {width:80px;height:30px;}
         steps.append({"assertBounds": dict(label="Result", width=width, height=height, tolerance=0)})
     yield "paths", source, steps, None, {}, "relative paths preserve ancestor identity, depth and rank"
 
-    source = r"""<template>
-<window width="400px" height="400px">
+    source = r"""<template width="400px" height="400px">
   <input class="mode:toggle" type="checkbox" aria-label="Outside" v-model="state.outside"/>
   <div class="panel">
     <input class="mode:toggle" type="checkbox" aria-label="Inside" v-model="state.inside"/>
   </div>
   <button class="probe">Theme</button>
   <button class="rank">Priority</button>
-</window>
 </template>
 <script lang="rust">#[derive(Default)] struct State { outside:bool, inside:bool }</script>
 <style>
@@ -557,8 +536,7 @@ button {width:80px;height:30px;}
         steps.append({"assertBounds": dict(label="Priority", width=110, height=30, tolerance=0)})
     yield "references", source, steps, None, {}, "nested references, root tokens and zero specificity passed"
 
-    source = r"""<template>
-<window width="400px" height="400px">
+    source = r"""<template width="400px" height="400px">
   <div>
     <input type="checkbox" aria-label="Outside" class="mode:toggle" v-model="state.outside"/>
     <button class="near">Outside result</button>
@@ -569,7 +547,6 @@ button {width:80px;height:30px;}
     <button class="near">Inside result</button>
     <div class="side"><button class="leaf">Inside leaf</button></div>
   </div>
-</window>
 </template>
 <script lang="rust">#[derive(Default)] struct State { outside:bool, inside:bool }</script>
 <style>
@@ -592,14 +569,13 @@ button {width:80px;height:30px;}
             steps.append({"assertBounds": dict(label=label, width=width, height=height, tolerance=0)})
     yield "ancestry", source, steps, None, {}, "nested sibling ancestry and zero specificity passed"
 
-    source = """<template>
-<window width="400px" height="360px">
+    source = """<template width="400px" height="360px">
   <input type="checkbox" aria-label="Insert" v-model="state"/>
   <div class="wrap">
     <div class="slot"><div v-if="state"></div></div>
     <button class="result">Contents</button>
   </div>
-</window></template>
+</template>
 <script lang="rust">type State=bool;</script>
 <style>
 .wrap {display:flex;flex-direction:column;align-items:flex-start;}
@@ -616,14 +592,13 @@ button {width:80px;height:30px;}
         steps.append({"assertBounds": dict(label="Contents", width=w, height=h, tolerance=0)})
     yield "empty", source, steps, None, dict(conditional=True), "projected empty relations passed"
 
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <div class="strip">
     <button class="cell">First</button>
     <button class="cell">Middle</button>
     <button class="cell">Last</button>
   </div>
-</window></template>
+</template>
 <style>
 .strip {display:flex;flex-direction:column;align-items:flex-start;}
 .cell {width:90px;height:40px;}
@@ -642,14 +617,13 @@ button {width:80px;height:30px;}
             steps.append({"assertBounds": dict(label=label, width=w, height=h, tolerance=0)})
     yield "nesting", source, steps, None, {}, "logical nesting references and specificity passed"
 
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <div class="group"><button class="item" id="primary" aria-label="First" aria-current="page" tabindex="0">First</button></div>
   <div class="group" data-lock="yes"><button class="item" aria-current="false" data-lock="yes" tabindex="0">Second</button></div>
   <button class="item closed" tabindex="0">Third</button>
-</window></template>
+</template>
 <style>
-window,.group {display:flex;flex-direction:column;align-items:flex-start;}
+body,.group {display:flex;flex-direction:column;align-items:flex-start;}
 .item {width:90px;height:40px;}
 .item { &[tabindex]:focus:not(.closed,.item[data-lock]) {width:140px;} }
 .item[id=primary][aria-label=First][aria-current=page]:not(:focus) {width:106px;}
@@ -667,8 +641,7 @@ window,.group {display:flex;flex-direction:column;align-items:flex-start;}
             steps.append({"assertBounds":dict(label=label, width=w, height=h, tolerance=0)})
     yield "compound", source, steps, None, {}, "nested focus and compound exclusions passed"
 
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <div class="tabs">
     <div class="source"><input type="checkbox" aria-label="Toggle" v-model="state"/></div>
     <button class="panel">Adjacent</button>
@@ -680,10 +653,10 @@ window,.group {display:flex;flex-direction:column;align-items:flex-start;}
   </div>
   <button class="source" aria-current="page">Source</button>
   <button class="panel">Outside</button>
-</window></template>
+</template>
 <script lang="rust">type State=bool;</script>
 <style>
-window,.tabs {display:flex;flex-direction:column;align-items:flex-start;}
+body,.tabs {display:flex;flex-direction:column;align-items:flex-start;}
 .panel {width:80px;height:30px;}
 .source { &:is(.tabs > .source) {
     &:has(:checked), &:is(.chosen,[aria-current]:not([aria-current=false],[aria-current=""])) {
@@ -701,14 +674,13 @@ window,.tabs {display:flex;flex-direction:column;align-items:flex-start;}
             steps.append({"assertBounds":dict(label=label, width=width, height=height, tolerance=0)})
     yield "sibling", source, steps, None, {}, "dependent sibling source and rollback passed"
 
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <div class="row"><progress aria-label="Waiting"></progress><button>Pending</button></div>
   <div class="row"><progress aria-label="Zero" value="0" max="4"></progress><button>Started</button></div>
   <div class="row"><progress aria-label="Done" role="progressbar" value="4" max="4"></progress><button>Finished</button></div>
-</window></template>
+</template>
 <style>
-window,.row {display:flex;flex-direction:column;align-items:flex-start;}
+body,.row {display:flex;flex-direction:column;align-items:flex-start;}
 progress {appearance:none;width:80px;height:14px;}
 progress:indeterminate {width:130px;}
 progress[value="0"][max="4"] {width:105px;}
@@ -723,17 +695,16 @@ progress:indeterminate + button {height:41px;}
                                ("Pending",144,41), ("Started",80,32), ("Finished",80,32)]]
     yield "progress", source, steps, None, {}, "progress value presence and authored attributes passed"
 
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
   <div class="row">
     <button class="field active" title="Button">Direct</button>
     <div class="field"><button>Descendant</button></div>
     <div class="wrapper"><button class="field">Nested</button></div>
   </div>
   <button class="field active" title="Outside">Outside</button>
-</window></template>
+</template>
 <style>
-window,.row,.wrapper,.field {display:flex;flex-direction:column;align-items:flex-start;}
+body,.row,.wrapper,.field {display:flex;flex-direction:column;align-items:flex-start;}
 button {width:80px;height:30px;}
 .row > .field {
     button& {width:121px;}
@@ -753,11 +724,11 @@ button.field {height:30px;}
     yield "prefix", source, steps, None, {}, "attached nesting prefix, ancestor edges and list specificity passed"
 
     for viewport_width in (240,400):
-        source = """<template><window width="WIDTHpx" height="400px">
+        source = """<template width="WIDTHpx" height="400px">
 <button>Bound</button><button>Floor</button><button>Reverse</button><button>Override</button>
-</window></template><style>
+</template><style>
 body {margin:0;}
-window {display:flex;flex-direction:column;align-items:flex-start;padding:0 10px;}
+body {display:flex;flex-direction:column;align-items:flex-start;padding:0 10px;}
 button {--cap:300px;width:clamp(48px,var(--cap),100%);height: min(10vh,50px);}
 button:nth-child(2) {width:max(150px,50%);}
 button:nth-child(3) {width:clamp(100px,50vw,40px);}
@@ -769,12 +740,11 @@ button:nth-child(4) {width:88px;}
                                  ("Reverse",100),("Override",88)]]
         yield f"dimensions-{viewport_width}", source, steps, None, dict(viewport_width=viewport_width), "dimension comparisons"
 
-    source = """<template>
-<window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
 <input type="checkbox" aria-label="Insert" v-model="state"/>
 <div class="row"><div v-if="state"></div>
 <button aria-label="Source" tabindex="0">Source</button><button class="next">Next</button><button class="last">Last</button>
-</div></window></template>
+</div></template>
 <script lang="rust">type State=bool;</script>
 <style>
 .row {display:flex;flex-direction:column;align-items:flex-start;}
@@ -798,11 +768,11 @@ button {width:80px;height:30px;}
         steps.append({"assertBounds":dict(label="Last",width=w,height=45,tolerance=0)})
     yield "ranked", source, steps, None, dict(conditional=True), "ranked siblings with focus and remount"
 
-    source = """<template><window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
 <input type="checkbox" class="switch" aria-label="Switch" v-model="state.open"/>
 <div class="panel"></div>
 <input type="checkbox" class="alternate" aria-label="Alternate" v-model="state.other"/>
-<button>Probe</button></window></template>
+<button>Probe</button></template>
 <script lang="rust">#[derive(Default)] struct State {open:bool,other:bool}</script>
 <style>
 .panel { &.open, &[open], .switch:checked + & {
@@ -825,10 +795,10 @@ button {width:var(--w,80px);height:var(--h);}
     # An empty token list suppresses var() fallback. Observe the inherited token
     # on a separate element without overriding the original modal's CSS.
     controller = '' if direct_focus else '<input type="checkbox" aria-label="Controller" v-model="state"/>'
-    source = """<template><window width="400px" height="400px">""" + controller + """
+    source = """<template width="400px" height="400px">""" + controller + """
 <input type="checkbox" class="modal-toggle" aria-label="Toggle" v-model="state"/>
 <div class="modal"></div>
-<button>Probe</button></window></template>
+<button>Probe</button></template>
 <script lang="rust">type State=bool;</script>
 <style src="modal.css"></style><style>
 button {width:calc(100px var(--page-scroll-lock, + 20px));height:32px;}
@@ -839,14 +809,14 @@ button {width:calc(100px var(--page-scroll-lock, + 20px));height:32px;}
         steps.append({"assertBounds":dict(label="Probe",width=w,height=32,tolerance=0)})
     yield "modal", source, steps, None, dict(shared_checks=not direct_focus), "modal root variable"
 
-    source = """<template><window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
 <input type="checkbox" aria-label="Toggle" v-model="state.invalid"/>
 <div class="group">
   <input class="field" aria-label="Field" :aria-invalid="state.invalid" v-model="state.text"/>
   <button>Hint</button>
 </div>
 <button class="result">Result</button>
-</window></template>
+</template>
 <script lang="rust">#[derive(Default)] struct State {invalid:bool,text:String}</script>
 <style>
 .group {display:flex;flex-direction:column;align-items:flex-start;}
@@ -867,7 +837,7 @@ button {width:80px;height:30px;}
             steps.append({"assertBounds":dict(label=label,width=w,height=h,tolerance=0)})
     yield "aria", source, steps, None, dict(aria_binding=True), "bound ARIA attributes"
 
-    source = """<template><window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
 <div class="root">
   <div class="line"><input type="checkbox" aria-label="First" v-model="state.first"/></div>
   <button>Outer</button>
@@ -880,10 +850,10 @@ button {width:80px;height:30px;}
   <div class="line"><input type="checkbox" aria-label="Outside" v-model="state.outside"/></div>
   <button>Other</button>
 </div>
-</window></template>
+</template>
 <script lang="rust">#[derive(Default)] struct State {first:bool,second:bool,outside:bool}</script>
 <style>
-window,div {display:flex;flex-direction:column;align-items:flex-start;}
+body,div {display:flex;flex-direction:column;align-items:flex-start;}
 button {width:80px;height:32px;}
 .root,.missing.strong {
   :is(&,& :is(.inner,.unused)):has(> .line > input:checked) {
@@ -903,15 +873,15 @@ button {height:32px;}
             steps.append({"assertBounds":dict(label=label,width=w,height=32,tolerance=0)})
     yield "subjects", source, steps, None, {}, "nested logical subjects with live child paths"
 
-    source = """<template><window width="400px" height="400px">
+    source = """<template width="400px" height="400px">
 <input type="checkbox" aria-label="Toggle" v-model="state"/>
 <div class="row"><div class="item" :class="{muted:state}"></div><button>Dynamic</button></div>
 <div class="row"><div v-if="state"></div><div class="muted"></div><button>Shifted</button></div>
 <div class="row"><button>Alone</button></div>
-</window></template>
+</template>
 <script lang="rust">type State=bool;</script>
 <style>
-window,.row {display:flex;flex-direction:column;align-items:flex-start;}
+body,.row {display:flex;flex-direction:column;align-items:flex-start;}
 .row > :not(.muted:first-child) + button {width:126px;}
 .row > :not(:first-of-type) ~ button {height:45px;}
 .row button {width:80px;height:30px;}

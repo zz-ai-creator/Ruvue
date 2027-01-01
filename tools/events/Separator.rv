@@ -1,13 +1,11 @@
-<template>
- <window width="420px" height="240px">
+<template width="420px" height="240px">
   <button id="header" @click="enable()">File</button>
   <div @click="outer()">
    <div role="separator" id="handle" aria-label="Resize column" :aria-valuetext="pixels" :aria-hidden="hidden" :tabindex="tab" @click.stop="clicked()" @keydown="key" @blur="leave()" style="width:100px;height:30px"></div>
   </div>
   <button>After</button>
   <text>Log{{ log }}!</text>
- </window>
-</template>
+ </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { active:bool, log:String }

@@ -8,9 +8,9 @@ impl State {
     fn remove(&mut self){self.gone=true;}
 }
 </script>
-<template><window width="420px" height="320px">
+<template width="420px" height="320px">
     <TaskChild v-if="!gone" :label="label" @tick="record"/>
     <button @click="change()">Change</button>
     <button @click="remove()">Remove</button>
     <div>Log{{ log }}!</div>
-</window></template>
+</template>

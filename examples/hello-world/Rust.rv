@@ -15,8 +15,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window title="Hello, Ruvue!" width="520px" height="350px" class="app">
+<template title="Hello, Ruvue!" width="520px" height="350px" class="app">
     <div class="page">
       <text class="title">Hello, Ruvue!</text>
       <text>Project name</text>
@@ -24,8 +23,7 @@ impl State {
       <text>{{ greeting }}</text>
       <div class="action" aria-label="Reset" @click="reset()"><text>Reset</text></div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
 .page { display: flex; flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }

@@ -23,11 +23,11 @@ function read(e){
 }
 </script>
 <template>
-  <window width="640px" height="320px" @formdata="read">
+  <div data-viewport width="640px" height="320px" @formdata="read">
     <form aria-label="Form" @formdata="edit">
       <input aria-label="Item" name="item" v-model="value"/>
       <button type="submit" name="action" value="save">Save</button>
     </form>
     <text>Log{{ log }}</text>
-  </window>
+  </div>
 </template>

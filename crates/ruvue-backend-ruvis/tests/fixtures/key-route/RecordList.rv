@@ -28,8 +28,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="320px" height="264px">
+<template width="320px" height="264px">
     <div class="page">
       <RecordPicker :selected="caption" v-model="opened">
         <div v-for="item in items" :key="item.value" role="option" :aria-label="item.name"
@@ -40,8 +39,7 @@ impl State {
       <button aria-label="Replace" @click="replace()"><text>Replace</text></button>
       <text>{{ selected }}</text>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .row { display: flex; height: 32px; align-items: center; }
 .page { display: flex; flex-direction: column; padding: 16px; gap: 12px; }

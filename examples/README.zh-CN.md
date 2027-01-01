@@ -81,15 +81,13 @@ Ruvue 支持部分 HTML 和 CSS。[六库展示](css-gallery/README.md)验证的
 <summary>Rust · 展开完整计数器和作用域样式</summary>
 
 ```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
+<template title="Counter" width="320px" height="180px">
     <div class="stack">
       <text>Count {{ state }}</text>
       <text>Double {{ doubled }}</text>
       <button @click="increment()">Increment</button>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 type State = i32;
 
@@ -116,11 +114,9 @@ fn doubled(n: &State) -> i32 {
 [**Rust**](languages/Rust.rv)
 
 ```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
+<template title="Counter" width="320px" height="180px">
     <button @click="add()">Count {{ count }}</button>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State {

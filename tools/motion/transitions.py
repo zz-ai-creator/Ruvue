@@ -16,16 +16,14 @@ impl State {
     fn toggle(&mut self) { self.on = !self.on; }
 }
 </script>
-<template>
-  <window width="200px" height="180px">
+<template width="200px" height="180px">
     <div class="bar first" :class="{ active: on }"/>
     <div class="bar second" :class="{ active: on }"/>
     <div class="bar third" :class="{ active: on }"/>
     <button @click="toggle()" aria-label="Toggle">Toggle</button>
-  </window>
-</template>
+  </template>
 <style>
-window { display:flex; flex-direction:column; background:white; }
+body { display:flex; flex-direction:column; background:white; }
 .bar { width: 20px; height:20px; background:black; }
 .first { transition:width 200ms linear; transition-duration:1s; }
 .second { transition-property:width; transition-duration:1s; transition-timing-function:linear; }
@@ -37,9 +35,9 @@ css = (out / "App.rv").read_text().split("<style>")[1].split("</style>")[0]
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome")
     page = browser.new_page(viewport={"width": 200, "height": 180})
-    page.set_content(f"<style>{css}</style><window>" + "".join(
+    page.set_content(f"<style>{css}</style><div>" + "".join(
         f'<div class="bar {name}"></div>' for name in ["first", "second", "third"]
-    ) + "</window>")
+    ) + "</div>")
     reference = page.evaluate("""async times => {
         const bars = Array.from(document.querySelectorAll('.bar'))
         const widths = () => bars.map(b => b.getBoundingClientRect().width)

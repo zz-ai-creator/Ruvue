@@ -1,5 +1,4 @@
-<template>
-  <window title="Directory" width="420px" height="460px">
+<template title="Directory" width="420px" height="460px">
     <button @click="populate()">Load</button>
     <div id="rows" class="view"/>
     <button @click="locate()">Locate</button>
@@ -9,8 +8,7 @@
     <button @click="reset()">Reset</button>
     <button @click="verify()">Verify</button>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .view { width: 320px; height: 96px; }
 </style>

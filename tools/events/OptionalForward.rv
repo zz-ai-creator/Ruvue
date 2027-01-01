@@ -1,9 +1,7 @@
-<template>
-  <window width="400px" height="280px">
+<template width="400px" height="280px">
     <ForwardMiddle :checked="selection"/>
     <button @click="cycle()">Cycle</button>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::ForwardMiddle;
 #[derive(Default)]

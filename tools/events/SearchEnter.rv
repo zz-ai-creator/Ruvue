@@ -9,12 +9,10 @@ impl State {
     fn vetoed(&mut self){self.log.push('V')}
 }
 </script>
-<template>
-  <window width="420px" height="300px">
+<template width="420px" height="300px">
     <form aria-label="Entry" @submit.prevent="submit()">
       <input type="search" aria-label="Query" v-model="value" @beforeinput="before($event.inputType)" @change="commit()" @search="search($event.target.value)"/>
     </form>
     <input type="search" aria-label="Veto" v-model="veto" @beforeinput.prevent="vetoed()" @search="search($event.target.value)"/>
     <text>Seen{{ log }}!</text>
-  </window>
-</template>
+  </template>

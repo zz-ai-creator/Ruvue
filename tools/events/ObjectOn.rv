@@ -7,10 +7,8 @@ impl State {
     fn reset(&mut self){self.log.clear();}
 }
 </script>
-<template>
-  <window width="420px" height="200px">
+<template width="420px" height="200px">
     <Emitter v-on="{select:both,click:both}"/>
     <button v-on="{click: () => reset()}">Clear</button>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>

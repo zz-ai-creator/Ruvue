@@ -1,5 +1,4 @@
-<template>
-  <window width="420px" height="240px">
+<template width="420px" height="240px">
     <div>
       <div role="progressbar" aria-label="Loading" aria-busy="true" class="bar"/>
       <div role="progressbar" aria-label="Ready" aria-busy="false" class="bar"/>
@@ -7,8 +6,7 @@
       <div role="progressbar" aria-label="Changing" :aria-busy="active" class="bar"/>
       <button @click="toggle()">Toggle</button>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>.bar{width:100px;height:16px}</style>
 <script lang="rust">
 #[derive(Default)]

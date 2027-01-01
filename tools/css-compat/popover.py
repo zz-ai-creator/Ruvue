@@ -11,7 +11,7 @@ import sys
 
 def prepare(browser, out, options):
     kind = options[options.index("--mode")+1] if "--mode" in options else "manual"
-    source="""<template><window width="480px" height="320px">
+    source="""<template width="480px" height="320px">
 <div class="stage">
 <button type="button" popovertarget="box">Toggle</button>
 <button type="button" popovertarget="box" popovertargetaction="show">Show</button>
@@ -19,7 +19,7 @@ def prepare(browser, out, options):
 <button type="button">Outside</button>
 <section id="box" popover="manual"><button type="button" popovertarget="box" popovertargetaction="hide">Close</button></section>
 </div>
-</window></template>
+</template>
 <script lang="rust">struct State {count:i32} fn init()->State {State{count:0}} impl State {}</script>
 <style>
 body {margin:0}
@@ -79,7 +79,7 @@ section:popover-open > button {width:112px}
             steps.extend([{"click":"Toggle"}, *check(True), {"assertFocused":"Close"},
                           {"key":"Enter"}, *check(False), {"assertFocused":"Toggle"}])
     with page_for(browser, 480, 320) as page:
-        html=source.split("<window",1)[1].split(">",1)[1].split("</window>")[0]
+        html=source.split("<template",1)[1].split(">",1)[1].split("</template>")[0]
         page.set_content("<!doctype html><style>"+source.split("<style>")[1]+html)
         for step in steps:
             key,value=next(iter(step.items()))

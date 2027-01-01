@@ -1,5 +1,4 @@
-<template>
-  <window class="canvas" width="976px" height="976px">
+<template class="canvas" width="976px" height="976px">
     <div class="corners" id="grid96">
       <div class="patch a0" id="arc0"></div>
       <div class="patch a1" id="arc1"></div>
@@ -102,8 +101,7 @@
       <div class="patch a98" id="arc98"></div>
       <div class="patch a99" id="arc99"></div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .canvas { box-sizing: border-box; padding: 8px; background: #fff; }
 .corners { display: grid; width: 960px; height: 960px; grid-template-columns: repeat(10, 96px); grid-template-rows: repeat(10, 96px); }

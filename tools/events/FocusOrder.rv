@@ -1,12 +1,10 @@
-<template>
-  <window width="320px" height="220px">
+<template width="320px" height="220px">
     <div @focusout="depart" @focusin="arrive" @keydown="mark('D')" @keyup="released" @click="mark('C')">
       <button id="first" @keydown="begin" @click="move_focus()">First</button>
       <button id="next">Next</button>
     </div>
     <span>Log{{ log }}!</span>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { log: String }

@@ -5,16 +5,14 @@ const APP: &str = r#"<script lang="rust">
 #[derive(Default)] struct State { title:String,notes:String,count:i32 }
 impl State {fn save(&mut self){self.count+=1;}}
 </script>
-<template>
-  <window title="Editor" width="320px" height="300px">
+<template title="Editor" width="320px" height="300px">
     <label for="title">Document title</label>
     <input id="title" class="field" type="text" v-model="title" aria-label="Title" />
     <label for="body">Notes</label>
     <textarea class="notes" id="body" v-model="notes" />
     <button class="field" @click="save()">Save</button>
     <text>{{ count }}</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 .field { width: 180px; height: 36px; }
 .notes { width: 180px; height: 84px; }
@@ -100,7 +98,6 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
         ("input", "popover", false),
         ("span", "popover", false),
         ("select", "popover", false),
-        ("window", "popover", false),
     ] {
         assert_eq!(
             contracts[tag]["attributes"]
@@ -252,7 +249,11 @@ fn block_diagnostics_and_unsupported_markup() {
     let dir = std::env::temp_dir().join(format!("ruvue-tag-check-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let check = |template: &str, css: &str, ok| {
-        fs::write(dir.join("App.rv"), format!("<template><window>{template}</window></template>\n<style scoped>\n.row {{ {css} }}\n</style>")).unwrap();
+        fs::write(
+            dir.join("App.rv"),
+            format!("<template>{template}</template>\n<style scoped>\n.row {{ {css} }}\n</style>"),
+        )
+        .unwrap();
         invoke(&dir, &["check", "App.rv"], "auto", ok)
     };
     let block = r#"<div class="row">First</div>"#;
@@ -306,13 +307,11 @@ struct State { title:String }
 fn init()->State { State { title:"World".into() } }
 impl State { fn update(&mut self){self.title="Hello".into();} }
 </script>
-<template>
-  <window class="page" width="480px" height="260px">
+<template class="page" width="480px" height="260px">
     <h2>Hello <span class="bold">{{ title }}</span></h2>
     <p>  A   <span class="blue"> B  <span class="bold"> {{ title }} </span>   C</span> <br/>    D</p>
     <a href="#section" @click="update()">Update</a>
-  </window>
-</template>
+  </template>
 <style scoped>
 .page { display: block; padding: 12px; font-size: 16px; }
 .bold { font-weight: 700; }
@@ -360,8 +359,7 @@ struct State { status:i32, updates:i32, notify:bool, channel:String, format:Stri
 fn init()->State { State { status:2,updates:0,notify:true,channel:"main".into(),format:"Plain".into() } }
 impl State { fn changed(&mut self){self.updates+=1;} }
 </script>
-<template>
-  <window width="360px" height="360px">
+<template width="360px" height="360px">
     <label for="check">Notify</label>
     <input id="check" type="checkbox" v-model="notify" @change="changed()"/>
     <input type="radio" name="channel" aria-label="Main" v-model="channel" value="main"/>
@@ -373,8 +371,7 @@ impl State { fn changed(&mut self){self.updates+=1;} }
     </select>
     <progress :value="status" max="1" aria-label="Download"/>
     <div>{{ updates }}</div>
-  </window>
-</template>"#,
+  </template>"#,
     )
     .unwrap();
     fs::write(
@@ -422,8 +419,7 @@ struct State { sent:i32, password:String, needed:String }
 fn init()->State { State { sent:0,password:"sample-secret".into(),needed:String::new() } }
 impl State { fn send(&mut self){self.sent+=1;} }
 </script>
-<template>
-  <window width="360px" height="360px">
+<template width="360px" height="360px">
     <form aria-label="Account" @submit.prevent="send()">
       <input type="password" v-model="password" aria-label="Secret"/>
       <input aria-label="Needed" v-model="needed" required/>
@@ -431,8 +427,7 @@ impl State { fn send(&mut self){self.sent+=1;} }
       <button type="reset">Restore</button>
     </form>
     <div>Sent {{ sent }}</div>
-  </window>
-</template>"#,
+  </template>"#,
     )
     .unwrap();
     fs::write(
@@ -470,9 +465,9 @@ struct State { class_name:String,layout:String }
 fn init()->State { State { class_name:"small".into(),layout:"width: 108px".into() } }
 impl State { fn toggle(&mut self){self.class_name="large".into();self.layout.clear();} }
 </script>
-<template><window width="300px" height="180px">
+<template width="300px" height="180px">
 <button :class="[class_name]" :style="layout" @click="toggle()">Resize</button>
-</window></template>
+</template>
 <style scoped src="./main.css"></style>"#,
     )
     .unwrap();
@@ -532,9 +527,9 @@ struct State { big:bool }
 fn init()->State { State { big:false } }
 impl State { fn flip(&mut self){self.big=!self.big;} }
 </script>
-<template><window width="320px" height="200px">
+<template width="320px" height="200px">
 <Item @click="flip()" :style="{width:big ? '160px' : null}" />
-</window></template>"#,
+</template>"#,
     )
     .unwrap();
     fs::write(
@@ -562,7 +557,13 @@ fn rust_tag_boundaries_are_checked_before_host_compilation() {
     let dir = std::env::temp_dir().join(format!("ruvue-native-tags-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let probe = |body: &str, ok| {
-        fs::write(dir.join("App.rv"),format!(r#"<template><window>{body}</window></template><script lang="rust">type State=String;</script>"#)).unwrap();
+        fs::write(
+            dir.join("App.rv"),
+            format!(
+                r#"<template>{body}</template><script lang="rust">type State=String;</script>"#
+            ),
+        )
+        .unwrap();
         invoke(&dir, &["context", "App.rv"], "auto", ok)
     };
     probe(
@@ -648,7 +649,7 @@ fn rust_tag_boundaries_are_checked_before_host_compilation() {
 fn checkbox_visibility_and_description() {
     let dir = std::env::temp_dir().join(format!("ruvue-interactive-tags-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("App.rv"),r#"<template><window width="400px" height="400px"><input TYPE="CHECKBOX" v-model="state" aria-label="Ready" :indeterminate="state" autofocus aria-description="Select all"/><button :hidden="state">Action</button></window></template><script lang="rust">type State=bool;</script>"#).unwrap();
+    fs::write(dir.join("App.rv"),r#"<template width="400px" height="400px"><input TYPE="CHECKBOX" v-model="state" aria-label="Ready" :indeterminate="state" autofocus aria-description="Select all"/><button :hidden="state">Action</button></template><script lang="rust">type State=bool;</script>"#).unwrap();
     fs::write(dir.join("test.json"),r#"[{"assertFocused": "Ready"}, {"assertSemantics": {"label": "Ready", "checked": false, "description": "Select all"}}, {"assertVisible": "Action"}, {"click": "Ready"}, {"assertSemantics": {"label": "Ready", "checked": "mixed"}}, {"assertHidden": "Action"}, {"click": "Ready"}, {"assertVisible": "Action"}]"#).unwrap();
     for host in ["required", "off"] {
         let result = invoke(
@@ -678,11 +679,11 @@ fn checkbox_visibility_and_description() {
     .to_string();
     for (source, steps) in [
         (
-            r#"<template><window><div hidden><button autofocus>Gone</button></div><button>Visible</button></window></template>"#,
+            r#"<template><div hidden><button autofocus>Gone</button></div><button>Visible</button></template>"#,
             r#"[{"assertVisible":"Visible"},{"assertHidden":"Gone"}]"#,
         ),
         (
-            r#"<template><window width="400px" height="400px"><div><input type="EMAIL" aria-label="Contact" size="12" v-model="state" autofocus/><textarea aria-label="Notes" cols="12" rows="3" v-model="state"/></div></window></template><script lang="rust">type State=String;</script><style>input[type="email"] {background:#abcdef;}</style>"#,
+            r#"<template width="400px" height="400px"><div><input type="EMAIL" aria-label="Contact" size="12" v-model="state" autofocus/><textarea aria-label="Notes" cols="12" rows="3" v-model="state"/></div></template><script lang="rust">type State=String;</script><style>input[type="email"] {background:#abcdef;}</style>"#,
             contact_steps.as_str(),
         ),
     ] {
@@ -714,7 +715,7 @@ fn strict_css_uses_the_definition_file_and_collects_recovered_values() {
     let frames = "@keyframes x{to{background-position-x:2px;opacity:1}}";
     let animation = ".item{animation:x 1s}";
     let run = |inline: &str, external: &str| {
-        fs::write(dir.join("App.rv"),format!(r#"<template><window><div class="item"/></window></template><style>{inline}</style><style src="./local.css"></style>"#)).unwrap();
+        fs::write(dir.join("App.rv"),format!(r#"<template><div class="item"/></template><style>{inline}</style><style src="./local.css"></style>"#)).unwrap();
         fs::write(dir.join("local.css"), external).unwrap();
         invoke(
             &dir,
@@ -752,7 +753,11 @@ fn strict_css_uses_the_definition_file_and_collects_recovered_values() {
 fn strict_check_reports_external_declarations_at_original_source_offsets() {
     let dir = std::env::temp_dir().join(format!("rv-strict-css-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("App.rv"),r#"<template><window><div class="item"/></window></template><style src="./local.css"></style>"#).unwrap();
+    fs::write(
+        dir.join("App.rv"),
+        r#"<template><div class="item"/></template><style src="./local.css"></style>"#,
+    )
+    .unwrap();
     let css = "/* 示例 */\n.item { color: red; border-bottom: 1px solid blue; }";
     fs::write(dir.join("local.css"), css).unwrap();
     let supported = invoke(

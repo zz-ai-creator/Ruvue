@@ -39,8 +39,8 @@ body {margin:0;background:white}
     else:
         native=markup.replace('<div class="box','<div v-show="shown" class="box')
     source = """<script lang="rust">struct State {shown:bool,count:i32} fn init()->State {State{shown:true,count:0}} impl State {fn toggle(&mut self){self.shown=!self.shown;} fn update(&mut self){self.count+=1;}}</script>
-<template><window width="240px" height="180px">""" + native + """
-<button @click="toggle()">Toggle</button><button @click="update()">Update {{ count }}</button></window></template><style>""" + css + "</style>"
+<template width="240px" height="180px">""" + native + """
+<button @click="toggle()">Toggle</button><button @click="update()">Update {{ count }}</button></template><style>""" + css + "</style>"
     (out/"App.rv").write_text(source,encoding="utf8")
 
     def colors(path):

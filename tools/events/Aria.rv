@@ -7,8 +7,7 @@ impl State {
     fn message(&self)->String { format!("Log {}",self.log) }
 }
 </script>
-<template>
-  <window width="320px" height="320px" @click.capture="record(1)" @click="record(4)">
+<template width="320px" height="320px" @click.capture="record(1)" @click="record(4)">
     <div role="group" aria-label="Panel" @click="record(3)">
       <div role="button" aria-label="Choose" style="width:160px;height:48px;background-color:#3388cc"
            @click="check($event.shiftKey,$event.ctrlKey)"/>
@@ -18,5 +17,4 @@ impl State {
       <button type="button" aria-label="Native" @click="check($event.shiftKey,$event.ctrlKey)">Native</button>
     </div>
     <text>{{ message }}</text>
-  </window>
-</template>
+  </template>

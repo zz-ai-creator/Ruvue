@@ -16,8 +16,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="700px" height="360px">
+<template width="700px" height="360px">
     <form>
       <select aria-label="Format" v-model="choice" @input="input($event.target.value)" @change="changed($event.target.value)">
         <option disabled>Locked</option>
@@ -32,5 +31,4 @@ impl State {
     <button @click="missing()">Missing</button>
     <text>Model:{{ model }}|end</text>
     <text>Log{{ log }}|end</text>
-  </window>
-</template>
+  </template>

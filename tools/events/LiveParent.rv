@@ -28,10 +28,8 @@ impl State {
     }
 }
 </script>
-<template>
-    <window width="640px" height="180px">
+<template width="640px" height="180px">
         <LiveField @editing="block" v-on:change="record" @beforeinput="verify_cancel" @input="observe"/>
         <text>Log{{ log }}</text>
         <text>Observed {{ observed }}|end</text>
-    </window>
-</template>
+    </template>

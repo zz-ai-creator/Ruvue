@@ -6,10 +6,8 @@ impl State {
  fn seen(&mut self,value:String){self.log.push_str(&format!(" {value}/{}",self.title));}
 }
 </script>
-<template>
- <window width="480px" height="220px">
+<template width="480px" height="220px">
   <textarea aria-label="Notes" @beforeinput.prevent.once="block($event.data)" v-model="title" @input="seen($event.target.value)"/>
   <text>Title:{{ title }}</text>
   <text>Log{{ log }}</text>
- </window>
-</template>
+ </template>

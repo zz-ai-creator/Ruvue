@@ -4,8 +4,7 @@ fn init()->State{State{raised:false,status:"Ready".into()}}
 fn front(s:&mut State){s.raised=!s.raised;s.status="Front".into()}
 fn back(s:&mut State){s.status="Back".into()}
 </script>
-<template>
-  <window title="Responsive" width="640px" height="360px" class="page">
+<template title="Responsive" width="640px" height="360px" class="page">
     <div class="meter" aria-label="Meter" />
     <div class="row">
       <div class="item flexLayout" aria-label="First" />
@@ -17,8 +16,7 @@ fn back(s:&mut State){s.status="Back".into()}
       <div class="back flexLayout" @click="back()" aria-label="Backdrop" />
     </div>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .page {

@@ -7,10 +7,10 @@ function seen(e){
 }
 </script>
 <template>
- <window width="960px" height="220px">
+ <div data-viewport width="960px" height="220px">
   <input type="checkbox" aria-label="Default" v-model="checked" @click="seen" @input="seen" @change="seen"/>
   <input type="radio" name="mode" aria-label="Read" value="read" v-model="pick" @click="seen" @input="seen" @change="seen"/>
   <input type="radio" name="mode" aria-label="Write" value="write" v-model="pick" @click="seen" @input="seen" @change="seen"/>
   <text>Log{{ log }}</text>
- </window>
+ </div>
 </template>

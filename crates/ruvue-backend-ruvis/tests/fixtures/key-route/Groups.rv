@@ -12,8 +12,7 @@ impl State {
     fn finish(&mut self) { self.amount = 100 }
 }
 </script>
-<template>
-  <window tab-boundary="cycle" width="320px" height="340px">
+<template tab-boundary="cycle" width="320px" height="340px">
     <div class="flexLayout" role="tablist" aria-label="Pages">
       <div :tabindex="first ? 0 : -1" class="flexLayout" :id="optional_id" role="tab" aria-label="Home" :aria-selected="first" @click="home()"><text>Home</text></div>
       <div tabindex="0" class="flexLayout" role="tab" aria-label="Disabled" aria-selected="false" disabled @click="home()"><text>Disabled</text></div>
@@ -25,8 +24,7 @@ impl State {
     </div>
     <div class="flexLayout" role="progressbar" aria-label="Progress" :aria-valuenow="amount"><text>Progress</text></div>
     <div class="flexLayout" role="checkbox" aria-label="All" tabindex="-1" :aria-checked="checked" @click="finish()" @keyup.space.prevent="finish()"><text>All</text></div>
-  </window>
-</template>
+  </template>
 
 <style scoped>
 .flexLayout { display: flex; }

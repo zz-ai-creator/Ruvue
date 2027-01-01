@@ -9,8 +9,7 @@ fn accept(s:&mut State,v:Vec<String>){s.accepted=v}
 fn after(s:&mut State){s.status.push_str(" after")}
 fn reset(s:&mut State){s.initial=vec!["C".into()]}
 </script>
-<template>
-  <window width="380px" height="340px">
+<template width="380px" height="340px">
     <Pick id="controlled" aria-label="Controlled" :checkedItems="initial" @update:checkedItems="decline"
           @click="after()" @keydown.arrow-down="after()"/>
     <Pick aria-label="Accepted" :checkedItems="accepted" @update:checkedItems="accept"/>
@@ -20,8 +19,7 @@ fn reset(s:&mut State){s.initial=vec!["C".into()]}
     <text>{{ status }}</text>
     <text>{{ result }}</text>
     <Editor :modelValue="term" @update:modelValue="edit" aria-label="Edit"/>
-  </window>
-</template>
+  </template>
 
 <style scoped>
 .flexLayout { display: flex; }

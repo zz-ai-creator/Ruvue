@@ -83,8 +83,8 @@ def plain_control(theme, scale, boxes):
         rows.append(f"""<div style="font-family: 'Segoe UI'; font-size: {b['fontSize']}px;
             line-height: {b['lineHeight']}px; font-weight: {b['fontWeight']}; color: {ink}">{b['label']}</div>""")
     entry = directory / "Plain.rv"
-    entry.write_text(f'<template><window width="480px" height="540px" style="background:{background}">'
-                     + "".join(rows) + "</window></template>")
+    entry.write_text(f'<template width="480px" height="540px" style="background:{background}">'
+                     + "".join(rows) + "</template>")
     subprocess.run([CLI, "render", entry, "--theme", theme, "--scale", str(scale),
                     "--output", directory / "plain.png", "--json"], check=True,
                    stdout=subprocess.PIPE, timeout=300)

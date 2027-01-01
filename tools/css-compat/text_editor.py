@@ -30,7 +30,7 @@ def fixture(tag, css):
         body = '<p class="probe">one two abcdefghijklmnopqrstuvwxyz0123456789</p>'
     else:
         body = f'<{tag} aria-label="Entry" class="probe" v-model="state"/>'
-    return f"""<template><window width="320px" height="160px">{body}</window></template>
+    return f"""<template width="320px" height="160px">{body}</template>
 <script lang="rust">type State=String;</script>
 <style scoped>p {{ width:160px;font-size:18px }} .probe {{ {css} }}</style>
 """
@@ -41,20 +41,19 @@ def exercise(cli,out,modern):
     out.mkdir(parents=True,exist_ok=True)
     axes='font-variation-settings:"wght" 620;letter-spacing:4px;' if modern else ""
     selection="input {user-select:none} window:has(:checked) input {user-select:text}" if modern else ""
-    markup="""<template>
-<window width="360px" height="320px" lang="en">
+    markup="""<template width="360px" height="320px" lang="en">
 <p>Left <span class="probe">ABC 123</span> right</p>
 <p class="wrap">one two abcdefghijklmnopqrstuvwxyz0123456789</p>
 <div class="row"><div class="one"/><div class="two"/></div>
 <input aria-label="Entry" v-model="state.entry"/>
 <input type="checkbox" aria-label="Switch" v-model="state.active"/>
-</window></template>
+</template>
 <script lang="rust">
 #[derive(Default)]
 struct State {entry:String,active:bool}
 </script>
 <style scoped>
-window { display:flex;flex-direction:column;background:white }
+body { display:flex;flex-direction:column;background:white }
 p { font-size:18px;width:320px }
 .probe {font-family:Consolas,monospace;background-color:#ffc400;
 text-decoration-line:overline line-through;AXES}

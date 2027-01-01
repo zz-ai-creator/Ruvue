@@ -13,13 +13,11 @@ impl State {
     fn focused(&mut self){self.log.push('F');}
 }
 </script>
-<template>
-<window width="340px" height="280px">
+<template width="340px" height="280px">
     <FocusCommitChild :items="entries" @dismiss="remove">
         <li v-if="!removed" id="first"><button>Close</button></li>
         <li id="second" tabindex="0" aria-label="Second" @focus="focused()">Next</li>
     </FocusCommitChild>
     <button>After</button>
     <div>Log{{ log }}!</div>
-</window>
 </template>

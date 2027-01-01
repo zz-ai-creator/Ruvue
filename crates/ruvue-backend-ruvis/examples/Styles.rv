@@ -5,8 +5,7 @@ fn status(s:&State)->String{format!("Progress {}",s.progress)}
 fn advance(s:&mut State){s.progress+=48}
 fn lock(s:&mut State){s.locked=!s.locked}
 </script>
-<template>
-  <window title="Style gallery" width="640px" height="360px" class="page">
+<template title="Style gallery" width="640px" height="360px" class="page">
     <div class="card">
       <text class="heading">Workspace</text>
       <text class="summary">Select a mode and adjust the progress. Long descriptions are truncated to fit the available width.</text>
@@ -18,8 +17,7 @@ fn lock(s:&mut State){s.locked=!s.locked}
       </div>
       <div class="details flexLayout" :class="{ hidden: compact }"><text :text="status"/></div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .page { color-scheme: light dark; --accent: #17675f; background: light-dark(#edf2f5, #11191f); padding: 32px; font-family: "Segoe UI", sans-serif; font-size: 16px; color: light-dark(#182d37, #edf2f5); }

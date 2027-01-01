@@ -6,11 +6,11 @@ from native_hosts import NativeHosts
 
 
 def prepare(browser, out, options):
-    (out / "App.rv").write_text("""<template><window width="300px" height="200px">
+    (out / "App.rv").write_text("""<template width="300px" height="200px">
 <div class="outer" role="group" aria-label="Outer">
  <div class="inner" role="group" aria-label="Inner"><div class="large"/></div>
  <div class="large"/>
-</div></window></template>
+</div></template>
 <style>
 .outer,.inner {overflow:auto;display:block;width:180px;height:120px}
 .inner {width:100px;height:80px;overscroll-behavior:none contain}

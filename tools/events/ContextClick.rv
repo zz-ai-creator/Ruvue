@@ -13,7 +13,7 @@ impl State {
  fn end(&mut self,e:PointerEvent){self.log.push(if e.default_prevented(){'P'}else{'?'});}
 }
 </script>
-<template><window width="400px" height="280px">
+<template width="400px" height="280px">
  <div @click="end"><ContextClickChild label="S" v-model="current" @result="result"/></div>
  <text>Log {{ log }}.</text>
-</window></template>
+</template>

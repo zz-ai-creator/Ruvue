@@ -16,8 +16,8 @@ source = """<script lang="rust">
 type State=i32;
 fn add(n:&mut State){*n+=1;}
 </script>
-<template><window title="RV Explorer" width="820px" height="540px"><div class="list">
-""" + rows + """</div></window></template>
+<template title="RV Explorer" width="820px" height="540px"><div class="list">
+""" + rows + """</div></template>
 <style>
 .list {display:flex;flex-direction:column;overflow:scroll;height:500px;}
 .row {display:flex;flex-direction:row;gap:8px;height:32px;flex-shrink:0;}

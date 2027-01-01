@@ -20,15 +20,13 @@ impl State {
     }
 }
 </script>
-<template>
-  <window title="Language and progress" width="360px" height="220px">
+<template title="Language and progress" width="360px" height="220px">
     <div class="panel">
       <text>{{ progress }}</text>
       <button @click="advance()">Next</button>
       <button @click="switch_language()">EN / FR</button>
     </div>
-  </window>
-</template>
+  </template>
 <style>
 .panel { display: flex; flex-direction: column; padding: 16px; gap: 8px; }
 </style>

@@ -369,7 +369,7 @@ fn desktop_parts(
     let endpoint = wake.clone();
     let frame_trace=FrameTrace::start(&mut scene);
     let wakes=frame_trace.as_ref().map(|t|t.wakes.clone());
-    let bridge = Bridge::start(false, move || {
+    let bridge = Bridge::start(false, |host|registration.bind(host), move || {
         if let Some(wakes)=&wakes {wakes.fetch_add(1,std::sync::atomic::Ordering::Relaxed);}
         if let Some(w) = endpoint.get() {
             w.update(Vec::new);
@@ -378,7 +378,6 @@ fn desktop_parts(
     .unwrap();
     let mut bridge=bridge;
     if frame_trace.is_some(){bridge.session.worker.set_profiling(true);bridge.binding_ns=Some(0);}
-    registration.bind(&bridge.app);
     // @startup_state
     let mut live = Live::new();
     bridge.connect_listeners(&mut live);

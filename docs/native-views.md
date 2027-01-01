@@ -286,7 +286,7 @@ Add `--format` for a rustfmt edit with range and newText. The command leaves the
 
 ## Observing mounted element sizes
 
-Use `<window @resize="refresh()">` for logical viewport changes. For a mounted
+Use `<template @resize="refresh()">` for logical viewport changes. For a mounted
 `<div id="panel"/>`, call these handlers after the first layout. The Rust
 methods belong to the state implementation with a `width: f64` field.
 

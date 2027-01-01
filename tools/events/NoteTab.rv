@@ -12,8 +12,7 @@ impl State {
  }
 }
 </script>
-<template>
- <window width="480px" height="300px">
+<template width="480px" height="300px">
   <div class="anchor">
    <button aria-describedby="info" @click="toggle()">Details</button>
    <dialog popover="manual" placement="above-start" tab-order="anchor" cross-offset="-1px" pixel-snap width="200px" height="100px" v-model="open">
@@ -25,6 +24,5 @@ impl State {
   <button>After</button>
   <div role="note">Plain</div>
   <text>Log{{ trace }}!</text>
- </window>
-</template>
+ </template>
 <style scoped>.anchor{margin-top:140px;margin-left:40px;display:flex;width:150px;height:36px;}button{width:105px;height:32px;}</style>

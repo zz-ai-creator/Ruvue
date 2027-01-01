@@ -626,10 +626,20 @@ pub trait Backend {
     type Failure;
     fn lower(self, component: Component) -> std::result::Result<Self::Output, Self::Failure>;
 }
+pub fn compile_entry(src: &str, dir: &Path) -> Result<Component> {
+    compile_document(src, dir, &Resolver::standalone(dir))
+}
 pub fn compile(src: &str, dir: &Path) -> Result<Component> {
     compile_with_resolver(src, dir, &Resolver::standalone(dir))
 }
 pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Result<Component> {
+    parse_view(src, dir, resolver, false)
+}
+/// Compile the complete template as a fragment in an implicit host viewport.
+pub fn compile_document(src: &str, dir: &Path, resolver: &Resolver) -> Result<Component> {
+    parse_view(src, dir, resolver, true)
+}
+fn parse_view(src: &str, dir: &Path, resolver: &Resolver, document: bool) -> Result<Component> {
     let file = ruvue_parser::parse(src).map_err(|e| Error::new(e.offset, e.message))?;
     let offset = |s: &str| s.as_ptr() as usize - src.as_ptr() as usize;
     let mut rust = None;
@@ -674,12 +684,6 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
     } else {
         Default::default()
     };
-    if !file.template.attributes.is_empty() {
-        return Err(Error::new(
-            offset(file.template.attributes),
-            "Template attributes are unsupported",
-        ));
-    }
     let mut styles = sheets::load(
         src,
         dir,
@@ -688,8 +692,17 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
         resolver,
         &mut setup.files,
     )?;
-    let base = offset(file.template.body);
-    let expanded = normalize::expand(file.template.body);
+    let body = offset(file.template.body);
+    let (base, input) = {
+        let start = src[..offset(file.template.attributes)]
+            .rfind("<template")
+            .ok_or_else(|| Error::new(body, "Missing template"))?;
+        (
+            start,
+            &src[start..body + file.template.body.len() + "</template>".len()],
+        )
+    };
+    let expanded = normalize::expand(input);
     let xml = expanded.xml.as_str();
     let normalized = normalize::normalize(xml);
     let doc = roxmltree::Document::parse(&normalized).map_err(|e| {
@@ -732,6 +745,48 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
         }
     }
     remap(&mut root, base, &expanded);
+    if let Some(n) = root.descendants().into_iter().find(|n| n.tag == "window") {
+        return Err(Error::new(
+            n.byte,
+            "Unsupported element <window>. Use BrowserWindow and put content directly in template",
+        ));
+    }
+    if document {
+        root.tag = "$document".into();
+        root.source_tag = "body".into();
+    } else {
+        // Host options apply only to an application entry. A component contributes content.
+        root.children
+            .retain(|n| !matches!(&n.content, Some(Content::Literal(s)) if s.trim().is_empty()));
+        if let Some(attr) = root.attributes.iter().find(|a| {
+            a.role != Role::Event
+                && !matches!(
+                    a.name.as_str(),
+                    "title"
+                        | "width"
+                        | "height"
+                        | "class"
+                        | "style"
+                        | "lang"
+                        | "dir"
+                        | "tab-boundary"
+                        | "id"
+                )
+        }) {
+            return Err(Error::new(
+                attr.byte,
+                "Unsupported document option on template",
+            ));
+        }
+        root.attributes.clear();
+        if root.children.len() == 1 && root.children[0].content.is_none() {
+            root = root.children.pop().unwrap();
+            root.root = true;
+        } else {
+            root.tag = "#fragment".into();
+            root.source_tag.clear();
+        }
+    }
     // Named package imports are resolved later. Their local names already
     // shadow built-ins even before the resolver knows the concrete path.
     let aliases: BTreeSet<_> = setup

@@ -1,5 +1,4 @@
-<template>
-  <window title="Pulse · Artist dashboard" width="1120px" height="704px">
+<template title="Pulse · Artist dashboard" width="1120px" height="704px">
     <div class="page" :data-theme="dark ? 'dark' : 'light'">
       <div class="top">
         <img class="logo" src="./pulse.svg" width="34px" height="34px" alt=""/>
@@ -83,8 +82,7 @@
         </div>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 
 <script lang="rust">
 use ruvue_runtime::graphics::{CanvasSource, Path};

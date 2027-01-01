@@ -36,8 +36,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="590px" height="360px">
+<template width="590px" height="360px">
     <text>{{ status }}</text>
     <button id="trigger" @click="show()">Open</button>
     <dialog id="layer" popover="auto" @toggle="changed($event.newState)" v-model="opened" :placement="placement" width="300px" height="110px" pixel-snap gap="0px">
@@ -46,8 +45,7 @@ impl State {
         <button @click="next()">Next</button>
       </div>
     </dialog>
-  </window>
-</template>
+  </template>
 <style scoped>
 #trigger { position:absolute; left:252px; top:109px; width:128px; height:32px; }
 .inside { display:flex; width:300px; height:110px; align-items:center; }

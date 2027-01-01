@@ -13,8 +13,7 @@ impl State {
     fn unexpected(&mut self){self.log.push('X')}
 }
 </script>
-<template>
-  <window width="420px" height="300px" @cancel.capture="capture()" @close="unexpected()" @cancel="unexpected()">
+<template width="420px" height="300px" @cancel.capture="capture()" @close="unexpected()" @cancel="unexpected()">
     <button @click="show()">Open</button>
     <text>Log{{ log }}</text>
     <dialog v-model="opened" width="100%" height="100%" @close="outer()">
@@ -26,6 +25,5 @@ impl State {
         </dialog>
       </div>
     </dialog>
-  </window>
-</template>
+  </template>
 <style scoped>.stack {display:flex;flex-direction:column;} button{height:32px;}</style>
