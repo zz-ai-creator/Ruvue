@@ -28,7 +28,7 @@ fn init() -> State { State { note: "A🙂B".into(), status: "Ready".into() } }
 impl State {
     fn edit(&mut self, tasks: &mut Tasks<Self>) {
         let host = tasks.host();
-        host.browser_window().set_title(format!("Notes on {}", app::PLATFORM));
+        let _ = host.browser_window().and_then(|w| w.set_title(format!("Notes on {}", app::PLATFORM)));
         if let Some(note)=host.document().get_element_by_id("note") {
             note.focus();
             note.set_selection_range(1,3,app::SelectionDirection::Backward);
@@ -67,3 +67,11 @@ ruvue capabilities --json
 - [集合导航](../../examples/host-api/Collections.rv)
 
 - [局部元素查询](../../examples/host-api/Scoped.rv)
+
+## Electron Lite 桌面窗口
+
+在已挂载的 Rust 组件中使用 `let win = tasks.host().browser_window()?` 和 `let app = win.app()?`。返回 `Result<T, electron::WindowError>`，无桌面端口时为 NotReady。App 由已有宿主事件循环管理，首个原生呈现后就绪。when_ready 接受非阻塞 Rust 回调，就绪后注册时立即执行。句柄克隆不延长原生窗口寿命。WindowId 包含运行批次和序号，显示字符串仅供日志。详见[双窗示例](../../examples/host-api/Windows.rv)。
+
+`BrowserWindow::new(&win, options)` 预留同入口窗口。width 和 height 为 1–16384 的客户区 DIP，默认 800×600。parent 只能指定当前 opener 的 ID，modal 需要 parent。标题禁止 NUL，最多 16384 个 UTF-8 字节，data 最多 65536 字节。每次运行最多 64 个注册项。ChildReady 或 OpenFailed 报告结果。set_content_size 请求逻辑客户区，get_content_size 将最近一次客户区物理尺寸除以窗口缩放。snapshot 的外框物理位置可缺失，不能直接作为跨屏 DIP。命令 Ok 仅表示受理。
+
+close 请求可拦截，guard_close 开启后以 CloseRequested 序号调用 resolve_close。destroy 跳过取消。quit 按创建逆序逐窗请求关闭，取消时停止后续请求，已关闭窗口不会恢复。App::take_events 排空共享的 128 项近期通知，普通末窗产生 WindowAllClosed，主动退出跳过该项。窗口和应用事件各自只有一个消费队列。单窗口监视模式不承诺子窗口和关闭拦截。未提供 Chromium、独立第二事件循环、完整 Electron 退出钩子或外框几何接口。

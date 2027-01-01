@@ -19,7 +19,7 @@ impl State {
     fn mounted(&mut self, tasks:&mut Tasks<Self>) {
         tasks.set_timeout_action("probe",50,"probe").unwrap();
         let host=tasks.host().clone();
-        tasks.after("close",1600,move |_|{host.force_close();}).unwrap();
+        tasks.after("close",1600,move |_|{host.browser_window().unwrap().destroy().unwrap();}).unwrap();
     }
     fn probe(&mut self,tasks:&mut Tasks<Self>){
         let doc=tasks.host().document();

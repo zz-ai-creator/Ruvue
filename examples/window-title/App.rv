@@ -5,7 +5,7 @@ impl State {
     fn next(&mut self, tasks: &mut Tasks<Self>) {
         self.count += 1;
         let title = format!("Count {}", self.count);
-        self.message = if tasks.host().browser_window().set_title(title) {
+        self.message = if tasks.host().browser_window().and_then(|w| w.set_title(title)).is_ok() {
             "Title queued"
         } else {
             "Window unavailable before first presentation or in an offline host"

@@ -48,8 +48,10 @@ mod lite_tests {
         let node: Result<Option<web::Element>, web::UnsupportedSelector> =
             doc.query_selector("#root");
         assert!(node.unwrap().is_none());
-        let window: electron::BrowserWindow<'_> = host.browser_window();
-        assert!(!window.set_title("Detached".into()));
+        assert!(matches!(
+            host.browser_window(),
+            Err(electron::WindowError::NotReady)
+        ));
     }
 }
 

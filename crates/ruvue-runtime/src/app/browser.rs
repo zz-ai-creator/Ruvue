@@ -1,31 +1,93 @@
-use super::{Host, WindowCommand};
+//! Native desktop objects. Handles never extend the native client's lifetime.
+use super::windows::{Directory, Lifecycle};
+use std::sync::{
+    Arc, Mutex, Weak,
+    atomic::{AtomicU64, Ordering},
+};
 
-/// Borrowed current window. A true return value means dispatch was accepted,
-/// not that the OS has completed the operation.
-pub struct BrowserWindow<'a>(&'a Host);
-
-impl Host {
-    pub fn browser_window(&self) -> BrowserWindow<'_> {
-        BrowserWindow(self)
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
+pub struct WindowId {
+    run: u64,
+    slot: u64,
+}
+impl WindowId {
+    pub(super) fn root() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Self {
+            run: NEXT
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+                .expect("desktop identity exhausted"),
+            slot: 0,
+        }
     }
-    pub fn resize_physical(&self, size: [u32; 2]) -> bool {
-        self.submit_window(WindowCommand::Resize(size))
-    }
-    pub fn request_redraw(&self) -> bool {
-        self.submit_window(WindowCommand::Redraw)
-    }
-    /// Native teardown, bypassing the close guard.
-    pub fn force_close(&self) -> bool {
-        self.submit_window(WindowCommand::Close)
+    pub(super) fn child(self, slot: u64) -> Self {
+        Self {
+            run: self.run,
+            slot,
+        }
     }
 }
-
-impl BrowserWindow<'_> {
-    pub const MAX_TITLE_BYTES: usize = 16384;
-    pub fn set_title(&self, title: String) -> bool {
-        self.0.submit_window(WindowCommand::Title(title))
+impl std::fmt::Display for WindowId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "w{}", self.slot)
     }
-    pub fn set_full_screen(&self, flag: bool) -> bool {
-        self.0.submit_window(WindowCommand::Fullscreen(flag))
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowError {
+    NotReady,
+    Destroyed,
+    InvalidArgument,
+    Unsupported,
+    Unavailable,
+    Capacity,
+    Rejected,
+    StaleRequest,
+    Busy,
+    Forbidden,
+}
+impl std::fmt::Display for WindowError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "desktop: {self:?}")
     }
+}
+impl std::error::Error for WindowError {}
+#[derive(Clone, Debug)]
+pub struct BrowserWindowOptions {
+    pub title: String,
+    /// Logical client dimensions in DIP, not the decorated outer frame.
+    pub width: u32,
+    pub height: u32,
+    pub parent: Option<WindowId>,
+    pub modal: bool,
+    pub data: String,
+}
+impl Default for BrowserWindowOptions {
+    fn default() -> Self {
+        Self {
+            title: String::new(),
+            width: 800,
+            height: 600,
+            parent: None,
+            modal: false,
+            data: String::new(),
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppEvent {
+    Ready,
+    Closed(WindowId),
+    WindowAllClosed,
+    QuitCancelled,
+    Quit,
+}
+#[derive(Clone)]
+pub struct App {
+    pub(super) book: Weak<Mutex<Directory>>,
+    pub(super) state: Arc<Mutex<Lifecycle>>,
+}
+#[derive(Clone)]
+pub struct BrowserWindow {
+    pub(super) book: Weak<Mutex<Directory>>,
+    pub(super) id: WindowId,
 }

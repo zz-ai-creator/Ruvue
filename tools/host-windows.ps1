@@ -166,7 +166,14 @@ try{
         $app.Refresh()
         Write-Output "cycle $j $($timer.Elapsed.TotalMilliseconds) $($app.PrivateMemorySize64)"
     }
-    Invoke-Control $i Close
+    Invoke-Control $i Quit
+    Start-Sleep -Milliseconds 200
+    Invoke-Control $i Receive 'Events Closing'
+    Invoke-Control $i Keep 'Resolved true'
+    Invoke-Control $i Quit
+    Start-Sleep -Milliseconds 200
+    Invoke-Control $i Receive 'Events Closing'
+    Invoke-Control $i Approve
     if(!$app.WaitForExit(10000) -or $app.ExitCode -ne 0){throw "exit $($app.ExitCode)"}
     Write-Output 'PASS'
 }finally{if(!$app.HasExited){$app.Kill()}}

@@ -403,10 +403,13 @@ mod tests {
         h.connect(|op| !matches!(op, WindowCommand::Close));
         assert!(h.submit_window(WindowCommand::Redraw));
         assert!(!h.submit_window(WindowCommand::Close));
-        let win: crate::electron::BrowserWindow<'_> = h.browser_window();
-        assert!(win.set_title("Demo".into()));
-        assert!(!win.set_title("bad\0title".into()));
-        assert!(!win.set_title("x".repeat(16385)));
+        let lease = WindowLease::root(true);
+        lease.bind(&h);
+        lease.ready(|_| true);
+        let win = h.browser_window().unwrap();
+        win.set_title("Demo".into()).unwrap();
+        assert!(win.set_title("bad\0title".into()).is_err());
+        assert!(win.set_title("x".repeat(16385)).is_err());
         assert!(!h.submit_window(WindowCommand::Resize([0, 50])));
         assert!(!h.submit_window(WindowCommand::Limits(Some([50, 30]), Some([10, 60]))));
         let id = h.read_text().unwrap();

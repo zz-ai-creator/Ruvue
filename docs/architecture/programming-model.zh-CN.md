@@ -1,6 +1,6 @@
 # Ruvue 整体编程模型
 
-**首批引用与桌面命令已迁移。** 原始审计基线为 standard-api 的 bfb7b926。当前文档由 tasks.host().document() 获取，默认视图由 document.default_view() 获取。当前桌面窗口由 tasks.host().browser_window() 借用，仅接受标题与全屏请求，返回值只表示投递。关闭和显示器扩展字段仍未开放。当前使用方法见[挂载 API](../web-api.zh-CN.md)和[原生宿主](../guide/native-host.zh-CN.md)，现状与迁移范围见[逐项盘点](api-inventory.zh-CN.md)。本决策不解除功能冻结。
+**首批引用与桌面命令已迁移。** 原始审计基线为 standard-api 的 bfb7b926。当前文档由 tasks.host().document() 获取，默认视图由 document.default_view() 获取。当前桌面窗口由 tasks.host().browser_window() 获取可克隆的弱句柄。创建、客户区尺寸、标题、全屏和关闭请求均区分受理与完成，详见[原生宿主](../guide/native-host.zh-CN.md)。当前使用方法见[挂载 API](../web-api.zh-CN.md)和[原生宿主](../guide/native-host.zh-CN.md)，现状与迁移范围见[逐项盘点](api-inventory.zh-CN.md)。本决策不解除功能冻结。
 
 [标准归属、所有权与字体底座审计](display-scope-audit.zh-CN.md) 记录现有能力、验证证据和迁移前置条件。
 
@@ -78,9 +78,9 @@ Web 和 Electron 决定术语、对象归属和可观察行为。Rust 方法、�
 | 当前来源 | 实际行为及风险 | 迁移决定 |
 |---|---|---|
 | [引用](../../crates/ruvue-runtime/src/app/references.rs) | `tasks.host().document()`、Document、Element、Window 绑定 Host 和实例身份 | 公开 Document、Element、Window，复用原句柄。节点比较依据所属文档及实例，不凭 id 或样式相等 |
-| [宿主](../../crates/ruvue-runtime/src/app.rs) | `Host::browser_window()` 借用当前窗口，NativeContext 的 window 访问宿主资源 | 命令类型留内部。窗口访问和文档视图分离，禁止把命令布尔值当成执行成功 |
+| [宿主](../../crates/ruvue-runtime/src/app.rs) | `Host::browser_window()` 获取当前窗口弱句柄，NativeContext 的 window 访问宿主资源 | 命令类型留内部。窗口访问和文档视图分离，禁止把命令布尔值当成执行成功 |
 | [监听器生成](../../crates/ruvue-compiler/src/rust/listener.rs) | 按 web::Element 或完整限定路径识别参数，模板同步监听与订阅 drain 的时机不同 | 类型识别、生成路径和运行时派发一起切换。测试限定路径、同名业务类型、捕获和同步取消 |
-| [桌面句柄](../../crates/ruvue-runtime/src/app/windows.rs) 与 [宿主生成](../../crates/ruvue-backend-ruvis/src/emit/desktop.inc) | WindowLease、WindowInfo、WindowSnapshot、Monitor、OpenWindow 按同入口和独立 Worker 管理。latest 快照、异步消息和受限父子关系不能直接满足 Electron | 保持单一资源所有者。基于窗口身份验证权限及关闭状态，禁止把快照当同步系统查询 |
+| [桌面句柄](../../crates/ruvue-runtime/src/app/windows.rs) 与 [宿主生成](../../crates/ruvue-backend-ruvis/src/emit/desktop.inc) | WindowLease、WindowInfo、WindowSnapshot、Monitor、BrowserWindowOptions 按同入口和独立 Worker 管理。latest 快照、异步消息和受限父子关系不能直接满足 Electron | 保持单一资源所有者。基于窗口身份验证权限及关闭状态，禁止把快照当同步系统查询 |
 | [CLI](../../apps/cli/src/web_api.rs) | 接口登记混合构造器、成员、观察扩展及原生操作。同步读取可能只取上次提交值 | 标准名、Rust 路径、可用性、数值单位、时序及验证证据分别登记 |
 | [事件契约](../events-standard.zh-CN.md) | 事件清单含多个接口与宿主触发条件 | 事件字段、来源、传播与默认动作逐项验证，事件名存在不代表所有控件均能触发 |
 

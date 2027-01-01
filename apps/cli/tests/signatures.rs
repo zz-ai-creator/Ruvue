@@ -163,6 +163,7 @@ fn generated_signatures_match_rust() {
         ) || k.starts_with("Url::")
             || k.starts_with("UrlSearchParams::")
             || k.starts_with("BrowserWindow::")
+            || k.starts_with("App::")
             || k.starts_with("ScrollOptions::")
             || k.starts_with("ScrollIntoViewOptions::")
             || v.get("variants").is_some()
@@ -252,7 +253,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
             .as_array()
             .unwrap()
             .len(),
-        45
+        54
     );
     for member in base["liteContract"]["allowedMembers"].as_array().unwrap() {
         let result = api(&[member.as_str().unwrap()], true);
@@ -262,6 +263,19 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
         ("web.Document.getElementById", r#"["root"]"#),
         ("electron.BrowserWindow.setTitle", r#"["Demo"]"#),
         ("electron.BrowserWindow.setFullScreen", "[false]"),
+        ("electron.BrowserWindow.close", "[]"),
+        ("electron.BrowserWindow.setContentSize", "[800,600]"),
+        ("electron.BrowserWindow.isDestroyed", "[]"),
+        ("electron.app.isReady", "[]"),
+        ("electron.app.quit", "[]"),
+        (
+            "electron.app.whenReady",
+            r#"[{"rustType":"ReadyCallback"}]"#,
+        ),
+        (
+            "electron.BrowserWindow.constructor",
+            r#"[{"rustType":"BrowserWindow"},{"width":300,"height":400}]"#,
+        ),
     ] {
         assert_eq!(api(&[key, "--arguments", args], true)["decision"], "allow");
     }
@@ -299,7 +313,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
     );
     for key in [
         "web.Element.scrollTo",
-        "electron.BrowserWindow.close",
+        "electron.BrowserWindow.getBounds",
         "web.Window.fetch",
         "native.Document.getElementByID",
         "native.Clipboard.readText",
@@ -311,6 +325,22 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
         "native.Element.scrollTo.",
     ] {
         assert_eq!(api(&[key, "--arguments", "[]"], false)["decision"], "deny");
+    }
+    for bad in ["[0,2]", "[42,16385]", "[1.5,2]"] {
+        api(
+            &["electron.BrowserWindow.setContentSize", "--arguments", bad],
+            false,
+        );
+    }
+    for bad in [
+        r#"[{"rustType":"BrowserWindow"},{"modal":true}]"#,
+        r#"[{"rustType":"BrowserWindow"},{"width":0}]"#,
+        r#"[{"rustType":"BrowserWindow"},{"webPreferences":{}}]"#,
+    ] {
+        api(
+            &["electron.BrowserWindow.constructor", "--arguments", bad],
+            false,
+        );
     }
     for extra in ["--engine", "--target", "--entry", "--manifest-path"] {
         api(

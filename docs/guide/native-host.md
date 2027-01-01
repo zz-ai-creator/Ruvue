@@ -28,7 +28,7 @@ fn init() -> State { State { note: "A🙂B".into(), status: "Ready".into() } }
 impl State {
     fn edit(&mut self, tasks: &mut Tasks<Self>) {
         let host = tasks.host();
-        host.browser_window().set_title(format!("Notes on {}", app::PLATFORM));
+        let _ = host.browser_window().and_then(|w| w.set_title(format!("Notes on {}", app::PLATFORM)));
         if let Some(note)=host.document().get_element_by_id("note") {
             note.focus();
             note.set_selection_range(1,3,app::SelectionDirection::Backward);
@@ -67,3 +67,11 @@ ruvue capabilities --json
 - [Collection navigation](../../examples/host-api/Collections.rv)
 
 - [Scoped element queries](../../examples/host-api/Scoped.rv)
+
+## Electron Lite windows
+
+Obtain a weak window handle with `tasks.host().browser_window()?` and its app with `win.app()?`. The desktop loop owns App. Readiness follows the first presentation. A when_ready callback must not block and runs inline if already ready. IDs include a run identity. Use their display form only for logs. See the [window example](../../examples/host-api/Windows.rv).
+
+`BrowserWindow::new(&win, options)` reserves a same-entry window. Width and height are client DIP from 1 to 16384, default 800 by 600. Modal windows require the opener as parent. The title excludes NUL and is limited to 16384 UTF-8 bytes. Data is limited to 65536 bytes. A run holds up to 64 reservations. Wait for ChildReady or OpenFailed. Commands return dispatch acceptance or WindowError. get_content_size divides the last physical client size by scale. Optional physical outer positions are not global DIP.
+
+close supports a deferred guard and resolve_close with a request number. destroy bypasses cancellation. quit requests closes newest first. Cancellation stops further requests without restoring closed windows. App::take_events drains a shared 128-event history. Normal last-window closure produces WindowAllClosed, explicit quit skips it. Single-window watch does not promise child windows or close interception. Full Electron quit hooks and outer geometry are outside this subset.

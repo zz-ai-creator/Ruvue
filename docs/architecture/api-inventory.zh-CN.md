@@ -115,17 +115,17 @@
 
 ## Electron API Lite
 
-参照 [Electron v45.8.3](https://github.com/electron/electron/tree/v45.8.3/docs/api) 的模块和继承关系，不归入 Web IDL。`BrowserWindow` 继承的窗口成员按 BaseWindow 归类。`.event.` 是审计键，事件名取最后一段。当前没有已交付的 electron 入口。底层窗口命令已有对应能力也不能直接视为通过。close 须测同步取消与 closed 次数，screen 须测 DIP 和混合缩放，通用剪贴板不纳入。Node、Chromium、预加载及开发者工具整体排除。WebContents 整体排除，焦点编辑两个候选成员见下表。
+参照 [Electron v45.8.3](https://github.com/electron/electron/tree/v45.8.3/docs/api) 的模块和继承关系，不归入 Web IDL。`BrowserWindow` 继承的窗口成员按 BaseWindow 归类。`.event.` 是审计键，事件名取最后一段。当前 electron 入口只开放经审核的 Lite 子集。底层窗口命令已有对应能力也不能直接视为通过。close 须测同步取消与 closed 次数，screen 须测 DIP 和混合缩放，通用剪贴板不纳入。Node、Chromium、预加载及开发者工具整体排除。WebContents 整体排除，焦点编辑两个候选成员见下表。
 
 | 规范模块 | 声明接口或类别 | 状态 | 成员或查询键 | 单项匹配度 |
 |---|---|---|---|---|
 | [electron/app](https://github.com/electron/electron/blob/v45.8.3/docs/api/app.md) | 事件 | 计划 | `app.event.window-all-closed` | 未测 |
-| [electron/app](https://github.com/electron/electron/blob/v45.8.3/docs/api/app.md) | 成员 | 计划 | `app.isReady` `app.whenReady` `app.quit` | 未测 |
+| [electron/app](https://github.com/electron/electron/blob/v45.8.3/docs/api/app.md) | 成员 | 部分 | `app.isReady` `app.whenReady` `app.quit` | 未测 |
 | [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 事件 | 计划 | `BrowserWindow.event.closed` | 未测 |
-| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 部分 | `BrowserWindow.setTitle` `BrowserWindow.setFullScreen` | 未测 |
-| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 计划 | `BrowserWindow.getTitle` `BrowserWindow.show` `BrowserWindow.hide` `BrowserWindow.isVisible` `BrowserWindow.focus` `BrowserWindow.isFocused` `BrowserWindow.minimize` `BrowserWindow.isMinimized` `BrowserWindow.maximize` `BrowserWindow.unmaximize` `BrowserWindow.isMaximized` `BrowserWindow.restore` `BrowserWindow.setBounds` `BrowserWindow.getBounds` `BrowserWindow.setSize` `BrowserWindow.getSize` `BrowserWindow.setMinimumSize` `BrowserWindow.setMaximumSize` `BrowserWindow.setResizable` `BrowserWindow.isResizable` `BrowserWindow.isFullScreen` `BrowserWindow.close` `BrowserWindow.isDestroyed` | 未测 |
+| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 部分 | `BrowserWindow.setTitle` `BrowserWindow.setFullScreen` `BrowserWindow.close` `BrowserWindow.destroy` `BrowserWindow.isDestroyed` `BrowserWindow.getContentSize` `BrowserWindow.setContentSize` | 未测 |
+| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 计划 | `BrowserWindow.getTitle` `BrowserWindow.show` `BrowserWindow.hide` `BrowserWindow.isVisible` `BrowserWindow.focus` `BrowserWindow.isFocused` `BrowserWindow.minimize` `BrowserWindow.isMinimized` `BrowserWindow.maximize` `BrowserWindow.unmaximize` `BrowserWindow.isMaximized` `BrowserWindow.restore` `BrowserWindow.setBounds` `BrowserWindow.getBounds` `BrowserWindow.setSize` `BrowserWindow.getSize` `BrowserWindow.setMinimumSize` `BrowserWindow.setMaximumSize` `BrowserWindow.setResizable` `BrowserWindow.isResizable` `BrowserWindow.isFullScreen` | 未测 |
 | [electron/browser-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/browser-window.md) | 事件 | 计划 | `BrowserWindow.event.ready-to-show` | 未测 |
-| [electron/browser-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/browser-window.md) | 成员 | 计划 | `BrowserWindow.constructor` | 未测 |
+| [electron/browser-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/browser-window.md) | 成员 | 部分 | `BrowserWindow.constructor` | 未测 |
 | [electron/clipboard](https://github.com/electron/electron/blob/v45.8.3/docs/api/clipboard.md) | 成员 | 范围外 | `clipboard.readText` `clipboard.writeText` | 不适用 |
 | [electron/dialog](https://github.com/electron/electron/blob/v45.8.3/docs/api/dialog.md) | 成员 | 暂缓 | `dialog.showOpenDialog` | 不适用 |
 | [electron/global-shortcut](https://github.com/electron/electron/blob/v45.8.3/docs/api/global-shortcut.md) | 模块 | 范围外 | `global-shortcut` | 不适用 |

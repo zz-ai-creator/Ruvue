@@ -28,7 +28,7 @@ impl State {
     fn flip(&mut self){self.flipped = !self.flipped;}
     fn open(&mut self){self.opened = true;}
     fn swap(&mut self){self.source = if self.source == "./shape.svg" {"./missing.png"}else{"./shape.svg"}.into();}
-    fn enter(&mut self, tasks:&mut Tasks<Self>){tasks.host().browser_window().set_full_screen(true);}
+    fn enter(&mut self, tasks:&mut Tasks<Self>){let _=tasks.host().browser_window().and_then(|w|w.set_full_screen(true));}
 }
 </script>
 """

@@ -37,12 +37,17 @@
   "BrowserWindow.close": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.constructor": [
     "electron/browser-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "BrowserWindow.destroy": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
   ],
   "BrowserWindow.event.closed": [
     "electron/base-window",
@@ -64,6 +69,11 @@
     "\u6210\u5458",
     "planned"
   ],
+  "BrowserWindow.getContentSize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
   "BrowserWindow.getSize": [
     "electron/base-window",
     "\u6210\u5458",
@@ -82,7 +92,7 @@
   "BrowserWindow.isDestroyed": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isFocused": [
     "electron/base-window",
@@ -133,6 +143,11 @@
     "electron/base-window",
     "\u6210\u5458",
     "planned"
+  ],
+  "BrowserWindow.setContentSize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
   ],
   "BrowserWindow.setFullScreen": [
     "electron/base-window",
@@ -1897,17 +1912,17 @@
   "app.isReady": [
     "electron/app",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "app.quit": [
     "electron/app",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "app.whenReady": [
     "electron/app",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "clipboard.readText": [
     "electron/clipboard",

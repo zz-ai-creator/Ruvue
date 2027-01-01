@@ -314,8 +314,8 @@ type Presentation=Box<dyn FnMut(&Scene,&ui::Stats,&desktop::Wake,&WindowState)>;
 
 fn dispatch_desktop(w:&desktop::Wake,cmd:DesktopCommand)->bool{
     match cmd{
-        DesktopCommand::Open(options,lease)=>w.open_window(options.owned,options.modal,move ||{
-            make_window(options.title,(options.size[0],options.size[1]),lease,Box::new(|_,_,_,_|{}))
+        DesktopCommand::Open(options,lease)=>w.open_window(options.parent.is_some(),options.modal,move ||{
+            make_window(options.title,(options.width,options.height),lease,Box::new(|_,_,_,_|{}))
         }),
         DesktopCommand::Notify=>w.update(Vec::new),
         command=>system_windows::command(w,command)
@@ -329,7 +329,7 @@ impl Drop for SessionEnd{
     fn drop(&mut self){if !shutdown_window(&self.0){WINDOW_FAILURE.set(true)}}
 }
 fn make_window(title:String,size:(u32,u32),lease:WindowLease,present:Presentation)->desktop::WindowSpec{
-    let (scene,state,activate,prepare_frame,mut presented_frame)=desktop_parts(size,Some(lease),|_,_|{},present);
+    let (scene,state,activate,prepare_frame,mut presented_frame)=desktop_parts(size,lease,|_,_|{},present);
     let end=SessionEnd(state);
     let mut spec=desktop::WindowSpec::new(title,scene);
     spec.activate=Box::new(activate);
@@ -356,7 +356,7 @@ fn run_desktop(
 
 fn desktop_parts(
     size:(u32,u32),
-    registration:Option<WindowLease>,
+    registration:WindowLease,
     mut before:impl FnMut(&mut Scene,&mut WindowState)+'static,
     mut present:impl FnMut(&Scene,&ui::Stats,&desktop::Wake,&WindowState),
 )->(Scene,Rc<RefCell<WindowState>>,impl FnMut(&mut Scene,Handle),
@@ -378,7 +378,7 @@ fn desktop_parts(
     .unwrap();
     let mut bridge=bridge;
     if frame_trace.is_some(){bridge.session.worker.set_profiling(true);bridge.binding_ns=Some(0);}
-    if let Some(reg)=&registration {reg.bind(&bridge.app);}
+    registration.bind(&bridge.app);
     // @startup_state
     let mut live = Live::new();
     bridge.connect_listeners(&mut live);
@@ -466,10 +466,10 @@ fn desktop_parts(
                     Redraw => return proxy.request_redraw(),
                 })
             });
-            if let Some(reg)=&registration{
+            {
                 let sender=w.clone();
                 system_windows::attach(w,host.bridge.app.clone());
-                reg.ready(move |cmd| dispatch_desktop(&sender,cmd));
+                registration.ready(move |cmd| sender.window_index().is_some() && dispatch_desktop(&sender,cmd));
             }
             match host.bridge.native_message(None){
                 Err(e)=>host.fail(e),
@@ -515,7 +515,7 @@ fn run_desktop_with(
     before: impl FnMut(&mut Scene, &mut WindowState) + 'static,
     present: impl FnMut(&Scene, &ui::Stats, &desktop::Wake, &WindowState),
 ) {
-    let (scene,state,activate,prepare_frame,presented_frame)=desktop_parts(size,None,before,present);
+    let (scene,state,activate,prepare_frame,presented_frame)=desktop_parts(size,WindowLease::root(false),before,present);
     match scale {
         Some(scale) => desktop::run_with_frame_at_scale(
             TITLE,

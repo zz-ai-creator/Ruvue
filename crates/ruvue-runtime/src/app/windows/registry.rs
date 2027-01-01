@@ -1,0 +1,335 @@
+use super::*;
+
+#[derive(Default)]
+pub(in crate::app) struct Lifecycle {
+    pub(super) ready: bool,
+    pub(super) closed: bool,
+    events: VecDeque<AppEvent>,
+}
+impl Lifecycle {
+    pub(super) fn notify(&mut self, event: AppEvent) {
+        if self.events.len() == LIMIT {
+            self.events.pop_front();
+        }
+        self.events.push_back(event);
+    }
+}
+impl App {
+    /// Run once at first presentation, or inline when already ready.
+    /// The callback must not block the UI thread.
+    pub fn when_ready(&self, callback: impl FnOnce() + Send + 'static) -> Outcome<()> {
+        let book = self.book.upgrade().ok_or(WindowError::Destroyed)?;
+        let mut b = book.lock().unwrap();
+        if !self.is_ready() {
+            if b.entries.is_empty() {
+                return Err(WindowError::Destroyed);
+            }
+            if b.waiting.len() >= LIMIT {
+                return Err(WindowError::Capacity);
+            }
+            b.waiting.push(Box::new(callback));
+            return Ok(());
+        }
+        drop(b);
+        callback();
+        Ok(())
+    }
+
+    pub fn is_ready(&self) -> bool {
+        let s = self.state.lock().unwrap();
+        s.ready && !s.closed
+    }
+    pub fn take_events(&self) -> Vec<AppEvent> {
+        self.state.lock().unwrap().events.drain(..).collect()
+    }
+    pub fn get_all_windows(&self) -> Vec<BrowserWindow> {
+        let Some(book) = self.book.upgrade() else {
+            return vec![];
+        };
+        book.lock()
+            .unwrap()
+            .entries
+            .keys()
+            .map(|&id| BrowserWindow {
+                book: self.book.clone(),
+                id,
+            })
+            .collect()
+    }
+    pub fn from_id(&self, id: WindowId) -> Option<BrowserWindow> {
+        self.book
+            .upgrade()?
+            .lock()
+            .unwrap()
+            .entries
+            .contains_key(&id)
+            .then(|| BrowserWindow {
+                book: self.book.clone(),
+                id,
+            })
+    }
+    pub fn quit(&self) -> Outcome<()> {
+        let book = self.book.upgrade().ok_or(WindowError::Destroyed)?;
+        next_close(&book, None)
+    }
+}
+// Newer children must receive their own cancellable close before owners.
+pub(super) fn next_close(book: &Arc<Mutex<Directory>>, previous: Option<WindowId>) -> Outcome<()> {
+    let (id, send) = {
+        let mut b = book.lock().unwrap();
+        if b.quitting != previous {
+            return Err(WindowError::Busy);
+        }
+        if previous.is_some() && b.entries.values().any(|e| e.info.pending_close.is_some()) {
+            b.quitting = None;
+            b.lifecycle.lock().unwrap().notify(AppEvent::QuitCancelled);
+            return Err(WindowError::Busy);
+        }
+        if previous.is_none() {
+            if b.entries.values().any(|e| e.sender.is_none()) {
+                return Err(WindowError::NotReady);
+            }
+            if b.entries.values().any(|e| !e.info.desktop_events) {
+                return Err(WindowError::Unsupported);
+            }
+            if b.entries.values().any(|e| e.info.pending_close.is_some()) {
+                return Err(WindowError::Busy);
+            }
+        }
+        let Some((&id, e)) = b.entries.last_key_value() else {
+            return Ok(());
+        };
+        let send = e.sender.clone().ok_or(WindowError::NotReady)?;
+        b.quitting = Some(id);
+        (id, send)
+    };
+    if send(DesktopCommand::RequestClose) {
+        return Ok(());
+    }
+    cancel_quit(book, id);
+    Err(WindowError::Rejected)
+}
+fn cancel_quit(book: &Mutex<Directory>, id: WindowId) {
+    let mut b = book.lock().unwrap();
+    if b.quitting == Some(id) {
+        b.quitting = None;
+        b.lifecycle.lock().unwrap().notify(AppEvent::QuitCancelled);
+    }
+}
+impl BrowserWindow {
+    pub const MAX_TITLE_BYTES: usize = 16384;
+    fn directory(&self) -> Outcome<Arc<Mutex<Directory>>> {
+        self.book.upgrade().ok_or(WindowError::Destroyed)
+    }
+    fn entry<T>(&self, f: impl FnOnce(&mut Entry) -> Outcome<T>) -> Outcome<T> {
+        let book = self.directory()?;
+        let mut b = book.lock().unwrap();
+        f(b.entries.get_mut(&self.id).ok_or(WindowError::Destroyed)?)
+    }
+    fn host(&self) -> Outcome<Host> {
+        let host = self.entry(|e| {
+            if e.sender.is_none() {
+                return Err(WindowError::NotReady);
+            }
+            e.host.upgrade().map(Host).ok_or(WindowError::Destroyed)
+        })?;
+        if host.0.lock().unwrap().desktop.as_ref().map(|p| p.id) != Some(self.id) {
+            return Err(WindowError::Destroyed);
+        }
+        Ok(host)
+    }
+    pub fn app(&self) -> Outcome<App> {
+        let book = self.directory()?;
+        let state = book.lock().unwrap().lifecycle.clone();
+        Ok(App {
+            state,
+            book: self.book.clone(),
+        })
+    }
+    pub fn id(&self) -> WindowId {
+        self.id
+    }
+    pub fn is_destroyed(&self) -> bool {
+        self.entry(|_| Ok(())).is_err()
+    }
+    pub fn is_ready(&self) -> bool {
+        self.entry(|e| Ok(e.sender.is_some())).unwrap_or(false)
+    }
+    pub fn info(&self) -> Outcome<WindowInfo> {
+        self.entry(|e| Ok(e.info.clone()))
+    }
+    pub fn snapshot(&self) -> Outcome<WindowSnapshot> {
+        self.entry(|e| e.snapshot.clone().ok_or(WindowError::Unavailable))
+    }
+    pub fn get_content_size(&self) -> Outcome<[f64; 2]> {
+        self.entry(|e| {
+            let s = e.snapshot.as_ref().ok_or(WindowError::Unavailable)?;
+            if !s.scale.is_finite() || s.scale <= 0. {
+                return Err(WindowError::Unavailable);
+            }
+            Ok(s.size.map(|v| f64::from(v) / s.scale))
+        })
+    }
+    pub fn take_events(&self) -> Outcome<Vec<WindowEvent>> {
+        self.entry(|e| Ok(e.events.drain(..).collect()))
+    }
+    /// Reserve a window in the opener's run. Ready confirms first presentation.
+    pub fn new(opener: &BrowserWindow, options: BrowserWindowOptions) -> Outcome<Self> {
+        if options.modal && options.parent.is_none()
+            || options.parent.is_some_and(|id| id != opener.id)
+            || !(1..=16384).contains(&options.width)
+            || !(1..=16384).contains(&options.height)
+            || options.title.contains(char::from(0))
+            || options.title.len() > Self::MAX_TITLE_BYTES
+            || options.data.len() > 65536
+        {
+            return Err(WindowError::InvalidArgument);
+        }
+        let book = opener.directory()?;
+        let (send, id) = {
+            let mut b = book.lock().unwrap();
+            let p = b.entries.get(&opener.id).ok_or(WindowError::Destroyed)?;
+            let send = p.sender.clone().ok_or(WindowError::NotReady)?;
+            let events = p.info.desktop_events;
+            if b.quitting.is_some() {
+                return Err(WindowError::Busy);
+            }
+            if b.entries.len() >= 64 {
+                return Err(WindowError::Capacity);
+            }
+            b.serial = b.serial.checked_add(1).ok_or(WindowError::Capacity)?;
+            let id = opener.id.child(b.serial);
+            b.entries
+                .insert(id, Entry::new(id, Some(opener.id), &options, events));
+            (send, id)
+        };
+        if !send(DesktopCommand::Open(options, WindowLease { id, book })) {
+            return Err(WindowError::Rejected);
+        }
+        Ok(Self {
+            id,
+            book: opener.book.clone(),
+        })
+    }
+    pub fn post_message(&self, id: WindowId, body: &str) -> Outcome<()> {
+        if body.len() > 65536 {
+            return Err(WindowError::InvalidArgument);
+        }
+        let book = self.directory()?;
+        let mut b = book.lock().unwrap();
+        let parent = b
+            .entries
+            .get(&self.id)
+            .ok_or(WindowError::Destroyed)?
+            .info
+            .opener
+            == Some(id);
+        let dest = b.entries.get_mut(&id).ok_or(WindowError::Destroyed)?;
+        if !parent && dest.info.opener != Some(self.id) {
+            return Err(WindowError::Forbidden);
+        }
+        if dest.events.len() >= LIMIT - 1 {
+            return Err(WindowError::Capacity);
+        }
+        if dest.sender.is_none() {
+            return Err(WindowError::NotReady);
+        }
+        let notify = dest.notify(WindowEvent::Message {
+            from: self.id,
+            body: body.into(),
+        });
+        drop(b);
+        wake(notify);
+        Ok(())
+    }
+    fn command(&self, op: WindowCommand) -> Outcome<()> {
+        if !op.valid() {
+            return Err(WindowError::InvalidArgument);
+        }
+        self.host()?
+            .submit_window(op)
+            .then_some(())
+            .ok_or(WindowError::Rejected)
+    }
+    pub fn set_title(&self, title: String) -> Outcome<()> {
+        self.command(WindowCommand::Title(title))
+    }
+    pub fn set_full_screen(&self, flag: bool) -> Outcome<()> {
+        self.command(WindowCommand::Fullscreen(flag))
+    }
+    pub fn set_content_size(&self, width: u32, height: u32) -> Outcome<()> {
+        if width > 16384 || height > 16384 {
+            return Err(WindowError::InvalidArgument);
+        }
+        self.command(WindowCommand::Resize([width, height]))
+    }
+    pub fn destroy(&self) -> Outcome<()> {
+        self.command(WindowCommand::Close)
+    }
+    pub fn request_redraw(&self) -> Outcome<()> {
+        self.command(WindowCommand::Redraw)
+    }
+    pub fn query_snapshot(&self) -> Outcome<()> {
+        let h = self.host()?;
+        if !self.entry(|e| Ok(e.info.desktop_events))? {
+            return Err(WindowError::Unsupported);
+        }
+        h.query_snapshot(None)
+            .then_some(())
+            .ok_or(WindowError::Rejected)
+    }
+    pub fn close(&self) -> Outcome<()> {
+        let send = self.entry(|e| {
+            if !e.info.desktop_events {
+                return Err(WindowError::Unsupported);
+            }
+            if e.info.pending_close.is_some() {
+                return Err(WindowError::Busy);
+            }
+            e.sender.clone().ok_or(WindowError::NotReady)
+        })?;
+        send(DesktopCommand::RequestClose)
+            .then_some(())
+            .ok_or(WindowError::Rejected)
+    }
+    pub fn guard_close(&self, guard: bool) -> Outcome<()> {
+        self.entry(|e| {
+            if !e.info.desktop_events {
+                return Err(WindowError::Unsupported);
+            }
+            if e.info.pending_close.is_some() {
+                return Err(WindowError::Busy);
+            }
+            e.guard = guard;
+            Ok(())
+        })
+    }
+    pub fn resolve_close(&self, request: u64, allow: bool) -> Outcome<()> {
+        let book = self.directory()?;
+        let send = self.entry(|e| {
+            if e.info.pending_close != Some(request) || e.resolving {
+                return Err(WindowError::StaleRequest);
+            }
+            let send = e.sender.clone().ok_or(WindowError::NotReady)?;
+            e.resolving = true;
+            Ok(send)
+        })?;
+        let sent = send(DesktopCommand::Resolve(request, allow));
+        let mut b = book.lock().unwrap();
+        if let Some(e) = b.entries.get_mut(&self.id)
+            && e.info.pending_close == Some(request)
+        {
+            e.resolving = false;
+            if sent {
+                e.info.pending_close = None;
+                e.events.retain(
+                    |event| !matches!(event,WindowEvent::CloseRequested{request:r} if *r==request),
+                );
+            }
+        }
+        if sent && !allow && b.quitting.take().is_some() {
+            b.lifecycle.lock().unwrap().notify(AppEvent::QuitCancelled)
+        }
+        sent.then_some(()).ok_or(WindowError::Rejected)
+    }
+}

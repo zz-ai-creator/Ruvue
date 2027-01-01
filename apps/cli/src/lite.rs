@@ -114,13 +114,45 @@ fn semantics(key: &str) -> Option<Value> {
             "remove this identity, layout at next presentation",
             "false if absent or error on transport failure",
         ),
+        "app.isReady" => (
+            "first presentation reached, native run alive",
+            "false before readiness or after termination",
+        ),
+        "app.whenReady" => (
+            "once at first presentation or inline when ready, nonblocking Rust callback",
+            "capacity or terminated run",
+        ),
+        "app.quit" => (
+            "request cancellable closes in reverse creation order",
+            "busy, unsupported or rejected. Cancellation stops remaining requests",
+        ),
+        "BrowserWindow.constructor" => (
+            "reserve a window of the opener's view, Ready confirms presentation",
+            "invalid options, stale opener, capacity, transport rejection or later OpenFailed",
+        ),
+        "BrowserWindow.close" => ("request cancellable close", "busy, unsupported or rejected"),
+        "BrowserWindow.destroy" => (
+            "request force close bypassing cancellation",
+            "not ready, destroyed or rejected",
+        ),
+        "BrowserWindow.isDestroyed" => {
+            ("check lease retirement", "false includes reserved windows")
+        }
+        "BrowserWindow.getContentSize" => (
+            "last client snapshot divided by scale, DIP",
+            "unavailable until observed",
+        ),
+        "BrowserWindow.setContentSize" => (
+            "request logical client size, DIP",
+            "invalid dimensions or dispatch failure",
+        ),
         "BrowserWindow.setTitle" => (
             "submit a title for the current window",
-            "false on NUL, exceeding maxBytes in UTF-8 or rejected dispatch",
+            "WindowError on invalid title, missing target or rejected dispatch",
         ),
         "BrowserWindow.setFullScreen" => (
             "request full screen for the current window",
-            "false on rejected dispatch; true does not confirm OS state",
+            "WindowError on rejection, success does not confirm OS state",
         ),
         "Document.getElementById" => (
             "first mounted match in document order",
@@ -157,7 +189,7 @@ fn semantics(key: &str) -> Option<Value> {
         _ => return None,
     };
     Some(
-        json!({"effect":effect,"failure":errors,"host":"mounted desktop","lifetime":"current document instance"}),
+        json!({"effect":effect,"failure":errors,"host":"mounted desktop","lifetime":if key.starts_with("BrowserWindow."){"window lease"}else if key.starts_with("app."){"application run"}else{"current document instance"}}),
     )
 }
 
@@ -191,6 +223,10 @@ fn describe_parameter(p: &mut Value, key: &str) {
             p["validationExample"] = json!({"byteLength":1});
         }
         "&FontFace" => p["validationExample"] = json!({"rustType":"FontFace"}),
+        "u32" if key=="BrowserWindow.setContentSize"=>{p["min"]=1.into();p["max"]=16384.into();p["unit"]="DIP".into();}
+        "impl FnOnce () + Send + 'static" => p["placeholder"]=json!({"rustType":"ReadyCallback"}),
+        "&BrowserWindow"=>p["placeholder"]=json!({"rustType":"BrowserWindow"}),
+        "BrowserWindowOptions"=>{p["options"]=json!({"width":[1,16384],"height":[1,16384],"unit":"client DIP","parent":"opener WindowId only","modal":"requires parent","titleMaxBytes":16384,"dataMaxBytes":65536});}
         "String" if key == "BrowserWindow.setTitle" => {
             p["maxBytes"] = RUST["BrowserWindow::MAX_TITLE_BYTES"].clone();
             p["nul"] = false.into();
@@ -276,6 +312,23 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
                     .as_u64()
                     .is_some_and(|n| n > 0 && n <= p["maxBytes"].as_u64().unwrap_or(0))
         }
+        "u32" if p.get("min").is_some() => v.as_u64().is_some_and(|n| (1..=16384).contains(&n)),
+        "impl FnOnce () + Send + 'static" => *v == json!({"rustType":"ReadyCallback"}),
+        "&BrowserWindow" => *v == json!({"rustType":"BrowserWindow"}),
+        "BrowserWindowOptions" => v.as_object().is_some_and(|o| {
+            o.iter().all(|(name, value)| match name.as_str() {
+                "width" | "height" => value.as_u64().is_some_and(|n| (1..=16384).contains(&n)),
+                "title" => value
+                    .as_str()
+                    .is_some_and(|s| s.len() <= 16384 && !s.contains(char::from(0))),
+                "data" => value.as_str().is_some_and(|s| s.len() <= 65536),
+                "parent" => *value == json!({"rustType":"WindowId","of":"opener"}),
+                "modal" => value
+                    .as_bool()
+                    .is_some_and(|b| !b || o.contains_key("parent")),
+                _ => false,
+            })
+        }),
         "&FontFace" => *v == json!({"rustType":"FontFace"}),
         "String" => v.as_str().is_some_and(|s| {
             p["maxBytes"].as_u64().is_some_and(|m| s.len() as u64 <= m) && !s.contains('\0')
@@ -411,10 +464,23 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
             url_record(key)
         } else if desktop {
             match key.as_str() {
+                "app.isReady" => Some("App::is_ready"),
+                "app.quit" => Some("App::quit"),
+                "app.whenReady" => Some("App::when_ready"),
+                "BrowserWindow.constructor" => Some("BrowserWindow::new"),
+                "BrowserWindow.close" => Some("BrowserWindow::close"),
+                "BrowserWindow.destroy" => Some("BrowserWindow::destroy"),
+                "BrowserWindow.isDestroyed" => Some("BrowserWindow::is_destroyed"),
+                "BrowserWindow.getContentSize" => Some("BrowserWindow::get_content_size"),
+                "BrowserWindow.setContentSize" => Some("BrowserWindow::set_content_size"),
                 "BrowserWindow.setTitle" => Some("BrowserWindow::set_title"),
                 "BrowserWindow.setFullScreen" => Some("BrowserWindow::set_full_screen"),
                 _ => None,
-            }.map(|binding| json!({"rust":binding,"level":"partial","timing":"dispatch only, OS completion not confirmed"}))
+            }.map(|binding| json!({"rust":binding,"level":"partial","timing":match key.as_str(){
+ "BrowserWindow.isDestroyed"|"app.isReady"|"BrowserWindow.getContentSize"=>"synchronous snapshot",
+ "app.whenReady"=>"first presentation or inline",
+ _=>"dispatch only, OS completion not confirmed"
+ }}))
         } else {
             match key.as_str(){
                 "Document.fonts"=>Some("Document::fonts"),

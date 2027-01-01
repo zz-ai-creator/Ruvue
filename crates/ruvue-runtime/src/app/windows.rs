@@ -3,28 +3,18 @@ use super::*;
 use std::sync::Weak;
 
 const LIMIT: usize = 128;
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct OpenWindow {
-    pub title: String,
-    pub size: [u32; 2],
-    #[serde(default)]
-    pub owned: bool,
-    #[serde(default)]
-    pub modal: bool,
-    #[serde(default)]
-    pub data: String,
-}
+use super::browser::{App, AppEvent, BrowserWindow, BrowserWindowOptions, WindowError, WindowId};
+type Outcome<T> = Result<T, WindowError>;
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowInfo {
-    pub id: String,
-    pub opener: Option<String>,
+    pub id: WindowId,
+    pub opener: Option<WindowId>,
     pub owned: bool,
     pub modal: bool,
     pub data: String,
     pub desktop_events: bool,
-    pub pending_close: Option<String>,
+    pub pending_close: Option<u64>,
 }
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct Monitor {
@@ -60,15 +50,15 @@ pub enum WindowEvent {
     Opened,
     Changed,
     Snapshot,
-    CloseRequested { request: String },
-    ChildReady { id: String },
-    ChildClosed { id: String },
-    OpenFailed { id: String },
-    Message { from: String, body: String },
+    CloseRequested { request: u64 },
+    ChildReady { id: WindowId },
+    ChildClosed { id: WindowId },
+    OpenFailed { id: WindowId },
+    Message { from: WindowId, body: String },
 }
 #[doc(hidden)]
 pub enum DesktopCommand {
-    Open(OpenWindow, WindowLease),
+    Open(BrowserWindowOptions, WindowLease),
     Query,
     RequestClose,
     Resolve(u64, bool),
@@ -76,6 +66,8 @@ pub enum DesktopCommand {
 }
 type SendWindow = Arc<dyn Fn(DesktopCommand) -> bool + Send + Sync>;
 struct Entry {
+    host: Weak<Mutex<State>>,
+    resolving: bool,
     guard: bool,
     info: WindowInfo,
     sender: Option<SendWindow>,
@@ -87,13 +79,20 @@ struct Entry {
     query_serial: u64,
 }
 impl Entry {
-    fn new(id: String, opener: Option<String>, opts: &OpenWindow, events: bool) -> Self {
+    fn new(
+        id: WindowId,
+        opener: Option<WindowId>,
+        opts: &BrowserWindowOptions,
+        events: bool,
+    ) -> Self {
         Self {
+            host: Weak::new(),
+            resolving: false,
             guard: false,
             info: WindowInfo {
                 id,
                 opener,
-                owned: opts.owned,
+                owned: opts.parent.is_some(),
                 modal: opts.modal,
                 data: opts.data.clone(),
                 desktop_events: events,
@@ -112,10 +111,12 @@ impl Entry {
         }
         if self.events.len() == LIMIT {
             // Never evict an accepted message for a state notification.
-            let at = self
-                .events
-                .iter()
-                .position(|e| !matches!(e, WindowEvent::Message { .. }))?;
+            let at = self.events.iter().position(|e| {
+                !matches!(
+                    e,
+                    WindowEvent::Message { .. } | WindowEvent::CloseRequested { .. }
+                )
+            })?;
             self.events.remove(at);
         }
         self.events.push_back(event);
@@ -123,19 +124,22 @@ impl Entry {
     }
 }
 #[derive(Default)]
-struct Directory {
+pub(super) struct Directory {
+    waiting: Vec<Box<dyn FnOnce() + Send>>,
+    lifecycle: Arc<Mutex<Lifecycle>>,
+    quitting: Option<WindowId>,
     serial: u64,
-    entries: BTreeMap<String, Entry>,
+    entries: BTreeMap<WindowId, Entry>,
 }
 #[derive(Clone)]
 pub(super) struct DesktopPort {
-    id: String,
+    id: WindowId,
     book: Weak<Mutex<Directory>>,
 }
 /// UI-owned registration. Dropping it invalidates every clone of the window port.
 #[doc(hidden)]
 pub struct WindowLease {
-    id: String,
+    id: WindowId,
     book: Arc<Mutex<Directory>>,
 }
 fn wake(sender: Option<SendWindow>) {
@@ -146,41 +150,54 @@ fn wake(sender: Option<SendWindow>) {
 impl WindowLease {
     pub fn root(events: bool) -> Self {
         let this = Self {
-            id: "w0".into(),
+            id: WindowId::root(),
             book: Default::default(),
         };
-        let opts = OpenWindow {
-            title: String::new(),
-            size: [1, 1],
-            owned: false,
-            modal: false,
-            data: String::new(),
-        };
-        this.book.lock().unwrap().entries.insert(
-            this.id.clone(),
-            Entry::new(this.id.clone(), None, &opts, events),
-        );
+        let opts = BrowserWindowOptions::default();
+        this.book
+            .lock()
+            .unwrap()
+            .entries
+            .insert(this.id, Entry::new(this.id, None, &opts, events));
         this
     }
     pub fn bind(&self, host: &Host) {
+        self.book
+            .lock()
+            .unwrap()
+            .entries
+            .get_mut(&self.id)
+            .unwrap()
+            .host = Arc::downgrade(&host.0);
         host.0.lock().unwrap().desktop = Some(DesktopPort {
-            id: self.id.clone(),
+            id: self.id,
             book: Arc::downgrade(&self.book),
         });
     }
     pub fn ready(&self, send: impl Fn(DesktopCommand) -> bool + Send + Sync + 'static) {
         let mut book = self.book.lock().unwrap();
         let entry = book.entries.get_mut(&self.id).unwrap();
+        if entry.sender.is_some() {
+            return;
+        }
         entry.sender = Some(Arc::new(send));
         entry.notify(WindowEvent::Ready);
-        let opener = entry.info.opener.clone();
-        let target = opener.and_then(|i| book.entries.get_mut(&i)).and_then(|e| {
-            e.notify(WindowEvent::ChildReady {
-                id: self.id.clone(),
-            })
-        });
+        let opener = entry.info.opener;
+        let target = opener
+            .and_then(|i| book.entries.get_mut(&i))
+            .and_then(|e| e.notify(WindowEvent::ChildReady { id: self.id }));
+        let mut state = book.lifecycle.lock().unwrap();
+        if !state.ready {
+            state.ready = true;
+            state.notify(AppEvent::Ready)
+        }
+        drop(state);
+        let waiting = std::mem::take(&mut book.waiting);
         drop(book);
         wake(target);
+        for callback in waiting {
+            callback()
+        }
     }
 }
 impl Drop for WindowLease {
@@ -189,17 +206,37 @@ impl Drop for WindowLease {
         let Some(old) = book.entries.remove(&self.id) else {
             return;
         };
-        let Some(parent) = old.info.opener.and_then(|i| book.entries.get_mut(&i)) else {
-            return;
-        };
-        let id = self.id.clone();
-        let target = parent.notify(if old.sender.is_some() {
-            WindowEvent::ChildClosed { id }
-        } else {
-            WindowEvent::OpenFailed { id }
-        });
+        let id = self.id;
+        let presented = old.sender.is_some();
+        let target = old
+            .info
+            .opener
+            .and_then(|i| book.entries.get_mut(&i))
+            .and_then(|parent| {
+                parent.notify(if presented {
+                    WindowEvent::ChildClosed { id }
+                } else {
+                    WindowEvent::OpenFailed { id }
+                })
+            });
+        let advance = book.quitting == Some(id);
+        let mut state = book.lifecycle.lock().unwrap();
+        if presented {
+            state.notify(AppEvent::Closed(id))
+        }
+        if book.entries.is_empty() {
+            state.closed = true;
+            if book.quitting.is_none() {
+                state.notify(AppEvent::WindowAllClosed)
+            }
+            state.notify(AppEvent::Quit);
+        }
+        drop(state);
         drop(book);
         wake(target);
+        if advance {
+            let _ = next_close(&self.book, Some(id));
+        }
     }
 }
 impl Host {
@@ -209,8 +246,18 @@ impl Host {
         let mut book = book.lock().unwrap();
         Some(f(book.entries.get_mut(&port.id)?))
     }
-    pub fn window_info(&self) -> Option<WindowInfo> {
-        self.desktop_call(|e| e.info.clone())
+    pub fn browser_window(&self) -> Outcome<BrowserWindow> {
+        let p = self
+            .0
+            .lock()
+            .unwrap()
+            .desktop
+            .clone()
+            .ok_or(WindowError::NotReady)?;
+        Ok(BrowserWindow {
+            id: p.id,
+            book: p.book,
+        })
     }
     pub(super) fn web_environment(&self) -> Option<WebEnvironment> {
         self.desktop_call(|e| {
@@ -227,97 +274,6 @@ impl Host {
             })
         })
         .flatten()
-    }
-    pub fn window_state(&self) -> Option<WindowSnapshot> {
-        self.desktop_call(|e| e.snapshot.clone()).flatten()
-    }
-    pub fn take_window_events(&self) -> Vec<WindowEvent> {
-        self.desktop_call(|e| e.events.drain(..).collect())
-            .unwrap_or_default()
-    }
-    /// Reserve a run-local identifier. ChildReady confirms first presentation.
-    pub fn open_window(&self, options: OpenWindow) -> Option<String> {
-        if options.modal && !options.owned
-            || options.size.contains(&0)
-            || options.size.iter().any(|n| *n > 16384)
-            || options.title.contains('\0')
-            || options.title.len() > 16384
-            || options.data.len() > 65536
-        {
-            return None;
-        }
-        let port = self.0.lock().unwrap().desktop.clone()?;
-        let book = port.book.upgrade()?;
-        let (send, id) = {
-            let mut b = book.lock().unwrap();
-            if b.entries.len() >= 64 {
-                return None;
-            }
-            let parent = b.entries.get(&port.id)?;
-            let send = parent.sender.clone()?;
-            let events = parent.info.desktop_events;
-            b.serial = b.serial.checked_add(1)?;
-            let id = format!("w{}", b.serial);
-            b.entries.insert(
-                id.clone(),
-                Entry::new(id.clone(), Some(port.id), &options, events),
-            );
-            (send, id)
-        };
-        send(DesktopCommand::Open(
-            options,
-            WindowLease {
-                id: id.clone(),
-                book,
-            },
-        ))
-        .then_some(id)
-    }
-    pub fn post_window(&self, id: &str, body: &str) -> bool {
-        if body.len() > 65536 {
-            return false;
-        }
-        let Some(port) = self.0.lock().unwrap().desktop.clone() else {
-            return false;
-        };
-        let Some(book) = port.book.upgrade() else {
-            return false;
-        };
-        let mut b = book.lock().unwrap();
-        let Some(sender) = b.entries.get(&port.id) else {
-            return false;
-        };
-        let is_parent = sender.info.opener.as_deref() == Some(id);
-        let Some(dest) = b.entries.get_mut(id) else {
-            return false;
-        };
-        if !(is_parent || dest.info.opener.as_ref() == Some(&port.id))
-            || dest.events.len() >= LIMIT - 1
-            || dest.sender.is_none()
-        {
-            return false;
-        }
-        let notify = dest.notify(WindowEvent::Message {
-            from: port.id,
-            body: body.into(),
-        });
-        drop(b);
-        wake(notify);
-        true
-    }
-    fn native_request(&self, op: DesktopCommand) -> bool {
-        self.desktop_call(|e| {
-            if e.info.desktop_events {
-                e.sender.clone()
-            } else {
-                None
-            }
-        })
-        .flatten()
-        .is_some_and(|send| send(op))
-    }
-    pub fn query_window(&self) -> bool {
-        self.query_snapshot(None)
     }
     fn query_snapshot(&self, fullscreen: Option<bool>) -> bool {
         let Some(Some((send, serial))) = self.desktop_call(|e| {
@@ -365,51 +321,25 @@ impl Host {
     pub fn take_fullscreen_events(&self) -> Vec<crate::events::Kind> {
         self.0.lock().unwrap().fullscreen_events.drain(..).collect()
     }
-    pub fn request_close(&self) -> bool {
-        self.native_request(DesktopCommand::RequestClose)
-    }
-    pub fn guard_close(&self, guard: bool) -> bool {
-        self.desktop_call(|e| {
-            if !e.info.desktop_events || e.info.pending_close.is_some() {
-                return false;
-            }
-            e.guard = guard;
-            true
-        })
-        .unwrap_or(false)
-    }
-    pub fn resolve_close(&self, request: &str, allow: bool) -> bool {
-        let Ok(serial) = request.parse() else {
-            return false;
-        };
-        let Some(Some(send)) = self.desktop_call(|e| {
-            if e.info.pending_close.as_deref() != Some(request) {
-                return None;
-            }
-            let send = e.sender.clone()?;
-            e.info.pending_close = None;
-            Some(send)
-        }) else {
-            return false;
-        };
-        if send(DesktopCommand::Resolve(serial, allow)) {
-            return true;
-        }
-        self.desktop_call(|e| {
-            e.info
-                .pending_close
-                .get_or_insert_with(|| request.to_owned());
-        });
-        false
-    }
     #[doc(hidden)]
     pub fn close_requested(&self, serial: u64) -> bool {
         self.desktop_call(|e| {
             if !e.guard || e.sender.is_none() {
                 return false;
             }
-            let request = serial.to_string();
-            e.info.pending_close = Some(request.clone());
+            // Ruvis issues a new serial only after retiring the last request.
+            // Delivery may re-enter before resolve_close returns from the send.
+            if let Some(old) = e.info.pending_close {
+                if serial <= old {
+                    return true;
+                }
+                e.events.retain(
+                    |ev| !matches!(ev,WindowEvent::CloseRequested{request} if *request==old),
+                );
+                e.resolving = false;
+            }
+            let request = serial;
+            e.info.pending_close = Some(request);
             e.notify(WindowEvent::CloseRequested { request });
             true
         })
@@ -468,6 +398,9 @@ impl Host {
     }
 }
 
+mod registry;
+pub(super) use registry::Lifecycle;
+use registry::next_close;
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -495,26 +428,37 @@ mod tests {
             monitors: vec![],
         };
         h.observe_window(s.clone(), WindowEvent::Opened);
-        h.take_window_events();
+        h.browser_window().unwrap().take_events().unwrap();
         s.size = [800, 600];
+        s.scale = 1.25;
         h.observe_window(s.clone(), WindowEvent::Changed);
-        assert!(h.query_window());
-        assert!(h.browser_window().set_full_screen(true));
+        assert_eq!(
+            h.browser_window().unwrap().get_content_size().unwrap(),
+            [640., 480.]
+        );
+        assert!(h.browser_window().unwrap().query_snapshot().is_ok());
+        assert!(h.browser_window().unwrap().set_full_screen(true).is_ok());
         h.observe_window(s.clone(), WindowEvent::Snapshot);
         assert_eq!(
-            h.take_window_events(),
+            h.browser_window().unwrap().take_events().unwrap(),
             [WindowEvent::Changed, WindowEvent::Snapshot]
         );
         assert!(h.take_fullscreen_events().is_empty());
         h.observe_window(s.clone(), WindowEvent::Snapshot);
         assert_eq!(h.take_fullscreen_events(), [Fullscreenerror]);
-        assert!(h.take_window_events().is_empty());
+        assert!(
+            h.browser_window()
+                .unwrap()
+                .take_events()
+                .unwrap()
+                .is_empty()
+        );
         assert!(h.document().fullscreen_element().is_none());
-        assert!(h.browser_window().set_full_screen(true));
+        assert!(h.browser_window().unwrap().set_full_screen(true).is_ok());
         s.fullscreen = true;
         h.observe_window(s.clone(), WindowEvent::Changed);
         h.observe_window(s.clone(), WindowEvent::Snapshot);
-        assert!(h.browser_window().set_full_screen(true));
+        assert!(h.browser_window().unwrap().set_full_screen(true).is_ok());
         h.observe_window(s.clone(), WindowEvent::Snapshot);
         assert_eq!(h.fullscreen_instance(), Some(42));
         assert!(h.document().fullscreen_element().is_some());
@@ -524,17 +468,18 @@ mod tests {
         assert!(h.document().fullscreen_element().is_none());
         assert_eq!(h.take_fullscreen_events(), [Fullscreenchange]);
         let offline = Host::default();
-        assert!(!offline.browser_window().set_full_screen(true));
-        assert!(!offline.browser_window().set_full_screen(false));
+        assert!(!offline.submit_window(WindowCommand::Fullscreen(true)));
+        assert!(!offline.submit_window(WindowCommand::Fullscreen(false)));
         assert_eq!(offline.take_fullscreen_events(), [Fullscreenerror]);
         assert!(offline.take_fullscreen_events().is_empty());
     }
 
-    fn options() -> OpenWindow {
-        OpenWindow {
+    fn options() -> BrowserWindowOptions {
+        BrowserWindowOptions {
             title: "test".into(),
-            size: [200, 100],
-            owned: true,
+            width: 200,
+            height: 100,
+            parent: None,
             modal: false,
             data: "你好".into(),
         }
@@ -552,87 +497,235 @@ mod tests {
         });
         let mut children = vec![];
         for i in 1..n {
-            let id = parent.open_window(options()).unwrap();
-            assert_eq!(id, format!("w{i}"));
-            assert!(!parent.post_window(&id, "early"));
+            let win = parent.browser_window().unwrap();
+            let pending = BrowserWindow::new(
+                &win,
+                BrowserWindowOptions {
+                    parent: Some(win.id()),
+                    ..options()
+                },
+            )
+            .unwrap();
+            let id = pending.id();
+            assert!(!pending.is_ready());
+            assert_eq!(id.to_string(), format!("w{i}"));
+            assert!(win.post_message(id, "early").is_err());
             let lease = rx.recv().unwrap();
             let host = Host::default();
             lease.bind(&host);
             lease.ready(|_| true);
-            host.take_window_events();
+            assert!(pending.is_ready());
+            host.browser_window().unwrap().take_events().unwrap();
             children.push((host, lease));
         }
-        parent.take_window_events();
+        parent.browser_window().unwrap().take_events().unwrap();
         (parent, root, children)
     }
     #[test]
     fn ownership_bounds_and_teardown() {
         let (p, _root, mut c) = family(64);
-        assert!(p.open_window(options()).is_none());
+        let p = p.browser_window().unwrap();
+        assert!(matches!(
+            BrowserWindow::new(&p, options()),
+            Err(WindowError::Capacity)
+        ));
         let (child, lease) = c.pop().unwrap();
-        assert_eq!(child.window_info().unwrap().data, "你好");
-        assert!(!child.post_window("w1", "sibling"));
-        assert!(!child.post_window("w0", &"a".repeat(65537)));
+        let w = child.browser_window().unwrap();
+        assert_eq!(w.info().unwrap().data, "你好");
+        assert_eq!(
+            w.post_message(p.id().child(1), "sibling"),
+            Err(WindowError::Forbidden)
+        );
+        assert_eq!(
+            w.post_message(p.id(), &"a".repeat(65537)),
+            Err(WindowError::InvalidArgument)
+        );
         for _ in 0..127 {
-            assert!(child.post_window("w0", "ok"))
+            w.post_message(p.id(), "ok").unwrap();
         }
-        assert!(!child.post_window("w0", "full"));
+        assert_eq!(w.post_message(p.id(), "full"), Err(WindowError::Capacity));
         drop(lease);
-        assert!(child.window_info().is_none());
-        assert!(!p.post_window("w63", "late"));
-        let events = p.take_window_events();
+        assert!(w.is_destroyed());
+        assert_eq!(p.post_message(w.id(), "late"), Err(WindowError::Destroyed));
+        let events = p.take_events().unwrap();
         assert_eq!(events.len(), 128);
         assert_eq!(
             events.last(),
-            Some(&WindowEvent::ChildClosed { id: "w63".into() })
+            Some(&WindowEvent::ChildClosed { id: w.id() })
         );
+    }
+    #[test]
+    fn pressure_retains_current_close_and_cancellation_stops_app_quit() {
+        let (p, _root, mut children) = family(2);
+        let (h, lease) = children.pop().unwrap();
+        let parent = p.browser_window().unwrap();
+        let child = h.browser_window().unwrap();
+        let app = parent.app().unwrap();
+        for _ in 0..127 {
+            child.post_message(parent.id(), "x").unwrap();
+        }
+        parent.guard_close(true).unwrap();
+        app.quit().unwrap();
+        for serial in 1..=2 {
+            assert!(p.close_requested(serial));
+            if serial == 1 {
+                parent.resolve_close(serial, false).unwrap();
+            }
+        }
+        let events = parent.take_events().unwrap();
+        assert_eq!(events.len(), 128);
+        assert_eq!(
+            events.last(),
+            Some(&WindowEvent::CloseRequested { request: 2 })
+        );
+        assert_eq!(
+            app.take_events(),
+            [AppEvent::Ready, AppEvent::QuitCancelled]
+        );
+        drop(lease);
+        assert!(app.is_ready());
+        parent.resolve_close(2, false).unwrap();
+        app.quit().unwrap();
+    }
+    #[test]
+    fn reentrant_close_keeps_the_new_serial() {
+        let h = Host::default();
+        let root = WindowLease::root(true);
+        root.bind(&h);
+        let reentrant = h.clone();
+        root.ready(move |cmd| {
+            if matches!(cmd, DesktopCommand::Resolve(1, false)) {
+                assert!(reentrant.close_requested(2));
+            }
+            true
+        });
+        let w = h.browser_window().unwrap();
+        w.guard_close(true).unwrap();
+        assert!(h.close_requested(1));
+        w.resolve_close(1, false).unwrap();
+        assert_eq!(w.info().unwrap().pending_close, Some(2));
+        assert_eq!(
+            w.take_events().unwrap(),
+            [
+                WindowEvent::Ready,
+                WindowEvent::CloseRequested { request: 2 }
+            ]
+        );
+        w.resolve_close(2, true).unwrap();
     }
     #[test]
     fn guard_and_stale_requests() {
         let (p, _root, c) = family(2);
-        assert!(p.guard_close(true));
+        let w = p.browser_window().unwrap();
+        w.guard_close(true).unwrap();
         assert!(p.close_requested(u64::MAX));
-        let req = u64::MAX.to_string();
-        assert!(!p.guard_close(false));
-        assert!(!c[0].0.resolve_close(&req, true));
-        assert!(!p.resolve_close("0", true));
-        assert!(p.resolve_close(&req, false));
-        assert!(!p.resolve_close(&req, true));
-        assert!(p.guard_close(false));
+        assert_eq!(w.guard_close(false), Err(WindowError::Busy));
+        assert!(
+            c[0].0
+                .browser_window()
+                .unwrap()
+                .resolve_close(u64::MAX, true)
+                .is_err()
+        );
+        assert!(w.resolve_close(0, true).is_err());
+        w.resolve_close(u64::MAX, false).unwrap();
+        assert!(w.resolve_close(u64::MAX, true).is_err());
+        w.guard_close(false).unwrap();
         assert!(!p.close_requested(2));
     }
     #[test]
     fn unsupported_and_failed_delivery() {
         let p = Host::default();
-        assert!(p.window_info().is_none());
+        assert!(p.browser_window().is_err());
         let root = WindowLease::root(false);
         root.bind(&p);
+        let w = p.browser_window().unwrap();
+        let app = w.app().unwrap();
+        assert!(!app.is_ready());
+        assert_eq!(w.set_title("x".into()), Err(WindowError::NotReady));
+        let check = app.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        app.when_ready(move || tx.send(check.is_ready()).unwrap())
+            .unwrap();
         root.ready(|_| false);
-        assert!(!p.query_window() && !p.guard_close(true) && !p.request_close());
-        assert!(
-            p.open_window(OpenWindow {
-                owned: false,
-                modal: true,
-                ..options()
-            })
-            .is_none()
-        );
-        assert!(p.open_window(options()).is_none());
+        assert!(rx.try_recv().unwrap());
+        assert!(app.is_ready());
+        assert!(w.query_snapshot().is_err() && w.guard_close(true).is_err() && w.close().is_err());
+        assert!(matches!(
+            BrowserWindow::new(
+                &w,
+                BrowserWindowOptions {
+                    modal: true,
+                    ..options()
+                }
+            ),
+            Err(WindowError::InvalidArgument)
+        ));
+        assert!(matches!(
+            BrowserWindow::new(&w, options()),
+            Err(WindowError::Rejected)
+        ));
         assert_eq!(
-            p.take_window_events(),
+            w.take_events().unwrap(),
             [
                 WindowEvent::Ready,
-                WindowEvent::OpenFailed { id: "w1".into() }
+                WindowEvent::OpenFailed {
+                    id: w.id().child(1)
+                }
+            ]
+        );
+        drop(root);
+        assert!(!app.is_ready());
+        assert_eq!(
+            app.take_events(),
+            [
+                AppEvent::Ready,
+                AppEvent::Closed(w.id()),
+                AppEvent::WindowAllClosed,
+                AppEvent::Quit
             ]
         );
         let next = WindowLease::root(true);
         next.bind(&p);
         next.ready(|_| false);
-        assert!(p.guard_close(true) && p.close_requested(33));
-        assert!(!p.resolve_close("33", true));
+        let other = p.browser_window().unwrap();
+        assert_ne!(w.id(), other.id());
+        assert!(other.app().unwrap().from_id(w.id()).is_none());
+        assert_eq!(w.destroy(), Err(WindowError::Destroyed));
+        other.guard_close(true).unwrap();
+        assert!(p.close_requested(33));
+        assert!(other.resolve_close(33, true).is_err());
+        assert_eq!(other.info().unwrap().pending_close, Some(33));
+    }
+    #[test]
+    fn app_quit_cancels_then_retries_child_first() {
+        let (p, root, mut children) = family(2);
+        let (h, lease) = children.pop().unwrap();
+        let child = h.browser_window().unwrap();
+        let w = p.browser_window().unwrap();
+        let app = w.app().unwrap();
+        assert_eq!(app.get_all_windows().len(), 2);
+        child.guard_close(true).unwrap();
+        app.quit().unwrap();
+        assert_eq!(app.quit(), Err(WindowError::Busy));
+        assert!(h.close_requested(1));
+        child.resolve_close(1, false).unwrap();
         assert_eq!(
-            p.window_info().unwrap().pending_close.as_deref(),
-            Some("33")
+            app.take_events(),
+            [AppEvent::Ready, AppEvent::QuitCancelled]
+        );
+        app.quit().unwrap();
+        assert!(h.close_requested(2));
+        child.resolve_close(2, true).unwrap();
+        drop(lease);
+        drop(root);
+        assert_eq!(
+            app.take_events(),
+            [
+                AppEvent::Closed(child.id()),
+                AppEvent::Closed(w.id()),
+                AppEvent::Quit
+            ]
         );
     }
     #[test]
@@ -640,15 +733,19 @@ mod tests {
     fn routing_cost() {
         for n in [2, 16, 64] {
             let (p, _root, c) = family(n);
-            let id = format!("w{}", n - 1);
+            let p = p.browser_window().unwrap();
+            let id = p.id().child((n - 1) as u64);
             for len in [1, 65536] {
                 let body = "a".repeat(len);
                 let mut samples = Vec::new();
                 for i in 0..1030 {
                     let now = std::time::Instant::now();
-                    assert!(p.post_window(&id, &body));
+                    p.post_message(id, &body).unwrap();
                     assert_eq!(
-                        std::hint::black_box(c[n - 2].0.take_window_events()).len(),
+                        std::hint::black_box(
+                            c[n - 2].0.browser_window().unwrap().take_events().unwrap()
+                        )
+                        .len(),
                         1
                     );
                     if i >= 30 {

@@ -23,8 +23,8 @@ rust = """<script lang="rust">
 type State = i32;
 fn activate(state: &mut State, tasks: &mut Tasks<State>) {
     *state += 1;
-    tasks.host().resize_physical([400, 240]);
-    tasks.host().browser_window().set_title("Window confirmed".into());
+    tasks.host().browser_window().unwrap().set_content_size(400,240).unwrap();
+    tasks.host().browser_window().unwrap().set_title("Window confirmed".into()).unwrap();
 }
 </script>
 """
@@ -117,7 +117,7 @@ with tempfile.TemporaryDirectory() as directory:
                     marker = "fn " + name + "(&mut self, tasks: &mut Tasks<Self>) {"
                     at = text.index("\n    }", text.index(marker))
                     value = "self.status.clone()" if title is None else json.dumps(title)+".into()"
-                    text = text[:at]+"\n        h.browser_window().set_title("+value+");"+text[at:]
+                    text = text[:at]+"\n        h.browser_window().unwrap().set_title("+value+").unwrap();"+text[at:]
             app = Path(directory) / "CollectionProbe.rv"
             app.write_text(text, encoding="utf8")
             result = json.loads(subprocess.check_output([cli, "build", app, "--engine", engine, "--json"]))
@@ -137,12 +137,12 @@ with tempfile.TemporaryDirectory() as directory:
         if engine == "native":
             text = (source / "Studio.rv").read_text(encoding="utf-8").replace(
                 'e[0]["kind"].as_str().unwrap_or_default());',
-                'e[0]["kind"].as_str().unwrap_or("none")); h.browser_window().set_title(self.status.clone());')
+                'e[0]["kind"].as_str().unwrap_or("none")); h.browser_window().unwrap().set_title(self.status.clone()).unwrap();')
         # Synchronize each real activation before advancing to the next focus target.
         for action, title in (("start", "Playing"), ("sample", "Paused")):
             if engine == "native":
                 marker = "fn " + action + "(&mut self, tasks: &mut Tasks<Self>) {"
-                command = 'tasks.host().browser_window().set_title("' + title + '".into());'
+                command = 'tasks.host().browser_window().unwrap().set_title("' + title + '".into()).unwrap();'
             assert marker in text, marker
             text = text.replace(marker, marker + "\n    " + command)
         app = Path(directory) / "Studio.rv"
