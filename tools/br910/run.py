@@ -7,8 +7,15 @@ import time
 from config import lab, profiles, root, sc, setup
 
 p = sys.argv[1]
-group = setup(p)
-cache = profiles[p][2]
+daily = p == "daily"
+if daily:
+    from daily import workspace
+
+    root, group = workspace()
+    cache = False
+else:
+    group = setup(p)
+    cache = profiles[p][2]
 
 from capture import capture
 from prep import cmd, prepare
@@ -19,6 +26,11 @@ cli = ["cargo", "build", "--locked", "-p", "ruvue-cli"]
 
 
 def cargo(args, cwd):
+    if daily:
+        if args == cli:
+            args = ["cargo", "ui-dev"]
+        elif args == cmd:
+            args = ["cargo", "ui-dev", *cmd[3:]]
     if p == "F":
         hot = {
             "Ruvis": ["ruvis"],
@@ -137,6 +149,14 @@ def run():
     record("clean", "check", steps("clean"))
     for key in ("vis", "core", "rt", "html", "button"):
         trial(key)
+    if daily:
+        record("unified", "check", steps("unified"))
+        record(
+            "standalone",
+            "desktop",
+            [("desktop", lambda: cargo(["cargo", "ui-dev"], root / "Ruvis"))],
+        )
+        return
     record(
         "unified",
         "check",

@@ -136,6 +136,17 @@ class Planner(unittest.TestCase):
             f.write_bytes(b"b")
             self.assertNotEqual(key, v.key_for(cmd))
             f.write_bytes(b"a")
+            config = v.ROOT / ".cargo/config.toml"
+            config.parent.mkdir()
+            config.write_text("[profile.dev]\ndebug = 0")
+            daily = v.key_for(cmd)
+            self.assertTrue(daily)
+            self.assertNotEqual(key, daily)
+            config.write_text("[profile.dev]\ndebug = 2")
+            self.assertNotEqual(daily, v.key_for(cmd))
+            config.write_text("[build]\nrustflags = []")
+            self.assertIsNone(v.key_for(cmd))
+            config.unlink()
             os.environ["RUSTFLAGS"] = "changed"
             self.assertNotEqual(key, v.key_for(cmd))
             self.assertIsNone(v.key_for(cmd[:-1] + ["ruvue-cli"]))

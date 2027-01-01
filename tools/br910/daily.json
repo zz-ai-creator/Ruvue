@@ -1,0 +1,2665 @@
+{
+  "rows": [
+    {
+      "profile": "daily",
+      "key": "prime",
+      "action": "cold",
+      "ms": {
+        "cli": 29868.76,
+        "prepare": 13323.36,
+        "app": 35160.22
+      },
+      "cache": {},
+      "calls": [
+        [
+          "cfg_if",
+          46.3025
+        ],
+        [
+          "stable_deref_trait",
+          57.5805
+        ],
+        [
+          "unicode_ident",
+          127.2659
+        ],
+        [
+          "rustc_hash",
+          132.6799
+        ],
+        [
+          "link",
+          114.5804
+        ],
+        [
+          "build_script_build",
+          242.8549
+        ],
+        [
+          "link",
+          126.3306
+        ],
+        [
+          "siphasher",
+          275.745
+        ],
+        [
+          "link",
+          126.5953
+        ],
+        [
+          "itoa",
+          278.7988
+        ],
+        [
+          "build_script_build",
+          299.778
+        ],
+        [
+          "build_script_build",
+          303.414
+        ],
+        [
+          "link",
+          126.4351
+        ],
+        [
+          "link",
+          117.2569
+        ],
+        [
+          "litemap",
+          339.0187
+        ],
+        [
+          "oxc_data_structures",
+          335.5127
+        ],
+        [
+          "build_script_build",
+          351.407
+        ],
+        [
+          "link",
+          135.4125
+        ],
+        [
+          "link",
+          108.4
+        ],
+        [
+          "build_script_build",
+          360.0223
+        ],
+        [
+          "icu_locale_fallback_data",
+          66.076
+        ],
+        [
+          "build_script_build",
+          376.6346
+        ],
+        [
+          "build_script_build",
+          229.5027
+        ],
+        [
+          "link",
+          114.865
+        ],
+        [
+          "build_script_build",
+          422.1262
+        ],
+        [
+          "oxc_estree",
+          64.7548
+        ],
+        [
+          "static_assertions",
+          69.9685
+        ],
+        [
+          "writeable",
+          467.3912
+        ],
+        [
+          "fastrand",
+          189.4665
+        ],
+        [
+          "percent_encoding",
+          235.9781
+        ],
+        [
+          "allocator_api2",
+          607.8521
+        ],
+        [
+          "icu_segmenter_data",
+          205.0186
+        ],
+        [
+          "bitflags",
+          261.1158
+        ],
+        [
+          "utf_types",
+          338.6023
+        ],
+        [
+          "unicode_width",
+          231.2831
+        ],
+        [
+          "phf_shared",
+          426.7698
+        ],
+        [
+          "cow_utils",
+          214.9532
+        ],
+        [
+          "unicode_id_start",
+          121.8497
+        ],
+        [
+          "link",
+          106.3572
+        ],
+        [
+          "smawk",
+          150.8344
+        ],
+        [
+          "zmij",
+          435.5008
+        ],
+        [
+          "phf",
+          182.379
+        ],
+        [
+          "build_script_build",
+          306.1368
+        ],
+        [
+          "utf8_iter",
+          209.038
+        ],
+        [
+          "version_check",
+          429.2019
+        ],
+        [
+          "phf_generator",
+          278.7532
+        ],
+        [
+          "windows_link",
+          70.1734
+        ],
+        [
+          "bytecount",
+          258.6072
+        ],
+        [
+          "dtoa",
+          197.4686
+        ],
+        [
+          "autocfg",
+          637.8409
+        ],
+        [
+          "arrayvec",
+          280.6655
+        ],
+        [
+          "link",
+          153.5222
+        ],
+        [
+          "build_script_build",
+          256.7541
+        ],
+        [
+          "dtoa_short",
+          155.048
+        ],
+        [
+          "memchr",
+          1132.3152
+        ],
+        [
+          "nonmax",
+          499.1103
+        ],
+        [
+          "link",
+          153.2332
+        ],
+        [
+          "build_script_build",
+          440.9238
+        ],
+        [
+          "equivalent",
+          118.448
+        ],
+        [
+          "link",
+          169.7565
+        ],
+        [
+          "unicode_segmentation",
+          694.2754
+        ],
+        [
+          "zmij_ecma",
+          500.5294
+        ],
+        [
+          "link",
+          131.3388
+        ],
+        [
+          "rustversion",
+          901.9178
+        ],
+        [
+          "link",
+          169.5409
+        ],
+        [
+          "build_script_build",
+          346.8122
+        ],
+        [
+          "build_script_build",
+          296.2072
+        ],
+        [
+          "cpufeatures",
+          88.1404
+        ],
+        [
+          "autocfg_760cb1f031c5b48d_0",
+          54.0282
+        ],
+        [
+          "castaway",
+          147.3898
+        ],
+        [
+          "link",
+          134.5617
+        ],
+        [
+          "build_script_build",
+          351.0676
+        ],
+        [
+          "simdutf8",
+          373.8145
+        ],
+        [
+          "hashbrown",
+          1005.6269
+        ],
+        [
+          "polycool",
+          548.6373
+        ],
+        [
+          "autocfg_760cb1f031c5b48d_1",
+          67.1579
+        ],
+        [
+          "quote",
+          385.0861
+        ],
+        [
+          "crc32fast",
+          272.2973
+        ],
+        [
+          "proc_macro2",
+          1130.3203
+        ],
+        [
+          "typenum",
+          1213.9167
+        ],
+        [
+          "toml_write",
+          260.599
+        ],
+        [
+          "link",
+          141.0422
+        ],
+        [
+          "seq_macro",
+          692.6842
+        ],
+        [
+          "link",
+          105.404
+        ],
+        [
+          "build_script_build",
+          322.7802
+        ],
+        [
+          "oxc_allocator",
+          848.8333
+        ],
+        [
+          "ruvue_parser",
+          610.5763
+        ],
+        [
+          "compact_str",
+          922.8081
+        ],
+        [
+          "parsec_url",
+          1348.5749
+        ],
+        [
+          "link",
+          119.4028
+        ],
+        [
+          "roxmltree",
+          1212.5046
+        ],
+        [
+          "build_script_build",
+          634.3525
+        ],
+        [
+          "indexmap",
+          1102.1718
+        ],
+        [
+          "log",
+          217.6057
+        ],
+        [
+          "num_traits",
+          1162.1006
+        ],
+        [
+          "quote",
+          384.5319
+        ],
+        [
+          "xxhash_rust",
+          365.2753
+        ],
+        [
+          "notify_types",
+          429.7584
+        ],
+        [
+          "proc_macro2",
+          1267.1406
+        ],
+        [
+          "generic_array",
+          882.8299
+        ],
+        [
+          "libc",
+          155.5024
+        ],
+        [
+          "link",
+          110.2818
+        ],
+        [
+          "build_script_build",
+          444.779
+        ],
+        [
+          "crypto_common",
+          108.1268
+        ],
+        [
+          "block_buffer",
+          118.695
+        ],
+        [
+          "num_integer",
+          383.8886
+        ],
+        [
+          "digest",
+          155.8499
+        ],
+        [
+          "sha2",
+          308.228
+        ],
+        [
+          "shared_child",
+          137.3308
+        ],
+        [
+          "winapi_util",
+          189.9889
+        ],
+        [
+          "windows_sys",
+          2460.8214
+        ],
+        [
+          "same_file",
+          117.3654
+        ],
+        [
+          "serde_core",
+          3251.2517
+        ],
+        [
+          "walkdir",
+          230.8167
+        ],
+        [
+          "winnow",
+          2168.6504
+        ],
+        [
+          "num_bigint",
+          1241.2274
+        ],
+        [
+          "notify",
+          641.0905
+        ],
+        [
+          "serde_json",
+          1086.5058
+        ],
+        [
+          "syn",
+          3161.1959
+        ],
+        [
+          "link",
+          132.295
+        ],
+        [
+          "phf_macros",
+          411.7068
+        ],
+        [
+          "phf",
+          132.8745
+        ],
+        [
+          "syn",
+          2826.6041
+        ],
+        [
+          "synstructure",
+          371.9413
+        ],
+        [
+          "syn",
+          4195.1922
+        ],
+        [
+          "link",
+          202.357
+        ],
+        [
+          "oxc_ast_macros",
+          504.7726
+        ],
+        [
+          "link",
+          184.5738
+        ],
+        [
+          "displaydoc",
+          567.851
+        ],
+        [
+          "link",
+          148.0499
+        ],
+        [
+          "yoke_derive",
+          727.7692
+        ],
+        [
+          "oxc_span",
+          236.7907
+        ],
+        [
+          "link",
+          158.5928
+        ],
+        [
+          "zerofrom_derive",
+          798.2931
+        ],
+        [
+          "link",
+          170.6865
+        ],
+        [
+          "zerofrom",
+          93.2594
+        ],
+        [
+          "zerovec_derive",
+          903.5628
+        ],
+        [
+          "oxc_str",
+          238.3902
+        ],
+        [
+          "yoke",
+          170.5537
+        ],
+        [
+          "zerotrie",
+          408.9998
+        ],
+        [
+          "zerovec",
+          793.979
+        ],
+        [
+          "link",
+          118.5481
+        ],
+        [
+          "potential_utf",
+          91.2689
+        ],
+        [
+          "serde_derive",
+          1853.2954
+        ],
+        [
+          "tinystr",
+          120.514
+        ],
+        [
+          "icu_collections",
+          326.9393
+        ],
+        [
+          "serde",
+          408.9151
+        ],
+        [
+          "serde_spanned",
+          81.6938
+        ],
+        [
+          "smallvec",
+          154.276
+        ],
+        [
+          "toml_datetime",
+          168.5939
+        ],
+        [
+          "oxc_index",
+          313.0467
+        ],
+        [
+          "ruvue_web",
+          461.9772
+        ],
+        [
+          "icu_locale_core",
+          987.3299
+        ],
+        [
+          "cssparser",
+          523.6675
+        ],
+        [
+          "cssparser_color",
+          211.674
+        ],
+        [
+          "icu_provider",
+          417.7544
+        ],
+        [
+          "oxc_syntax",
+          734.7705
+        ],
+        [
+          "icu_locale_fallback",
+          279.8223
+        ],
+        [
+          "kurbo",
+          962.1121
+        ],
+        [
+          "svgtypes",
+          417.2983
+        ],
+        [
+          "icu_segmenter",
+          597.4849
+        ],
+        [
+          "textwrap",
+          285.5516
+        ],
+        [
+          "toml_edit",
+          1969.648
+        ],
+        [
+          "toml",
+          547.6098
+        ],
+        [
+          "ruvue_css",
+          1573.1767
+        ],
+        [
+          "oxc_diagnostics",
+          753.8965
+        ],
+        [
+          "oxc_regular_expression",
+          787.8784
+        ],
+        [
+          "ruvue_view",
+          3145.6067
+        ],
+        [
+          "oxc_ast",
+          4178.5422
+        ],
+        [
+          "oxc_ast_visit",
+          870.9194
+        ],
+        [
+          "oxc_ecmascript",
+          341.3792
+        ],
+        [
+          "oxc_parser",
+          3318.154
+        ],
+        [
+          "ruvue_compiler",
+          2920.3593
+        ],
+        [
+          "ruvue_build",
+          1263.8386
+        ],
+        [
+          "ruvue_backend_ruvis",
+          6289.0636
+        ],
+        [
+          "link",
+          678.0896
+        ],
+        [
+          "ruvue",
+          3506.4629
+        ],
+        [
+          "libloading",
+          262.2816
+        ],
+        [
+          "link",
+          122.5438
+        ],
+        [
+          "shlex",
+          263.1226
+        ],
+        [
+          "link",
+          120.4327
+        ],
+        [
+          "build_script_build",
+          290.4624
+        ],
+        [
+          "link",
+          130.0016
+        ],
+        [
+          "simd_adler32",
+          294.1661
+        ],
+        [
+          "link",
+          128.3585
+        ],
+        [
+          "build_script_build",
+          316.0307
+        ],
+        [
+          "build_script_build",
+          317.9507
+        ],
+        [
+          "build_script_build",
+          322.092
+        ],
+        [
+          "link",
+          122.4107
+        ],
+        [
+          "link",
+          111.7535
+        ],
+        [
+          "build_script_build",
+          329.2534
+        ],
+        [
+          "build_script_build",
+          359.2921
+        ],
+        [
+          "minimal_lexical",
+          353.07
+        ],
+        [
+          "adler2",
+          125.9853
+        ],
+        [
+          "glob",
+          547.1859
+        ],
+        [
+          "filetime",
+          178.0695
+        ],
+        [
+          "link",
+          103.7167
+        ],
+        [
+          "build_script_build",
+          607.1194
+        ],
+        [
+          "toml_writer",
+          272.2579
+        ],
+        [
+          "windows_result",
+          306.9312
+        ],
+        [
+          "crc32fast",
+          287.1219
+        ],
+        [
+          "link",
+          113.3489
+        ],
+        [
+          "build_script_build",
+          398.519
+        ],
+        [
+          "windows_strings",
+          441.7077
+        ],
+        [
+          "winnow",
+          569.2789
+        ],
+        [
+          "libc",
+          205.6924
+        ],
+        [
+          "smallvec",
+          274.434
+        ],
+        [
+          "link",
+          99.5472
+        ],
+        [
+          "build_script_build",
+          393.983
+        ],
+        [
+          "heck",
+          291.1546
+        ],
+        [
+          "memchr",
+          1161.3576
+        ],
+        [
+          "link",
+          143.106
+        ],
+        [
+          "build_script_build",
+          389.1126
+        ],
+        [
+          "miniz_oxide",
+          1048.9548
+        ],
+        [
+          "pkg_config",
+          863.2078
+        ],
+        [
+          "find_msvc_tools",
+          1336.6032
+        ],
+        [
+          "link",
+          118.8015
+        ],
+        [
+          "build_script_build",
+          263.5473
+        ],
+        [
+          "windows_threading",
+          138.5503
+        ],
+        [
+          "windows_x86_64_msvc",
+          70.9274
+        ],
+        [
+          "flate2",
+          653.8475
+        ],
+        [
+          "pin_project_lite",
+          113.5268
+        ],
+        [
+          "link",
+          133.239
+        ],
+        [
+          "build_script_build",
+          234.6808
+        ],
+        [
+          "toml_parser",
+          1068.1818
+        ],
+        [
+          "cfg_aliases",
+          76.5993
+        ],
+        [
+          "foldhash",
+          199.9564
+        ],
+        [
+          "tar",
+          1495.7848
+        ],
+        [
+          "raw_window_handle",
+          320.4202
+        ],
+        [
+          "uuid",
+          471.5786
+        ],
+        [
+          "windows_targets",
+          56.7506
+        ],
+        [
+          "link",
+          127.2614
+        ],
+        [
+          "build_script_build",
+          492.5543
+        ],
+        [
+          "tracing_core",
+          713.215
+        ],
+        [
+          "tracing",
+          271.2977
+        ],
+        [
+          "hashbrown",
+          915.0832
+        ],
+        [
+          "accesskit",
+          810.9916
+        ],
+        [
+          "slotmap",
+          708.8426
+        ],
+        [
+          "base64",
+          642.9921
+        ],
+        [
+          "nom",
+          2566.4867
+        ],
+        [
+          "dpi",
+          216.1627
+        ],
+        [
+          "aho_corasick",
+          2926.7293
+        ],
+        [
+          "error_code",
+          173.7723
+        ],
+        [
+          "scoped_tls",
+          90.972
+        ],
+        [
+          "serde_core",
+          3623.1901
+        ],
+        [
+          "smol_str",
+          283.4954
+        ],
+        [
+          "cc",
+          3134.4618
+        ],
+        [
+          "kurbo",
+          2565.2038
+        ],
+        [
+          "rustc_hash",
+          97.5421
+        ],
+        [
+          "serde_spanned",
+          147.6774
+        ],
+        [
+          "svgtypes",
+          938.3844
+        ],
+        [
+          "cursor_icon",
+          128.6464
+        ],
+        [
+          "regex_syntax",
+          4305.7187
+        ],
+        [
+          "toml_datetime",
+          387.7188
+        ],
+        [
+          "cexpr",
+          1108.9886
+        ],
+        [
+          "serde_core",
+          3605.5804
+        ],
+        [
+          "bytemuck",
+          261.9417
+        ],
+        [
+          "accesskit_consumer",
+          1601.7551
+        ],
+        [
+          "clipboard_win",
+          498.3481
+        ],
+        [
+          "unicode_bidi",
+          844.183
+        ],
+        [
+          "roxmltree",
+          1073.9874
+        ],
+        [
+          "syn",
+          5370.604
+        ],
+        [
+          "serde_json",
+          1698.9061
+        ],
+        [
+          "clang_sys",
+          4966.0017
+        ],
+        [
+          "serde_json",
+          1619.8062
+        ],
+        [
+          "toml",
+          1801.5918
+        ],
+        [
+          "syn",
+          6281.4196
+        ],
+        [
+          "link",
+          181.6268
+        ],
+        [
+          "link",
+          184.1616
+        ],
+        [
+          "windows_implement",
+          894.4421
+        ],
+        [
+          "windows_interface",
+          945.4138
+        ],
+        [
+          "prettyplease",
+          1407.7422
+        ],
+        [
+          "regex_automata",
+          3722.7207
+        ],
+        [
+          "regex",
+          565.9298
+        ],
+        [
+          "link",
+          168.044
+        ],
+        [
+          "skia_svg_macros",
+          499.8245
+        ],
+        [
+          "windows_core",
+          588.3808
+        ],
+        [
+          "windows_numerics",
+          232.6469
+        ],
+        [
+          "taffy",
+          2891.6673
+        ],
+        [
+          "softbuffer",
+          375.4555
+        ],
+        [
+          "windows_collections",
+          609.1262
+        ],
+        [
+          "ruvis_surface_win",
+          428.5373
+        ],
+        [
+          "windows_sys",
+          5212.4465
+        ],
+        [
+          "windows_future",
+          778.3062
+        ],
+        [
+          "windows_sys",
+          5216.0245
+        ],
+        [
+          "link",
+          154.6117
+        ],
+        [
+          "serde_derive",
+          2259.944
+        ],
+        [
+          "serde",
+          434.0174
+        ],
+        [
+          "winit",
+          1622.1345
+        ],
+        [
+          "ruvue_web",
+          414.0883
+        ],
+        [
+          "bindgen",
+          3749.397
+        ],
+        [
+          "link",
+          388.9805
+        ],
+        [
+          "build_script_build",
+          980.2557
+        ],
+        [
+          "ruvue_view",
+          3082.2714
+        ],
+        [
+          "skia_bindings",
+          1853.931
+        ],
+        [
+          "link",
+          212.8992
+        ],
+        [
+          "build_script_build",
+          526.3976
+        ],
+        [
+          "windows",
+          8947.4793
+        ],
+        [
+          "accesskit_windows",
+          1258.5065
+        ],
+        [
+          "ruvue_runtime",
+          5051.4748
+        ],
+        [
+          "skia_safe",
+          3616.5834
+        ],
+        [
+          "rufluent",
+          7439.7769
+        ],
+        [
+          "ruvue",
+          140.8929
+        ],
+        [
+          "ruvis",
+          9098.3617
+        ],
+        [
+          "link",
+          945.2637
+        ],
+        [
+          "rufluent_badges",
+          7849.5466
+        ],
+        [
+          "link",
+          957.5588
+        ],
+        [
+          "rufluent_buttons",
+          8265.3746
+        ]
+      ],
+      "before": [
+        {},
+        0
+      ],
+      "after": [
+        {
+          "inc": 909503561,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2323997647
+      ],
+      "changed": [
+        {
+          "inc": 909503561,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2323997647
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0
+    },
+    {
+      "profile": "daily",
+      "key": "clean",
+      "action": "check",
+      "ms": {
+        "cli": 288.71,
+        "app": 339.29
+      },
+      "cache": {},
+      "calls": [],
+      "before": [
+        {
+          "inc": 909503561,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2323997647
+      ],
+      "after": [
+        {
+          "inc": 909503561,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2323997647
+      ],
+      "changed": [
+        {
+          ".d": 71837
+        },
+        71837
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0,
+      "hashes": {
+        "crates/rufluent/ruvue-generated/views.rs": [
+          "6d1f02e1c458fc05445133ea56f91dcaad73c0cf7c3b1fd22c08ab06bc819a2c",
+          1672677
+        ],
+        "examples/buttons/target/ruvue/dynamic.rs": [
+          "19ad534e5454dd8773fa314ef15cf42fc8c110bc24910c6b492fa5debdfeb4ea",
+          785060
+        ],
+        "examples/buttons/target/ruvue/static.rs": [
+          "581ba6903d2e80aced0805afcdd055e76ecb1c6fb63473c1d949c87ccd18d55c",
+          3296458
+        ],
+        "examples/buttons/target/ruvue/app.rvui": [
+          "fab5e2959df9804dce8902d45bc66f9252f8e74b97f9932103617ebde569d587",
+          325065
+        ],
+        "examples/badges/target/ruvue/dynamic.rs": [
+          "4a7d2921b27f7cd2583ec5997eacb4485741482d7bf427012f3db2c996a3bcf4",
+          786029
+        ],
+        "examples/badges/target/ruvue/static.rs": [
+          "6b19df064ecbabac1e6784a1475ecb15217727fad63a3006775df7c0f77ececd",
+          6293659
+        ],
+        "examples/badges/target/ruvue/app.rvui": [
+          "f33f010d8dcc16f5d64ef8dc14507171167c9ca183f7a217c3ec22635e4609cf",
+          988831
+        ]
+      }
+    },
+    {
+      "profile": "daily",
+      "key": "vis",
+      "action": "edit",
+      "ms": {
+        "app": 4244.79
+      },
+      "cache": {},
+      "calls": [
+        [
+          "ruvue",
+          141.811
+        ],
+        [
+          "ruvis",
+          1760.6102
+        ],
+        [
+          "link",
+          983.5818
+        ],
+        [
+          "link",
+          962.7854
+        ],
+        [
+          "rufluent_badges",
+          2097.2504
+        ],
+        [
+          "rufluent_buttons",
+          2121.2778
+        ]
+      ],
+      "before": [
+        {
+          "inc": 909503561,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2323997647
+      ],
+      "after": [
+        {
+          "inc": 906124183,
+          ".rlib": 708378474,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2320618895
+      ],
+      "changed": [
+        {
+          "inc": 267826417,
+          ".pdb": 65355776,
+          ".rlib": 58868828,
+          ".exe": 56152064,
+          ".d": 92783,
+          ".json": 3444,
+          "other": 3437,
+          ".timestamp": 192
+        },
+        448302941
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0
+    },
+    {
+      "profile": "daily",
+      "key": "vis",
+      "action": "restore",
+      "ms": {
+        "app": 4642.22
+      },
+      "cache": {},
+      "calls": [
+        [
+          "ruvue",
+          151.6705
+        ],
+        [
+          "ruvis",
+          1689.5211
+        ],
+        [
+          "link",
+          966.706
+        ],
+        [
+          "rufluent_buttons",
+          2267.6152
+        ],
+        [
+          "link",
+          982.0728
+        ],
+        [
+          "rufluent_badges",
+          2585.3538
+        ]
+      ],
+      "before": [
+        {
+          "inc": 906124183,
+          ".rlib": 708378474,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2320618895
+      ],
+      "after": [
+        {
+          "inc": 906159233,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2320653319
+      ],
+      "changed": [
+        {
+          "inc": 267861467,
+          ".pdb": 65355776,
+          ".rlib": 58868202,
+          ".exe": 56152064,
+          ".d": 92783,
+          ".json": 3444,
+          "other": 3437,
+          ".timestamp": 192
+        },
+        448337365
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0
+    },
+    {
+      "profile": "daily",
+      "key": "core",
+      "action": "edit",
+      "ms": {
+        "app": 3920.42
+      },
+      "cache": {},
+      "calls": [
+        [
+          "rufluent",
+          1465.1144
+        ],
+        [
+          "link",
+          996.8219
+        ],
+        [
+          "link",
+          998.3001
+        ],
+        [
+          "rufluent_buttons",
+          2084.9404
+        ],
+        [
+          "rufluent_badges",
+          2084.2638
+        ]
+      ],
+      "before": [
+        {
+          "inc": 906159233,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2320653319
+      ],
+      "after": [
+        {
+          "inc": 905462302,
+          ".rlib": 708378726,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2319957266
+      ],
+      "changed": [
+        {
+          "inc": 248811423,
+          ".pdb": 65355776,
+          ".exe": 56152064,
+          ".rlib": 46790158,
+          ".d": 59685,
+          ".json": 1426,
+          "other": 933,
+          ".timestamp": 144
+        },
+        417171609
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0
+    },
+    {
+      "profile": "daily",
+      "key": "core",
+      "action": "restore",
+      "ms": {
+        "app": 3892.01
+      },
+      "cache": {},
+      "calls": [
+        [
+          "rufluent",
+          1428.6726
+        ],
+        [
+          "link",
+          1008.2833
+        ],
+        [
+          "link",
+          1008.006
+        ],
+        [
+          "rufluent_badges",
+          2097.249
+        ],
+        [
+          "rufluent_buttons",
+          2096.8504
+        ]
+      ],
+      "before": [
+        {
+          "inc": 905462302,
+          ".rlib": 708378726,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2319957266
+      ],
+      "after": [
+        {
+          "inc": 905474170,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2319968256
+      ],
+      "changed": [
+        {
+          "inc": 248823291,
+          ".pdb": 65355776,
+          ".exe": 56152064,
+          ".rlib": 46789280,
+          ".d": 59685,
+          ".json": 1426,
+          "other": 933,
+          ".timestamp": 144
+        },
+        417182599
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0
+    },
+    {
+      "profile": "daily",
+      "key": "rt",
+      "action": "edit",
+      "ms": {
+        "cli": 284.34,
+        "app": 4656.32
+      },
+      "cache": {},
+      "calls": [
+        [
+          "ruvue",
+          142.045
+        ],
+        [
+          "ruvue_runtime",
+          1003.3027
+        ],
+        [
+          "rufluent",
+          1384.7589
+        ],
+        [
+          "link",
+          1007.2786
+        ],
+        [
+          "link",
+          1007.8454
+        ],
+        [
+          "rufluent_badges",
+          2221.2079
+        ],
+        [
+          "rufluent_buttons",
+          2223.7757
+        ]
+      ],
+      "before": [
+        {
+          "inc": 905474170,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2319968256
+      ],
+      "after": [
+        {
+          "inc": 905025398,
+          ".rlib": 708378498,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2319520134
+      ],
+      "changed": [
+        {
+          "inc": 309752879,
+          ".rlib": 70684052,
+          ".pdb": 65355776,
+          ".exe": 56152064,
+          ".d": 92094,
+          ".json": 2613,
+          "other": 2387,
+          ".timestamp": 240
+        },
+        502042105
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0
+    },
+    {
+      "profile": "daily",
+      "key": "rt",
+      "action": "restore",
+      "ms": {
+        "cli": 280.46,
+        "app": 4605.98
+      },
+      "cache": {},
+      "calls": [
+        [
+          "ruvue",
+          136.7054
+        ],
+        [
+          "ruvue_runtime",
+          1003.299
+        ],
+        [
+          "rufluent",
+          1396.5809
+        ],
+        [
+          "link",
+          991.9897
+        ],
+        [
+          "link",
+          993.2465
+        ],
+        [
+          "rufluent_badges",
+          2168.2704
+        ],
+        [
+          "rufluent_buttons",
+          2168.4666
+        ]
+      ],
+      "before": [
+        {
+          "inc": 905025398,
+          ".rlib": 708378498,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2319520134
+      ],
+      "after": [
+        {
+          "inc": 905021733,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2319515819
+      ],
+      "changed": [
+        {
+          "inc": 309749214,
+          ".rlib": 70683402,
+          ".pdb": 65355776,
+          ".exe": 56152064,
+          ".d": 92094,
+          ".json": 2613,
+          "other": 2387,
+          ".timestamp": 240
+        },
+        502037790
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0
+    },
+    {
+      "profile": "daily",
+      "key": "html",
+      "action": "edit",
+      "ms": {
+        "cli": 3298.08,
+        "prepare": 13533.69,
+        "app": 355.9
+      },
+      "cache": {},
+      "calls": [
+        [
+          "ruvue_build",
+          367.4426
+        ],
+        [
+          "ruvue_backend_ruvis",
+          1528.7433
+        ],
+        [
+          "link",
+          674.5842
+        ],
+        [
+          "ruvue",
+          1452.0973
+        ]
+      ],
+      "before": [
+        {
+          "inc": 905021733,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2319515819
+      ],
+      "after": [
+        {
+          "inc": 903256071,
+          ".rlib": 708378542,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2317750851
+      ],
+      "changed": [
+        {
+          "inc": 113800398,
+          ".rlib": 52040420,
+          ".exe": 26802688,
+          ".pdb": 25243648,
+          ".d": 102894,
+          "other": 4986,
+          ".json": 2621,
+          ".timestamp": 144
+        },
+        217997799
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0,
+      "hashes": {
+        "crates/rufluent/ruvue-generated/views.rs": [
+          "6d1f02e1c458fc05445133ea56f91dcaad73c0cf7c3b1fd22c08ab06bc819a2c",
+          1672677
+        ],
+        "examples/buttons/target/ruvue/dynamic.rs": [
+          "19ad534e5454dd8773fa314ef15cf42fc8c110bc24910c6b492fa5debdfeb4ea",
+          785060
+        ],
+        "examples/buttons/target/ruvue/static.rs": [
+          "581ba6903d2e80aced0805afcdd055e76ecb1c6fb63473c1d949c87ccd18d55c",
+          3296458
+        ],
+        "examples/buttons/target/ruvue/app.rvui": [
+          "fab5e2959df9804dce8902d45bc66f9252f8e74b97f9932103617ebde569d587",
+          325065
+        ],
+        "examples/badges/target/ruvue/dynamic.rs": [
+          "4a7d2921b27f7cd2583ec5997eacb4485741482d7bf427012f3db2c996a3bcf4",
+          786029
+        ],
+        "examples/badges/target/ruvue/static.rs": [
+          "6b19df064ecbabac1e6784a1475ecb15217727fad63a3006775df7c0f77ececd",
+          6293659
+        ],
+        "examples/badges/target/ruvue/app.rvui": [
+          "f33f010d8dcc16f5d64ef8dc14507171167c9ca183f7a217c3ec22635e4609cf",
+          988831
+        ]
+      }
+    },
+    {
+      "profile": "daily",
+      "key": "html",
+      "action": "restore",
+      "ms": {
+        "cli": 3273.41,
+        "prepare": 13681.68,
+        "app": 332.04
+      },
+      "cache": {},
+      "calls": [
+        [
+          "ruvue_build",
+          369.1643
+        ],
+        [
+          "ruvue_backend_ruvis",
+          1550.7203
+        ],
+        [
+          "link",
+          664.3759
+        ],
+        [
+          "ruvue",
+          1406.5177
+        ]
+      ],
+      "before": [
+        {
+          "inc": 903256071,
+          ".rlib": 708378542,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2317750851
+      ],
+      "after": [
+        {
+          "inc": 903274717,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2317768803
+      ],
+      "changed": [
+        {
+          "inc": 113819044,
+          ".rlib": 52039726,
+          ".exe": 26802688,
+          ".pdb": 25243648,
+          ".d": 102894,
+          "other": 4986,
+          ".json": 2621,
+          ".timestamp": 144
+        },
+        218015751
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0,
+      "hashes": {
+        "crates/rufluent/ruvue-generated/views.rs": [
+          "6d1f02e1c458fc05445133ea56f91dcaad73c0cf7c3b1fd22c08ab06bc819a2c",
+          1672677
+        ],
+        "examples/buttons/target/ruvue/dynamic.rs": [
+          "19ad534e5454dd8773fa314ef15cf42fc8c110bc24910c6b492fa5debdfeb4ea",
+          785060
+        ],
+        "examples/buttons/target/ruvue/static.rs": [
+          "581ba6903d2e80aced0805afcdd055e76ecb1c6fb63473c1d949c87ccd18d55c",
+          3296458
+        ],
+        "examples/buttons/target/ruvue/app.rvui": [
+          "fab5e2959df9804dce8902d45bc66f9252f8e74b97f9932103617ebde569d587",
+          325065
+        ],
+        "examples/badges/target/ruvue/dynamic.rs": [
+          "4a7d2921b27f7cd2583ec5997eacb4485741482d7bf427012f3db2c996a3bcf4",
+          786029
+        ],
+        "examples/badges/target/ruvue/static.rs": [
+          "6b19df064ecbabac1e6784a1475ecb15217727fad63a3006775df7c0f77ececd",
+          6293659
+        ],
+        "examples/badges/target/ruvue/app.rvui": [
+          "f33f010d8dcc16f5d64ef8dc14507171167c9ca183f7a217c3ec22635e4609cf",
+          988831
+        ]
+      }
+    },
+    {
+      "profile": "daily",
+      "key": "button",
+      "action": "edit",
+      "ms": {
+        "prepare": 13711.58,
+        "app": 11287.26
+      },
+      "cache": {},
+      "calls": [
+        [
+          "rufluent",
+          5260.146
+        ],
+        [
+          "link",
+          1005.7312
+        ],
+        [
+          "rufluent_badges",
+          5599.19
+        ],
+        [
+          "link",
+          996.1974
+        ],
+        [
+          "rufluent_buttons",
+          5678.6462
+        ]
+      ],
+      "before": [
+        {
+          "inc": 903274717,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2317768803
+      ],
+      "after": [
+        {
+          "inc": 907672460,
+          ".rlib": 708386158,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151947,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2322174898
+      ],
+      "changed": [
+        {
+          "inc": 328497317,
+          ".pdb": 65355776,
+          ".exe": 56152064,
+          ".rlib": 46797590,
+          "generated": 5754237,
+          ".d": 59685,
+          ".json": 1426,
+          "other": 933,
+          ".timestamp": 144
+        },
+        502619172
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0,
+      "hashes": {
+        "crates/rufluent/ruvue-generated/views.rs": [
+          "56770a1f6096bdd7b827840e3362a9e0a1068f0742a8c00aeafb6f07e6a4b030",
+          1672719
+        ],
+        "examples/buttons/target/ruvue/dynamic.rs": [
+          "d5b606e1d058488e7d082e4ce92dc09df30f011d1624cd68a30112e4d58507b1",
+          785060
+        ],
+        "examples/buttons/target/ruvue/static.rs": [
+          "87dd4b34de1f747c7b098c7cef7fed5d6e408ccb7742acb72c38f37fa2407f02",
+          3296458
+        ],
+        "examples/buttons/target/ruvue/app.rvui": [
+          "fab5e2959df9804dce8902d45bc66f9252f8e74b97f9932103617ebde569d587",
+          325065
+        ],
+        "examples/badges/target/ruvue/dynamic.rs": [
+          "4a7d2921b27f7cd2583ec5997eacb4485741482d7bf427012f3db2c996a3bcf4",
+          786029
+        ],
+        "examples/badges/target/ruvue/static.rs": [
+          "6b19df064ecbabac1e6784a1475ecb15217727fad63a3006775df7c0f77ececd",
+          6293659
+        ],
+        "examples/badges/target/ruvue/app.rvui": [
+          "f33f010d8dcc16f5d64ef8dc14507171167c9ca183f7a217c3ec22635e4609cf",
+          988831
+        ]
+      }
+    },
+    {
+      "profile": "daily",
+      "key": "button",
+      "action": "restore",
+      "ms": {
+        "prepare": 13599.23,
+        "app": 10757.6
+      },
+      "cache": {},
+      "calls": [
+        [
+          "rufluent",
+          4942.173
+        ],
+        [
+          "link",
+          970.2135
+        ],
+        [
+          "rufluent_badges",
+          5391.5103
+        ],
+        [
+          "link",
+          982.8149
+        ],
+        [
+          "rufluent_buttons",
+          5448.1086
+        ]
+      ],
+      "before": [
+        {
+          "inc": 907672460,
+          ".rlib": 708386158,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151947,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2322174898
+      ],
+      "after": [
+        {
+          "inc": 906418302,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2320912388
+      ],
+      "changed": [
+        {
+          "inc": 327243159,
+          ".pdb": 65355776,
+          ".exe": 56152064,
+          ".rlib": 46789280,
+          "generated": 5754195,
+          ".d": 59685,
+          ".json": 1426,
+          "other": 933,
+          ".timestamp": 144
+        },
+        501356662
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0,
+      "hashes": {
+        "crates/rufluent/ruvue-generated/views.rs": [
+          "6d1f02e1c458fc05445133ea56f91dcaad73c0cf7c3b1fd22c08ab06bc819a2c",
+          1672677
+        ],
+        "examples/buttons/target/ruvue/dynamic.rs": [
+          "19ad534e5454dd8773fa314ef15cf42fc8c110bc24910c6b492fa5debdfeb4ea",
+          785060
+        ],
+        "examples/buttons/target/ruvue/static.rs": [
+          "581ba6903d2e80aced0805afcdd055e76ecb1c6fb63473c1d949c87ccd18d55c",
+          3296458
+        ],
+        "examples/buttons/target/ruvue/app.rvui": [
+          "fab5e2959df9804dce8902d45bc66f9252f8e74b97f9932103617ebde569d587",
+          325065
+        ],
+        "examples/badges/target/ruvue/dynamic.rs": [
+          "4a7d2921b27f7cd2583ec5997eacb4485741482d7bf427012f3db2c996a3bcf4",
+          786029
+        ],
+        "examples/badges/target/ruvue/static.rs": [
+          "6b19df064ecbabac1e6784a1475ecb15217727fad63a3006775df7c0f77ececd",
+          6293659
+        ],
+        "examples/badges/target/ruvue/app.rvui": [
+          "f33f010d8dcc16f5d64ef8dc14507171167c9ca183f7a217c3ec22635e4609cf",
+          988831
+        ]
+      }
+    },
+    {
+      "profile": "daily",
+      "key": "unified",
+      "action": "check",
+      "ms": {
+        "cli": 306.87,
+        "app": 344.58
+      },
+      "cache": {},
+      "calls": [],
+      "before": [
+        {
+          "inc": 906418302,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2320912388
+      ],
+      "after": [
+        {
+          "inc": 906418302,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2320912388
+      ],
+      "changed": [
+        {
+          ".d": 71837
+        },
+        71837
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0
+    },
+    {
+      "profile": "daily",
+      "key": "standalone",
+      "action": "desktop",
+      "ms": {
+        "desktop": 15254.29
+      },
+      "cache": {},
+      "calls": [
+        [
+          "smallvec",
+          138.7645
+        ],
+        [
+          "ruvis_surface_win",
+          233.159
+        ],
+        [
+          "accesskit_windows",
+          849.5432
+        ],
+        [
+          "cc",
+          971.3707
+        ],
+        [
+          "taffy",
+          1395.1677
+        ],
+        [
+          "link",
+          333.553
+        ],
+        [
+          "build_script_build",
+          895.2432
+        ],
+        [
+          "skia_bindings",
+          1859.9644
+        ],
+        [
+          "link",
+          188.4949
+        ],
+        [
+          "build_script_build",
+          479.7759
+        ],
+        [
+          "skia_safe",
+          2846.6011
+        ],
+        [
+          "ruvis",
+          8082.2242
+        ]
+      ],
+      "before": [
+        {
+          "inc": 906418302,
+          ".rlib": 708377848,
+          ".rmeta": 254129381,
+          ".pdb": 193470464,
+          ".exe": 116775936,
+          ".lib": 66608138,
+          ".dat": 33670720,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 1797189,
+          ".d": 1413625,
+          ".json": 213284,
+          "other": 57674,
+          ".exp": 17624,
+          ".timestamp": 13920
+        },
+        2320912388
+      ],
+      "after": [
+        {
+          "inc": 1087606503,
+          ".rlib": 831413036,
+          ".rmeta": 286418870,
+          ".pdb": 212246528,
+          ".exe": 142957056,
+          ".lib": 133184750,
+          ".dat": 58325264,
+          ".dll": 23795712,
+          "generated": 14151905,
+          ".rs": 3593444,
+          ".d": 1578538,
+          ".json": 224942,
+          "other": 65595,
+          ".exp": 17624,
+          ".timestamp": 14496
+        },
+        2795595100
+      ],
+      "changed": [
+        {
+          "inc": 181188201,
+          ".rlib": 123035188,
+          ".lib": 66576612,
+          ".rmeta": 32289489,
+          ".exe": 26181120,
+          ".dat": 24654544,
+          ".pdb": 18776064,
+          ".rs": 1796255,
+          ".d": 164913,
+          ".json": 11658,
+          "other": 7921,
+          ".timestamp": 576,
+          ".txt": 107,
+          ".sha256": 64,
+          ".languages": 0
+        },
+        474682712
+      ],
+      "cache_bytes": 0,
+      "cache_before": 0
+    }
+  ],
+  "profiles": {
+    "0-Ruvue-ui-dev": {
+      "artifacts": 148,
+      "built": 0,
+      "units": [
+        "ruvue"
+      ],
+      "debug": 0,
+      "bytes": 2795595100
+    },
+    "1-Rufluent-ui-dev": {
+      "artifacts": 141,
+      "built": 0,
+      "units": [
+        "rufluent",
+        "rufluent-badges",
+        "rufluent-buttons",
+        "ruvis",
+        "ruvue"
+      ],
+      "debug": 0,
+      "bytes": 2795595100
+    },
+    "2-Ruvis-ui-dev": {
+      "artifacts": 119,
+      "built": 0,
+      "units": [
+        "ruvis"
+      ],
+      "debug": 0,
+      "bytes": 2795595100
+    },
+    "3-Ruvue-ui-debug": {
+      "artifacts": 148,
+      "built": 148,
+      "units": [
+        "ruvue"
+      ],
+      "debug": 2,
+      "bytes": 4780282592
+    },
+    "4-Rufluent-ui-debug": {
+      "artifacts": 141,
+      "built": 115,
+      "units": [
+        "rufluent",
+        "rufluent-badges",
+        "rufluent-buttons",
+        "ruvis",
+        "ruvue"
+      ],
+      "debug": 2,
+      "bytes": 9194049141
+    },
+    "5-Ruvis-ui-debug": {
+      "artifacts": 119,
+      "built": 13,
+      "units": [
+        "ruvis"
+      ],
+      "debug": 2,
+      "bytes": 10476619238
+    },
+    "6-Ruvue-ui-dev": {
+      "artifacts": 148,
+      "built": 0,
+      "units": [
+        "ruvue"
+      ],
+      "debug": 0,
+      "bytes": 10476619238
+    },
+    "7-Rufluent-ui-dev": {
+      "artifacts": 141,
+      "built": 0,
+      "units": [
+        "rufluent",
+        "rufluent-badges",
+        "rufluent-buttons",
+        "ruvis",
+        "ruvue"
+      ],
+      "debug": 0,
+      "bytes": 10476619238
+    },
+    "8-Ruvis-ui-dev": {
+      "artifacts": 119,
+      "built": 0,
+      "units": [
+        "ruvis"
+      ],
+      "debug": 0,
+      "bytes": 10476619238
+    }
+  }
+}

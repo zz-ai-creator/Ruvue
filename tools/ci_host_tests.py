@@ -17,7 +17,7 @@ def targets(groups, group):
 
 def build(groups):
     start = time.monotonic()
-    command = ["cargo", "test", "--locked", "--config", "profile.dev.debug=0",
+    command = ["cargo", "test", "--locked",
                "-p", "ruvue-cli", "--no-run", "--message-format=json-render-diagnostics"]
     result = subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, check=True)
     harnesses = {}

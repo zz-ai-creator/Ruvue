@@ -1,0 +1,11 @@
+[alias]
+ui-dev = "build --locked -p ruvue-cli"
+ui-debug = "build --locked --profile dev-debug -p ruvue-cli"
+
+[profile.dev]
+debug = 0
+incremental = true
+
+[profile.dev-debug]
+inherits = "dev"
+debug = 2

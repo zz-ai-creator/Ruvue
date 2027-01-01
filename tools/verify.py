@@ -169,9 +169,20 @@ def key_for(cmd):
             output("rustc", "-vV"), output("cargo", "-Vv"), shutil.which("cargo"), sys.version])
     if os.getenv("CARGO_HOME") or os.getenv("RUSTC_WRAPPER") or os.getenv("RUSTC_WORKSPACE_WRAPPER"):
         return None
+    # Only the workspace's profile and alias declarations are self-contained.
+    import tomllib
     for parent in [ROOT, *ROOT.parents, Path.home()]:
-        if any((parent / ".cargo" / file).exists() for file in ("config", "config.toml")):
+        directory = parent / ".cargo"
+        if (directory / "config").exists():
             return None
+        config = directory / "config.toml"
+        if config.exists():
+            if parent != ROOT or config.is_symlink() or directory.is_symlink():
+                return None
+            raw = config.read_bytes()
+            if tomllib.loads(raw.decode("utf8")).keys() - {"alias", "profile"}:
+                return None
+            record([".cargo/config.toml", hashlib.sha256(raw).hexdigest()])
     for file in sorted(output("git", "ls-files", "-z", "--cached", "--others",
                               "--exclude-standard").split("\0")):
         if not file:
@@ -189,9 +200,6 @@ def execute(name, cmd, row):
     if cargo:
         row["cargoProfile"] = "release" if "--release" in cmd else "test" if cmd[1] == "test" else "dev"
         cmd = cmd[:2] + ["--message-format=json-render-diagnostics"] + cmd[2:]
-        # Keep debug assertions. Omit symbol generation only for verification.
-        if "--release" not in cmd and name != "check":
-            cmd = cmd[:2] + ["--config", "profile.dev.debug=0"] + cmd[2:]
     row["command"] = cmd
     row.update(compiled=0, fresh=0, link_targets=0, tests=[])
     violation = False

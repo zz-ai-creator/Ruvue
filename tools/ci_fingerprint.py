@@ -62,6 +62,7 @@ def fingerprints():
                            "RUSTFLAGS", "RUSTC_WRAPPER", "CARGO_BUILD_TARGET", "CARGO_ENCODED_RUSTFLAGS",
                            "RUVIS_ICU_PROFILE", "RUVIS_ICU_LANGUAGES",
                            "RUVUE_CI_CHROME", "RUVUE_VERIFY_REGISTRY", "RUVIS_PATH")})
+    tools["profiles"] = {k: v for k, v in env.items() if k.startswith("CARGO_PROFILE_")}
     # Include all tracked build inputs, even emit templates and build scripts.
     tree = command("git", "ls-files", "-s", "-z", "--", ".", ":(exclude)docs/media",
                    ":(exclude)tools/css-compat")

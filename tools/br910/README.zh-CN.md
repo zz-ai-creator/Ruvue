@@ -50,3 +50,36 @@ F 组仅对应用工作区中的 ruvis、ruvue-runtime、rufluent，CLI 工作�
 - 推荐固定命令组合，在 Ruvue 构建 CLI，在 Rufluent 构建直接消费门面的示例。E 混用两个工作区重复请求门面，单次额外消耗 26.45 s 和 1119.64 MiB。这个结果不能作为跨工作区覆盖指纹或跳过独立框架验证的依据。需要两种解析上下文的验证仍应保留。
 - E 的两次 prepare 占五类新编辑总时间近一半。下一步优先验证生成结果复用和受影响组件筛选，然后再决定是否试点 DLL。所有结论只覆盖本次 Windows 目标和两个真实示例。
 - 各组 Cargo 命令均成功。每组 calls.tsv 均出现两条没有 crate 名的 rustc other 非零返回，缓存组在停服时对应两次 Compilation failures。没有命名 crate 或链接调用失败。计量器不记录此类探测的完整参数，无法进一步归因。独立复算通过，已增加缺组、乱序和逐类链接次数检查。
+
+## BR11–BR12 日常配置复测
+
+在同一父目录下的 Ruvis、Ruvue、Rufluent 三个独立工作树中使用 Cargo 自带的工作区配置发现、lockfile 和指纹。日常构建从各自根目录执行，不能只在外部目录指定 --manifest-path。Ruvis 选择 desktop，Ruvue 只选 CLI，Rufluent 选择门面、组件库并追加所需消费端。不要跨工作区复制 target 指纹或将门面重复放进 CLI 组合构建。Cargo 仍负责判断是否需要重编，上游快照来源由 Rufluent 的 ruvis_pin.py 核对。未改系统 PATH、CI 显式环境变量、默认 Ruvis 特性或正式发布配置。
+
+| 工作区 | 日常 | 完整调试 |
+|---|---|---|
+| Ruvis | cargo ui-dev | cargo ui-debug |
+| Ruvue | cargo ui-dev | cargo ui-debug |
+| Rufluent | cargo ui-dev -p rufluent-buttons | cargo ui-debug -p rufluent-buttons |
+
+Rufluent 必须先按其开发指南生成视图。两种配置都保留断言，产物分别在目标目录的 debug 和 dev-debug 下。调试配置按需构建，会占用额外磁盘。
+
+使用 python daily_report.py 核对留档。若需重建数据，请遵照上文的原生工具链、离线依赖和 Skia 设置，将 BR_DAILY_ROOT 设为三个工作树旁尚不存在的新目录的绝对路径。不要设置 CARGO_INCREMENTAL、CARGO_PROFILE_* 和 CARGO_BUILD_BUILD_DIR。此实验在独立副本中设置同一组临时 CARGO_TARGET_DIR，避免用户目录及外部缓存参与。按以下顺序在本目录运行。
+
+```powershell
+python run.py daily
+python isolation.py
+python daily_report.py --export
+```
+
+按 BR9 的 A 组归档作为修改前基线。两次均用相同的两个消费端、五类编辑、同版工具链和相同 Ruvis 快照，每类取一次。编辑过程不含还原。独立 Ruvis desktop 在五类修改后单列，不能与原 A 组附加测试的不同目标直接比较。此次只编译和核对生成物，没有运行图形验收。
+
+| 修改 | A 组墙钟 s | 日常墙钟 s | 日常 rustc 累计 s | 日常链接累计 s |
+|---|---:|---:|---:|---:|
+| Ruvis Canvas | 7.39 | 4.24 | 6.12 | 1.95 |
+| Runtime | 7.90 | 4.94 | 6.98 | 2.02 |
+| 内置 button 后端 | 20.50 | 17.19 | 3.35 | 0.67 |
+| Rufluent 公共逻辑 | 7.79 | 3.92 | 5.63 | 2.00 |
+| RButton Rust | 41.28 | 25.00 | 16.54 | 2.00 |
+| 合计 | 84.85 | 55.29 | 38.62 | 8.63 |
+
+同一组入口的 A 组 rustc 累计 83.59 s、链接累计 27.69 s，日常构建仍有 18 次具名 rustc 调用和 9 次链接。统一入口产物 6095.03 → 2213.39 MiB，按文件 ID 去重。额外构建独立 Ruvis desktop 后为 2.60 GiB。三个仓库都生成完整符号时合计 9.76 GiB，切回日常入口的 408 条 Cargo 产物记录均为 fresh。两次耗时不可用于估算其他机器或全部测试入口。

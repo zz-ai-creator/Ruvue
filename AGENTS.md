@@ -4,6 +4,9 @@ This file governs work on the Ruvue framework, its tooling, documentation and ex
 
 ## Local Cargo builds
 
+- From this repository root run `cargo ui-dev` for daily work (locked, incremental, no debug symbols). Use `cargo ui-debug` for full symbols in the separate `dev-debug` directory. Both keep debug assertions. The aliases build only the CLI. Build the application facade with its consumers in their workspace. Avoid combining CLI and facade builds unless testing that feature graph.
+- Let Cargo validate its own fingerprints and lockfile. Never copy fingerprints or force reuse across feature sets. Workspace configuration is discovered from the working directory, so change to the project root before invoking Cargo. Explicit environment overrides still apply. Keep release and acceptance gates separate.
+
 - Use standard Cargo commands from the workspace root. Optional local RuCache installations share dependency artifacts across worktrees of the same repository and isolate workspace builds by source fingerprint. Keep machine paths and cache setup outside the repository.
 - Preserve explicit target directories, host provenance and isolated CI/release checks. A cache hit never replaces testing. With RuCache, use `RU_CACHE_TRACE=1` to inspect routing or `RU_CACHE=off` to bypass it.
 
@@ -20,7 +23,7 @@ This file governs work on the Ruvue framework, its tooling, documentation and ex
 - Keep the core limited to presentation and necessary interaction. Delegate external capabilities to application-registered providers or independent crates. Document registration and failure in the machine contract. Diagnose missing providers on use, never silently fall back or perform implicit network I/O.
 - Read `liteContract` in `ruvue capabilities --json` before generating UI calls. Inspect `ruvue api native --json` and validate reviewed native arguments with `ruvue api native.Document.getElementById --arguments '["editor"]' --json`. Only an explicit allow validates that specific native call. Web IDL Lite and Electron Lite cover only explicitly released UI subsets. Out-of-scope calls may fail. Deny missing or ambiguous members. Never infer availability from an audit row or an upstream API. See [the contract](docs/architecture/api-contract.zh-CN.md).
 - Check the matching CLI's `capabilities --json`, `inspect` and `rustView` data before assuming support. For a versioned lookup use `python tools/doc_query.py native input`. Update discovery, documentation and focused tests together when behavior changes.
-- When a local CLI build is needed, use `cargo build --locked -p ruvue-cli` and `target/debug/ruvue` (`ruvue.exe` on Windows). CLI hosts default to crates.io Ruvis unless explicitly overridden. Cargo desktop builds follow the Cargo graph.
+- When a local CLI build is needed, use `cargo ui-dev` and `target/debug/ruvue` (`ruvue.exe` on Windows). CLI hosts default to crates.io Ruvis unless explicitly overridden. Cargo desktop builds follow the Cargo graph.
 
 ## Module ownership
 
