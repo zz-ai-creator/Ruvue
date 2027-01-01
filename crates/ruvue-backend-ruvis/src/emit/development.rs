@@ -508,8 +508,8 @@ impl Program {
         host = host
             .replace("enum Extras {", "#[derive(Clone)]\nenum Extras {")
             .replace(
-                "fn(&ruvue_runtime::resources::Cancellation) -> ImageBytes",
-                "std::sync::Arc<dyn Fn(&ruvue_runtime::resources::Cancellation) -> ImageBytes + Send + Sync>",
+                "fn(&ruvue_runtime::resources::Cancellation) -> ResourceBytes",
+                "std::sync::Arc<dyn Fn(&ruvue_runtime::resources::Cancellation) -> ResourceBytes + Send + Sync>",
             )
             .replace(
                 "type ViewTable<T> = &'static [T];",
@@ -524,9 +524,10 @@ impl Program {
                 "styles: &'static [(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)]",
                 "styles: ViewTable<(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)>",
             )
+            .replace("struct FontSpec {family:&'static str,", "struct FontSpec {family:String,")
             .replace(
-                "type ImageFile = (&'static str,",
-                "type ImageFile = (String,",
+                "type ResourceFile = (&'static str,",
+                "type ResourceFile = (String,",
             )
             .replace(
                 "&self.mounted, self.specs)?",

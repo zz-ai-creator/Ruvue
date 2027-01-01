@@ -20,7 +20,24 @@ assert_eq!(url.href(), "asset:///icons/logo.svg?label=a+b");
 
 在普通任务中传入应用提供的字体字节。CSS 使用 `font-family: BrandText`，撤销时调用 `doc.fonts().delete(&face)?`。`has` 和 `delete` 按对象身份判断，clone 保持身份。注册和撤销在 UI 线程确认，布局在下次呈现更新。同步事件内可查询，修改会返回 `FontMutationDuringDispatch`。
 
-每文档最多 16 个，单份非空字节最多 16 MiB。构造时移动字节，加入时由 Skia 解码第 0 个字面，失败不改变集合。每族一个对象，重复加入同一对象幂等，另一个同名对象返回 `FontFamilyConflict`。名称以 ASCII 字母开头，限 64 个字母、数字或连字符，排除通用族、CSS 保留字、Arial 和 Consolas。仅适用于 Scene 正文与编辑器。暂不支持 Canvas 联动、URL、CSS @font-face、加载事件或 ready。
+每文档最多 16 个，单份非空字节最多 16 MiB。构造时移动字节，加入时由 Skia 解码第 0 个字面，失败不改变集合。每族一个对象，重复加入同一对象幂等，另一个同名对象返回 `FontFamilyConflict`。名称以 ASCII 字母开头，限 64 个字母、数字或连字符，排除通用族、CSS 保留字、Arial 和 Consolas。仅适用于 Scene 正文与编辑器。暂不支持 Canvas 联动、加载事件或 ready。构造器只接收字节。
+
+### 异步字体和 CSS 字体声明
+
+~~~css
+@font-face {
+  font-family: BrandText;
+  src: url("asset:///fonts/Brand.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+.title { font-family: BrandText, "Segoe UI", sans-serif; }
+~~~
+
+顶层 `@font-face` 每族限一个来源，按声明文件解析相对路径。支持单个 `url()`、TTF/OTF、可选 `format("truetype")` 或 `format("opentype")`、normal 或 400 的字重、normal 字形和 swap 显示策略。不支持条件规则、`local()`、多个 src 候选、字符区间和字重范围。按挂载节点计算样式需要异步读取，等待和失败时使用候选列表回退。同一字体资源共享在途加载。最后一个引用离开时取消在途任务或撤销注册。CSS 保留的族名不能通过 `document.fonts.add` 再注册。CSS 与手动注册合计上限 16 个。
+
+Rust 组件可以调用 `tasks.load_font(key, family, source, manifest, apply)`。同一任务键仅交付最新结果，卸载时取消。清单使用生成宿主内的 `ruvue_font_asset`，仅需外部 URL 时传 `|_| None`。应用通过 `ResourceProvider` 授权外部资源。回调收到 `Result<FontFace, String>`，可选择向文档注册。加载成功只代表取得了符合大小限制的字节，解码在注册时执行。
 
 ~~~rust
 fn install(doc: &ruvue::web::Document, bytes: Vec<u8>)

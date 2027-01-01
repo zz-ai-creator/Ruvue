@@ -49,6 +49,10 @@ use ruvue_compiler::Resolver;
 
 #[derive(Default, Serialize, PartialEq)]
 struct Link {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    fonts: Vec<ruvue_view::binary::FontSource>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    font_masks: Vec<u16>,
     run_ids: Vec<(u32, u32, bool, String, u32, String)>,
     runs: Vec<(u8, String)>,
     href: Option<String>,
@@ -2630,6 +2634,47 @@ fn compile_inner(
             "Rust scripts require a view document and behavior host".into(),
         ));
     }
+    let mut fonts = Vec::<ruvue_view::binary::FontSource>::new();
+    let mut font_inputs = BTreeSet::new();
+    for rule in &c.styles {
+        let Some(face) = &rule.font_face else {
+            continue;
+        };
+        let file = rule
+            .origin
+            .as_deref()
+            .or(rule.component_source.as_deref().map(|p| p.as_path()))
+            .unwrap_or(path);
+        let fail = |msg: String| {
+            Diagnostic::new(
+                file,
+                &fs::read_to_string(file).unwrap_or_default(),
+                rule.byte,
+                msg,
+            )
+        };
+        if !rule.layer.is_empty() || !ruvue_compiler::valid_font_family(&face.family) {
+            return Err(fail(
+                "Expected top-level @font-face with a supported family identifier".into(),
+            ));
+        }
+        let source = images::font(file, &face.family, &face.url, &resolver, &mut font_inputs)
+            .map_err(fail)?;
+        if let Some(prev) = fonts
+            .iter()
+            .find(|f| f.family.eq_ignore_ascii_case(&face.family))
+        {
+            if prev != &source {
+                return Err(fail("Only one @font-face per family is supported".into()));
+            }
+        } else {
+            if fonts.len() >= 16 {
+                return Err(fail("At most 16 CSS font faces per document".into()));
+            }
+            fonts.push(source);
+        }
+    }
+    c.styles.retain(|r| r.font_face.is_none());
     let style_sources = components::prepare_styles(&mut c, src.len() + 1);
     let detected: Vec<String> = c
         .root
@@ -2942,6 +2987,32 @@ fn compile_inner(
                 link.background_image = Some(image)
             }
         }
+    }
+    if !fonts.is_empty() {
+        pass.inputs.extend(font_inputs);
+        for (link, node) in pass.links.iter_mut().zip(&ui.nodes) {
+            let masks: Vec<u16> = node
+                .live_styles
+                .iter()
+                .map(|style| {
+                    fonts.iter().enumerate().fold(0, |mask, (i, font)| {
+                        if style
+                            .families
+                            .iter()
+                            .any(|f| f.eq_ignore_ascii_case(&font.family))
+                        {
+                            mask | (1 << i)
+                        } else {
+                            mask
+                        }
+                    })
+                })
+                .collect();
+            if masks.iter().any(|m| *m != 0) {
+                link.font_masks = masks;
+            }
+        }
+        pass.links[0].fonts = fonts;
     }
     // Each dialog owns its descendants' autofocus candidates independently.
     let mut autofocus_scopes = BTreeSet::new();
@@ -3291,8 +3362,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             out,
-            "background_image:{},image:{},parent:{:?},fragments:&{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},standard:&{:?},switch:{switch:?},",
-            images::spec(link.background_image.as_ref(),node),images::spec(link.image.as_ref(),node),node.parent, link.fragments, link.list, link.key, link.condition, link.text, link.click, link.standard
+            "fonts:{},font_masks:&{:?},background_image:{},image:{},parent:{:?},fragments:&{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},standard:&{:?},switch:{switch:?},",
+            images::font_specs(&link.fonts),link.font_masks,images::spec(link.background_image.as_ref(),node),images::spec(link.image.as_ref(),node),node.parent, link.fragments, link.list, link.key, link.condition, link.text, link.click, link.standard
         )
         .unwrap();
         writeln!(
@@ -3819,12 +3890,12 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool, pooled: bool) -> String 
     if shared
         || links
             .iter()
-            .any(|l| l.image.is_some() || l.background_image.is_some())
+            .any(|l| l.image.is_some() || l.background_image.is_some() || !l.fonts.is_empty())
     {
         out.push_str(include_str!("images.inc"));
         out = out.replace(
             "// @image_sync",
-            "if self.fixed.is_none() || !self.images.slots.is_empty() || !self.images.backgrounds.is_empty() {self.images.sync(scene, &self.mounted, self.specs)?;}",
+            "if self.fixed.is_none() || !self.specs[0].fonts.is_empty() || !self.images.fonts.is_empty() || !self.images.slots.is_empty() || !self.images.backgrounds.is_empty() {self.images.sync(scene, &self.mounted, self.specs)?;}",
         );
     } else {
         out.push_str(include_str!("no_images.inc"));

@@ -398,6 +398,12 @@ record!(Bridge {
     plan
 });
 record!(Image { literal, paths });
+record!(FontSource {
+    family,
+    key,
+    path,
+    copy
+});
 // Keep the optional text field in its original wire order. Split at
 // the actual cursor positions so variable-width fields around it remain
 // part of the key, including the mask that distinguishes absence.
@@ -417,10 +423,10 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; byte ;
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
  let point=self.popup_x.is_some() || self.popup_y.is_some();
- let standard=!self.standard.is_empty(); let ext=((self.value_property as u8)<<4) | ((self.tab_origin_end as u8)<<3) | self.overlay_tab_anchor as u8 | ((self.overlay_trap_focus as u8)<<2) | ((self.popup_cross_offset.is_some() as u8)<<1); let extra=ext!=0 || self.aria_sort.is_some() || self.skip_restore || self.render_root || self.dismiss_within || self.overlay_pixel_snap || self.popup_gap_field.is_some() || self.manual_overlay || self.popover.is_some() || self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some();
+ let standard=!self.standard.is_empty(); let ext=((!self.fonts.is_empty() as u8)<<5)|((!self.font_masks.is_empty() as u8)<<6)|((self.value_property as u8)<<4) | ((self.tab_origin_end as u8)<<3) | self.overlay_tab_anchor as u8 | ((self.overlay_trap_focus as u8)<<2) | ((self.popup_cross_offset.is_some() as u8)<<1); let extra=ext!=0 || self.aria_sort.is_some() || self.skip_restore || self.render_root || self.dismiss_within || self.overlay_pixel_snap || self.popup_gap_field.is_some() || self.manual_overlay || self.popover.is_some() || self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some();
  let mask=((extra as u64)<<63) $(| ((self.$opt.is_some() as u64)<<$bit))*;
  mask.put(w);
- if extra { self.gestures.put(w); (((ext!=0) as u8)<<7 | (self.aria_sort.is_some() as u8)<<6 | (self.skip_restore as u8)<<5 | (self.render_root as u8)<<4 | (self.dismiss_within as u8)<<3 | (self.overlay_pixel_snap as u8)<<2 | self.manual_overlay as u8 | (self.popup_gap_field.is_some() as u8)<<1).put(w); if ext!=0 {ext.put(w);if let Some(x)=&self.popup_cross_offset{x.put(w);}}
+ if extra { self.gestures.put(w); (((ext!=0) as u8)<<7 | (self.aria_sort.is_some() as u8)<<6 | (self.skip_restore as u8)<<5 | (self.render_root as u8)<<4 | (self.dismiss_within as u8)<<3 | (self.overlay_pixel_snap as u8)<<2 | self.manual_overlay as u8 | (self.popup_gap_field.is_some() as u8)<<1).put(w); if ext!=0 {ext.put(w);if let Some(x)=&self.popup_cross_offset{x.put(w);}if ext&32!=0{self.fonts.put(w);}if ext&64!=0{self.font_masks.put(w);}}
  if let Some(sort)=&self.aria_sort {sort.put(w);} if let Some(gap)=&self.popup_gap_field {gap.put(w);} ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3) | ((self.popover.is_some() as u8)<<4) | ((self.lazy_editor as u8)<<5) | ((self.reset_action.is_some() as u8)<<6) | ((self.selection.is_some() as u8)<<7)).put(w); if let Some(s)=&self.selection{s.put(w);} if let Some(reset)=&self.reset_action{reset.put(w);} if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} if let Some(popover)=&self.popover {popover.put(w);} }
  $(if let Some(v)=&self.$opt{v.put(w)})*
  $(self.$head.put(w);)* self.byte.put(w); $(self.$tail.put(w);)*
@@ -467,10 +473,12 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; byte ;
  let extra=mask>>63 != 0;
  let mask=mask & !(1u64<<63);
  if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
+ let mut fonts=Vec::new();let mut font_masks=Vec::new();
  let (gestures,aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,tab_origin_end,value_property,popup_cross_offset,popup_gap_field,flags)=if extra {
  let gestures=r.get()?;
  let overlay=r.get::<u8>()?;
- let ext=if overlay&128!=0{let x=r.get::<u8>()?;if !(1..=31).contains(&x){return Err(BAD)} x}else{0}; let cross=if ext&2!=0{Some(r.get()?)}else{None};
+ let ext=if overlay&128!=0{let x=r.get::<u8>()?;if !(1..=127).contains(&x){return Err(BAD)} x}else{0}; let cross=if ext&2!=0{Some(r.get()?)}else{None};
+ if ext&32!=0{fonts=r.get()?;if fonts.is_empty()||fonts.len()>16{return Err(BAD)}}if ext&64!=0{font_masks=r.get()?;if font_masks.is_empty(){return Err(BAD)}}
  let sort=if overlay&64!=0{Some(r.get()?)}else{None};
  let gap=if overlay&2!=0{Some(r.get()?)}else{None};
  (gestures,sort,overlay&32!=0,overlay&16!=0,overlay&8!=0,overlay&4!=0,overlay&1!=0,ext&1!=0,ext&4!=0,ext&8!=0,ext&16!=0,cross,gap,r.get::<u8>()?)
@@ -491,7 +499,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; byte ;
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
  let mut background_image=None;let mut data_attrs=Vec::new();let mut aria_autocomplete=None;let mut active_descendant=None;let mut aria_multiselectable=None;let mut inert=None;let mut aria_busy=None;let mut role_field:Option<String>=None;let mut authored_role=None;let mut vector_fields=None;let mut href_field:Option<(String,Option<String>)>=None;let mut choice_name=None;let mut choice_value=None;let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
  let popover=if flags&16!=0{Some(r.get()?)}else{None};
- let result=Self{aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,tab_origin_end,value_property,popup_cross_offset,popup_gap_field,popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(binding_field!(r,prefix,start,$opt))}else{None},)* $($head:r.get()?,)*
+ let result=Self{fonts,font_masks,aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,tab_origin_end,value_property,popup_cross_offset,popup_gap_field,popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(binding_field!(r,prefix,start,$opt))}else{None},)* $($head:r.get()?,)*
  byte: {
     middle = &start[..start.len()-r.bytes.len()];
     let byte = r.get()?;
@@ -1383,6 +1391,9 @@ impl<'a> Archive<'a> {
         for i in 0..self.node_count() {
             view.nodes
                 .push(self.node_value(i, &mut budget, &mut project)?);
+            if !view.valid_font_row(i) {
+                return Err(BAD);
+            }
         }
         view.styles.reserve_exact(self.style_count());
         for i in 0..self.style_count() {
@@ -1812,6 +1823,44 @@ mod tests {
         .unwrap()
     }
 
+    #[test]
+    fn font_sources_and_variant_masks_are_validated_before_delivery() {
+        let mut view = decode(&shared_fixture()).unwrap();
+        let font = |key: &str| FontSource {
+            family: "Brand".into(),
+            key: key.into(),
+            path: None,
+            copy: false,
+        };
+        view.nodes[0]
+            .bindings
+            .fonts
+            .push(font("https://example.org/a.ttf"));
+        view.nodes[1].bindings.font_masks = vec![1];
+        let bytes = encode(view).unwrap();
+        let mut view = decode(&bytes).unwrap();
+        for invalid in [
+            "file:///a.ttf",
+            "http://name:pw@example.org/a.ttf",
+            "https://EXAMPLE.org/a.ttf",
+            "@assets/../secret.ttf",
+            "@assets/x.png",
+            "unknown.ttf",
+            "./x.ttf",
+        ] {
+            view.nodes[0].bindings.fonts[0] = font(invalid);
+            assert!(view.validate_tables().is_err(), "{invalid}");
+        }
+        view.nodes[0].bindings.fonts[0] = font("@assets/item.ttf");
+        assert!(view.validate_tables().is_ok());
+        view.nodes[1].bindings.font_masks = vec![2];
+        assert!(view.validate_tables().is_err());
+        view.nodes[1].bindings.font_masks = vec![1, 1];
+        assert!(view.validate_tables().is_err());
+        view.nodes[1].bindings.font_masks.clear();
+        view.nodes[1].bindings.fonts.push(font("@assets/item.ttf"));
+        assert!(view.validate_tables().is_err());
+    }
     #[test]
     fn shared_bindings_keep_offsets_and_check_both_sides_of_the_position() {
         let bytes = shared_fixture();

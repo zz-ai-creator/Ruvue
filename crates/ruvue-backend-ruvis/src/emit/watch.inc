@@ -263,7 +263,7 @@ impl WindowState {
             }
             *value=text;
         }
-        let cacheable=self.bridge.effects.borrow().fonts.is_empty() && plain && doc.nodes.len()<=4096 && doc.nodes.iter().all(|n|
+        let cacheable=self.bridge.effects.borrow().fonts.is_empty() && self.live.specs[0].fonts.is_empty() && plain && doc.nodes.len()<=4096 && doc.nodes.iter().all(|n|
             n.classes.is_empty() && n.text_case.iter().all(|v|*v==0) && n.switch.is_none() && n.mask==0 && n.relations.is_empty())
             && doc.styles.iter().all(|p|p.transition==0 && p.effects.motion.is_none()
                 && p.scroll==[false,false] && p.runs.is_empty() && p.svg.is_none())
@@ -409,6 +409,12 @@ impl WindowState {
         self.commit_view(scene,doc,next,start,input.len(),None)
     }
     fn commit_view(&mut self,scene:&mut Scene,doc:Arc<Document>,next:Live,start:std::time::Instant,bytes:usize,run:Option<(usize,usize,usize)>)->Result<(),String>{
+        if self.bridge.effects.borrow().fonts.len()+next.specs[0].fonts.len()>ruvue_runtime::web::FontFaceSet::CAPACITY{
+            return Err("CSS and document fonts exceed the face limit".into())
+        }
+        if self.bridge.effects.borrow().fonts.iter().any(|(f,_)|css_font_declared(&next.specs,f.family())){
+            return Err("CSS font family conflicts with a document font".into())
+        }
         // Check the same slots, native bindings and layout in an isolated scene.
         // Keep both the old handles and the worker's old instances until it succeeds.
         let mut slots = Slots {
@@ -520,7 +526,7 @@ fn template_mapping(old: &Document, new: &Document) -> BTreeMap<usize, usize> {
             if let Some(obj) = bindings.as_object_mut() {
                 // Content and inline styling are projected anew. Preserve
                 // editor identity and listener installation requirements.
-                for k in ["byte", "text", "inline", "runs", "fragments", "language"] {
+                for k in ["byte", "text", "inline", "runs", "fragments", "language", "fonts", "font_masks"] {
                     obj.remove(k);
                 }
                 // Slot numbers shift when an earlier expression is inserted.
@@ -602,7 +608,7 @@ impl Live {
         for (k,mut slot) in std::mem::take(&mut self.images.backgrounds){
             let Some(key)=translate(&k) else{continue};
             if let Some(spec)=&next.specs[key.0].background_image {
-                let request=ImageRequest::new(spec,&slot.request.authored);
+                let request=ResourceRequest::new(spec,&slot.request.authored);
                 if slot.request.key()==request.key(){
                     slot.request.file=request.file;
                     self.images.backgrounds.insert(key,slot);
@@ -616,7 +622,7 @@ impl Live {
             .filter_map(|(k, mut slot)| {
                 let key = translate(&k)?;
                 let spec=next.specs[key.0].image.as_ref()?;
-                let request=ImageRequest::new(spec,&slot.request.authored);
+                let request=ResourceRequest::new(spec,&slot.request.authored);
                 if slot.request.key()!=request.key(){return None}
                 slot.request.file=request.file;
                 slot.variant = usize::MAX;

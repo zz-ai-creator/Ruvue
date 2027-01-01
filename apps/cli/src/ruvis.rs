@@ -853,7 +853,7 @@ fn watch(
                 }
             }
             let prepared = start.elapsed();
-            tracked.stage_images(&p.sources);
+            tracked.stage_resources(&p.sources);
             let frame_data = match p.watch_frame(&o.renderer, &mut next) {
                 Ok(v) => v,
                 Err(e) => {
@@ -863,7 +863,7 @@ fn watch(
                 }
             };
             let built = start.elapsed();
-            let direct = if tracked.images_pending {
+            let direct = if tracked.resources_pending {
                 None
             } else {
                 frame_data.changes(&accepted)
@@ -876,7 +876,7 @@ fn watch(
                 let mut view = frame_data
                     .program()
                     .development_ir(&o.renderer, "desktop")?;
-                tracked.version_images(&mut view);
+                tracked.version_resources(&mut view);
                 serde_json::to_vec(&view).map_err(|e| e.to_string())
             };
             if let Some((payload, full_size)) = direct {

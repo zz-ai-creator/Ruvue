@@ -20,7 +20,24 @@ assert_eq!(url.href(), "asset:///icons/logo.svg?label=a+b");
 
 Supply owned application bytes in an ordinary task. Use `font-family: BrandText` in CSS and `doc.fonts().delete(&face)?` to unregister. Membership uses object identity, preserved by cloning. Registration is acknowledged on the UI thread. Layout updates at the next presentation. Synchronous listeners can call `has` but mutations return `FontMutationDuringDispatch`.
 
-Up to 16 faces per document, each with 1 byte to 16 MiB of data. Construction moves the buffer. Insertion decodes face zero through Skia and leaves membership unchanged on failure. Adding the same object again is idempotent. Another object with the same family yields `FontFamilyConflict`. Use up to 64 ASCII letters, digits or hyphens starting with a letter. Generic families, CSS reserved names, Arial and Consolas are excluded. Scene text and editors only. No Canvas synchronization, URLs, CSS @font-face, loading events or ready promise.
+Up to 16 faces per document, each with 1 byte to 16 MiB of data. Construction moves the buffer. Insertion decodes face zero through Skia and leaves membership unchanged on failure. Adding the same object again is idempotent. Another object with the same family yields `FontFamilyConflict`. Use up to 64 ASCII letters, digits or hyphens starting with a letter. Generic families, CSS reserved names, Arial and Consolas are excluded. Scene text and editors only. The constructor accepts bytes only. No Canvas synchronization, loading events or ready promise.
+
+### Async fonts and CSS declarations
+
+~~~css
+@font-face {
+  font-family: BrandText;
+  src: url("asset:///fonts/Brand.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+.title { font-family: BrandText, "Segoe UI", sans-serif; }
+~~~
+
+Top-level rules accept one URL per family. Paths resolve from the declaring stylesheet. Use TTF or OTF with optional truetype or opentype format hints, normal or 400 weight, normal style and swap display. Conditional rules, local sources, source lists, Unicode ranges and weight ranges are unsupported. Mounted styles trigger asynchronous reads. Fallback families apply during loading and on failure. Removing the last reference cancels pending work or unregisters the face. CSS reserves family names against manual registration. The combined limit is 16 faces per document.
+
+Use `tasks.load_font(key, family, source, manifest, apply)` to acquire bytes in a Rust component. The latest job wins per key and unmounting cancels delivery. Pass the generated `ruvue_font_asset` lookup or `|_| None` for external URLs only. External sources require an application ResourceProvider. The callback receives `Result<FontFace, String>`. Explicit document registration decodes the acquired bytes.
 
 ~~~rust
 fn install(doc: &ruvue::web::Document, bytes: Vec<u8>)

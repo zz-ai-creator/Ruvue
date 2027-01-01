@@ -466,3 +466,47 @@ fn listener_poll_restores_non_default_state_even_when_dispatch_is_closed() {
     assert_eq!(Rc::strong_count(&local), 2);
     assert!(tasks.unwrap().owns_listener(&owner));
 }
+
+#[test]
+fn font_tasks_transfer_borrowed_bytes_and_cancel_replaced_loads() {
+    use crate::resources::FontAsset;
+    use std::borrow::Cow;
+    static DATA: &[u8] = &[1, 2, 3];
+    let port = TaskPort::default();
+    let mut tasks = scope::<Vec<crate::web::FontFace>>(&port);
+    let mut state = Vec::new();
+    let (entered, ready) = mpsc::channel();
+    let (release, gate) = mpsc::channel();
+    tasks
+        .load_font(
+            "font",
+            "OldFace".into(),
+            "asset:///old.ttf".into(),
+            move |_| {
+                entered.send(()).unwrap();
+                gate.recv_timeout(Duration::from_secs(3)).unwrap();
+                None
+            },
+            |_, _| panic!("stale delivery"),
+        )
+        .unwrap();
+    ready.recv_timeout(Duration::from_secs(3)).unwrap();
+    let owner = std::thread::current().id();
+    tasks
+        .load_font(
+            "font",
+            "NewFace".into(),
+            "asset:///new.ttf".into(),
+            move |key| {
+                assert_ne!(std::thread::current().id(), owner);
+                assert_eq!(key, "@assets/new.ttf");
+                Some(FontAsset::Bytes(Cow::Borrowed(DATA)))
+            },
+            |s, result| s.push(result.unwrap()),
+        )
+        .unwrap();
+    release.send(()).unwrap();
+    tasks.deliver(&mut state, wait(&port), false);
+    assert_eq!(state.len(), 1);
+    assert_eq!(state[0].source().as_ref().as_ptr(), DATA.as_ptr());
+}

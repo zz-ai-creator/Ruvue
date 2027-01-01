@@ -23,4 +23,4 @@
 
 `<img>` 与 div 上的单层 `background-image: url(...)` 可共享在途任务。背景要求 `background-size: cover` 和 `background-repeat: no-repeat`。只有本地打包图片使用持久解码缓存。背景失败时清空并输出诊断，不派发图片元素事件。
 
-`resources::font_face(family, source, manifest, &cancel)` 同步获取字体字节。可能阻塞的读取请放在应用工作线程。含字体的生成宿主内可传入 `ruvue_font_asset` 查询本包字体及直接依赖公开别名。只使用外部 URL 时传入 `|_| None`。返回后单独向文档注册。暂不支持 CSS `@font-face`。
+`resources::font_face(family, source, manifest, &cancel)` 同步获取字体字节。可能阻塞的读取请放在应用工作线程。含字体的生成宿主内可传入 `ruvue_font_asset` 查询本包字体及直接依赖公开别名。只使用外部 URL 时传入 `|_| None`。返回后单独向文档注册。异步任务与 CSS `@font-face` 见[文档字体](web-api.zh-CN.md#文档字体)。

@@ -1,19 +1,26 @@
-type ImageBytes = Result<std::borrow::Cow<'static, [u8]>, String>;
-type ImageFile = (&'static str, bool, fn(&ruvue_runtime::resources::Cancellation) -> ImageBytes);
+type ResourceBytes = Result<std::borrow::Cow<'static, [u8]>, String>;
+type ResourceFile = (&'static str, bool, fn(&ruvue_runtime::resources::Cancellation) -> ResourceBytes);
+struct FontSpec {family:&'static str,file:ResourceFile}
+fn css_font_declared(specs:&[Template],family:&str)->bool{
+    specs.first().is_some_and(|root|root.fonts.iter().any(|f|f.family.eq_ignore_ascii_case(family)))
+}
+struct FontSlot {request:ResourceRequest,face:Option<ui::Typeface>}
+enum Decoded {Image(ui::Image), Font(ui::Typeface)}
 struct ImageSpec {
     src: Option<&'static str>,
-    lookup: fn(&str) -> Option<ImageFile>,
+    lookup: fn(&str) -> Option<ResourceFile>,
     styles: &'static [(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)],
 }
 // Only mounted subscribers keep a ticket alive. Queued jobs hold the signal alone.
-struct ImageRequest {
+struct ResourceRequest {
+    font:bool,
     authored: String,
-    file: Option<ImageFile>,
+    file: Option<ResourceFile>,
     identity: std::sync::Arc<str>,
-    ticket: Option<std::sync::Arc<ImageTicket>>,
+    ticket: Option<std::sync::Arc<ResourceTicket>>,
     done: bool,
 }
-impl ImageRequest {
+impl ResourceRequest {
     fn new(spec:&ImageSpec,src:&str)->Self{
         use ruvue_runtime::images::{resolve_resource,Resource};
         let (file,identity)=match resolve_resource(src) {
@@ -26,9 +33,9 @@ impl ImageRequest {
             Ok(Resource::External(url))=>(None,std::sync::Arc::from(url.as_ref())),
             Err(_)=>(None,std::sync::Arc::from("")),
         };
-        Self{authored:src.into(),file,identity,ticket:None,done:false}
+        Self{font:false,authored:src.into(),file,identity,ticket:None,done:false}
     }
-    fn key(&self)->(bool,std::sync::Arc<str>){(self.file.is_some(),self.identity.clone())}
+    fn key(&self)->(bool,bool,std::sync::Arc<str>){(self.font,self.file.is_some(),self.identity.clone())}
     fn finish(&mut self,id:u64)->Option<bool>{
         if self.ticket.as_ref()?.id!=id{return None}
         let aborted=self.ticket.take()?.cancelled.is_cancelled();
@@ -37,7 +44,7 @@ impl ImageRequest {
     }
 }
 struct BackgroundSlot{
-    request:ImageRequest,
+    request:ResourceRequest,
     handle:Handle,
     generation:Option<String>,
 }
@@ -45,34 +52,35 @@ fn paint_background(scene:&mut Scene,h:Handle,picture:Option<ui::Image>)->Result
     // @deliver_css
     Ok(())
 }
-struct ImageTicket {
+struct ResourceTicket {
     id: u64,
     cancelled: std::sync::Arc<ruvue_runtime::resources::Cancellation>,
 }
-impl Drop for ImageTicket {
+impl Drop for ResourceTicket {
     fn drop(&mut self) {
         self.cancelled.cancel();
     }
 }
-struct ImageJob {
+struct ResourceJob {
+    font:bool,
     cancelled: std::sync::Arc<ruvue_runtime::resources::Cancellation>,
     id: u64,
     src: std::sync::Arc<str>,
-    file: Option<ImageFile>,
+    file: Option<ResourceFile>,
 }
-struct ImageWorker {
-    send: std::sync::mpsc::SyncSender<ImageJob>,
-    recv: std::sync::mpsc::Receiver<(u64, Result<ui::Image,String>)>,
+struct ResourceWorker {
+    send: std::sync::mpsc::SyncSender<ResourceJob>,
+    recv: std::sync::mpsc::Receiver<(u64, Result<Decoded,String>)>,
 }
-type ImageWake = std::sync::Arc<dyn Fn() + Send + Sync>;
-impl ImageWorker {
-    fn start(wake: Option<ImageWake>) -> Result<Self, String> {
+type ResourceWake = std::sync::Arc<dyn Fn() + Send + Sync>;
+impl ResourceWorker {
+    fn start(wake: Option<ResourceWake>) -> Result<Self, String> {
         // Bound both directions. The scene thread only uses nonblocking operations.
-        let (send, jobs) = std::sync::mpsc::sync_channel::<ImageJob>(2);
+        let (send, jobs) = std::sync::mpsc::sync_channel::<ResourceJob>(2);
         let (results, recv) = std::sync::mpsc::sync_channel(2);
         let run=ruvue_runtime::teardown::Ticket::default();
         std::thread::Builder::new()
-            .name("ruvue-images".into())
+            .name("ruvue-display-resources".into())
             .spawn(move || {
                 let _run=run;
                 let mut cache = ui::ImageCache::new(32 * 1024 * 1024);
@@ -81,9 +89,16 @@ impl ImageWorker {
                         if job.cancelled.is_cancelled() {
                             return Err(String::from("Cancelled"));
                         }
+                        if job.font {
+                            let (_,_,get)=job.file.ok_or("Missing font source")?;
+                            let bytes=get(&job.cancelled)?;
+                            if job.cancelled.is_cancelled(){return Err(String::from("Cancelled"))}
+                            if bytes.len()>ruvue_runtime::web::FontFace::MAX_BYTES{return Err(String::from("Font too large"))}
+                            return ui::Typeface::from_bytes(bytes).map(Decoded::Font).map_err(|_|String::from("Invalid font"))
+                        }
                         if let Some((key, external, get)) = job.file {
                             if !external && let Some(image) = cache.get(key.as_ref()) {
-                                return Ok(image);
+                                return Ok(Decoded::Image(image));
                             }
                             let bytes = get(&job.cancelled)?;
                             if bytes.len() > ruvue_runtime::resources::ResourceKind::Image.max_bytes() {
@@ -98,8 +113,8 @@ impl ImageWorker {
                             ui::Image::decode(&bytes).map_err(|_|String::from("Invalid image"))
                         } else {
                             Err(String::from("Unknown image resource"))
-                        }
-                    })).unwrap_or_else(|_| Err(String::from("Image loader panicked")));
+                        }.map(Decoded::Image)
+                    })).unwrap_or_else(|_| Err(String::from("Resource provider panicked")));
                     if results.send((job.id, image)).is_err() {
                         break;
                     }
@@ -115,7 +130,7 @@ impl ImageWorker {
 struct ImageSlot {
     text_style: Option<(f32,u16,ui::TextStyle)>,
     ink: ui::Ink,
-    request:ImageRequest,
+    request:ResourceRequest,
     handle: Handle,
     generation: Option<String>,
     alt: Option<String>,
@@ -140,15 +155,16 @@ impl ImageSlot {
 #[derive(Default)]
 struct Images {
     validate_only:bool,
+    fonts:BTreeMap<String,FontSlot>,
     backgrounds: BTreeMap<Key, BackgroundSlot>,
-    worker: Option<ImageWorker>,
-    wake: Option<ImageWake>,
+    worker: Option<ResourceWorker>,
+    wake: Option<ResourceWake>,
     slots: BTreeMap<Key, ImageSlot>,
     serial: u64,
 }
 impl Images {
-    fn requests(&self)->impl Iterator<Item=&ImageRequest>{
-        self.slots.values().map(|s|&s.request).chain(self.backgrounds.values().map(|s|&s.request))
+    fn requests(&self)->impl Iterator<Item=&ResourceRequest>{
+        self.fonts.values().map(|s|&s.request).chain(self.slots.values().map(|s|&s.request)).chain(self.backgrounds.values().map(|s|&s.request))
     }
     fn failure(&self, key:&Key)->Option<&str>{
         self.slots.get(key)?.failure.as_deref()
@@ -165,6 +181,8 @@ impl Images {
         mounted: &MountTable<Mounted>,
         specs: &'static [Template],
     ) -> Result<(), String> {
+        let faces=&specs[0].fonts;
+        let mut needed=0u16;
         self.slots.retain(|key, slot| {
             mounted
                 .get(key)
@@ -173,6 +191,7 @@ impl Images {
         self.backgrounds.retain(|key,slot|mounted.get(key).is_some_and(|m|m.handle==slot.handle && m.generation==slot.generation));
         for (key, m) in mounted.iter() {
             let t=&specs[key.0];
+            if let Some(&mask)=t.font_masks.get(m.variant){needed|=mask;}
             if let Some(spec)=&t.background_image {
                 let value=m.inline.iter().rev().find_map(|v|match v{
                     Inline::BackgroundImage(s)=>Some(s.as_deref()),_=>None
@@ -182,7 +201,7 @@ impl Images {
                     paint_background(scene,m.handle,None)?;
                     self.backgrounds.remove(key);
                     if let Some(src)=name{
-                        self.backgrounds.insert(key.clone(),BackgroundSlot{request:ImageRequest::new(spec,src),handle:m.handle,generation:m.generation.clone()});
+                        self.backgrounds.insert(key.clone(),BackgroundSlot{request:ResourceRequest::new(spec,src),handle:m.handle,generation:m.generation.clone()});
                     }
                 }
             }
@@ -198,7 +217,7 @@ impl Images {
             let ink = specs[key.0].editor_ink(m.variant, &m.inline);
             let slot = self.slots.entry(key.clone()).or_insert_with(|| ImageSlot {
                 text_style: None, ink,
-                request:ImageRequest::new(spec,src),
+                request:ResourceRequest::new(spec,src),
                 handle: h,
                 generation: m.generation.clone(),
                 alt: None,
@@ -247,6 +266,24 @@ impl Images {
                     .map_err(err)?;
             }
         }
+        if !self.validate_only && (!faces.is_empty() || !self.fonts.is_empty()){
+            let mut old=std::mem::take(&mut self.fonts);
+            for (index,spec) in faces.iter().enumerate(){
+                if index>=16 || needed&(1u16<<index)==0 {continue}
+                if old.get(&spec.family[..]).is_some_and(|s|s.request.identity.as_ref()==&spec.file.0[..] && s.request.file.as_ref().is_some_and(|f|f.1==spec.file.1)){
+                    let (name,slot)=old.remove_entry(&spec.family[..]).unwrap();
+                    self.fonts.insert(name,slot);
+                }else{
+                    let request=ResourceRequest{font:true,authored:String::new(),file:Some(spec.file.clone()),identity:std::sync::Arc::from(&spec.file.0[..]),ticket:None,done:false};
+                    self.fonts.insert(spec.family.to_string(),FontSlot{request,face:None});
+                }
+            }
+            for (family,slot) in old{
+                if let Some(face)=slot.face{
+                    scene.unregister_font(&family,&face).map_err(|e|format!("CSS font removal: {e:?}"))?;
+                }
+            }
+        }
         self.schedule()
     }
     fn schedule(&mut self) -> Result<(), String> {
@@ -254,14 +291,14 @@ impl Images {
             return Ok(());
         }
         if self.worker.is_none() {
-            self.worker = Some(ImageWorker::start(self.wake.clone())?);
+            self.worker = Some(ResourceWorker::start(self.wake.clone())?);
         }
         let worker = self.worker.as_ref().unwrap();
         let mut inflight = HashMap::new();
         for slot in self.requests() {
             if let Some(ticket)=&slot.ticket{inflight.insert(slot.key(),ticket.clone());}
         }
-        for slot in self.slots.values_mut().map(|s|&mut s.request)
+        for slot in self.fonts.values_mut().map(|s|&mut s.request).chain(self.slots.values_mut().map(|s|&mut s.request))
             .chain(self.backgrounds.values_mut().map(|s|&mut s.request))
             .filter(|s| !s.done && s.ticket.is_none())
         {
@@ -271,8 +308,9 @@ impl Images {
                 continue;
             }
             self.serial += 1;
-            let ticket=std::sync::Arc::new(ImageTicket{id:self.serial,cancelled:Default::default()});
-            let job = ImageJob {
+            let ticket=std::sync::Arc::new(ResourceTicket{id:self.serial,cancelled:Default::default()});
+            let job = ResourceJob {
+                font:slot.font,
                 cancelled: ticket.cancelled.clone(),
                 id: self.serial,
                 src: slot.identity.clone(),
@@ -284,7 +322,7 @@ impl Images {
                     inflight.insert(key, ticket);
                 }
                 Err(std::sync::mpsc::TrySendError::Full(_)) => continue,
-                Err(_) => return Err("Image worker disconnected".into()),
+                Err(_) => return Err("Resource worker disconnected".into()),
             }
         }
         Ok(())
@@ -302,8 +340,25 @@ impl Images {
                 match worker.recv.try_recv() {
                     Ok(value) => value,
                     Err(std::sync::mpsc::TryRecvError::Empty) => break,
-                    Err(_) => return Err("Image worker disconnected".into()),
+                    Err(_) => return Err("Resource worker disconnected".into()),
                 }
+            };
+            for (family,slot) in &mut self.fonts {
+                let Some(aborted)=slot.request.finish(ticket) else{continue};
+                if aborted {continue}
+                match &image {
+                    Ok(Decoded::Font(face))=>match scene.register_font(family,face){
+                        Ok(_)=>slot.face=Some(face.clone()),
+                        Err(e)=>eprintln!("CSS font {family}: {e:?}"),
+                    },
+                    Err(e)=>eprintln!("CSS font {family}: {e}"),
+                    _=>return Err("Mismatched resource delivery".into())
+                }
+            }
+            let image=match image{
+                Ok(Decoded::Image(bitmap))=>Ok(bitmap),
+                Ok(Decoded::Font(_))=>{self.schedule()?;continue}
+                Err(e)=>Err(e)
             };
             let mut changes = Vec::new();
             let mut failed = Vec::new();

@@ -1601,6 +1601,7 @@ fn append_rules(
     let mut selectors = selectors.into_iter().peekable();
     while let Some((class, local_prefix)) = selectors.next() {
         rules.push(StyleRule {
+            font_face: None,
             starting: false,
             css_scope: None,
             scope_boundary: None,
@@ -1726,7 +1727,54 @@ fn mark_starting(rule: &mut StyleRule) -> Parsed<()> {
     rule.starting = true;
     Ok(())
 }
+fn font_rule(p: &mut Parser<'_>) -> Parsed<FontRule> {
+    let (mut family, mut url) = (None, None);
+    while !p.is_exhausted() {
+        if p.try_parse(|q| q.expect_semicolon()).is_ok() {
+            continue;
+        }
+        let key = p.expect_ident_cloned()?;
+        p.expect_colon()?;
+        match key.to_ascii_lowercase().as_str() {
+            "font-family" => family = Some(p.expect_ident_or_string()?.to_string()),
+            "src" => {
+                url = Some(p.expect_url()?.to_string());
+                if p.try_parse(|q| q.expect_function_matching("format"))
+                    .is_ok()
+                {
+                    p.parse_nested_block(|q| -> Parsed<()> {
+                        match q.expect_ident_or_string()?.to_ascii_lowercase().as_str() {
+                            "truetype" | "opentype" => Ok(()),
+                            _ => Err(ParseError::unexpected_token()),
+                        }
+                    })?;
+                }
+            }
+            "font-weight" => {
+                if p.try_parse(|q| q.expect_ident_matching("normal")).is_err()
+                    && p.expect_integer()? != 400
+                {
+                    return Err(ParseError::unexpected_token());
+                }
+            }
+            "font-style" => p.expect_ident_matching("normal")?,
+            "font-display" => p.expect_ident_matching("swap")?,
+            _ => return Err(ParseError::unexpected_token()),
+        }
+        if !p.is_exhausted() {
+            p.expect_semicolon()?
+        }
+    }
+    Ok(FontRule {
+        family: family.ok_or_else(ParseError::unexpected_token)?,
+        url: url
+            .filter(|s| !s.is_empty())
+            .ok_or_else(ParseError::unexpected_token)?,
+    })
+}
+
 enum Group {
+    FontFace,
     Starting,
     Query(Vec<Conditions>),
     Keyframes(String),
@@ -1758,6 +1806,7 @@ pub fn layer_name(q: &mut Parser<'_>) -> Parsed<Vec<String>> {
 }
 pub fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
     StyleRule {
+        font_face: None,
         starting: false,
         css_scope: None,
         scope_boundary: None,
@@ -2152,6 +2201,10 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         if self.depth >= 32 {
             return Err(ParseError::unexpected_token());
         }
+        if self.depth == 0 && name.eq_ignore_ascii_case("font-face") {
+            p.expect_exhausted()?;
+            return Ok(Group::FontFace);
+        }
         if name.eq_ignore_ascii_case("starting-style") {
             p.expect_exhausted()?;
             return Ok(Group::Starting);
@@ -2221,6 +2274,12 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         if matches!(&media, Group::Query(query) if query.iter().all(|q|q.impossible)) {
             while p.next().is_ok() {}
             return Ok(result);
+        }
+        if matches!(media, Group::FontFace) {
+            let byte = self.base + start.position().byte_index();
+            let mut rule = marker(vec![], byte);
+            rule.font_face=Some(Box::new(font_rule(p).map_err(|_|ParseError::custom(Error::new(byte,"Expected @font-face with font-family, one url(), normal style/weight and optional font-display:swap")))?));
+            return Ok(vec![rule]);
         }
         if let Group::Property(name) = &media {
             let byte = self.base + start.position().byte_index();
@@ -2354,7 +2413,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                         }
                         r.css_scope = Some(bounds.clone());
                     }
-                    Group::Keyframes(_) | Group::Property(_) => unreachable!(),
+                    Group::FontFace | Group::Keyframes(_) | Group::Property(_) => unreachable!(),
 
                     Group::Layers(names) => {
                         r.layer.splice(0..0, names[0].clone());
@@ -2389,7 +2448,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 Group::Layers(names) => {
                     set.layer.splice(0..0, names[0].clone());
                 }
-                Group::Keyframes(_) | Group::Property(_) => unreachable!(),
+                Group::FontFace | Group::Keyframes(_) | Group::Property(_) => unreachable!(),
             }
             self.animations.push(set);
         }
@@ -4388,6 +4447,32 @@ mod recovery_tests {
         assert_eq!(rules[1].class, "btn:focus-visible");
     }
 
+    #[test]
+    fn font_face_descriptors_are_explicit() {
+        let rules=parse(r#"@font-face{font-family:"Brand";src:url("item.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}"#,0).unwrap();
+        let font = rules[0].font_face.as_ref().unwrap();
+        assert_eq!((&*font.family, &*font.url), ("Brand", "item.ttf"));
+        for src in [
+            "local(Arial)",
+            "url(a),url(b)",
+            "url(a) format(woff2)",
+            "url(a);font-weight:bold",
+            "url(a);font-display:block",
+            "url(a);unicode-range:U+42",
+        ] {
+            assert!(
+                parse(&format!("@font-face{{font-family:Brand;src:{src}}}"), 0).is_err(),
+                "{src}"
+            );
+        }
+        assert!(
+            parse(
+                "@media (min-width:100px){@font-face{font-family:Brand;src:url(a)}}",
+                0
+            )
+            .is_err()
+        );
+    }
     #[test]
     fn conditional_declarations_preserve_order_and_scope() {
         let rules = parse(

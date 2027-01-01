@@ -1,5 +1,7 @@
 
 type ImageSpec = ();
+type FontSpec = ();
+fn css_font_declared(_:&[Template],_:&str)->bool{false}
 #[derive(Default)]
 struct Images;
 impl Images {

@@ -16,19 +16,26 @@ use std::{
 struct Key(usize, Option<String>);
 include!("../../crates/ruvue-backend-ruvis/src/emit/mount_table.inc");
 type ImageEvent = (Handle, ruvue_runtime::events::Kind);
+use ruvue_runtime::images::css_url as background_url;
+enum Inline {
+    BackgroundImage(Option<String>),
+}
 struct Template {
+    fonts: &'static [FontSpec],
+    font_masks: &'static [u16],
+    interaction: [((), (), (), (), (), (), (), (), (), Option<&'static str>); 1],
     editor_style: fn(usize) -> (f32, u16, ui::TextStyle),
     background_image: Option<ImageSpec>,
     image: Option<ImageSpec>,
 }
 impl Template {
-    fn editor_ink(&self, variant: usize, inline: &[ui::Ink]) -> ui::Ink {
+    fn editor_ink(&self, variant: usize, _inline: &[Inline]) -> ui::Ink {
         assert_eq!(variant, 0);
-        inline.last().copied().unwrap_or(ui::Ink::Rgba(0x000000ff))
+        ui::Ink::Rgba(0x000000ff)
     }
 }
 struct Mounted {
-    inline: Vec<ui::Ink>,
+    inline: Vec<Inline>,
     handle: Handle,
     generation: Option<String>,
     text: Option<String>,
@@ -39,6 +46,9 @@ struct Mounted {
 include!("../../crates/ruvue-backend-ruvis/src/emit/images.inc");
 
 static SPECS: [Template; 1] = [Template {
+    fonts: &[],
+    font_masks: &[],
+    interaction: [((), (), (), (), (), (), (), (), (), None)],
     editor_style: |_| (16., 400, Default::default()),
     background_image: None,
     image: Some(ImageSpec {
@@ -192,4 +202,59 @@ fn only_current_subscribers_receive_completions() {
     assert!(images.pump(&mut scene, false).unwrap().is_empty());
     assert!(!images.pending());
     assert_eq!(images.failure(&new_key), None);
+}
+
+#[test]
+fn css_face_retires_on_unmount_and_stale_jobs_cannot_register() {
+    static FONTS: [Template; 1] = [Template {
+        fonts: &[FontSpec {
+            family: "Brand",
+            file: ("@assets/brand.ttf", false, |_| {
+                Ok(std::borrow::Cow::Borrowed(include_bytes!(
+                    "../../vendor/ruvis/tools/settings/InterVariable.ttf"
+                )))
+            }),
+        }],
+        font_masks: &[1],
+        interaction: [((), (), (), (), (), (), (), (), (), None)],
+        editor_style: |_| (16., 400, Default::default()),
+        background_image: None,
+        image: None,
+    }];
+    let mut scene = Scene::new(100, 100, 1.).unwrap();
+    let key = Key(0, None);
+    let mut rows = MountTable::default();
+    rows.insert(
+        key.clone(),
+        Mounted {
+            inline: Vec::new(),
+            handle: scene.root(),
+            generation: None,
+            text: None,
+            label: None,
+            variant: 0,
+        },
+    );
+    let mut jobs = Images::default();
+    assert!(css_font_declared(&FONTS, "bRaNd"));
+    jobs.sync(&mut scene, &rows, &FONTS).unwrap();
+    let old = jobs.fonts["Brand"]
+        .request
+        .ticket
+        .as_ref()
+        .unwrap()
+        .cancelled
+        .clone();
+    let row = rows.remove(&key).unwrap();
+    jobs.sync(&mut scene, &rows, &FONTS).unwrap();
+    assert!(old.is_cancelled());
+    assert!(!jobs.pending());
+    rows.insert(key.clone(), row);
+    jobs.sync(&mut scene, &rows, &FONTS).unwrap();
+    assert!(jobs.pump(&mut scene, true).unwrap().is_empty());
+    let face = jobs.fonts["Brand"].face.clone().unwrap();
+    rows.remove(&key);
+    jobs.sync(&mut scene, &rows, &FONTS).unwrap();
+    assert!(jobs.fonts.is_empty());
+    assert!(!scene.unregister_font("Brand", &face).unwrap());
 }

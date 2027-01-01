@@ -79,8 +79,8 @@ impl Bridge {
                     fonts.remove(i);
                 }else{
                     if found.is_some(){return V::Bool(true)}
-                    if fonts.len()>=ruvue_runtime::web::FontFaceSet::CAPACITY{return V::Failure(WebError::ResourceLimit)}
-                    if fonts.iter().any(|(f,_)|f.family().eq_ignore_ascii_case(face.family())){return V::Failure(WebError::FontFamilyConflict)}
+                    if fonts.len()+live.specs[0].fonts.len()>=ruvue_runtime::web::FontFaceSet::CAPACITY{return V::Failure(WebError::ResourceLimit)}
+                    if css_font_declared(&live.specs,face.family()) || fonts.iter().any(|(f,_)|f.family().eq_ignore_ascii_case(face.family())){return V::Failure(WebError::FontFamilyConflict)}
                     let Ok(tf)=ui::Typeface::from_bytes(face.source()) else{return V::Failure(WebError::InvalidFont)};
                     if scene.register_font(face.family(),&tf).is_err(){return V::Failure(WebError::InvalidFont)}
                     fonts.push((face.clone(),tf));

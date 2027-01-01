@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const FORMAT: usize = 12;
-pub const IR_VERSION: u32 = 47;
+pub const IR_VERSION: u32 = 48;
 
 pub fn format_name() -> String {
     format!("rvui-binary-v{FORMAT}")
@@ -105,9 +105,20 @@ pub struct Image {
 #[serde(transparent)]
 pub struct DragMode(pub Option<(bool, String)>);
 
+#[derive(Serialize, Deserialize, PartialEq)]
+pub struct FontSource {
+    pub family: String,
+    pub key: String,
+    pub path: Option<String>,
+    pub copy: bool,
+}
 #[derive(Serialize, Deserialize)]
 #[cfg_attr(test, derive(Default))]
 pub struct Bindings {
+    #[serde(default)]
+    pub fonts: Vec<FontSource>,
+    #[serde(default)]
+    pub font_masks: Vec<u16>,
     #[serde(default)]
     pub run_ids: Vec<(u32, u32, bool, String, u32, String)>,
     /// 0 literal, 1 interpolation, 2 line break, 3 CSS-generated literal.
@@ -624,7 +635,113 @@ impl AsRef<Bindings> for Bindings {
     }
 }
 
+impl FontSource {
+    // RVUI is a trusted build artifact. Source paths are compiler-manifest paths,
+    // not user URLs. Provider URLs must already be canonical and policy-checked.
+    fn valid(&self) -> bool {
+        use ruvue_web::resource::{Resource, resolve_resource};
+        if !ruvue_web::valid_font_family(&self.family) {
+            return false;
+        }
+        let mut key = self.key.as_str();
+        if let Some((version, id)) = key.split_once('\0') {
+            if self.path.is_none() || version.parse::<u64>().is_err() {
+                return false;
+            }
+            key = id;
+        }
+        if key.contains(':') {
+            return self.path.is_none()
+                && !self.copy
+                && matches!(resolve_resource(key),Ok(Resource::External(url)) if url==key);
+        }
+        if key.contains(['\\', '?', '#']) || key.chars().any(char::is_control) {
+            return false;
+        }
+        let relative = if key.starts_with("@assets/") || key.starts_with("./") {
+            key
+        } else {
+            let Some((package, relative)) = key.split_once('/') else {
+                return false;
+            };
+            let Some((name, version)) = package.split_once('@') else {
+                return false;
+            };
+            if name.is_empty()
+                || version.is_empty()
+                || !name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                || !version
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b".-+".contains(&b))
+            {
+                return false;
+            }
+            relative
+        };
+        let asset = relative.starts_with("@assets/");
+        let Some(tail) = relative
+            .strip_prefix("@assets/")
+            .or_else(|| relative.strip_prefix("./"))
+        else {
+            return false;
+        };
+        if tail.split('/').any(|s| matches!(s, "" | "." | ".."))
+            || ![".ttf", ".otf"]
+                .iter()
+                .any(|ext| tail.to_ascii_lowercase().ends_with(ext))
+        {
+            return false;
+        }
+        match &self.path {
+            None => asset && !self.copy,
+            Some(path) => {
+                let path = std::path::Path::new(path);
+                (!self.copy || asset)
+                    && path.is_absolute()
+                    && !path
+                        .components()
+                        .any(|c| matches!(c, std::path::Component::ParentDir))
+                    && path.ends_with(tail)
+            }
+        }
+    }
+}
+
 impl<B: AsRef<Bindings>> View<B> {
+    fn valid_font_row(&self, i: usize) -> bool {
+        let node = &self.nodes[i];
+        let b = node.bindings.as_ref();
+        if b.fonts.is_empty() && b.font_masks.is_empty() {
+            return true;
+        }
+        let faces = &self.nodes[0].bindings.as_ref().fonts;
+        if faces.len() > 16 || i != 0 && !b.fonts.is_empty() {
+            return false;
+        }
+        if i == 0
+            && faces.iter().enumerate().any(|(idx, f)| {
+                !f.valid()
+                    || faces[..idx]
+                        .iter()
+                        .any(|other| other.family.eq_ignore_ascii_case(&f.family))
+            })
+        {
+            return false;
+        }
+        b.font_masks.is_empty()
+            || self
+                .nodes
+                .get(node.style_owner.unwrap_or(i))
+                .is_some_and(|owner| {
+                    b.font_masks.len() == owner.styles.len()
+                        && b.font_masks
+                            .iter()
+                            .all(|mask| u32::from(*mask) >> faces.len() == 0)
+                })
+    }
+
     /// Check all indices used during template materialization before interning symbols.
     pub fn validate_tables(&self) -> Result<(), String> {
         if self.engine != "native" {
@@ -723,6 +840,9 @@ impl<B: AsRef<Bindings>> View<B> {
             }
         }
         for (i, node) in self.nodes.iter().enumerate() {
+            if !self.valid_font_row(i) {
+                return Err(error("invalid font sources or variant masks"));
+            }
             // Query metadata is independent of style pooling. A conditional
             // class refers to exactly one global switch or local field.
             if node.classes.len() > 19

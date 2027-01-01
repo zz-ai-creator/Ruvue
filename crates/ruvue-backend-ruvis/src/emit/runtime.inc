@@ -545,6 +545,8 @@ struct Template {
     href_field: Option<(&'static str,Option<&'static str>)>,
     image: Option<ImageSpec>,
     background_image: Option<ImageSpec>,
+    fonts:ViewTable<FontSpec>,
+    font_masks:ViewTable<u16>,
     fragments: ViewTable<(usize, bool, &'static str)>,
     list: Option<&'static str>,
     key: Option<&'static str>,

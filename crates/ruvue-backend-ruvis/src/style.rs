@@ -82,7 +82,7 @@ pub(crate) struct Style {
     pub(crate) visible_overflow: [bool; 2],
     pub(crate) shadows: Vec<String>,
     pub(crate) scroll: [bool; 2],
-    families: Vec<String>,
+    pub(crate) families: Vec<String>,
     pub language: Option<String>,
     // HTML directionality survives independent CSS direction overrides.
     pub(crate) html_rtl: bool,

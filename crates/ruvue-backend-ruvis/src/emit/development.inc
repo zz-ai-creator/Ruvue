@@ -263,7 +263,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
             let path=path.clone();
             let external=path.is_none();
             let resource_key=key.clone();
-            let load: std::sync::Arc<dyn Fn(&ruvue_runtime::resources::Cancellation) -> ImageBytes + Send + Sync> =
+            let load: std::sync::Arc<dyn Fn(&ruvue_runtime::resources::Cancellation) -> ResourceBytes + Send + Sync> =
                 std::sync::Arc::new(move |cancelled| {
                     let Some(path)=&path else{return ruvue_runtime::images::external_image(&resource_key,cancelled)};
                     ruvue_runtime::resources::read_bounded(std::path::Path::new(path),ruvue_runtime::resources::ResourceKind::Image)
@@ -292,6 +292,17 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         class_fields: table(node.classes.iter().map(Bind::bind)),
         text: b.text.bind(),
         // @binding_start
+        fonts:table(b.fonts.iter().map(|font|{
+            let path=font.path.clone();
+            let key=font.key.clone();
+            FontSpec{family:font.family.clone(),file:(font.key.clone(),path.is_none(),std::sync::Arc::new(move |cancelled|{
+                if let Some(path)=&path{
+                    ruvue_runtime::resources::read_bounded(std::path::Path::new(path),ruvue_runtime::resources::ResourceKind::Font)
+                        .map(std::borrow::Cow::Owned).map_err(|_|String::from("Font resource unavailable"))
+                }else{ruvue_runtime::resources::external_font(&key,cancelled)}
+            }))}
+        })),
+        font_masks:table(b.font_masks.iter().copied()),
         background_image:b.background_image.as_ref().map(image_spec),
         image:b.image.as_ref().map(image_spec),
         event: b.click.bind(),

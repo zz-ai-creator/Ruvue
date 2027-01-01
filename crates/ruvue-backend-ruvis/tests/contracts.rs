@@ -2630,6 +2630,37 @@ fn image_sources_are_package_scoped_and_checked_before_generation() {
 }
 
 #[test]
+fn font_rules_resolve_from_the_stylesheet_and_reject_ambiguous_faces() {
+    let project = Project::new("font-sheet");
+    let path = project.0.join("App.rv");
+    fs::create_dir_all(project.0.join("theme")).unwrap();
+    project.write("theme/brand.ttf", "placeholder");
+    project.write("App.rv",r#"<template><window width="100px" height="100px"><div>test</div></window></template><style src="./theme/site.css"></style>"#);
+    project.write(
+        "theme/site.css",
+        "@font-face{font-family:Brand;src:url(brand.ttf)}div{font-family:Brand, sans-serif}",
+    );
+    let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    assert!(
+        program
+            .sources
+            .contains(&project.0.join("theme/brand.ttf").canonicalize().unwrap())
+    );
+    for bad in [
+        "@font-face{font-family:Brand;src:url(file:///secret.ttf)}",
+        "@font-face{font-family:Brand;src:url(https://pw@example.org/a.ttf)}",
+        "@font-face{font-family:Brand;src:url(asset:///../a.ttf)}",
+        "@font-face{font-family:Brand;src:url(demo://one)}@font-face{font-family:brand;src:url(demo://two)}",
+    ] {
+        project.write("App.rv",&format!(r#"<template><window width="100px" height="100px"><div/></window></template><style>{bad}</style>"#));
+        assert!(
+            ruvue_backend_ruvis::compile_program(&path).is_err(),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
 fn image_styles_validate_fit_and_position() {
     let project = Project::new("image-style");
     for fit in ["fill", "contain", "cover", "none", "scale-down", "crop"] {

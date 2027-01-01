@@ -38,6 +38,7 @@ struct Environment {
 // Compare the effective rules after expansion and relation binding instead.
 fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
     let StyleRule {
+        font_face,
         starting,
         css_scope,
         scope_boundary,
@@ -60,7 +61,8 @@ fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
         class,
         values,
     } = a;
-    *starting == b.starting
+    *font_face == b.font_face
+        && *starting == b.starting
         && *css_scope == b.css_scope
         && *scope_boundary == b.scope_boundary
         && *local_prefix == b.local_prefix

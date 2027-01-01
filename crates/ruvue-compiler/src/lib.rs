@@ -1,6 +1,6 @@
 //! Backend-independent component frontend. Offsets are UTF-8 bytes in the source file.
 pub use ruvue_view::web;
-pub use ruvue_web::events;
+pub use ruvue_web::{events, valid_font_family};
 pub mod event_binding;
 
 /// Public element vocabulary for native templates and tooling.

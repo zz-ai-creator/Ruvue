@@ -14548,6 +14548,7 @@
         "every",
         "ordered",
         "latest",
+        "load_font",
         "cancel",
         "pending",
         "on_notify",

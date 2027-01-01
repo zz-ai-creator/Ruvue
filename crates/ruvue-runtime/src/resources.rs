@@ -107,6 +107,13 @@ pub fn read_bounded(path: &std::path::Path, kind: ResourceKind) -> std::io::Resu
     }
     Ok(bytes)
 }
+#[doc(hidden)]
+pub fn external_font(
+    identity: &str,
+    cancelled: &Cancellation,
+) -> Result<Cow<'static, [u8]>, String> {
+    read_external(ResourceKind::Font, identity, cancelled).map(Cow::Owned)
+}
 /// A font manifest entry. Only a declared external key grants provider access.
 pub enum FontAsset {
     Bytes(Cow<'static, [u8]>),
@@ -125,7 +132,7 @@ pub fn font_face(
     if cancelled.is_cancelled() {
         return Err("Cancelled".into());
     }
-    let load = |id: &str| read_external(ResourceKind::Font, id, cancelled).map(Cow::Owned);
+    let load = |id: &str| external_font(id, cancelled);
     let bytes = match resolve_resource(source)? {
         Resource::External(url) => load(&url)?,
         Resource::Package(key) => match manifest(&key).ok_or("Unknown packaged font")? {

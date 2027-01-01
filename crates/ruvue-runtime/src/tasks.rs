@@ -33,13 +33,13 @@ type Outcome<T> = Result<T, TaskError>;
 /// Cooperative cancellation. A cancelled job cannot update the component,
 /// even if it never checks this token.
 #[derive(Clone, Default)]
-pub struct Cancellation(Arc<AtomicBool>);
+pub struct Cancellation(Arc<crate::resources::Cancellation>);
 impl Cancellation {
     pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::Acquire)
+        self.0.is_cancelled()
     }
     fn cancel(&self) {
-        self.0.store(true, Ordering::Release);
+        self.0.cancel();
     }
 }
 
@@ -765,6 +765,29 @@ impl<S> Tasks<S> {
         let id = self.port.register(&self.owner, Some(schedule), false)?;
         self.entries.insert(id, Entry { key, callback });
         Ok(())
+    }
+
+    /// Acquire font bytes off the UI thread. A newer task with the same key replaces this load.
+    /// The receiving component chooses when to register the resulting face.
+    pub fn load_font(
+        &mut self,
+        key: &'static str,
+        family: String,
+        source: String,
+        manifest: impl FnOnce(&str) -> Option<crate::resources::FontAsset> + Send + 'static,
+        apply: impl FnOnce(&mut S, Result<crate::web::FontFace, String>) + 'static,
+    ) -> Outcome<()> {
+        self.latest(
+            key,
+            None,
+            move |cancel| crate::resources::font_face(family, &source, manifest, &cancel.0),
+            move |state, outcome| {
+                apply(
+                    state,
+                    outcome.unwrap_or_else(|e| Err(format!("Font task failed: {e:?}"))),
+                )
+            },
+        )
     }
 
     /// Supersede earlier work for this key. The optional timeout is in ms.

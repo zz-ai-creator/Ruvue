@@ -200,8 +200,16 @@ pub struct CssScope {
     pub limit: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct FontRule {
+    pub family: String,
+    pub url: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct StyleRule {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_face: Option<Box<FontRule>>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub starting: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
