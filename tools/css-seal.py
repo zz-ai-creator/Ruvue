@@ -83,6 +83,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core", action="store_true")
     parser.add_argument("--browser", type=Path)
+    parser.add_argument("--debug-artifact", nargs=2, metavar=("PATH", "SHA256"))
     args = parser.parse_args()
     head = revision(ROOT)
     evidence = dict(core=args.core, revision=head)
@@ -162,7 +163,8 @@ def main():
                 "--case", "Movement", "--scale", scale)
     if not args.core and part in (None, "css"):
         fixtures()
-        probe(SUITE / "verify.py", "--browser", browser)
+        extra = ["--debug-artifact", *args.debug_artifact] if args.debug_artifact and not part else []
+        probe(SUITE / "verify.py", "--browser", browser, *extra)
     if not args.core and part in (None, "interaction"):
         if part:
             fixtures()
