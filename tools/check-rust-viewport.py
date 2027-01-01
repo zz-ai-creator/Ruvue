@@ -115,7 +115,7 @@ def measure(host, path, ops, repeat, width, modes):
                 if op == "hover":
                     assert row["pixels"] > 0
                     assert (t["collected"], t["layoutPasses"]) == (
-                        (4005, 1) if mode == "full" else (0, 0))
+                        (4 * 1000 + 7, 1) if mode == "full" else (0, 0))
                 if op == "scroll":
                     assert t["mounted"] == t["disposed"] == 0 and row["pixels"] > 0
                     assert (t["culledRoots"] > 0) == (mode == "prune")

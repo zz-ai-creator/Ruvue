@@ -1533,6 +1533,8 @@ fn native_list_static_rows() {
 #[test]
 #[ignore = "builds and drives a native Rust component host"]
 fn native_list_viewport() {
+    // Four nodes per row and seven fixed nodes, including the implicit document shell.
+    const FULL: usize = 4 * 1000 + 7;
     let fixture = Fixture::new();
     let source = root().join("apps/cli/tests/fixtures/rust/viewport");
     for file in ["App.rv", "Row.rv"] {
@@ -1564,12 +1566,12 @@ fn native_list_viewport() {
     // Entering and leaving an automatic stacking context can reorder descendants.
     for i in 19..=20 {
         let entry = &fast[i];
-        assert_eq!(all[i]["trace"]["collected"], 4005);
+        assert_eq!(all[i]["trace"]["collected"], FULL);
         assert_eq!(all[i]["trace"]["culledRoots"], 0);
         assert!(entry["pixels"].as_u64().unwrap() > 0);
         // Navigation retains the button path but skips one leaf per offscreen row.
         assert_eq!(entry["trace"]["culledRoots"], 990);
-        assert_eq!(entry["trace"]["collected"], 4005 - 990);
+        assert_eq!(entry["trace"]["collected"], FULL - 990);
     }
     // In a persistent opacity layer both transitions must remain paint-only.
     let app = fs::read_to_string(source.join("App.rv")).unwrap();
@@ -1601,10 +1603,10 @@ fn native_list_viewport() {
         (13, 990),
         (14, 980),
     ] {
-        assert_eq!(all[i]["trace"]["collected"], 4005);
+        assert_eq!(all[i]["trace"]["collected"], FULL);
         assert_eq!(all[i]["trace"]["culledRoots"], 0);
         assert_eq!(painted[i]["trace"]["culledRoots"], skipped);
-        assert_eq!(painted[i]["trace"]["collected"], 4005 - 3 * skipped);
+        assert_eq!(painted[i]["trace"]["collected"], FULL - 3 * skipped);
     }
 }
 
