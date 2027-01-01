@@ -769,6 +769,12 @@ mod tests {
         let w = h.browser_window().unwrap();
         let (tx, rx) = std::sync::mpsc::channel();
         h.connect(move |op| tx.send(op).is_ok());
+        w.focus().unwrap();
+        w.set_content_size(321, 240).unwrap();
+        assert_eq!(
+            w.set_content_size(0, 240),
+            Err(WindowError::InvalidArgument)
+        );
         w.hide().unwrap();
         w.show().unwrap();
         w.maximize().unwrap();
@@ -780,6 +786,8 @@ mod tests {
         assert!(matches!(
             rx.try_iter().collect::<Vec<_>>().as_slice(),
             [
+                Focus,
+                Resize([321, 240]),
                 Visible(false),
                 Visible(true),
                 Focus,

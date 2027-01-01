@@ -126,6 +126,18 @@ fn semantics(key: &str) -> Option<Value> {
             "request cancellable closes in reverse creation order",
             "busy, unsupported or rejected. Cancellation stops remaining requests",
         ),
+        "BrowserWindow.getAllWindows" => (
+            "App registry, includes reserved windows before Ready",
+            "empty after run ends",
+        ),
+        "BrowserWindow.fromId" => (
+            "App registry lookup including reservations, opaque WindowId only",
+            "None for stale or foreign IDs",
+        ),
+        "BrowserWindow.id" => (
+            "opaque WindowId scoped to this run, stable across observations",
+            "not an OS handle or numeric ID",
+        ),
         "BrowserWindow.constructor" => (
             "reserve an independent window and select its compiled view at initialization, Ready confirms presentation",
             "invalid options, stale opener, capacity, transport rejection or later OpenFailed",
@@ -289,7 +301,7 @@ fn semantics(key: &str) -> Option<Value> {
         _ => return None,
     };
     Some(
-        json!({"effect":effect,"failure":errors,"host":"mounted desktop","lifetime":if key.starts_with("Menu."){"immutable menu value"}else if key.starts_with("Tray.")||key.starts_with("nativeTheme."){"owner window"}else if key.starts_with("Display."){"immutable observation"}else if key.starts_with("BrowserWindow.") || key.starts_with("screen."){"window lease"}else if key.starts_with("app."){"application run"}else{"current document instance"}}),
+        json!({"effect":effect,"failure":errors,"host":if key=="Menu.buildFromTemplate" || INDEX[key][0]=="url"{"pure data"}else{"mounted desktop"},"lifetime":if matches!(key,"BrowserWindow.fromId"|"BrowserWindow.getAllWindows"){"application run"}else if key.starts_with("Menu."){"immutable menu value"}else if key.starts_with("Tray.")||key.starts_with("nativeTheme."){"owner window"}else if key.starts_with("Display."){"immutable observation"}else if key.starts_with("BrowserWindow.") || key.starts_with("screen."){"window lease"}else if key.starts_with("app."){"application run"}else{"current document instance"}}),
     )
 }
 
@@ -347,8 +359,29 @@ fn describe_parameter(p: &mut Value, key: &str) {
         "u32" if key=="screen.getDisplayMatching"=>{p["min"]=1.into();p["max"]=u32::MAX.into();p["unit"]="DIP".into();}
         "u32" if matches!(key,"BrowserWindow.setContentSize"|"BrowserWindow.setSize"|"BrowserWindow.setBounds")=>{p["min"]=1.into();p["max"]=16384.into();p["unit"]="DIP".into();}
         "impl FnOnce () + Send + 'static" => p["placeholder"]=json!({"rustType":"ReadyCallback"}),
+        "WindowId"=>p["placeholder"]=json!({"rustType":"WindowId"}),
         "&BrowserWindow"=>p["placeholder"]=json!({"rustType":"BrowserWindow"}),
-        "BrowserWindowOptions"=>{p["options"]=json!({"width":[1,16384],"height":[1,16384],"unit":"client DIP","parent":"opener WindowId only","modal":"requires parent","titleMaxBytes":16384,"dataMaxBytes":65536});}
+        "BrowserWindowOptions"=>{
+            let mut fields=serde_json::Map::new();
+            for (name,field) in RUST.as_object().unwrap() {
+                if let Some(name)=name.strip_prefix("BrowserWindowOptions::") {
+                    fields.insert(name.to_string(),json!({"name":name,"type":field["field"],"required":false,"default":field["default"]}));
+                }
+            }
+            for name in ["width","height"] {
+                fields[name]["min"]=1.into();
+                fields[name]["max"]=16384.into();
+                fields[name]["unit"]="client DIP".into();
+            }
+            fields["title"]["maxBytes"]=RUST["BrowserWindow::MAX_TITLE_BYTES"].clone();
+            fields["title"]["nul"]=false.into();
+            fields["data"]["maxBytes"]=65536.into();
+            fields["modal"]["whenTrueRequires"]="parent".into();
+            fields["parent"]["nullable"]=true.into();
+            fields["parent"]["placeholder"]=json!({"rustType":"WindowId","of":"opener"});
+            p["additionalProperties"]=false.into();
+            p["fields"]=fields.into();
+        }
         "String" if key == "BrowserWindow.setTitle" => {
             p["maxBytes"] = RUST["BrowserWindow::MAX_TITLE_BYTES"].clone();
             p["nul"] = false.into();
@@ -424,6 +457,12 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
             let sub = fields
                 .get(k)
                 .ok_or_else(|| format!("{path}.{k}: unknown field"))?;
+            if *x == true
+                && let Some(required) = sub["whenTrueRequires"].as_str()
+                && input.get(required).is_none_or(Value::is_null)
+            {
+                return Err(format!("{path}.{k}: requires {required}"));
+            }
             validate(sub, x, &format!("{path}.{k}"))?;
         }
         return Ok(());
@@ -467,9 +506,10 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
                 && !separator
         }),
         "Option<&Menu>" => v.is_null() || *v == json!({"rustType":"Menu"}),
-        "String" if p["maxUtf16"].is_number() => v
-            .as_str()
-            .is_some_and(|s| s.encode_utf16().count() <= 127 && !s.contains(char::from(0))),
+        "String" if p["maxUtf16"].is_number() => v.as_str().is_some_and(|s| {
+            s.encode_utf16().count() as u64 <= p["maxUtf16"].as_u64().unwrap_or(0)
+                && !s.contains(char::from(0))
+        }),
         "Vec<u8>" if p["exactBytes"].is_number() => *v == json!({"byteLength":p["exactBytes"]}),
         "Vec<u8>" => {
             v.as_object().is_some_and(|o| o.len() == 1)
@@ -482,24 +522,16 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
             .as_u64()
             .is_some_and(|n| n > 0 && n <= p["max"].as_u64().unwrap_or(0)),
         "impl FnOnce () + Send + 'static" => *v == json!({"rustType":"ReadyCallback"}),
+        "WindowId" => *v == p["placeholder"],
         "&BrowserWindow" => *v == json!({"rustType":"BrowserWindow"}),
-        "BrowserWindowOptions" => v.as_object().is_some_and(|o| {
-            o.iter().all(|(name, value)| match name.as_str() {
-                "width" | "height" => value.as_u64().is_some_and(|n| (1..=16384).contains(&n)),
-                "title" => value
-                    .as_str()
-                    .is_some_and(|s| s.len() <= 16384 && !s.contains(char::from(0))),
-                "data" => value.as_str().is_some_and(|s| s.len() <= 65536),
-                "parent" => *value == json!({"rustType":"WindowId","of":"opener"}),
-                "modal" => value
-                    .as_bool()
-                    .is_some_and(|b| !b || o.contains_key("parent")),
-                _ => false,
-            })
-        }),
+        "Option<WindowId>" => {
+            (p["nullable"] == true && v.is_null())
+                || (p["placeholder"].is_object() && *v == p["placeholder"])
+        }
         "&FontFace" => *v == json!({"rustType":"FontFace"}),
         "String" => v.as_str().is_some_and(|s| {
-            p["maxBytes"].as_u64().is_some_and(|m| s.len() as u64 <= m) && !s.contains('\0')
+            p["maxBytes"].as_u64().is_some_and(|m| s.len() as u64 <= m)
+                && (p["nul"] != false || !s.contains('\0'))
         }),
         "bool" => v.is_boolean(),
         "&str" => v
@@ -584,7 +616,158 @@ fn check(signature: &Value, args: &str) -> std::result::Result<(), String> {
     Ok(())
 }
 
-pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Result<Value> {
+static PLATFORMS: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(include_str!("lite-platforms.json")).unwrap());
+
+fn requires(key: &str) -> &'static [&'static str] {
+    match key {
+        "Menu.popup" => &["popup"],
+        "Tray.setContextMenu" => &["tray", "popup"],
+        k if k.starts_with("Tray.") => &["tray"],
+        "BrowserWindow.setBounds" | "BrowserWindow.setSize" | "BrowserWindow.setPosition" => {
+            &["frame"]
+        }
+        "screen.getCursorScreenPoint" => &["cursor"],
+        "Display.workArea" => &["work_area"],
+        _ => &[],
+    }
+}
+
+fn audit_key(path: &str) -> Option<&'static str> {
+    Some(match path {
+        "CanvasRenderingContext2D::clip_with_rule" => "CanvasRenderingContext2D.clip",
+        "CanvasRenderingContext2D::fill_with_rule" => "CanvasRenderingContext2D.fill",
+        "Element::animate_with_options" => "Element.animate",
+        "Element::client_width" => "Element.clientWidth",
+        "Element::client_height" => "Element.clientHeight",
+        "Element::observe_intersection" => "IntersectionObserver",
+        "Element::set_scroll_left" => "Element.scrollLeft",
+        "Element::set_scroll_top" => "Element.scrollTop",
+        "Element::set_value" => "Element.value",
+        "Window::mark_with_detail" => "Performance.mark",
+        "AppEvent::WindowAllClosed" => "app.event.window-all-closed",
+        "WindowEvent::NativeThemeUpdated" => "nativeTheme.event.updated",
+        "WindowEvent::DisplayAdded" => "screen.event.display-added",
+        "WindowEvent::DisplayRemoved" => "screen.event.display-removed",
+        "WindowEvent::DisplayMetricsChanged" => "screen.event.display-metrics-changed",
+        "AppEvent::Closed" => "BrowserWindow.event.closed",
+        _ => return None,
+    })
+}
+
+fn rust_key(raw: &str) -> String {
+    raw.replace("tasks.host().document().", "Document::")
+        .replace("tasks.host().", "Host::")
+        .trim_end_matches("()")
+        .replace('.', "::")
+}
+
+fn audit(api: &Value, platform: &str) -> Result<Value> {
+    let mut members = serde_json::Map::new();
+    let mut rust = serde_json::Map::new();
+    for (path, sig) in RUST.as_object().unwrap() {
+        let Some((owner, _)) = path.split_once("::") else {
+            continue;
+        };
+        if sig["hidden"] == true {
+            continue;
+        }
+        if let Some(profile) = RUST["@facades"][owner].as_str() {
+            rust.insert(
+                path.clone(),
+                json!({"profile":profile,"signature":sig,"audit":{},"standard":[],"decision":"deny"}),
+            );
+        }
+    }
+    for name in policy()["allowedMembers"].as_array().unwrap() {
+        let name = name.as_str().unwrap();
+        let mut row = member(Some(name), None, api, platform)?;
+        row.as_object_mut().unwrap().remove("liteContract");
+        if row["nativeBinding"]["reviewed"] != true || row["ok"] != true {
+            return Err(format!("unresolved allowed member {name}").into());
+        }
+        for overload in row["nativeBinding"]["overloads"].as_array().unwrap() {
+            let path = rust_key(overload["binding"].as_str().unwrap());
+            let r = rust
+                .get_mut(&path)
+                .ok_or_else(|| format!("undeclared facade binding {path}"))?;
+            if !name.starts_with(&format!("{}.", r["profile"].as_str().unwrap())) {
+                return Err(format!("wrong facade for {name}").into());
+            }
+            r["standard"].as_array_mut().unwrap().push(json!(name));
+        }
+        members.insert(name.into(), row);
+    }
+    let contracts = web_api::lookup(None, api)?;
+    for (key, entry) in contracts["contracts"].as_object().unwrap() {
+        for role in ["rust", "rustOverload", "rustSetter"] {
+            let Some(raw) = entry[role].as_str() else {
+                continue;
+            };
+            let path = rust_key(raw);
+            if let Some(r) = rust.get_mut(&path) {
+                r["audit"]
+                    .as_object_mut()
+                    .expect("audit map")
+                    .insert(key.clone(), INDEX[key].clone());
+            }
+        }
+    }
+    for (path, record) in &mut rust {
+        if let Some(key) = audit_key(path) {
+            record["audit"][key] = INDEX
+                .get(key)
+                .ok_or_else(|| format!("unregistered standard owner {key}"))?
+                .clone();
+        }
+        record["classification"] = json!(if !record["standard"].as_array().unwrap().is_empty() {
+            "released-subset"
+        } else if !record["audit"].as_object().unwrap().is_empty() {
+            "audit-only"
+        } else if record["signature"]["parameters"].is_array() {
+            "native-only"
+        } else {
+            "rust-data"
+        });
+    }
+    Ok(
+        json!({"decision":"deny","reason":"discovery only","target":platform,"driverCapabilities":*PLATFORMS,"types":RUST["@facades"],"members":members,"rust":rust,"liteContract":policy()}),
+    )
+}
+
+pub(super) fn query(
+    name: Option<&str>,
+    args: Option<&str>,
+    target: Option<&str>,
+    api: &Value,
+) -> Result<Value> {
+    let platform = target.unwrap_or(std::env::consts::OS);
+    if target.is_some() && PLATFORMS.get(platform).is_none() {
+        return Err("unknown desktop platform".into());
+    }
+    if name == Some("lite") || name.is_some_and(|n| n.starts_with("rust.")) {
+        if args.is_some() {
+            return Err("discovery does not accept arguments".into());
+        }
+        let catalog = audit(api, platform)?;
+        if let Some(key) = name.and_then(|n| n.strip_prefix("rust.")) {
+            if key.contains(':') {
+                return Err("expected rust.TYPE.MEMBER".into());
+            }
+            let mut result = catalog["rust"]
+                .get(key.replace('.', "::"))
+                .cloned()
+                .ok_or("unknown public Rust member")?;
+            result["query"] = json!(name);
+            result["reason"] = "discovery only; validate a profile-qualified call".into();
+            return Ok(result);
+        }
+        return Ok(catalog);
+    }
+    member(name, args, api, platform)
+}
+
+fn member(name: Option<&str>, args: Option<&str>, api: &Value, platform: &str) -> Result<Value> {
     let Some((profile, path)) = name
         .and_then(|s| s.split_once('.'))
         .filter(|(p, _)| matches!(*p, "web" | "electron" | "native"))
@@ -633,10 +816,38 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
             out["reason"] = reject.into();
             return Ok(out);
         }
+        let needs = requires(key);
+        let published = policy()["allowedMembers"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(format!(
+                "{}.{key}",
+                if desktop { "electron" } else { "web" }
+            )));
+        let supported = |os: &str| {
+            published
+                && PLATFORMS
+                    .get(os)
+                    .is_some_and(|caps| needs.iter().all(|k| caps[*k] == true))
+        };
+        let matrix = PLATFORMS
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(|os| (os.clone(), json!(supported(os))))
+            .collect::<serde_json::Map<_, _>>();
+        out["platform"] = json!({"target":platform,"requires":needs,"driverAvailable":supported(platform),"matrix":matrix,"scope":"static driver prerequisites only; no guarantee of runtime availability or verification"});
         out["module"] = meta[0].clone();
         out["declaredBy"] = meta[1].clone();
         out["auditStatus"] = meta[2].clone();
         out["member"] = key.as_str().into();
+        if let Some((owner, _)) = path.split_once(".event.")
+            && desktop
+            && path == key
+        {
+            out["delivery"] =
+                json!({"owner":owner,"model":"observation queue, not a synchronous callback"});
+        }
         reject = "unreleased or excluded member";
         let record = if module == "url" && profile == "web" {
             url_record(key)
@@ -645,6 +856,9 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                 "app.isReady" => Some("App::is_ready"),
                 "app.quit" => Some("App::quit"),
                 "app.whenReady" => Some("App::when_ready"),
+                "BrowserWindow.getAllWindows" => Some("App::get_all_windows"),
+                "BrowserWindow.fromId" => Some("App::from_id"),
+                "BrowserWindow.id" => Some("BrowserWindow::id"),
                 "BrowserWindow.constructor" => Some("BrowserWindow::new"),
                 "BrowserWindow.show" => Some("BrowserWindow::show"),
                 "BrowserWindow.hide" => Some("BrowserWindow::hide"),
@@ -694,7 +908,7 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                 "BrowserWindow.setFullScreen" => Some("BrowserWindow::set_full_screen"),
                 _ => None,
             }.map(|binding| json!({"rust":binding,"level":"partial","timing":match key.as_str(){
- "BrowserWindow.isVisible"|"BrowserWindow.isFocused"|"BrowserWindow.isMinimized"|"BrowserWindow.isMaximized"|"BrowserWindow.isFullScreen"|"BrowserWindow.getParentWindow"|"BrowserWindow.getChildWindows"|
+ "BrowserWindow.getAllWindows"|"BrowserWindow.fromId"|"BrowserWindow.id"|"BrowserWindow.isVisible"|"BrowserWindow.isFocused"|"BrowserWindow.isMinimized"|"BrowserWindow.isMaximized"|"BrowserWindow.isFullScreen"|"BrowserWindow.getParentWindow"|"BrowserWindow.getChildWindows"|
  "BrowserWindow.getBounds"|"BrowserWindow.getContentBounds"|"BrowserWindow.getSize"|"BrowserWindow.getPosition"|"screen.getPrimaryDisplay"|"screen.getAllDisplays"|"screen.getDisplayNearestPoint"|"screen.getDisplayMatching"|"screen.getCursorScreenPoint"|"Display.id"|"Display.bounds"|"Display.workArea"|"Display.scaleFactor"|
  "BrowserWindow.isDestroyed"|"app.isReady"|"BrowserWindow.getContentSize"=>"synchronous snapshot",
  "Menu.buildFromTemplate"=>"synchronous construction",
@@ -743,7 +957,15 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                 out["role"] = binding["role"].clone();
                 let mut current = Some(param);
                 for field in split {
-                    current = current.and_then(|p| p["fields"].get(field));
+                    current = current.and_then(|p| {
+                        if p["items"].is_object() && field == "items" {
+                            p.get("items")
+                        } else if p["required"].is_array() {
+                            p.get(field).filter(|v| v["type"].is_string())
+                        } else {
+                            p["fields"].get(field)
+                        }
+                    });
                 }
                 let Some(param) = current else {
                     out["reason"] = "unknown parameter".into();
@@ -761,8 +983,17 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                     .as_array()
                     .unwrap()
                     .contains(&json!(format!("{profile}.{key}")));
-            if (profile == "native" || declared) && desc["reviewed"] == true {
+            let native_reviewed = profile == "native"
+                && policy()["allowedMembers"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!(format!("web.{key}")));
+            if (native_reviewed || declared) && desc["reviewed"] == true {
                 if let Some(args) = args {
+                    if !supported(platform) {
+                        out["reason"] = "Unsupported".into();
+                        return Ok(out);
+                    }
                     let selected = if module == "url"
                         && desc["overloads"].as_array().unwrap().len() == 2
                         && serde_json::from_str::<Vec<Strict>>(args).is_ok_and(|a| !a.is_empty())

@@ -34,6 +34,11 @@
     "AbortSignal",
     "partial"
   ],
+  "BrowserWindow.center": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "candidate"
+  ],
   "BrowserWindow.close": [
     "electron/base-window",
     "\u6210\u5458",
@@ -52,7 +57,7 @@
   "BrowserWindow.event.closed": [
     "electron/base-window",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.event.ready-to-show": [
     "electron/browser-window",
@@ -61,6 +66,16 @@
   ],
   "BrowserWindow.focus": [
     "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.fromId": [
+    "electron/browser-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.getAllWindows": [
+    "electron/browser-window",
     "\u6210\u5458",
     "partial"
   ],
@@ -108,6 +123,16 @@
     "electron/base-window",
     "\u6210\u5458",
     "partial"
+  ],
+  "BrowserWindow.id": [
+    "electron/browser-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.isAlwaysOnTop": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "candidate"
   ],
   "BrowserWindow.isDestroyed": [
     "electron/base-window",
@@ -159,6 +184,11 @@
     "\u6210\u5458",
     "partial"
   ],
+  "BrowserWindow.setAlwaysOnTop": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "candidate"
+  ],
   "BrowserWindow.setBounds": [
     "electron/base-window",
     "\u6210\u5458",
@@ -174,6 +204,11 @@
     "\u6210\u5458",
     "partial"
   ],
+  "BrowserWindow.setIcon": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "candidate"
+  ],
   "BrowserWindow.setMaximumSize": [
     "electron/base-window",
     "\u6210\u5458",
@@ -183,6 +218,11 @@
     "electron/base-window",
     "\u6210\u5458",
     "planned"
+  ],
+  "BrowserWindow.setOpacity": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "candidate"
   ],
   "BrowserWindow.setPosition": [
     "electron/base-window",
@@ -198,6 +238,11 @@
     "electron/base-window",
     "\u6210\u5458",
     "partial"
+  ],
+  "BrowserWindow.setSkipTaskbar": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "candidate"
   ],
   "BrowserWindow.setTitle": [
     "electron/base-window",
@@ -1967,7 +2012,7 @@
   "app.event.window-all-closed": [
     "electron/app",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "app.isReady": [
     "electron/app",
@@ -2027,7 +2072,7 @@
   "nativeTheme.event.updated": [
     "electron/native-theme",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "nativeTheme.shouldUseDarkColors": [
     "electron/native-theme",
@@ -2052,17 +2097,17 @@
   "screen.event.display-added": [
     "electron/screen",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "screen.event.display-metrics-changed": [
     "electron/screen",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "screen.event.display-removed": [
     "electron/screen",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "screen.getAllDisplays": [
     "electron/screen",

@@ -8,6 +8,35 @@ import zipfile
 import ci_fingerprint as fp
 
 
+class LiteEvidence(unittest.TestCase):
+    def test_pair(self):
+        import api_lite_report as lite
+        cases = sorted({c for group in lite.default_plan().values() for c in group})
+        lines = [f"test {case} ... ok\n".encode() for case in cases]
+        log = b"".join(lines)
+        data = lite.measured(log)
+        lite.verify_pair(json.dumps(data), log)
+        for corrupt in (log + lines[0], log[len(lines[0]):], log.replace(b"ok", b"ignored", 1)):
+            with self.assertRaises(ValueError):
+                lite.measured(corrupt)
+        data["members"][next(iter(lite.default_plan()))]["score"] = 0
+        with self.assertRaises(ValueError):
+            lite.verify_pair(json.dumps(data), log)
+
+    def test_scoring(self):
+        import api_lite_report as lite
+        key = next(iter(lite.default_plan()))
+        plan = {key: ["a", "b"]}
+        results = {"a": "pass", "b": "skip"}
+        run = dict(digest=lite.report(plan, None)["digest"], commit="0"*40,
+                   platform="test", evidence="fixture", results={key: results})
+        self.assertIsNone(lite.report(plan, run)["members"][key]["score"])
+        results["b"] = "fail"
+        self.assertEqual(lite.report(plan, run)["members"][key]["score"], 50)
+        with self.assertRaises(ValueError):
+            lite.report({key: ["a", "b", "c"]}, run)
+
+
 class Fingerprints(unittest.TestCase):
     def test_release_cannot_reuse_ordinary_desktop(self):
         self.assertTrue(fp.reuse_desktop("push", "refs/heads/main"))
@@ -100,10 +129,9 @@ class Fingerprints(unittest.TestCase):
                                for n, c in ci.selected(steps, part, level)]) for part in ci.SHARDS}
             stages = [n for n, _ in steps]
             self.assertEqual([r["name"] for r in ci.combine(reports, expected, stages)], stages)
-            for mutate in (lambda r: r.pop("native"), lambda r: r.pop("images"), lambda r: r.pop("warm"),
+            for mutate in (*(lambda r, name=name: r.pop(name) for name in ci.SHARDS),
                            lambda r: r["views"]["stages"][0].update(command=r["hosts"]["stages"][0]["command"]),
-                           lambda r: r.pop("geometry"), lambda r: r.pop("interaction"),
-                           lambda r: r.pop("runtime"), lambda r: r.pop("css-core"), lambda r: r.pop("hosts"), lambda r: r["css"].update(revision="other"),
+                           lambda r: r["css"].update(revision="other"),
                            lambda r: r["web"]["stages"].pop(),
                            lambda r: r["batch"]["stages"].extend(r["batch"]["stages"]),
                            lambda r: r["rust"]["stages"][0].update(status="failed")):

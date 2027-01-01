@@ -1,0 +1,22 @@
+{
+  "urls::tests::url_vectors": ["URL", "URL.canParse", "URL.parse", "URL.origin", "URL.href", "URL.protocol", "URL.username", "URL.password", "URL.host", "URL.hostname", "URL.port", "URL.pathname", "URL.search", "URL.hash", "URL.toJSON"],
+  "urls::tests::setters": ["URL.href", "URL.protocol", "URL.username", "URL.password", "URL.host", "URL.hostname", "URL.port", "URL.pathname", "URL.search", "URL.hash"],
+  "urls::tests::form": ["URLSearchParams", "URLSearchParams.size", "URLSearchParams.get", "URLSearchParams.getAll", "URLSearchParams.has", "URLSearchParams.set", "URLSearchParams.delete"],
+  "urls::tests::live": ["URL.searchParams", "URLSearchParams.append", "URLSearchParams.sort", "URLSearchParams.delete", "URLSearchParams.getAll", "URLSearchParams.set", "URLSearchParams.get", "URLSearchParams.size"],
+  "app::references::fonts::tests::identity_bytes_and_disconnection": ["FontFace", "Document.fonts", "FontFaceSet.has", "FontFace.family", "FontFaceSet.add", "FontFaceSet.delete"],
+  "app::references::listener_document::tests::attribute_selectors_read_the_current_mount": ["Element.matches", "Element.closest", "Element.querySelector", "Document.querySelectorAll"],
+  "app::windows::tests::unsupported_and_failed_delivery": ["app.isReady", "app.whenReady", "BrowserWindow.constructor", "BrowserWindow.setTitle", "BrowserWindow.close", "BrowserWindow.destroy", "BrowserWindow.fromId"],
+  "app::windows::tests::app_quit_cancels_then_retries_child_first": ["app.quit", "BrowserWindow.getAllWindows"],
+  "app::windows::tests::repeated_runs_retire_services_and_reject_stale_ids": ["BrowserWindow.id", "BrowserWindow.fromId", "BrowserWindow.isDestroyed", "app.event.window-all-closed"],
+  "app::windows::tests::commands_do_not_predict_observations_or_clear_maximization_on_restore": ["BrowserWindow.show", "BrowserWindow.hide", "BrowserWindow.minimize", "BrowserWindow.restore", "BrowserWindow.maximize", "BrowserWindow.unmaximize", "BrowserWindow.setResizable", "BrowserWindow.isVisible", "BrowserWindow.isMinimized", "BrowserWindow.isMaximized", "BrowserWindow.isFocused", "BrowserWindow.isFullScreen", "BrowserWindow.focus", "BrowserWindow.setContentSize"],
+  "app::windows::tests::independent_openers_are_not_window_parents": ["BrowserWindow.getParentWindow", "BrowserWindow.getChildWindows", "BrowserWindow.constructor"],
+  "app::windows::tests::fullscreen_follows_observations_and_keeps_user_queries_separate": ["BrowserWindow.getContentSize", "BrowserWindow.setFullScreen"],
+  "app::windows::tests::native_theme_uses_known_transitions_only": ["nativeTheme.shouldUseDarkColors", "nativeTheme.event.updated"],
+  "app::windows::tests::menu_template_is_closed_by_default": ["Menu.buildFromTemplate"],
+  "app::windows::tests::shell_receipts_survive_message_pressure_and_stale_callbacks": ["Menu.popup", "Tray.constructor", "Tray.setToolTip", "Tray.setContextMenu", "Tray.destroy", "Tray.isDestroyed"],
+  "app::windows::screen::tests::stacked_displays_and_half_open_pixels": ["screen.getPrimaryDisplay", "screen.getAllDisplays", "screen.getDisplayNearestPoint", "screen.getDisplayMatching", "screen.getCursorScreenPoint", "Display.id", "Display.scaleFactor", "Display.workArea", "Display.bounds"],
+  "app::windows::screen::tests::straddling_frame_round_trips_in_destination_scale": ["BrowserWindow.getBounds", "BrowserWindow.getSize", "BrowserWindow.getPosition", "BrowserWindow.getContentBounds", "BrowserWindow.setBounds", "BrowserWindow.setPosition", "BrowserWindow.setSize"],
+  "app::windows::screen::tests::unsupported_driver_does_not_submit_or_reserve": ["Menu.popup", "Tray.constructor", "BrowserWindow.setSize", "screen.getCursorScreenPoint", "Display.workArea"],
+  "app::windows::screen::tests::reordering_is_not_hotplug": ["screen.event.display-added", "screen.event.display-removed", "screen.event.display-metrics-changed"],
+  "app::references::tests::lite_member_routing_preserves_scope_and_utf16_offsets": ["Document.getElementById", "Document.querySelector", "Element.querySelectorAll", "Element.getBoundingClientRect", "Element.scrollBy", "Element.scrollIntoView", "Element.scrollTo", "Element.setSelectionRange"]
+}

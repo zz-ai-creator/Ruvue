@@ -157,6 +157,8 @@ def worker(name):
     if "desktop" in SHARDS[name]:
         copy(OUT / "css-seal/desktop.json", PART / "desktop.json")
     if name == "css-core":
+        for name in ("lite-behavior.json", "lite-behavior.log"):
+            copy(OUT / name, PART / name)
         copy(REF.parent / "report.json", PART / "parity.json")
         if REF.exists():
             shutil.copytree(REF, PART / "references")
@@ -276,7 +278,12 @@ def join():
     copy(parts["batch"] / "prime.png", folder / "font-prime/alphabet.png")
     copy(parts["batch"] / "hosts.json", LOG / "hosts.json")
     copy(parts["batch"] / "cross-runner.json", LOG / "cross-runner.json")
-    copy(parts["css-core"] / "parity.json", REF.parent / "report.json")
+    from api_lite_report import verify_pair
+    core = parts["css-core"]
+    verify_pair((core / "lite-behavior.json").read_bytes(), (core / "lite-behavior.log").read_bytes())
+    for name in ("lite-behavior.json", "lite-behavior.log"):
+        copy(core / name, OUT / name)
+    copy(core / "parity.json", REF.parent / "report.json")
     if (parts["css-core"] / "references").exists():
         shutil.copytree(parts["css-core"] / "references", REF, dirs_exist_ok=True)
     copy(SHARED / "release/ruvue.exe", CLI)
@@ -298,6 +305,8 @@ if __name__ == "__main__":
     elif task == "release":
         release()
     elif task == "reuse":
+        from api_lite_report import verify_pair
+        verify_pair((OUT / "lite-behavior.json").read_bytes(), (OUT / "lite-behavior.log").read_bytes())
         state = current_state()
         require("desktop" in state["matches"] and fingerprints() == state["keys"]
                 and digest(CLI.read_bytes()) == state["cli"], "Stale desktop receipt")

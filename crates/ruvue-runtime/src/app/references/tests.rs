@@ -308,3 +308,52 @@ fn scroll_coordinates_preserve_missing_axes_and_normalize_nonfinite_values() {
     .normalized();
     assert_eq!((options.left, options.top), (Some(-1.5), Some(0.)));
 }
+
+#[test]
+fn lite_member_routing_preserves_scope_and_utf16_offsets() {
+    let host = Host::default();
+    host.present(Viewport::default());
+    let doc = host.document();
+    let (tx, rx) = std::sync::mpsc::channel();
+    host.wake_ui(move || tx.send(()).unwrap());
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            let el = doc.get_element_by_id("editor").unwrap();
+            assert!(
+                doc.query_selector("#editor")
+                    .unwrap()
+                    .unwrap()
+                    .is_same_node(&el)
+            );
+            assert_eq!(el.query_selector_all("span").unwrap().len(), 2);
+            assert_eq!(el.get_bounding_client_rect().unwrap().x, -2.5);
+            assert!(el.scroll_to(ScrollOptions {
+                left: Some(3.),
+                ..Default::default()
+            }));
+            assert!(el.scroll_by(ScrollOptions {
+                top: Some(-1.),
+                ..Default::default()
+            }));
+            assert!(el.scroll_into_view(Default::default()));
+            assert!(el.set_selection_range(1, 3, SelectionDirection::Forward));
+        });
+        for _ in 0..8 {
+            rx.recv_timeout(std::time::Duration::from_secs(3)).unwrap();
+            assert!(host.service_web(|id, op| match (id, op) {
+                (0, WebOp::ById(s)) if s == "editor" => WebValue::Nodes(vec![8]),
+                (0, WebOp::First(s)) if s == "#editor" => WebValue::Nodes(vec![8]),
+                (8, WebOp::All(s)) if s == "span" => WebValue::Nodes(vec![9, 10]),
+                (8, WebOp::Rect) => WebValue::Rect(DomRect::new(-2.5, 1., 3., 4.)),
+                (8, WebOp::ScrollTo(o)) if o.left == Some(3.) && o.top.is_none() =>
+                    WebValue::Bool(true),
+                (8, WebOp::ScrollBy(o)) if o.top == Some(-1.) && o.left.is_none() =>
+                    WebValue::Bool(true),
+                (8, WebOp::ScrollIntoView(_))
+                | (8, WebOp::SetSelectionRange(1, 3, SelectionDirection::Forward)) =>
+                    WebValue::Bool(true),
+                _ => panic!("wrong operation, argument or target"),
+            }));
+        }
+    });
+}

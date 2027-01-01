@@ -17,6 +17,7 @@ pub struct Options {
     pub entry: PathBuf,
     pub tag: Option<String>,
     pub arguments: Option<String>,
+    pub platform: Option<String>,
     pub release: bool,
     pub dynamic_view: bool,
     pub console: bool,
@@ -54,11 +55,17 @@ impl Options {
         let mut explicit = false;
         let mut target = None;
         while let Some(arg) = args.next() {
-            if command == "api" && arg.starts_with('-') && arg != "--arguments" {
-                return Err("api accepts only a member, --arguments and --json".into());
+            if command == "api"
+                && arg.starts_with('-')
+                && !matches!(arg.as_str(), "--arguments" | "--platform")
+            {
+                return Err("api accepts only a member, --platform, --arguments and --json".into());
             }
             let mut value = || args.next().ok_or(USAGE);
             match arg.as_str() {
+                "--platform" if command == "api" && opts.platform.is_none() => {
+                    opts.platform = Some(value()?)
+                }
                 "--arguments" if command == "api" && opts.arguments.is_none() => {
                     opts.arguments = Some(value()?);
                 }

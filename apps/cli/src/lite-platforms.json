@@ -1,0 +1,23 @@
+{
+  "linux": {
+    "cursor": false,
+    "frame": false,
+    "popup": false,
+    "tray": false,
+    "work_area": false
+  },
+  "macos": {
+    "cursor": false,
+    "frame": false,
+    "popup": false,
+    "tray": false,
+    "work_area": false
+  },
+  "windows": {
+    "cursor": true,
+    "frame": true,
+    "popup": true,
+    "tray": true,
+    "work_area": true
+  }
+}

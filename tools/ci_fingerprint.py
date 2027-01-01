@@ -144,6 +144,8 @@ def validate(files, state, source):
     if "desktop" in matches:
         require(source["head_sha"] == state["revision"] and matches == {"desktop", "shell", "chrome"},
                 "Incomplete desktop key")
+        from api_lite_report import verify_pair
+        verify_pair(files["lite-behavior.json"], files["lite-behavior.log"])
         report, desktop, batch = [json.loads(files[n + ".json"]) for n in ("report", "desktop", "batch")]
         require("receipt" not in report and report["renderer"] == state["renderer"], "Chained or wrong renderer")
         require(digest(files["batch.json"]) == desktop["suite"]["batch"]["report_sha256"]
@@ -176,6 +178,8 @@ def restore(state, source, files):
         (directory / "report.json").write_bytes(files["batch.json"])
         save(OUT / "css-seal/desktop.json", desktop)
         save(OUT / "css-gates/summary.json", desktop["suite"])
+        for name in ("lite-behavior.json", "lite-behavior.log"):
+            (OUT / name).write_bytes(files[name])
         (LOG / "source-l3.json").write_bytes(files["report.json"])
     if matches:
         state["expires"] = json.loads(files["manifest.json"])["expires"]
@@ -296,7 +300,7 @@ def seal():
     desktop = read(OUT / "css-seal/desktop.json")
     prime = Path(desktop["suite"]["batch"]["directory"]) / "font-prime/alphabet.png"
     paths = [LOG / (n + ".json") for n in ("report", "inventory", "batch")]
-    paths += [OUT / "css-seal/desktop.json", *REF.glob("*.json")]
+    paths += [OUT / "css-seal/desktop.json", OUT / "lite-behavior.json", OUT / "lite-behavior.log", *REF.glob("*.json")]
     files = {p.name: p.read_bytes() for p in paths}
     files.update({"cli.bin": CLI.read_bytes(), "prime.png": prime.read_bytes()})
     if (LOG / "expected.json").exists():

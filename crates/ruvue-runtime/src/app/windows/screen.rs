@@ -509,6 +509,7 @@ mod tests {
         }
         let d = screen.get_primary_display().unwrap();
         assert_eq!(d.scale_factor(), 2.);
+        assert_eq!(d.bounds(), Rectangle::new([0, 0], [1920, 1080]));
         assert_eq!(d.work_area().unwrap().height, 1060);
         assert_eq!(
             screen

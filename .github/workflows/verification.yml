@@ -104,6 +104,8 @@ jobs:
           name: verify-affected
           path: |
             target/verification/*.json
+            target/lite-behavior.json
+            target/lite-behavior.log
             target/wpt/css/
             target/wpt/canvas-scene/
             target/web-trend/history.json
@@ -178,6 +180,8 @@ jobs:
             target/verification/inputs.json
             target/verification/build.json
             target/verification/source-l3.json
+            target/lite-behavior.json
+            target/lite-behavior.log
             target/css-parity/reference-cache/
             target/css-seal/desktop.json
             target/css-gates/summary.json
@@ -328,6 +332,8 @@ jobs:
           if-no-files-found: warn
           path: |
             target/part/report.json
+            target/lite-behavior.json
+            target/lite-behavior.log
             target/wpt/css/
             target/wpt/canvas-scene/
             target/web-trend/history.json
@@ -581,6 +587,8 @@ jobs:
           if-no-files-found: error
           path: |
             target/verification/*.json
+            target/lite-behavior.json
+            target/lite-behavior.log
             target/css-seal/desktop.json
             target/css-gates/summary.json
             target/css-parity/report.json
