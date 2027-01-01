@@ -1,0 +1,2531 @@
+{
+  "sourceSha256": "79c370b52758d3b66c4025143dd07b06ed1c79dd895060adb611344e38ae7454",
+  "nativeSeconds": 1.3142433000029996,
+  "sharedFiles": {
+    "br_skia.dll": 10832384,
+    "br_skia.exp": 639091,
+    "br_skia.lib": 1056994
+  },
+  "samples": {
+    "A6": {
+      "coldMs": 37510.94,
+      "coldLinkSumMs": 4190.58,
+      "coldRustcNamed": 115,
+      "buildBytes": 2432754335,
+      "deployBytes": 16086992,
+      "artifacts": {
+        "imports": {
+          "br-app.exe": [
+            "kernel32.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "user32.dll",
+            "bcryptprimitives.dll",
+            "KERNEL32.dll",
+            "ntdll.dll",
+            "MSVCP140.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-environment-l1-1-0.dll",
+            "api-ms-win-crt-convert-l1-1-0.dll",
+            "api-ms-win-crt-utility-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll"
+          ]
+        },
+        "bytes": {
+          "br-app.exe": 13081600,
+          "icudtl.dat": 3005392
+        }
+      },
+      "runMedianMs": {
+        "process": 63.2625,
+        "init": 36.467,
+        "draw": 5.1179,
+        "transfer": 10.756,
+        "scene": 2.7436
+      },
+      "edit": {
+        "warm": [
+          {
+            "ms": 331.486,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 17170,
+            "built": []
+          },
+          {
+            "ms": 306.713,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 17170,
+            "built": []
+          },
+          {
+            "ms": 330.303,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 17170,
+            "built": []
+          }
+        ],
+        "app": [
+          {
+            "ms": 2399.771,
+            "links": [
+              1714.2926
+            ],
+            "rustc": {
+              "br_app": 2059.7548
+            },
+            "changedBytes": 236687407,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 2009.923,
+            "links": [
+              1317.5101
+            ],
+            "rustc": {
+              "br_app": 1659.3037
+            },
+            "changedBytes": 236695599,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 2170.511,
+            "links": [
+              1389.3256
+            ],
+            "rustc": {
+              "br_app": 1744.0523
+            },
+            "changedBytes": 236695599,
+            "built": [
+              "br-app"
+            ]
+          }
+        ],
+        "runtime": [
+          {
+            "ms": 3338.953,
+            "links": [
+              1400.1946
+            ],
+            "rustc": {
+              "ruvue": 138.7157,
+              "ruvue_runtime": 1217.2319,
+              "br_app": 1757.6392
+            },
+            "changedBytes": 444711101,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 3021.021,
+            "links": [
+              1325.4587
+            ],
+            "rustc": {
+              "ruvue": 106.3666,
+              "ruvue_runtime": 1056.3132,
+              "br_app": 1602.367
+            },
+            "changedBytes": 443668147,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 3400.002,
+            "links": [
+              1364.0144
+            ],
+            "rustc": {
+              "ruvue": 120.3227,
+              "ruvue_runtime": 1172.4948,
+              "br_app": 1655.923
+            },
+            "changedBytes": 443660007,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          }
+        ],
+        "ruvis": [
+          {
+            "ms": 4216.472,
+            "links": [
+              1356.9363
+            ],
+            "rustc": {
+              "ruvue": 133.0565,
+              "ruvis": 2161.7817,
+              "br_app": 1681.9041
+            },
+            "changedBytes": 809331392,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 3898.815,
+            "links": [
+              1301.1931
+            ],
+            "rustc": {
+              "ruvue": 114.2659,
+              "ruvis": 1926.8868,
+              "br_app": 1564.2464
+            },
+            "changedBytes": 806385142,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 3834.039,
+            "links": [
+              1287.3331
+            ],
+            "rustc": {
+              "ruvue": 114.6877,
+              "ruvis": 1935.9196,
+              "br_app": 1516.0013
+            },
+            "changedBytes": 806401557,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          }
+        ]
+      }
+    },
+    "B6": {
+      "coldMs": 29121.077,
+      "coldLinkSumMs": 3261.4,
+      "coldRustcNamed": 115,
+      "buildBytes": 1079895005,
+      "deployBytes": 15027152,
+      "artifacts": {
+        "imports": {
+          "br-app.exe": [
+            "kernel32.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "user32.dll",
+            "bcryptprimitives.dll",
+            "KERNEL32.dll",
+            "ntdll.dll",
+            "MSVCP140.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-environment-l1-1-0.dll",
+            "api-ms-win-crt-convert-l1-1-0.dll",
+            "api-ms-win-crt-utility-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll"
+          ]
+        },
+        "bytes": {
+          "br-app.exe": 12021760,
+          "icudtl.dat": 3005392
+        }
+      },
+      "runMedianMs": {
+        "process": 55.5401,
+        "init": 30.3316,
+        "draw": 4.8253,
+        "transfer": 10.738,
+        "scene": 2.2873
+      },
+      "edit": {
+        "warm": [
+          {
+            "ms": 331.185,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 17170,
+            "built": []
+          },
+          {
+            "ms": 314.532,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 17170,
+            "built": []
+          },
+          {
+            "ms": 328.519,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 17170,
+            "built": []
+          }
+        ],
+        "app": [
+          {
+            "ms": 1284.915,
+            "links": [
+              626.3769
+            ],
+            "rustc": {
+              "br_app": 940.8756
+            },
+            "changedBytes": 31684513,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 1151.524,
+            "links": [
+              639.4204
+            ],
+            "rustc": {
+              "br_app": 828.8933
+            },
+            "changedBytes": 31684513,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 1130.981,
+            "links": [
+              619.8762
+            ],
+            "rustc": {
+              "br_app": 810.6868
+            },
+            "changedBytes": 31684513,
+            "built": [
+              "br-app"
+            ]
+          }
+        ],
+        "runtime": [
+          {
+            "ms": 2159.83,
+            "links": [
+              638.603
+            ],
+            "rustc": {
+              "ruvue": 141.6373,
+              "ruvue_runtime": 991.4553,
+              "br_app": 830.328
+            },
+            "changedBytes": 117805766,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 2151.045,
+            "links": [
+              631.7404
+            ],
+            "rustc": {
+              "ruvue": 110.2178,
+              "ruvue_runtime": 1011.4945,
+              "br_app": 803.2754
+            },
+            "changedBytes": 117744611,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 2136.262,
+            "links": [
+              632.8119
+            ],
+            "rustc": {
+              "ruvue": 106.1677,
+              "ruvue_runtime": 1003.0702,
+              "br_app": 795.3298
+            },
+            "changedBytes": 117744679,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          }
+        ],
+        "ruvis": [
+          {
+            "ms": 2895.966,
+            "links": [
+              684.5731
+            ],
+            "rustc": {
+              "ruvue": 128.9284,
+              "ruvis": 1690.6252,
+              "br_app": 873.7743
+            },
+            "changedBytes": 214255093,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 2854.347,
+            "links": [
+              640.7447
+            ],
+            "rustc": {
+              "ruvue": 112.623,
+              "ruvis": 1687.2355,
+              "br_app": 822.3082
+            },
+            "changedBytes": 214048219,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 2828.319,
+            "links": [
+              622.5214
+            ],
+            "rustc": {
+              "ruvue": 111.3675,
+              "ruvis": 1699.4171,
+              "br_app": 788.6035
+            },
+            "changedBytes": 214048227,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          }
+        ]
+      }
+    },
+    "B7": {
+      "coldMs": 30450.135,
+      "coldLinkSumMs": 2551.2,
+      "coldRustcNamed": 115,
+      "buildBytes": 1080938741,
+      "deployBytes": 15026128,
+      "artifacts": {
+        "imports": {
+          "br-app.exe": [
+            "kernel32.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "ntdll.dll",
+            "bcryptprimitives.dll",
+            "user32.dll",
+            "MSVCP140.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-environment-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-convert-l1-1-0.dll",
+            "api-ms-win-crt-utility-l1-1-0.dll"
+          ]
+        },
+        "bytes": {
+          "br-app.exe": 12020736,
+          "icudtl.dat": 3005392
+        }
+      },
+      "runMedianMs": {
+        "process": 46.7199,
+        "init": 30.4999,
+        "draw": 4.7944,
+        "transfer": 0.6684,
+        "scene": 2.3378
+      },
+      "edit": {
+        "warm": [
+          {
+            "ms": 300.037,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 17170,
+            "built": []
+          },
+          {
+            "ms": 312.662,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 17170,
+            "built": []
+          },
+          {
+            "ms": 300.045,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 17170,
+            "built": []
+          }
+        ],
+        "app": [
+          {
+            "ms": 975.799,
+            "links": [
+              439.3788
+            ],
+            "rustc": {
+              "br_app": 653.1295
+            },
+            "changedBytes": 32531362,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 939.946,
+            "links": [
+              432.5944
+            ],
+            "rustc": {
+              "br_app": 626.0496
+            },
+            "changedBytes": 32531362,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 930.035,
+            "links": [
+              413.535
+            ],
+            "rustc": {
+              "br_app": 619.7038
+            },
+            "changedBytes": 32531362,
+            "built": [
+              "br-app"
+            ]
+          }
+        ],
+        "runtime": [
+          {
+            "ms": 1923.547,
+            "links": [
+              449.908
+            ],
+            "rustc": {
+              "ruvue": 130.4643,
+              "ruvue_runtime": 971.435,
+              "br_app": 631.1568
+            },
+            "changedBytes": 118652616,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 1876.275,
+            "links": [
+              420.6255
+            ],
+            "rustc": {
+              "ruvue": 108.4974,
+              "ruvue_runtime": 957.1756,
+              "br_app": 592.1557
+            },
+            "changedBytes": 118591472,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 1874.312,
+            "links": [
+              418.1265
+            ],
+            "rustc": {
+              "ruvue": 104.4183,
+              "ruvue_runtime": 962.5554,
+              "br_app": 586.0297
+            },
+            "changedBytes": 118591516,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          }
+        ],
+        "ruvis": [
+          {
+            "ms": 2626.312,
+            "links": [
+              417.3497
+            ],
+            "rustc": {
+              "ruvue": 128.1621,
+              "ruvis": 1694.6489,
+              "br_app": 605.2059
+            },
+            "changedBytes": 215101924,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 2556.664,
+            "links": [
+              416.0411
+            ],
+            "rustc": {
+              "ruvue": 109.5877,
+              "ruvis": 1593.4129,
+              "br_app": 591.8697
+            },
+            "changedBytes": 214895087,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 2664.013,
+            "links": [
+              441.6323
+            ],
+            "rustc": {
+              "ruvue": 118.458,
+              "ruvis": 1712.4674,
+              "br_app": 619.2905
+            },
+            "changedBytes": 214895083,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          }
+        ]
+      }
+    },
+    "C6": {
+      "coldMs": 29223.312,
+      "coldLinkSumMs": 2901.84,
+      "coldRustcNamed": 115,
+      "buildBytes": 1157009119,
+      "deployBytes": 19634128,
+      "artifacts": {
+        "imports": {
+          "br-app.exe": [
+            "kernel32.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "user32.dll",
+            "bcryptprimitives.dll",
+            "br_skia.dll",
+            "KERNEL32.dll",
+            "ntdll.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll"
+          ],
+          "br_skia.dll": [
+            "USER32.dll",
+            "KERNEL32.dll",
+            "MSVCP140.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-convert-l1-1-0.dll",
+            "api-ms-win-crt-environment-l1-1-0.dll",
+            "api-ms-win-crt-utility-l1-1-0.dll"
+          ]
+        },
+        "bytes": {
+          "br-app.exe": 5796352,
+          "icudtl.dat": 3005392,
+          "br_skia.dll": 10832384
+        }
+      },
+      "runMedianMs": {
+        "process": 56.4684,
+        "init": 30.1866,
+        "draw": 4.8738,
+        "transfer": 10.9055,
+        "scene": 2.2903
+      },
+      "edit": {
+        "warm": [
+          {
+            "ms": 366.949,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 20444,
+            "built": []
+          },
+          {
+            "ms": 303.188,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 20444,
+            "built": []
+          },
+          {
+            "ms": 311.829,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 20444,
+            "built": []
+          }
+        ],
+        "app": [
+          {
+            "ms": 1172.294,
+            "links": [
+              494.9206
+            ],
+            "rustc": {
+              "br_app": 856.4745
+            },
+            "changedBytes": 18335355,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 1086.873,
+            "links": [
+              555.775
+            ],
+            "rustc": {
+              "br_app": 757.6036
+            },
+            "changedBytes": 18335355,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 1052.944,
+            "links": [
+              516.4201
+            ],
+            "rustc": {
+              "br_app": 714.9265
+            },
+            "changedBytes": 18335355,
+            "built": [
+              "br-app"
+            ]
+          }
+        ],
+        "runtime": [
+          {
+            "ms": 2244.271,
+            "links": [
+              501.2687
+            ],
+            "rustc": {
+              "ruvue": 224.896,
+              "ruvue_runtime": 1211.5483,
+              "br_app": 697.3644
+            },
+            "changedBytes": 104456600,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 1968.362,
+            "links": [
+              471.352
+            ],
+            "rustc": {
+              "ruvue": 105.0317,
+              "ruvue_runtime": 979.6412,
+              "br_app": 641.9412
+            },
+            "changedBytes": 104395426,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 1923.316,
+            "links": [
+              476.0139
+            ],
+            "rustc": {
+              "ruvue": 105.4874,
+              "ruvue_runtime": 951.2301,
+              "br_app": 637.5099
+            },
+            "changedBytes": 104395465,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          }
+        ],
+        "ruvis": [
+          {
+            "ms": 3235.516,
+            "links": [
+              501.6418
+            ],
+            "rustc": {
+              "ruvue": 134.0204,
+              "ruvis": 2225.4956,
+              "br_app": 673.4878
+            },
+            "changedBytes": 201241823,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 2691.807,
+            "links": [
+              479.7145
+            ],
+            "rustc": {
+              "ruvue": 115.3676,
+              "ruvis": 1697.9369,
+              "br_app": 647.0398
+            },
+            "changedBytes": 200685616,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 2796.535,
+            "links": [
+              578.5377
+            ],
+            "rustc": {
+              "ruvue": 119.4501,
+              "ruvis": 1702.5416,
+              "br_app": 749.9526
+            },
+            "changedBytes": 200685613,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          }
+        ]
+      }
+    },
+    "D6": {
+      "coldMs": 32092.775,
+      "coldLinkSumMs": 3540.69,
+      "coldRustcNamed": 116,
+      "buildBytes": 1195195868,
+      "deployBytes": 51613136,
+      "artifacts": {
+        "imports": {
+          "br-app.exe": [
+            "ruvis.dll",
+            "br_sdk.dll",
+            "std-1f187c4060916d30.dll",
+            "KERNEL32.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll"
+          ],
+          "br_skia.dll": [
+            "USER32.dll",
+            "KERNEL32.dll",
+            "MSVCP140.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-convert-l1-1-0.dll",
+            "api-ms-win-crt-environment-l1-1-0.dll",
+            "api-ms-win-crt-utility-l1-1-0.dll"
+          ],
+          "br_sdk.dll": [
+            "std-1f187c4060916d30.dll",
+            "user32.dll",
+            "ole32.dll",
+            "kernel32.dll",
+            "imm32.dll",
+            "gdi32.dll",
+            "uxtheme.dll",
+            "dwmapi.dll",
+            "shell32.dll",
+            "br_skia.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll"
+          ],
+          "ruvis.dll": [
+            "kernel32.dll",
+            "comctl32.dll",
+            "user32.dll",
+            "comdlg32.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "gdi32.dll",
+            "shell32.dll",
+            "uiautomationcore.dll",
+            "oleaut32.dll",
+            "propsys.dll",
+            "combase.dll",
+            "rpcrt4.dll",
+            "api-ms-win-core-winrt-error-l1-1-0.dll",
+            "br_sdk.dll",
+            "std-1f187c4060916d30.dll",
+            "KERNEL32.dll",
+            "USER32.dll",
+            "ADVAPI32.dll",
+            "br_skia.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll"
+          ],
+          "std-1f187c4060916d30.dll": [
+            "KERNEL32.dll",
+            "ntdll.dll",
+            "USERENV.dll",
+            "WS2_32.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "bcryptprimitives.dll"
+          ]
+        },
+        "bytes": {
+          "br-app.exe": 75264,
+          "icudtl.dat": 3005392,
+          "br_skia.dll": 10832384,
+          "br_sdk.dll": 15540224,
+          "ruvis.dll": 21296128,
+          "std-1f187c4060916d30.dll": 863744
+        }
+      },
+      "runMedianMs": {
+        "process": 51.7665,
+        "init": 30.6258,
+        "draw": 5.5179,
+        "transfer": 0.6403,
+        "scene": 2.5755
+      },
+      "edit": {
+        "warm": [
+          {
+            "ms": 343.402,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 20507,
+            "built": []
+          },
+          {
+            "ms": 315.089,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 20507,
+            "built": []
+          },
+          {
+            "ms": 319.583,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 20507,
+            "built": []
+          }
+        ],
+        "app": [
+          {
+            "ms": 1041.54,
+            "links": [
+              186.4013
+            ],
+            "rustc": {
+              "br_app": 706.7128
+            },
+            "changedBytes": 2301424,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 840.086,
+            "links": [
+              174.4437
+            ],
+            "rustc": {
+              "br_app": 505.5135
+            },
+            "changedBytes": 2301424,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 838.583,
+            "links": [
+              172.0957
+            ],
+            "rustc": {
+              "br_app": 501.2362
+            },
+            "changedBytes": 2301424,
+            "built": [
+              "br-app"
+            ]
+          }
+        ],
+        "runtime": [
+          {
+            "ms": 2143.389,
+            "links": [
+              188.3903
+            ],
+            "rustc": {
+              "ruvue": 195.1267,
+              "ruvue_runtime": 1280.8865,
+              "br_app": 532.7268
+            },
+            "changedBytes": 88424388,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 1772.021,
+            "links": [
+              172.9518
+            ],
+            "rustc": {
+              "ruvue": 105.6064,
+              "ruvue_runtime": 954.2164,
+              "br_app": 467.7024
+            },
+            "changedBytes": 88362815,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 1785.632,
+            "links": [
+              171.0518
+            ],
+            "rustc": {
+              "ruvue": 105.0948,
+              "ruvue_runtime": 970.6961,
+              "br_app": 479.5724
+            },
+            "changedBytes": 88362876,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          }
+        ],
+        "ruvis": [
+          {
+            "ms": 4727.091,
+            "links": [
+              886.6402,
+              177.8592
+            ],
+            "rustc": {
+              "ruvis": 3689.274,
+              "ruvue": 132.5164,
+              "br_app": 534.5029
+            },
+            "changedBytes": 216223973,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 4145.49,
+            "links": [
+              891.712,
+              171.7131
+            ],
+            "rustc": {
+              "ruvis": 3170.3878,
+              "ruvue": 109.6461,
+              "br_app": 502.2745
+            },
+            "changedBytes": 215667069,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 4022.287,
+            "links": [
+              887.6624,
+              200.2258
+            ],
+            "rustc": {
+              "ruvis": 3048.0637,
+              "ruvue": 106.1897,
+              "br_app": 510.8731
+            },
+            "changedBytes": 215667091,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          }
+        ]
+      }
+    },
+    "E6": {
+      "coldMs": 32602.632,
+      "coldLinkSumMs": 3847.5,
+      "coldRustcNamed": 116,
+      "buildBytes": 1219670746,
+      "deployBytes": 64472016,
+      "artifacts": {
+        "imports": {
+          "br-app.exe": [
+            "ruvue_runtime.dll",
+            "ruvis.dll",
+            "br_sdk.dll",
+            "std-1f187c4060916d30.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "KERNEL32.dll"
+          ],
+          "br_skia.dll": [
+            "USER32.dll",
+            "KERNEL32.dll",
+            "MSVCP140.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll",
+            "api-ms-win-crt-convert-l1-1-0.dll",
+            "api-ms-win-crt-environment-l1-1-0.dll",
+            "api-ms-win-crt-utility-l1-1-0.dll"
+          ],
+          "br_sdk.dll": [
+            "std-1f187c4060916d30.dll",
+            "user32.dll",
+            "ole32.dll",
+            "kernel32.dll",
+            "imm32.dll",
+            "gdi32.dll",
+            "uxtheme.dll",
+            "dwmapi.dll",
+            "shell32.dll",
+            "br_skia.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll"
+          ],
+          "ruvis.dll": [
+            "kernel32.dll",
+            "comctl32.dll",
+            "user32.dll",
+            "comdlg32.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "gdi32.dll",
+            "shell32.dll",
+            "uiautomationcore.dll",
+            "oleaut32.dll",
+            "propsys.dll",
+            "combase.dll",
+            "rpcrt4.dll",
+            "api-ms-win-core-winrt-error-l1-1-0.dll",
+            "br_sdk.dll",
+            "std-1f187c4060916d30.dll",
+            "KERNEL32.dll",
+            "USER32.dll",
+            "ADVAPI32.dll",
+            "br_skia.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll"
+          ],
+          "ruvue_runtime.dll": [
+            "br_sdk.dll",
+            "std-1f187c4060916d30.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "kernel32.dll"
+          ],
+          "std-1f187c4060916d30.dll": [
+            "KERNEL32.dll",
+            "ntdll.dll",
+            "USERENV.dll",
+            "WS2_32.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "bcryptprimitives.dll"
+          ]
+        },
+        "bytes": {
+          "br-app.exe": 41984,
+          "icudtl.dat": 3005392,
+          "br_skia.dll": 10832384,
+          "br_sdk.dll": 15540224,
+          "ruvis.dll": 21296128,
+          "ruvue_runtime.dll": 12892160,
+          "std-1f187c4060916d30.dll": 863744
+        }
+      },
+      "runMedianMs": {
+        "process": 60.0853,
+        "init": 30.1955,
+        "draw": 5.4905,
+        "transfer": 10.465,
+        "scene": 2.5059
+      },
+      "edit": {
+        "warm": [
+          {
+            "ms": 325.56,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 20507,
+            "built": []
+          },
+          {
+            "ms": 312.874,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 20507,
+            "built": []
+          },
+          {
+            "ms": 303.263,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 20507,
+            "built": []
+          }
+        ],
+        "app": [
+          {
+            "ms": 933.098,
+            "links": [
+              99.4025
+            ],
+            "rustc": {
+              "br_app": 615.1361
+            },
+            "changedBytes": 2062890,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 746.639,
+            "links": [
+              95.591
+            ],
+            "rustc": {
+              "br_app": 423.2269
+            },
+            "changedBytes": 2062890,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 734.576,
+            "links": [
+              93.8565
+            ],
+            "rustc": {
+              "br_app": 420.5135
+            },
+            "changedBytes": 2062890,
+            "built": [
+              "br-app"
+            ]
+          }
+        ],
+        "runtime": [
+          {
+            "ms": 2767.462,
+            "links": [
+              436.9961,
+              99.1546
+            ],
+            "rustc": {
+              "ruvue_runtime": 1781.6612,
+              "ruvue": 215.2327,
+              "br_app": 424.7622
+            },
+            "changedBytes": 112972301,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 2462.74,
+            "links": [
+              437.0759,
+              97.0512
+            ],
+            "rustc": {
+              "ruvue_runtime": 1626.6482,
+              "ruvue": 100.4936,
+              "br_app": 382.5394
+            },
+            "changedBytes": 112924415,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 2467.398,
+            "links": [
+              477.3309,
+              99.9759
+            ],
+            "rustc": {
+              "ruvue_runtime": 1639.7688,
+              "ruvue": 101.9627,
+              "br_app": 382.6363
+            },
+            "changedBytes": 112924465,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          }
+        ],
+        "ruvis": [
+          {
+            "ms": 4366.839,
+            "links": [
+              916.8106,
+              99.0939
+            ],
+            "rustc": {
+              "ruvis": 3445.4527,
+              "ruvue": 134.3341,
+              "br_app": 442.5837
+            },
+            "changedBytes": 216017602,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 4044.733,
+            "links": [
+              855.8902,
+              101.6171
+            ],
+            "rustc": {
+              "ruvis": 3154.1352,
+              "ruvue": 102.3601,
+              "br_app": 416.5513
+            },
+            "changedBytes": 215428516,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 3692.358,
+            "links": [
+              849.3766,
+              97.2655
+            ],
+            "rustc": {
+              "ruvis": 2855.6157,
+              "ruvue": 102.9327,
+              "br_app": 386.1399
+            },
+            "changedBytes": 215428537,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          }
+        ]
+      },
+      "address": [
+        "128 moved 128 distinct controls",
+        "28638700 5045200 3981700 128 3140154903525987087 3343800 3411346067373170688 20"
+      ]
+    },
+    "F6": {
+      "coldMs": 58843.83,
+      "coldLinkSumMs": 3054.09,
+      "coldRustcNamed": 115,
+      "buildBytes": 872252756,
+      "deployBytes": 11757008,
+      "artifacts": {
+        "imports": {
+          "br-app.exe": [
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "kernel32.dll",
+            "user32.dll",
+            "bcryptprimitives.dll",
+            "KERNEL32.dll",
+            "ntdll.dll",
+            "MSVCP140.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-math-l1-1-0.dll",
+            "api-ms-win-crt-string-l1-1-0.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+            "api-ms-win-crt-stdio-l1-1-0.dll",
+            "api-ms-win-crt-environment-l1-1-0.dll",
+            "api-ms-win-crt-convert-l1-1-0.dll",
+            "api-ms-win-crt-utility-l1-1-0.dll",
+            "api-ms-win-crt-locale-l1-1-0.dll"
+          ]
+        },
+        "bytes": {
+          "br-app.exe": 8751616,
+          "icudtl.dat": 3005392
+        }
+      },
+      "runMedianMs": {
+        "process": 22.9464,
+        "init": 2.3734,
+        "draw": 2.6516,
+        "transfer": 10.4821,
+        "scene": 0.639
+      },
+      "edit": {
+        "warm": [
+          {
+            "ms": 317.027,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 17182,
+            "built": []
+          },
+          {
+            "ms": 305.19,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 17182,
+            "built": []
+          },
+          {
+            "ms": 311.116,
+            "links": [],
+            "rustc": {},
+            "changedBytes": 17182,
+            "built": []
+          }
+        ],
+        "app": [
+          {
+            "ms": 1808.163,
+            "links": [
+              460.4088
+            ],
+            "rustc": {
+              "br_app": 1445.2095
+            },
+            "changedBytes": 18186361,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 1741.052,
+            "links": [
+              477.3361
+            ],
+            "rustc": {
+              "br_app": 1406.8841
+            },
+            "changedBytes": 18186361,
+            "built": [
+              "br-app"
+            ]
+          },
+          {
+            "ms": 1704.497,
+            "links": [
+              450.5737
+            ],
+            "rustc": {
+              "br_app": 1375.7528
+            },
+            "changedBytes": 18186361,
+            "built": [
+              "br-app"
+            ]
+          }
+        ],
+        "runtime": [
+          {
+            "ms": 12150.969,
+            "links": [
+              446.6481
+            ],
+            "rustc": {
+              "ruvue": 175.125,
+              "ruvue_runtime": 10440.3325,
+              "br_app": 1369.7453
+            },
+            "changedBytes": 35635508,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 11903.002,
+            "links": [
+              484.8204
+            ],
+            "rustc": {
+              "ruvue": 176.5062,
+              "ruvue_runtime": 10151.6689,
+              "br_app": 1410.1988
+            },
+            "changedBytes": 35635330,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          },
+          {
+            "ms": 12267.838,
+            "links": [
+              507.9123
+            ],
+            "rustc": {
+              "ruvue": 181.1837,
+              "ruvue_runtime": 10454.9173,
+              "br_app": 1451.0001
+            },
+            "changedBytes": 35635508,
+            "built": [
+              "br-app",
+              "ruvue",
+              "ruvue_runtime"
+            ]
+          }
+        ],
+        "ruvis": [
+          {
+            "ms": 29135.614,
+            "links": [
+              457.3274
+            ],
+            "rustc": {
+              "ruvue": 174.7573,
+              "ruvis": 27255.494,
+              "br_app": 1539.7621
+            },
+            "changedBytes": 43216843,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 29573.628,
+            "links": [
+              469.2484
+            ],
+            "rustc": {
+              "ruvue": 173.8658,
+              "ruvis": 27642.0139,
+              "br_app": 1587.5254
+            },
+            "changedBytes": 43216543,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          },
+          {
+            "ms": 29126.42,
+            "links": [
+              460.0971
+            ],
+            "rustc": {
+              "ruvue": 178.5318,
+              "ruvis": 27148.6969,
+              "br_app": 1632.4276
+            },
+            "changedBytes": 43216843,
+            "built": [
+              "br-app",
+              "ruvis",
+              "ruvue"
+            ]
+          }
+        ]
+      },
+      "address": [
+        "128 moved 128 distinct controls",
+        "2644800 2859600 3979600 128 3140154903525987087 915100 3411346067373170688 20"
+      ]
+    }
+  },
+  "runs": {
+    "A6": [
+      [
+        63.4059,
+        37.3178,
+        5.1164,
+        10.7332,
+        2.7143,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        54.0341,
+        36.7073,
+        5.2568,
+        0.6509,
+        2.8653,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        63.2625,
+        36.821,
+        5.2205,
+        10.7259,
+        2.7322,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        63.9189,
+        36.1353,
+        5.0658,
+        12.1002,
+        2.8703,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        63.0025,
+        36.773,
+        5.2334,
+        10.7923,
+        2.702,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        52.5085,
+        36.1715,
+        5.0852,
+        0.6514,
+        2.7713,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        63.3463,
+        36.9369,
+        5.1179,
+        10.756,
+        2.7436,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        63.7005,
+        36.467,
+        5.2027,
+        11.0197,
+        2.6893,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        62.3639,
+        36.4636,
+        4.9968,
+        10.791,
+        2.66,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        52.6215,
+        36.0108,
+        5.1008,
+        0.6418,
+        2.8244,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        64.1811,
+        36.156,
+        5.1381,
+        11.849,
+        2.8955,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ]
+    ],
+    "B6": [
+      [
+        46.1831,
+        30.4658,
+        4.9302,
+        0.6459,
+        2.3298,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        44.1731,
+        29.1956,
+        4.3089,
+        0.5903,
+        2.0986,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        56.0555,
+        30.4591,
+        4.8517,
+        10.7473,
+        2.3048,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        54.726,
+        29.0855,
+        4.5889,
+        10.728,
+        2.1811,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        55.5401,
+        30.256,
+        4.8253,
+        10.7055,
+        2.2554,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        56.1383,
+        30.1467,
+        4.7825,
+        11.2351,
+        2.1976,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        56.9123,
+        30.9234,
+        4.9191,
+        10.9424,
+        2.2697,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        44.9726,
+        29.4918,
+        4.7093,
+        0.6665,
+        2.2873,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        55.1925,
+        30.3316,
+        4.649,
+        10.738,
+        2.306,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        56.8097,
+        30.6779,
+        4.8564,
+        11.1611,
+        2.5049,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        57.2889,
+        31.1524,
+        4.841,
+        10.7695,
+        2.4892,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ]
+    ],
+    "B7": [
+      [
+        47.1191,
+        31.6181,
+        4.7783,
+        0.659,
+        2.3378,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        46.7199,
+        31.4097,
+        4.7944,
+        0.6684,
+        2.3604,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        46.4137,
+        30.8529,
+        4.8102,
+        0.6726,
+        2.466,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        45.3858,
+        29.7625,
+        4.833,
+        0.6376,
+        2.2745,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        44.4277,
+        28.7341,
+        4.3855,
+        0.6789,
+        2.2915,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        55.4766,
+        30.3741,
+        4.7686,
+        10.7599,
+        2.1976,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        58.2142,
+        31.2905,
+        5.0788,
+        11.5663,
+        2.4354,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        46.7474,
+        31.1172,
+        4.889,
+        0.6387,
+        2.3539,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        54.697,
+        29.2189,
+        4.2547,
+        10.9788,
+        2.286,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        44.1999,
+        29.2363,
+        4.3917,
+        0.615,
+        2.1822,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        45.9934,
+        30.4999,
+        4.8306,
+        0.6476,
+        2.3526,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ]
+    ],
+    "C6": [
+      [
+        57.0889,
+        30.7626,
+        4.9543,
+        10.9055,
+        2.2541,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        56.8269,
+        30.2417,
+        4.9215,
+        11.0182,
+        2.6197,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        55.8299,
+        29.2416,
+        4.7706,
+        11.288,
+        2.2332,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        55.9574,
+        30.2929,
+        4.8704,
+        10.8165,
+        2.2413,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        56.4684,
+        29.9505,
+        4.5631,
+        10.608,
+        2.531,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        56.498,
+        30.1866,
+        4.8566,
+        11.4395,
+        2.1995,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        57.8129,
+        29.9197,
+        4.8738,
+        12.4706,
+        2.4981,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        55.9326,
+        30.0989,
+        4.8847,
+        10.8056,
+        2.3793,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        54.9795,
+        28.391,
+        4.4976,
+        10.8364,
+        2.3608,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        55.4124,
+        30.1892,
+        4.9237,
+        10.6925,
+        2.2903,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        57.1336,
+        31.0689,
+        4.9426,
+        10.9113,
+        2.256,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ]
+    ],
+    "D6": [
+      [
+        62.0327,
+        30.1922,
+        5.7313,
+        11.4403,
+        2.6195,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        52.9068,
+        31.7243,
+        5.5444,
+        0.7146,
+        2.7243,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        51.4604,
+        30.9053,
+        5.6505,
+        0.6346,
+        2.5755,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        58.7715,
+        29.1882,
+        5.1757,
+        10.4708,
+        2.5525,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        50.9789,
+        30.6258,
+        5.3761,
+        0.6169,
+        2.5764,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        58.5192,
+        28.92,
+        5.5179,
+        10.457,
+        2.5603,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        51.7665,
+        31.3534,
+        5.6136,
+        0.6366,
+        2.6258,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        52.476,
+        31.6702,
+        5.5693,
+        0.6657,
+        2.6645,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        51.2237,
+        30.9324,
+        5.1835,
+        0.6039,
+        2.5413,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        48.2727,
+        28.3215,
+        5.2701,
+        0.5963,
+        2.43,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        48.6767,
+        29.3435,
+        5.3942,
+        0.6403,
+        2.5108,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ]
+    ],
+    "E6": [
+      [
+        50.8308,
+        30.1951,
+        5.2471,
+        0.6959,
+        2.5308,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        63.6507,
+        31.1987,
+        5.5387,
+        11.4658,
+        2.8322,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        61.5868,
+        30.5623,
+        5.4984,
+        10.7881,
+        2.433,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        49.0029,
+        28.7153,
+        5.2935,
+        0.6893,
+        2.4716,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        51.2684,
+        30.1955,
+        5.5266,
+        0.718,
+        2.5059,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        49.6254,
+        29.6107,
+        5.4905,
+        0.719,
+        2.5058,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        51.2288,
+        30.3007,
+        5.6143,
+        0.7128,
+        2.5762,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        61.9393,
+        30.7397,
+        5.5626,
+        10.465,
+        2.6429,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        60.0853,
+        29.0172,
+        5.4262,
+        10.6442,
+        2.4385,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        61.8567,
+        29.9269,
+        5.3939,
+        10.7157,
+        2.4961,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        61.9734,
+        30.9065,
+        5.3743,
+        11.2384,
+        2.7008,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ]
+    ],
+    "F6": [
+      [
+        12.7513,
+        2.3296,
+        2.646,
+        0.5592,
+        0.5249,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        13.639,
+        2.4717,
+        2.8013,
+        0.5901,
+        0.6405,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        22.9464,
+        2.4651,
+        2.6242,
+        10.601,
+        0.6161,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        22.8552,
+        2.3447,
+        2.5993,
+        10.4821,
+        0.6393,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        23.494,
+        2.5066,
+        2.6544,
+        10.519,
+        0.6454,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        13.0166,
+        2.3501,
+        2.6552,
+        0.5629,
+        0.5458,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        24.2779,
+        2.3451,
+        2.6579,
+        11.1496,
+        0.6389,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        23.1584,
+        2.4582,
+        2.639,
+        10.3562,
+        0.7625,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        22.7783,
+        2.3885,
+        2.6516,
+        10.4073,
+        0.639,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        23.4351,
+        2.3734,
+        2.637,
+        10.8201,
+        0.6095,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ],
+      [
+        25.3789,
+        2.3712,
+        2.745,
+        12.1246,
+        0.7555,
+        128,
+        3140154903525987087,
+        3411346067373170688,
+        20
+      ]
+    ]
+  }
+}

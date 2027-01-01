@@ -1,0 +1,11 @@
+{
+  "bindings.rs": "28ea96d34249869df6621c05496b7d454d1faca495086b0aa7f97db5893ec855",
+  "skia-bindings.lib": "9a5541fa2dc84e55c0991aef34b18f0836a8fc79b107dffe22d94d8b247686e1",
+  "skia.lib": "c13dd0ad9f529123fd00a426eee6cc837e0ff866787d6d8c1d0cf383238563b4",
+  "skparagraph.lib": "b0cce5a9d831f15c7111f3e0eb264182d5dc50debddd80341b5cedf86cece33d",
+  "skresources.lib": "57ec560a688bfd9d6cfebb733a53fe1612b13788a277d72609a3963b736fafaf",
+  "skshaper.lib": "4bb7c2363e0245d61395d690b733fb88ecc86720bedc25fe8c857bc8f614e706",
+  "skunicode_core.lib": "bd2a25f86283cfb26f44205e05b8e928524f6654515be3edf7621ff8679da129",
+  "skunicode_icu.lib": "fddf57407e2b592b5f3e325162f762236cc9dab0d4ad58fd9deaf5440ea3265c",
+  "svg.lib": "0b581a45fdbdd7f0e5763db8163e3fcd055a39244bd49fdf3633019e454beb36"
+}

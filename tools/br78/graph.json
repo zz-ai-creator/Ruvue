@@ -1,0 +1,6797 @@
+{
+ "Rufluent": {
+  "graph": {
+   "accesskit@0.25.2": {
+    "edges": {
+     "normal": [
+      "uuid@1.29.3"
+     ]
+    },
+    "features": []
+   },
+   "accesskit_consumer@0.39.3": {
+    "edges": {
+     "normal": [
+      "accesskit@0.25.2",
+      "hashbrown@0.17.2"
+     ]
+    },
+    "features": []
+   },
+   "adler2@2.0.1": {
+    "edges": {},
+    "features": []
+   },
+   "aho-corasick@1.1.5": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4"
+     ]
+    },
+    "features": [
+     "perf-literal",
+     "std"
+    ]
+   },
+   "arrayvec@0.7.9": {
+    "edges": {},
+    "features": []
+   },
+   "autocfg@1.5.2": {
+    "edges": {},
+    "features": []
+   },
+   "base64@0.23.1": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "simd-unsafe",
+     "std"
+    ]
+   },
+   "bindgen@0.73.2": {
+    "edges": {
+     "normal": [
+      "bitflags@2.13.2",
+      "cexpr@0.6.0",
+      "clang-sys@1.9.1",
+      "log@0.4.35",
+      "prettyplease@0.3.0",
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "regex@1.13.2",
+      "rustc-hash@2.1.5",
+      "shlex@2.0.1",
+      "syn@3.0.10"
+     ]
+    },
+    "features": [
+     "default",
+     "logging",
+     "prettyplease",
+     "runtime"
+    ]
+   },
+   "bitflags@2.13.2": {
+    "edges": {},
+    "features": [
+     "std"
+    ]
+   },
+   "block-buffer@0.10.4": {
+    "edges": {
+     "normal": [
+      "generic-array@0.14.7"
+     ]
+    },
+    "features": []
+   },
+   "bytemuck@1.25.2": {
+    "edges": {},
+    "features": [
+     "extern_crate_alloc"
+    ]
+   },
+   "cc@1.15.0": {
+    "edges": {
+     "normal": [
+      "find-msvc-tools@0.1.18",
+      "jobserver@0.1.36",
+      "shlex@2.0.1"
+     ]
+    },
+    "features": [
+     "parallel"
+    ]
+   },
+   "cexpr@0.6.0": {
+    "edges": {
+     "normal": [
+      "nom@7.1.3"
+     ]
+    },
+    "features": []
+   },
+   "cfg-if@1.0.5": {
+    "edges": {},
+    "features": []
+   },
+   "cfg_aliases@0.2.2": {
+    "edges": {},
+    "features": []
+   },
+   "clang-sys@1.9.1": {
+    "edges": {
+     "build": [
+      "glob@0.3.4"
+     ],
+     "normal": [
+      "glob@0.3.4",
+      "libc@0.2.191",
+      "libloading@0.8.9"
+     ]
+    },
+    "features": [
+     "clang_10_0",
+     "clang_11_0",
+     "clang_3_5",
+     "clang_3_6",
+     "clang_3_7",
+     "clang_3_8",
+     "clang_3_9",
+     "clang_4_0",
+     "clang_5_0",
+     "clang_6_0",
+     "clang_7_0",
+     "clang_8_0",
+     "clang_9_0",
+     "libloading",
+     "runtime"
+    ]
+   },
+   "clipboard-win@5.5.0": {
+    "edges": {
+     "normal": [
+      "error-code@3.4.0"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "cpufeatures@0.2.17": {
+    "edges": {},
+    "features": []
+   },
+   "crc32fast@1.5.6": {
+    "edges": {
+     "normal": [
+      "cfg-if@1.0.5"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "crypto-common@0.1.7": {
+    "edges": {
+     "normal": [
+      "generic-array@0.14.7",
+      "typenum@1.20.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "cursor-icon@1.2.0": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "digest@0.10.7": {
+    "edges": {
+     "normal": [
+      "block-buffer@0.10.4",
+      "crypto-common@0.1.7"
+     ]
+    },
+    "features": [
+     "alloc",
+     "block-buffer",
+     "core-api",
+     "default",
+     "std"
+    ]
+   },
+   "dpi@0.1.2": {
+    "edges": {},
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "equivalent@1.0.3": {
+    "edges": {},
+    "features": []
+   },
+   "error-code@3.4.0": {
+    "edges": {},
+    "features": [
+     "std"
+    ]
+   },
+   "euclid@0.22.14": {
+    "edges": {
+     "normal": [
+      "num-traits@0.2.19"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "filetime@0.2.30": {
+    "edges": {
+     "normal": [
+      "cfg-if@1.0.5"
+     ]
+    },
+    "features": []
+   },
+   "find-msvc-tools@0.1.18": {
+    "edges": {},
+    "features": []
+   },
+   "flate2@1.1.11": {
+    "edges": {
+     "normal": [
+      "crc32fast@1.5.6",
+      "miniz_oxide@0.9.1",
+      "zlib-rs@0.6.10"
+     ]
+    },
+    "features": [
+     "any_impl",
+     "default",
+     "miniz_oxide",
+     "runtime_detection",
+     "rust_backend"
+    ]
+   },
+   "foldhash@0.2.0": {
+    "edges": {},
+    "features": []
+   },
+   "generic-array@0.14.7": {
+    "edges": {
+     "build": [
+      "version_check@0.9.5"
+     ],
+     "normal": [
+      "typenum@1.20.1"
+     ]
+    },
+    "features": [
+     "more_lengths"
+    ]
+   },
+   "getrandom@0.4.4": {
+    "edges": {
+     "normal": [
+      "cfg-if@1.0.5"
+     ]
+    },
+    "features": [
+     "std",
+     "wasm_js"
+    ]
+   },
+   "glob@0.3.4": {
+    "edges": {},
+    "features": []
+   },
+   "hashbrown@0.17.2": {
+    "edges": {
+     "normal": [
+      "foldhash@0.2.0"
+     ]
+    },
+    "features": [
+     "default-hasher"
+    ]
+   },
+   "heck@0.5.0": {
+    "edges": {},
+    "features": []
+   },
+   "indexmap@2.15.0": {
+    "edges": {
+     "normal": [
+      "equivalent@1.0.3",
+      "hashbrown@0.17.2"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "itoa@1.0.19": {
+    "edges": {},
+    "features": []
+   },
+   "jobserver@0.1.36": {
+    "edges": {
+     "normal": [
+      "getrandom@0.4.4"
+     ]
+    },
+    "features": []
+   },
+   "kurbo@0.13.2": {
+    "edges": {
+     "normal": [
+      "arrayvec@0.7.9",
+      "euclid@0.22.14",
+      "polycool@0.4.0",
+      "smallvec@1.16.6"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "libc@0.2.191": {
+    "edges": {},
+    "features": [
+     "default",
+     "extra_traits",
+     "std"
+    ]
+   },
+   "libloading@0.8.9": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": []
+   },
+   "log@0.4.35": {
+    "edges": {},
+    "features": []
+   },
+   "memchr@2.8.4": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "minimal-lexical@0.2.1": {
+    "edges": {},
+    "features": [
+     "std"
+    ]
+   },
+   "miniz_oxide@0.9.1": {
+    "edges": {
+     "normal": [
+      "adler2@2.0.1",
+      "simd-adler32@0.3.10"
+     ]
+    },
+    "features": [
+     "default",
+     "simd",
+     "simd-adler32",
+     "with-alloc"
+    ]
+   },
+   "nom@7.1.3": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4",
+      "minimal-lexical@0.2.1"
+     ]
+    },
+    "features": [
+     "alloc",
+     "std"
+    ]
+   },
+   "num-traits@0.2.19": {
+    "edges": {
+     "build": [
+      "autocfg@1.5.2"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "parsec-url@0.4.1": {
+    "edges": {},
+    "features": []
+   },
+   "percent-encoding@2.3.2": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "pin-project-lite@0.2.19": {
+    "edges": {},
+    "features": []
+   },
+   "pkg-config@0.3.34": {
+    "edges": {},
+    "features": []
+   },
+   "polycool@0.4.0": {
+    "edges": {
+     "normal": [
+      "arrayvec@0.7.9"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "prettyplease@0.3.0": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "syn@3.0.10"
+     ]
+    },
+    "features": [
+     "verbatim"
+    ]
+   },
+   "proc-macro2@1.0.107": {
+    "edges": {
+     "normal": [
+      "unicode-ident@1.0.27"
+     ]
+    },
+    "features": [
+     "default",
+     "proc-macro"
+    ]
+   },
+   "quote@1.0.47": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107"
+     ]
+    },
+    "features": [
+     "default",
+     "proc-macro"
+    ]
+   },
+   "raw-window-handle@0.6.2": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "std"
+    ]
+   },
+   "regex-automata@0.4.19": {
+    "edges": {
+     "normal": [
+      "aho-corasick@1.1.5",
+      "memchr@2.8.4",
+      "regex-syntax@0.8.12"
+     ]
+    },
+    "features": [
+     "alloc",
+     "dfa-onepass",
+     "hybrid",
+     "meta",
+     "nfa-backtrack",
+     "nfa-pikevm",
+     "nfa-thompson",
+     "perf-inline",
+     "perf-literal",
+     "perf-literal-multisubstring",
+     "perf-literal-substring",
+     "std",
+     "syntax",
+     "unicode",
+     "unicode-age",
+     "unicode-bool",
+     "unicode-case",
+     "unicode-gencat",
+     "unicode-perl",
+     "unicode-script",
+     "unicode-segment",
+     "unicode-word-boundary"
+    ]
+   },
+   "regex-syntax@0.8.12": {
+    "edges": {},
+    "features": [
+     "default",
+     "std",
+     "unicode",
+     "unicode-age",
+     "unicode-bool",
+     "unicode-case",
+     "unicode-gencat",
+     "unicode-perl",
+     "unicode-script",
+     "unicode-segment"
+    ]
+   },
+   "regex@1.13.2": {
+    "edges": {
+     "normal": [
+      "aho-corasick@1.1.5",
+      "memchr@2.8.4",
+      "regex-automata@0.4.19",
+      "regex-syntax@0.8.12"
+     ]
+    },
+    "features": [
+     "default",
+     "perf",
+     "perf-backtrack",
+     "perf-cache",
+     "perf-dfa",
+     "perf-inline",
+     "perf-literal",
+     "perf-onepass",
+     "std",
+     "unicode",
+     "unicode-age",
+     "unicode-bool",
+     "unicode-case",
+     "unicode-gencat",
+     "unicode-perl",
+     "unicode-script",
+     "unicode-segment"
+    ]
+   },
+   "roxmltree@0.21.3": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "rufluent-accordion@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-avatar-groups@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-avatars@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-badges@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-breadcrumbs@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-button-icons@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-buttons@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-cards@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-carousel@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-checkboxes@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-color-sliders@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-comboboxes@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-compound@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-datagrids@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-dialogs@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-dividers@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-drawers@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-dropdowns@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-events@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-fields@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-gallery@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-icons@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-images@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-info@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-inputs@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-labels@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-links@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-listboxes@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-lists@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-menu-buttons@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-menus@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-messages@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-nav@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-overflow@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-personas@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-pilot@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-popovers@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-presence@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-progress@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-providers@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-radios@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-ratings@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-search@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-selects@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-skeletons@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-sliders@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-spinners@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-spins@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-split-buttons@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-swatches@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-switches@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-tables@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-tabs@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-tag-picker@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-tags@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-teaching@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-textareas@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-themes@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-toast@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-toggles@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-toolbars@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-tooltips@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-tree@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent-typography@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "rufluent@0.2.0-dev",
+      "ruvue@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rufluent@0.2.0-dev": {
+    "edges": {
+     "normal": [
+      "ruvue-runtime@0.2.2"
+     ]
+    },
+    "features": []
+   },
+   "rustc-hash@2.1.5": {
+    "edges": {},
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "ruvis-accesskit-windows@0.35.3": {
+    "edges": {
+     "normal": [
+      "accesskit@0.25.2",
+      "accesskit_consumer@0.39.3",
+      "hashbrown@0.17.2",
+      "static_assertions@1.1.0",
+      "windows-core@0.62.2",
+      "windows@0.62.2"
+     ]
+    },
+    "features": []
+   },
+   "ruvis-surface-win@0.1.2": {
+    "edges": {
+     "normal": [
+      "raw-window-handle@0.6.2",
+      "windows-sys@0.61.2"
+     ]
+    },
+    "features": [
+     "native"
+    ]
+   },
+   "ruvis@0.2.6": {
+    "edges": {
+     "build": [
+      "sha2@0.10.9",
+      "skia-bindings@0.157.0"
+     ],
+     "normal": [
+      "accesskit@0.25.2",
+      "bytemuck@1.25.2",
+      "clipboard-win@5.5.0",
+      "roxmltree@0.21.3",
+      "ruvis-accesskit-windows@0.35.3",
+      "ruvis-surface-win@0.1.2",
+      "sha2@0.10.9",
+      "skia-safe@0.157.0",
+      "softbuffer@0.4.8",
+      "taffy@0.16.1",
+      "unicode-bidi@0.3.18",
+      "unicode-segmentation@1.14.0",
+      "winit@0.30.13"
+     ]
+    },
+    "features": [
+     "accessibility",
+     "clipboard",
+     "clipboard-files",
+     "clipboard-image",
+     "default",
+     "desktop",
+     "jpeg",
+     "png",
+     "skia-cpu",
+     "skia-glyphs",
+     "skia-renderer",
+     "svg",
+     "text-input",
+     "ui",
+     "ui-core",
+     "webp",
+     "window"
+    ]
+   },
+   "ruvue-runtime@0.2.2": {
+    "edges": {
+     "normal": [
+      "ruvue-view@0.2.2",
+      "ruvue-web@0.2.2",
+      "scoped-tls@1.0.1",
+      "serde@1.0.230",
+      "serde_json@1.0.157"
+     ]
+    },
+    "features": []
+   },
+   "ruvue-view@0.2.2": {
+    "edges": {
+     "normal": [
+      "crc32fast@1.5.6",
+      "ruvue-web@0.2.2",
+      "serde@1.0.230",
+      "svgtypes@0.16.2"
+     ]
+    },
+    "features": []
+   },
+   "ruvue-web@0.2.2": {
+    "edges": {
+     "normal": [
+      "parsec-url@0.4.1",
+      "percent-encoding@2.3.2",
+      "serde@1.0.230"
+     ]
+    },
+    "features": []
+   },
+   "ruvue@0.2.2": {
+    "edges": {
+     "normal": [
+      "ruvis@0.2.6",
+      "ruvue-runtime@0.2.2"
+     ]
+    },
+    "features": [
+     "default"
+    ]
+   },
+   "scoped-tls@1.0.1": {
+    "edges": {},
+    "features": []
+   },
+   "serde@1.0.230": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230",
+      "serde_derive@1.0.230"
+     ]
+    },
+    "features": [
+     "default",
+     "derive",
+     "serde_derive",
+     "std"
+    ]
+   },
+   "serde_core@1.0.230": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "result",
+     "std"
+    ]
+   },
+   "serde_derive@1.0.230": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": [
+     "default"
+    ]
+   },
+   "serde_json@1.0.157": {
+    "edges": {
+     "normal": [
+      "itoa@1.0.19",
+      "memchr@2.8.4",
+      "serde_core@1.0.230",
+      "zmij@1.0.23"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "serde_spanned@1.1.3": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230"
+     ]
+    },
+    "features": [
+     "alloc",
+     "serde",
+     "std"
+    ]
+   },
+   "sha2@0.10.9": {
+    "edges": {
+     "normal": [
+      "cfg-if@1.0.5",
+      "cpufeatures@0.2.17",
+      "digest@0.10.7"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "shlex@2.0.1": {
+    "edges": {},
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "simd-adler32@0.3.10": {
+    "edges": {},
+    "features": [
+     "const-generics",
+     "default",
+     "std"
+    ]
+   },
+   "siphasher@1.0.5": {
+    "edges": {},
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "skia-bindings@0.157.0": {
+    "edges": {
+     "build": [
+      "bindgen@0.73.2",
+      "cc@1.15.0",
+      "flate2@1.1.11",
+      "heck@0.5.0",
+      "pkg-config@0.3.34",
+      "regex@1.13.2",
+      "serde_json@1.0.157",
+      "tar@0.4.47",
+      "toml@1.2.3+spec-1.1.0"
+     ]
+    },
+    "features": [
+     "binary-cache",
+     "jpeg",
+     "jpeg-decode",
+     "jpeg-encode",
+     "pdf",
+     "svg",
+     "textlayout",
+     "webp-decode",
+     "webp-encode"
+    ]
+   },
+   "skia-safe@0.157.0": {
+    "edges": {
+     "normal": [
+      "base64@0.23.1",
+      "bitflags@2.13.2",
+      "percent-encoding@2.3.2",
+      "skia-bindings@0.157.0",
+      "skia-svg-macros@0.2.1"
+     ]
+    },
+    "features": [
+     "binary-cache",
+     "jpeg",
+     "pdf",
+     "skia-svg-macros",
+     "svg",
+     "textlayout",
+     "webp",
+     "webp-decode",
+     "webp-encode"
+    ]
+   },
+   "skia-svg-macros@0.2.1": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": []
+   },
+   "slotmap@1.1.1": {
+    "edges": {
+     "build": [
+      "version_check@0.9.5"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "smallvec@1.16.6": {
+    "edges": {},
+    "features": [
+     "const_generics",
+     "const_new",
+     "union"
+    ]
+   },
+   "smol_str@0.2.2": {
+    "edges": {
+     "normal": [
+      "serde@1.0.230"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "softbuffer@0.4.8": {
+    "edges": {
+     "normal": [
+      "raw-window-handle@0.6.2",
+      "tracing@0.1.45",
+      "windows-sys@0.61.2"
+     ]
+    },
+    "features": [
+     "as-raw-xcb-connection",
+     "bytemuck",
+     "fastrand",
+     "memmap2",
+     "rustix",
+     "tiny-xlib",
+     "wayland",
+     "wayland-backend",
+     "wayland-client",
+     "wayland-dlopen",
+     "wayland-sys",
+     "x11",
+     "x11-dlopen",
+     "x11rb"
+    ]
+   },
+   "static_assertions@1.1.0": {
+    "edges": {},
+    "features": []
+   },
+   "svgtypes@0.16.2": {
+    "edges": {
+     "normal": [
+      "kurbo@0.13.2",
+      "siphasher@1.0.5"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "syn@2.0.119": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "unicode-ident@1.0.27"
+     ]
+    },
+    "features": [
+     "clone-impls",
+     "default",
+     "derive",
+     "extra-traits",
+     "full",
+     "parsing",
+     "printing",
+     "proc-macro"
+    ]
+   },
+   "syn@3.0.10": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "unicode-ident@1.0.27"
+     ]
+    },
+    "features": [
+     "clone-impls",
+     "default",
+     "derive",
+     "extra-traits",
+     "fold",
+     "full",
+     "parsing",
+     "printing",
+     "proc-macro",
+     "visit",
+     "visit-mut"
+    ]
+   },
+   "taffy@0.16.1": {
+    "edges": {
+     "normal": [
+      "rustc-hash@2.1.5",
+      "serde@1.0.230",
+      "slotmap@1.1.1",
+      "smallvec@1.16.6"
+     ]
+    },
+    "features": [
+     "block_layout",
+     "calc",
+     "content_size",
+     "default",
+     "detailed_layout_info",
+     "flexbox",
+     "flexbox_balance",
+     "float_layout",
+     "grid",
+     "std",
+     "taffy_tree"
+    ]
+   },
+   "tar@0.4.47": {
+    "edges": {
+     "normal": [
+      "filetime@0.2.30"
+     ]
+    },
+    "features": [
+     "default",
+     "xattr"
+    ]
+   },
+   "toml@1.2.3+spec-1.1.0": {
+    "edges": {
+     "normal": [
+      "indexmap@2.15.0",
+      "serde_core@1.0.230",
+      "serde_spanned@1.1.3",
+      "toml_datetime@1.1.3+spec-1.1.0",
+      "toml_parser@1.1.7+spec-1.1.0",
+      "toml_writer@1.2.0+spec-1.1.0",
+      "winnow@1.0.5"
+     ]
+    },
+    "features": [
+     "default",
+     "display",
+     "parse",
+     "serde",
+     "std"
+    ]
+   },
+   "toml_datetime@1.1.3+spec-1.1.0": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230"
+     ]
+    },
+    "features": [
+     "alloc",
+     "default",
+     "serde",
+     "std"
+    ]
+   },
+   "toml_parser@1.1.7+spec-1.1.0": {
+    "edges": {
+     "normal": [
+      "winnow@1.0.5"
+     ]
+    },
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "toml_writer@1.2.0+spec-1.1.0": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "std"
+    ]
+   },
+   "tracing-attributes@0.1.32": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": []
+   },
+   "tracing-core@0.1.37": {
+    "edges": {},
+    "features": [
+     "std"
+    ]
+   },
+   "tracing@0.1.45": {
+    "edges": {
+     "normal": [
+      "pin-project-lite@0.2.19",
+      "tracing-attributes@0.1.32",
+      "tracing-core@0.1.37"
+     ]
+    },
+    "features": [
+     "attributes",
+     "default",
+     "std",
+     "tracing-attributes"
+    ]
+   },
+   "typenum@1.20.1": {
+    "edges": {},
+    "features": []
+   },
+   "unicode-bidi@0.3.18": {
+    "edges": {},
+    "features": [
+     "default",
+     "hardcoded-data",
+     "std"
+    ]
+   },
+   "unicode-ident@1.0.27": {
+    "edges": {},
+    "features": []
+   },
+   "unicode-segmentation@1.14.0": {
+    "edges": {},
+    "features": []
+   },
+   "uuid@1.29.3": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230"
+     ]
+    },
+    "features": [
+     "default",
+     "serde",
+     "std"
+    ]
+   },
+   "version_check@0.9.5": {
+    "edges": {},
+    "features": []
+   },
+   "windows-collections@0.3.2": {
+    "edges": {
+     "normal": [
+      "windows-core@0.62.2"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-core@0.62.2": {
+    "edges": {
+     "normal": [
+      "windows-implement@0.60.2",
+      "windows-interface@0.59.3",
+      "windows-link@0.2.1",
+      "windows-result@0.4.1",
+      "windows-strings@0.5.1"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "windows-future@0.3.2": {
+    "edges": {
+     "normal": [
+      "windows-core@0.62.2",
+      "windows-link@0.2.1",
+      "windows-threading@0.2.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-implement@0.60.2": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@2.0.119"
+     ]
+    },
+    "features": []
+   },
+   "windows-interface@0.59.3": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@2.0.119"
+     ]
+    },
+    "features": []
+   },
+   "windows-link@0.2.1": {
+    "edges": {},
+    "features": []
+   },
+   "windows-numerics@0.3.1": {
+    "edges": {
+     "normal": [
+      "windows-core@0.62.2",
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-result@0.4.1": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-strings@0.5.1": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-sys@0.52.0": {
+    "edges": {
+     "normal": [
+      "windows-targets@0.52.6"
+     ]
+    },
+    "features": [
+     "Win32",
+     "Win32_Devices",
+     "Win32_Devices_HumanInterfaceDevice",
+     "Win32_Foundation",
+     "Win32_Globalization",
+     "Win32_Graphics",
+     "Win32_Graphics_Dwm",
+     "Win32_Graphics_Gdi",
+     "Win32_Media",
+     "Win32_NetworkManagement",
+     "Win32_NetworkManagement_IpHelper",
+     "Win32_Networking",
+     "Win32_Networking_WinSock",
+     "Win32_Security",
+     "Win32_System",
+     "Win32_System_Com",
+     "Win32_System_Com_StructuredStorage",
+     "Win32_System_LibraryLoader",
+     "Win32_System_Ole",
+     "Win32_System_SystemInformation",
+     "Win32_System_SystemServices",
+     "Win32_System_Threading",
+     "Win32_System_WindowsProgramming",
+     "Win32_UI",
+     "Win32_UI_Accessibility",
+     "Win32_UI_Controls",
+     "Win32_UI_HiDpi",
+     "Win32_UI_Input",
+     "Win32_UI_Input_Ime",
+     "Win32_UI_Input_KeyboardAndMouse",
+     "Win32_UI_Input_Pointer",
+     "Win32_UI_Input_Touch",
+     "Win32_UI_Shell",
+     "Win32_UI_TextServices",
+     "Win32_UI_WindowsAndMessaging",
+     "default"
+    ]
+   },
+   "windows-sys@0.61.2": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": [
+     "Win32",
+     "Win32_Foundation",
+     "Win32_Globalization",
+     "Win32_Graphics",
+     "Win32_Graphics_Gdi",
+     "Win32_NetworkManagement",
+     "Win32_NetworkManagement_IpHelper",
+     "Win32_Networking",
+     "Win32_Networking_WinSock",
+     "Win32_Security",
+     "Win32_Security_Authorization",
+     "Win32_Storage",
+     "Win32_Storage_FileSystem",
+     "Win32_System",
+     "Win32_System_DataExchange",
+     "Win32_System_Diagnostics",
+     "Win32_System_Diagnostics_Debug",
+     "Win32_System_IO",
+     "Win32_System_Memory",
+     "Win32_System_Ole",
+     "Win32_System_Threading",
+     "Win32_System_WindowsProgramming",
+     "Win32_UI",
+     "Win32_UI_Accessibility",
+     "Win32_UI_Controls",
+     "Win32_UI_Controls_Dialogs",
+     "Win32_UI_Input",
+     "Win32_UI_Input_KeyboardAndMouse",
+     "Win32_UI_Shell",
+     "Win32_UI_WindowsAndMessaging",
+     "default"
+    ]
+   },
+   "windows-targets@0.52.6": {
+    "edges": {
+     "normal": [
+      "windows_x86_64_msvc@0.52.6"
+     ]
+    },
+    "features": []
+   },
+   "windows-threading@0.2.1": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": []
+   },
+   "windows@0.62.2": {
+    "edges": {
+     "normal": [
+      "windows-collections@0.3.2",
+      "windows-core@0.62.2",
+      "windows-future@0.3.2",
+      "windows-numerics@0.3.1"
+     ]
+    },
+    "features": [
+     "Win32",
+     "Win32_Foundation",
+     "Win32_Globalization",
+     "Win32_Graphics",
+     "Win32_Graphics_Gdi",
+     "Win32_System",
+     "Win32_System_Com",
+     "Win32_System_LibraryLoader",
+     "Win32_System_Ole",
+     "Win32_System_Variant",
+     "Win32_UI",
+     "Win32_UI_Accessibility",
+     "Win32_UI_Input",
+     "Win32_UI_Input_KeyboardAndMouse",
+     "Win32_UI_WindowsAndMessaging",
+     "default",
+     "std"
+    ]
+   },
+   "windows_x86_64_msvc@0.52.6": {
+    "edges": {},
+    "features": []
+   },
+   "winit@0.30.13": {
+    "edges": {
+     "build": [
+      "cfg_aliases@0.2.2"
+     ],
+     "normal": [
+      "bitflags@2.13.2",
+      "cursor-icon@1.2.0",
+      "dpi@0.1.2",
+      "raw-window-handle@0.6.2",
+      "smol_str@0.2.2",
+      "tracing@0.1.45",
+      "unicode-segmentation@1.14.0",
+      "windows-sys@0.52.0"
+     ]
+    },
+    "features": [
+     "ahash",
+     "bytemuck",
+     "memmap2",
+     "percent-encoding",
+     "rwh_06",
+     "sctk",
+     "wayland",
+     "wayland-backend",
+     "wayland-client",
+     "wayland-dlopen",
+     "wayland-protocols",
+     "wayland-protocols-plasma",
+     "x11",
+     "x11-dl",
+     "x11rb"
+    ]
+   },
+   "winnow@1.0.5": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4"
+     ]
+    },
+    "features": [
+     "alloc",
+     "ascii",
+     "binary",
+     "default",
+     "parser",
+     "std"
+    ]
+   },
+   "zlib-rs@0.6.10": {
+    "edges": {},
+    "features": [
+     "rust-allocator",
+     "std"
+    ]
+   },
+   "zmij@1.0.23": {
+    "edges": {},
+    "features": []
+   }
+  },
+  "lock": "4e2f649e8a6a93941fe84a7080405fedf9caca4d22c4ac0a51986c944c729e8d",
+  "revision": "7405ed392175125e519a6e8143aed1a188c2d9e1",
+  "targets": {
+   "rufluent": [
+    [
+     "lib",
+     "rufluent",
+     true
+    ],
+    [
+     "example",
+     "branding",
+     false
+    ],
+    [
+     "test",
+     "branding",
+     true
+    ]
+   ],
+   "rufluent-accordion": [
+    [
+     "bin",
+     "rufluent-accordion",
+     true
+    ]
+   ],
+   "rufluent-avatar-groups": [
+    [
+     "bin",
+     "rufluent-avatar-groups",
+     true
+    ]
+   ],
+   "rufluent-avatars": [
+    [
+     "bin",
+     "rufluent-avatars",
+     true
+    ]
+   ],
+   "rufluent-badges": [
+    [
+     "bin",
+     "rufluent-badges",
+     true
+    ]
+   ],
+   "rufluent-breadcrumbs": [
+    [
+     "bin",
+     "rufluent-breadcrumbs",
+     true
+    ]
+   ],
+   "rufluent-button-icons": [
+    [
+     "bin",
+     "rufluent-button-icons",
+     true
+    ]
+   ],
+   "rufluent-buttons": [
+    [
+     "bin",
+     "rufluent-buttons",
+     true
+    ]
+   ],
+   "rufluent-cards": [
+    [
+     "bin",
+     "rufluent-cards",
+     true
+    ]
+   ],
+   "rufluent-carousel": [
+    [
+     "bin",
+     "rufluent-carousel",
+     true
+    ]
+   ],
+   "rufluent-checkboxes": [
+    [
+     "bin",
+     "rufluent-checkboxes",
+     true
+    ]
+   ],
+   "rufluent-color-sliders": [
+    [
+     "bin",
+     "rufluent-color-sliders",
+     true
+    ]
+   ],
+   "rufluent-comboboxes": [
+    [
+     "bin",
+     "rufluent-comboboxes",
+     true
+    ]
+   ],
+   "rufluent-compound": [
+    [
+     "bin",
+     "rufluent-compound",
+     true
+    ]
+   ],
+   "rufluent-datagrids": [
+    [
+     "bin",
+     "rufluent-datagrids",
+     true
+    ]
+   ],
+   "rufluent-dialogs": [
+    [
+     "bin",
+     "rufluent-dialogs",
+     true
+    ]
+   ],
+   "rufluent-dividers": [
+    [
+     "bin",
+     "rufluent-dividers",
+     true
+    ]
+   ],
+   "rufluent-drawers": [
+    [
+     "bin",
+     "rufluent-drawers",
+     true
+    ]
+   ],
+   "rufluent-dropdowns": [
+    [
+     "bin",
+     "rufluent-dropdowns",
+     true
+    ]
+   ],
+   "rufluent-events": [
+    [
+     "bin",
+     "rufluent-events",
+     true
+    ]
+   ],
+   "rufluent-fields": [
+    [
+     "bin",
+     "rufluent-fields",
+     true
+    ]
+   ],
+   "rufluent-gallery": [
+    [
+     "bin",
+     "rufluent-gallery",
+     true
+    ]
+   ],
+   "rufluent-icons": [
+    [
+     "bin",
+     "rufluent-icons",
+     true
+    ]
+   ],
+   "rufluent-images": [
+    [
+     "bin",
+     "rufluent-images",
+     true
+    ]
+   ],
+   "rufluent-info": [
+    [
+     "bin",
+     "rufluent-info",
+     true
+    ]
+   ],
+   "rufluent-inputs": [
+    [
+     "bin",
+     "rufluent-inputs",
+     true
+    ]
+   ],
+   "rufluent-labels": [
+    [
+     "bin",
+     "rufluent-labels",
+     true
+    ]
+   ],
+   "rufluent-links": [
+    [
+     "bin",
+     "rufluent-links",
+     true
+    ]
+   ],
+   "rufluent-listboxes": [
+    [
+     "bin",
+     "rufluent-listboxes",
+     true
+    ]
+   ],
+   "rufluent-lists": [
+    [
+     "bin",
+     "rufluent-lists",
+     true
+    ]
+   ],
+   "rufluent-menu-buttons": [
+    [
+     "bin",
+     "rufluent-menu-buttons",
+     true
+    ]
+   ],
+   "rufluent-menus": [
+    [
+     "bin",
+     "rufluent-menus",
+     true
+    ]
+   ],
+   "rufluent-messages": [
+    [
+     "bin",
+     "rufluent-messages",
+     true
+    ]
+   ],
+   "rufluent-nav": [
+    [
+     "bin",
+     "rufluent-nav",
+     true
+    ]
+   ],
+   "rufluent-overflow": [
+    [
+     "bin",
+     "rufluent-overflow",
+     true
+    ]
+   ],
+   "rufluent-personas": [
+    [
+     "bin",
+     "rufluent-personas",
+     true
+    ]
+   ],
+   "rufluent-pilot": [
+    [
+     "bin",
+     "rufluent-pilot",
+     true
+    ]
+   ],
+   "rufluent-popovers": [
+    [
+     "bin",
+     "rufluent-popovers",
+     true
+    ]
+   ],
+   "rufluent-presence": [
+    [
+     "bin",
+     "rufluent-presence",
+     true
+    ]
+   ],
+   "rufluent-progress": [
+    [
+     "bin",
+     "rufluent-progress",
+     true
+    ]
+   ],
+   "rufluent-providers": [
+    [
+     "bin",
+     "rufluent-providers",
+     true
+    ]
+   ],
+   "rufluent-radios": [
+    [
+     "bin",
+     "rufluent-radios",
+     true
+    ]
+   ],
+   "rufluent-ratings": [
+    [
+     "bin",
+     "rufluent-ratings",
+     true
+    ]
+   ],
+   "rufluent-search": [
+    [
+     "bin",
+     "rufluent-search",
+     true
+    ]
+   ],
+   "rufluent-selects": [
+    [
+     "bin",
+     "rufluent-selects",
+     true
+    ]
+   ],
+   "rufluent-skeletons": [
+    [
+     "bin",
+     "rufluent-skeletons",
+     true
+    ]
+   ],
+   "rufluent-sliders": [
+    [
+     "bin",
+     "rufluent-sliders",
+     true
+    ]
+   ],
+   "rufluent-spinners": [
+    [
+     "bin",
+     "rufluent-spinners",
+     true
+    ]
+   ],
+   "rufluent-spins": [
+    [
+     "bin",
+     "rufluent-spins",
+     true
+    ],
+    [
+     "example",
+     "spin_ax",
+     false
+    ]
+   ],
+   "rufluent-split-buttons": [
+    [
+     "bin",
+     "rufluent-split-buttons",
+     true
+    ]
+   ],
+   "rufluent-swatches": [
+    [
+     "bin",
+     "rufluent-swatches",
+     true
+    ]
+   ],
+   "rufluent-switches": [
+    [
+     "bin",
+     "rufluent-switches",
+     true
+    ]
+   ],
+   "rufluent-tables": [
+    [
+     "bin",
+     "rufluent-tables",
+     true
+    ]
+   ],
+   "rufluent-tabs": [
+    [
+     "bin",
+     "rufluent-tabs",
+     true
+    ]
+   ],
+   "rufluent-tag-picker": [
+    [
+     "bin",
+     "rufluent-tag-picker",
+     true
+    ]
+   ],
+   "rufluent-tags": [
+    [
+     "bin",
+     "rufluent-tags",
+     true
+    ]
+   ],
+   "rufluent-teaching": [
+    [
+     "bin",
+     "rufluent-teaching",
+     true
+    ]
+   ],
+   "rufluent-textareas": [
+    [
+     "bin",
+     "rufluent-textareas",
+     true
+    ]
+   ],
+   "rufluent-themes": [
+    [
+     "bin",
+     "rufluent-themes",
+     true
+    ]
+   ],
+   "rufluent-toast": [
+    [
+     "bin",
+     "rufluent-toast",
+     true
+    ]
+   ],
+   "rufluent-toggles": [
+    [
+     "bin",
+     "rufluent-toggles",
+     true
+    ]
+   ],
+   "rufluent-toolbars": [
+    [
+     "bin",
+     "rufluent-toolbars",
+     true
+    ]
+   ],
+   "rufluent-tooltips": [
+    [
+     "bin",
+     "rufluent-tooltips",
+     true
+    ]
+   ],
+   "rufluent-tree": [
+    [
+     "bin",
+     "rufluent-tree",
+     true
+    ]
+   ],
+   "rufluent-typography": [
+    [
+     "bin",
+     "rufluent-typography",
+     true
+    ]
+   ]
+  }
+ },
+ "Ruvis": {
+  "graph": {
+   "accesskit@0.25.2": {
+    "edges": {
+     "normal": [
+      "uuid@1.29.3"
+     ]
+    },
+    "features": []
+   },
+   "accesskit_consumer@0.39.3": {
+    "edges": {
+     "normal": [
+      "accesskit@0.25.2",
+      "hashbrown@0.17.2"
+     ]
+    },
+    "features": []
+   },
+   "adler2@2.0.1": {
+    "edges": {},
+    "features": []
+   },
+   "aho-corasick@1.1.5": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4"
+     ]
+    },
+    "features": [
+     "perf-literal",
+     "std"
+    ]
+   },
+   "base64@0.23.1": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "simd-unsafe",
+     "std"
+    ]
+   },
+   "bindgen@0.73.2": {
+    "edges": {
+     "normal": [
+      "bitflags@2.13.2",
+      "cexpr@0.6.0",
+      "clang-sys@1.9.1",
+      "log@0.4.35",
+      "prettyplease@0.3.0",
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "regex@1.13.2",
+      "rustc-hash@2.1.5",
+      "shlex@2.0.1",
+      "syn@3.0.10"
+     ]
+    },
+    "features": [
+     "default",
+     "logging",
+     "prettyplease",
+     "runtime"
+    ]
+   },
+   "bitflags@2.13.2": {
+    "edges": {},
+    "features": [
+     "std"
+    ]
+   },
+   "block-buffer@0.10.4": {
+    "edges": {
+     "normal": [
+      "generic-array@0.14.7"
+     ]
+    },
+    "features": []
+   },
+   "bytemuck@1.25.2": {
+    "edges": {},
+    "features": [
+     "extern_crate_alloc"
+    ]
+   },
+   "cc@1.14.0": {
+    "edges": {
+     "normal": [
+      "find-msvc-tools@0.1.18",
+      "jobserver@0.1.36",
+      "shlex@2.0.1"
+     ]
+    },
+    "features": [
+     "parallel"
+    ]
+   },
+   "cexpr@0.6.0": {
+    "edges": {
+     "normal": [
+      "nom@7.1.3"
+     ]
+    },
+    "features": []
+   },
+   "cfg-if@1.0.5": {
+    "edges": {},
+    "features": []
+   },
+   "cfg_aliases@0.2.2": {
+    "edges": {},
+    "features": []
+   },
+   "clang-sys@1.9.1": {
+    "edges": {
+     "build": [
+      "glob@0.3.4"
+     ],
+     "normal": [
+      "glob@0.3.4",
+      "libc@0.2.191",
+      "libloading@0.8.9"
+     ]
+    },
+    "features": [
+     "clang_10_0",
+     "clang_11_0",
+     "clang_3_5",
+     "clang_3_6",
+     "clang_3_7",
+     "clang_3_8",
+     "clang_3_9",
+     "clang_4_0",
+     "clang_5_0",
+     "clang_6_0",
+     "clang_7_0",
+     "clang_8_0",
+     "clang_9_0",
+     "libloading",
+     "runtime"
+    ]
+   },
+   "clipboard-win@5.5.0": {
+    "edges": {
+     "normal": [
+      "error-code@3.4.0"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "cpufeatures@0.2.17": {
+    "edges": {},
+    "features": []
+   },
+   "crc32fast@1.5.6": {
+    "edges": {
+     "normal": [
+      "cfg-if@1.0.5"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "crypto-common@0.1.7": {
+    "edges": {
+     "normal": [
+      "generic-array@0.14.7",
+      "typenum@1.20.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "cursor-icon@1.2.0": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "digest@0.10.7": {
+    "edges": {
+     "normal": [
+      "block-buffer@0.10.4",
+      "crypto-common@0.1.7"
+     ]
+    },
+    "features": [
+     "alloc",
+     "block-buffer",
+     "core-api",
+     "default",
+     "std"
+    ]
+   },
+   "dpi@0.1.2": {
+    "edges": {},
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "equivalent@1.0.3": {
+    "edges": {},
+    "features": []
+   },
+   "error-code@3.4.0": {
+    "edges": {},
+    "features": [
+     "std"
+    ]
+   },
+   "filetime@0.2.30": {
+    "edges": {
+     "normal": [
+      "cfg-if@1.0.5"
+     ]
+    },
+    "features": []
+   },
+   "find-msvc-tools@0.1.18": {
+    "edges": {},
+    "features": []
+   },
+   "flate2@1.1.11": {
+    "edges": {
+     "normal": [
+      "crc32fast@1.5.6",
+      "miniz_oxide@0.9.1",
+      "zlib-rs@0.6.10"
+     ]
+    },
+    "features": [
+     "any_impl",
+     "default",
+     "miniz_oxide",
+     "runtime_detection",
+     "rust_backend"
+    ]
+   },
+   "foldhash@0.2.0": {
+    "edges": {},
+    "features": []
+   },
+   "generic-array@0.14.7": {
+    "edges": {
+     "build": [
+      "version_check@0.9.5"
+     ],
+     "normal": [
+      "typenum@1.20.1"
+     ]
+    },
+    "features": [
+     "more_lengths"
+    ]
+   },
+   "getrandom@0.4.4": {
+    "edges": {
+     "normal": [
+      "cfg-if@1.0.5"
+     ]
+    },
+    "features": [
+     "std",
+     "wasm_js"
+    ]
+   },
+   "glob@0.3.4": {
+    "edges": {},
+    "features": []
+   },
+   "hashbrown@0.17.2": {
+    "edges": {
+     "normal": [
+      "foldhash@0.2.0"
+     ]
+    },
+    "features": [
+     "default-hasher"
+    ]
+   },
+   "heck@0.5.0": {
+    "edges": {},
+    "features": []
+   },
+   "indexmap@2.15.0": {
+    "edges": {
+     "normal": [
+      "equivalent@1.0.3",
+      "hashbrown@0.17.2"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "itoa@1.0.19": {
+    "edges": {},
+    "features": []
+   },
+   "jobserver@0.1.36": {
+    "edges": {
+     "normal": [
+      "getrandom@0.4.4"
+     ]
+    },
+    "features": []
+   },
+   "libc@0.2.191": {
+    "edges": {},
+    "features": [
+     "default",
+     "extra_traits",
+     "std"
+    ]
+   },
+   "libloading@0.8.9": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": []
+   },
+   "log@0.4.35": {
+    "edges": {},
+    "features": []
+   },
+   "memchr@2.8.4": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "minimal-lexical@0.2.1": {
+    "edges": {},
+    "features": [
+     "std"
+    ]
+   },
+   "miniz_oxide@0.9.1": {
+    "edges": {
+     "normal": [
+      "adler2@2.0.1",
+      "simd-adler32@0.3.10"
+     ]
+    },
+    "features": [
+     "default",
+     "simd",
+     "simd-adler32",
+     "with-alloc"
+    ]
+   },
+   "nom@7.1.3": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4",
+      "minimal-lexical@0.2.1"
+     ]
+    },
+    "features": [
+     "alloc",
+     "std"
+    ]
+   },
+   "percent-encoding@2.3.2": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "pin-project-lite@0.2.19": {
+    "edges": {},
+    "features": []
+   },
+   "pkg-config@0.3.34": {
+    "edges": {},
+    "features": []
+   },
+   "prettyplease@0.3.0": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "syn@3.0.10"
+     ]
+    },
+    "features": [
+     "verbatim"
+    ]
+   },
+   "proc-macro2@1.0.107": {
+    "edges": {
+     "normal": [
+      "unicode-ident@1.0.27"
+     ]
+    },
+    "features": [
+     "default",
+     "proc-macro"
+    ]
+   },
+   "quote@1.0.47": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107"
+     ]
+    },
+    "features": [
+     "default",
+     "proc-macro"
+    ]
+   },
+   "raw-window-handle@0.6.2": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "std"
+    ]
+   },
+   "regex-automata@0.4.19": {
+    "edges": {
+     "normal": [
+      "aho-corasick@1.1.5",
+      "memchr@2.8.4",
+      "regex-syntax@0.8.12"
+     ]
+    },
+    "features": [
+     "alloc",
+     "dfa-onepass",
+     "hybrid",
+     "meta",
+     "nfa-backtrack",
+     "nfa-pikevm",
+     "nfa-thompson",
+     "perf-inline",
+     "perf-literal",
+     "perf-literal-multisubstring",
+     "perf-literal-substring",
+     "std",
+     "syntax",
+     "unicode",
+     "unicode-age",
+     "unicode-bool",
+     "unicode-case",
+     "unicode-gencat",
+     "unicode-perl",
+     "unicode-script",
+     "unicode-segment",
+     "unicode-word-boundary"
+    ]
+   },
+   "regex-syntax@0.8.12": {
+    "edges": {},
+    "features": [
+     "default",
+     "std",
+     "unicode",
+     "unicode-age",
+     "unicode-bool",
+     "unicode-case",
+     "unicode-gencat",
+     "unicode-perl",
+     "unicode-script",
+     "unicode-segment"
+    ]
+   },
+   "regex@1.13.2": {
+    "edges": {
+     "normal": [
+      "aho-corasick@1.1.5",
+      "memchr@2.8.4",
+      "regex-automata@0.4.19",
+      "regex-syntax@0.8.12"
+     ]
+    },
+    "features": [
+     "default",
+     "perf",
+     "perf-backtrack",
+     "perf-cache",
+     "perf-dfa",
+     "perf-inline",
+     "perf-literal",
+     "perf-onepass",
+     "std",
+     "unicode",
+     "unicode-age",
+     "unicode-bool",
+     "unicode-case",
+     "unicode-gencat",
+     "unicode-perl",
+     "unicode-script",
+     "unicode-segment"
+    ]
+   },
+   "roxmltree@0.21.3": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "rustc-hash@2.1.5": {
+    "edges": {},
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "ruvis-accesskit-windows@0.35.3": {
+    "edges": {
+     "normal": [
+      "accesskit@0.25.2",
+      "accesskit_consumer@0.39.3",
+      "hashbrown@0.17.2",
+      "static_assertions@1.1.0",
+      "windows-core@0.62.2",
+      "windows@0.62.2"
+     ]
+    },
+    "features": []
+   },
+   "ruvis-inspector@0.1.0": {
+    "edges": {
+     "normal": [
+      "ruvis@0.2.6",
+      "serde_json@1.0.157"
+     ]
+    },
+    "features": []
+   },
+   "ruvis-skia@0.1.0": {
+    "edges": {},
+    "features": []
+   },
+   "ruvis-surface-win@0.1.2": {
+    "edges": {
+     "normal": [
+      "raw-window-handle@0.6.2",
+      "windows-sys@0.61.2"
+     ]
+    },
+    "features": [
+     "default",
+     "native"
+    ]
+   },
+   "ruvis@0.2.6": {
+    "edges": {
+     "build": [
+      "sha2@0.10.9",
+      "skia-bindings@0.157.0"
+     ],
+     "normal": [
+      "accesskit@0.25.2",
+      "bytemuck@1.25.2",
+      "clipboard-win@5.5.0",
+      "roxmltree@0.21.3",
+      "ruvis-accesskit-windows@0.35.3",
+      "ruvis-surface-win@0.1.2",
+      "sha2@0.10.9",
+      "skia-safe@0.157.0",
+      "softbuffer@0.4.8",
+      "taffy@0.16.1",
+      "unicode-bidi@0.3.18",
+      "unicode-segmentation@1.14.0",
+      "winit@0.30.13"
+     ]
+    },
+    "features": [
+     "accessibility",
+     "clipboard",
+     "clipboard-files",
+     "clipboard-image",
+     "default",
+     "desktop",
+     "jpeg",
+     "png",
+     "skia-cpu",
+     "skia-glyphs",
+     "skia-renderer",
+     "svg",
+     "text-input",
+     "ui",
+     "ui-core",
+     "webp",
+     "window"
+    ]
+   },
+   "serde@1.0.230": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230",
+      "serde_derive@1.0.230"
+     ]
+    },
+    "features": [
+     "default",
+     "derive",
+     "serde_derive",
+     "std"
+    ]
+   },
+   "serde_core@1.0.230": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "result",
+     "std"
+    ]
+   },
+   "serde_derive@1.0.230": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": [
+     "default"
+    ]
+   },
+   "serde_json@1.0.157": {
+    "edges": {
+     "normal": [
+      "itoa@1.0.19",
+      "memchr@2.8.4",
+      "serde_core@1.0.230",
+      "zmij@1.0.23"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "serde_spanned@1.1.3": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230"
+     ]
+    },
+    "features": [
+     "alloc",
+     "serde",
+     "std"
+    ]
+   },
+   "sha2@0.10.9": {
+    "edges": {
+     "normal": [
+      "cfg-if@1.0.5",
+      "cpufeatures@0.2.17",
+      "digest@0.10.7"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "shlex@2.0.1": {
+    "edges": {},
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "simd-adler32@0.3.10": {
+    "edges": {},
+    "features": [
+     "const-generics",
+     "default",
+     "std"
+    ]
+   },
+   "skia-bindings@0.157.0": {
+    "edges": {
+     "build": [
+      "bindgen@0.73.2",
+      "cc@1.14.0",
+      "flate2@1.1.11",
+      "heck@0.5.0",
+      "pkg-config@0.3.34",
+      "regex@1.13.2",
+      "serde_json@1.0.157",
+      "tar@0.4.47",
+      "toml@1.2.3+spec-1.1.0"
+     ]
+    },
+    "features": [
+     "binary-cache",
+     "jpeg",
+     "jpeg-decode",
+     "jpeg-encode",
+     "pdf",
+     "svg",
+     "textlayout",
+     "webp-decode",
+     "webp-encode"
+    ]
+   },
+   "skia-safe@0.157.0": {
+    "edges": {
+     "normal": [
+      "base64@0.23.1",
+      "bitflags@2.13.2",
+      "percent-encoding@2.3.2",
+      "skia-bindings@0.157.0",
+      "skia-svg-macros@0.2.1"
+     ]
+    },
+    "features": [
+     "binary-cache",
+     "jpeg",
+     "pdf",
+     "skia-svg-macros",
+     "svg",
+     "textlayout",
+     "webp",
+     "webp-decode",
+     "webp-encode"
+    ]
+   },
+   "skia-svg-macros@0.2.1": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": []
+   },
+   "slotmap@1.1.1": {
+    "edges": {
+     "build": [
+      "version_check@0.9.5"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "smallvec@1.16.6": {
+    "edges": {},
+    "features": [
+     "const_generics",
+     "const_new",
+     "union"
+    ]
+   },
+   "smol_str@0.2.2": {
+    "edges": {
+     "normal": [
+      "serde@1.0.230"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "softbuffer@0.4.8": {
+    "edges": {
+     "normal": [
+      "raw-window-handle@0.6.2",
+      "tracing@0.1.45",
+      "windows-sys@0.61.2"
+     ]
+    },
+    "features": [
+     "as-raw-xcb-connection",
+     "bytemuck",
+     "fastrand",
+     "memmap2",
+     "rustix",
+     "tiny-xlib",
+     "wayland",
+     "wayland-backend",
+     "wayland-client",
+     "wayland-dlopen",
+     "wayland-sys",
+     "x11",
+     "x11-dlopen",
+     "x11rb"
+    ]
+   },
+   "static_assertions@1.1.0": {
+    "edges": {},
+    "features": []
+   },
+   "syn@2.0.119": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "unicode-ident@1.0.27"
+     ]
+    },
+    "features": [
+     "clone-impls",
+     "default",
+     "derive",
+     "extra-traits",
+     "full",
+     "parsing",
+     "printing",
+     "proc-macro"
+    ]
+   },
+   "syn@3.0.10": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "unicode-ident@1.0.27"
+     ]
+    },
+    "features": [
+     "clone-impls",
+     "default",
+     "derive",
+     "extra-traits",
+     "fold",
+     "full",
+     "parsing",
+     "printing",
+     "proc-macro",
+     "visit",
+     "visit-mut"
+    ]
+   },
+   "taffy@0.16.1": {
+    "edges": {
+     "normal": [
+      "rustc-hash@2.1.5",
+      "serde@1.0.230",
+      "slotmap@1.1.1",
+      "smallvec@1.16.6"
+     ]
+    },
+    "features": [
+     "block_layout",
+     "calc",
+     "content_size",
+     "default",
+     "detailed_layout_info",
+     "flexbox",
+     "flexbox_balance",
+     "float_layout",
+     "grid",
+     "std",
+     "taffy_tree"
+    ]
+   },
+   "tar@0.4.47": {
+    "edges": {
+     "normal": [
+      "filetime@0.2.30"
+     ]
+    },
+    "features": [
+     "default",
+     "xattr"
+    ]
+   },
+   "toml@1.2.3+spec-1.1.0": {
+    "edges": {
+     "normal": [
+      "indexmap@2.15.0",
+      "serde_core@1.0.230",
+      "serde_spanned@1.1.3",
+      "toml_datetime@1.1.3+spec-1.1.0",
+      "toml_parser@1.1.7+spec-1.1.0",
+      "toml_writer@1.2.0+spec-1.1.0",
+      "winnow@1.0.5"
+     ]
+    },
+    "features": [
+     "default",
+     "display",
+     "parse",
+     "serde",
+     "std"
+    ]
+   },
+   "toml_datetime@1.1.3+spec-1.1.0": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230"
+     ]
+    },
+    "features": [
+     "alloc",
+     "default",
+     "serde",
+     "std"
+    ]
+   },
+   "toml_parser@1.1.7+spec-1.1.0": {
+    "edges": {
+     "normal": [
+      "winnow@1.0.5"
+     ]
+    },
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "toml_writer@1.2.0+spec-1.1.0": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "std"
+    ]
+   },
+   "tracing-attributes@0.1.32": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": []
+   },
+   "tracing-core@0.1.37": {
+    "edges": {},
+    "features": [
+     "std"
+    ]
+   },
+   "tracing@0.1.45": {
+    "edges": {
+     "normal": [
+      "pin-project-lite@0.2.19",
+      "tracing-attributes@0.1.32",
+      "tracing-core@0.1.37"
+     ]
+    },
+    "features": [
+     "attributes",
+     "default",
+     "std",
+     "tracing-attributes"
+    ]
+   },
+   "typenum@1.20.1": {
+    "edges": {},
+    "features": []
+   },
+   "unicode-bidi@0.3.18": {
+    "edges": {},
+    "features": [
+     "default",
+     "hardcoded-data",
+     "std"
+    ]
+   },
+   "unicode-ident@1.0.27": {
+    "edges": {},
+    "features": []
+   },
+   "unicode-segmentation@1.14.0": {
+    "edges": {},
+    "features": []
+   },
+   "uuid@1.29.3": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230"
+     ]
+    },
+    "features": [
+     "default",
+     "serde",
+     "std"
+    ]
+   },
+   "version_check@0.9.5": {
+    "edges": {},
+    "features": []
+   },
+   "windows-collections@0.3.2": {
+    "edges": {
+     "normal": [
+      "windows-core@0.62.2"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-core@0.62.2": {
+    "edges": {
+     "normal": [
+      "windows-implement@0.60.2",
+      "windows-interface@0.59.3",
+      "windows-link@0.2.1",
+      "windows-result@0.4.1",
+      "windows-strings@0.5.1"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "windows-future@0.3.2": {
+    "edges": {
+     "normal": [
+      "windows-core@0.62.2",
+      "windows-link@0.2.1",
+      "windows-threading@0.2.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-implement@0.60.2": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@2.0.119"
+     ]
+    },
+    "features": []
+   },
+   "windows-interface@0.59.3": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@2.0.119"
+     ]
+    },
+    "features": []
+   },
+   "windows-link@0.2.1": {
+    "edges": {},
+    "features": []
+   },
+   "windows-numerics@0.3.1": {
+    "edges": {
+     "normal": [
+      "windows-core@0.62.2",
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-result@0.4.1": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-strings@0.5.1": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-sys@0.52.0": {
+    "edges": {
+     "normal": [
+      "windows-targets@0.52.6"
+     ]
+    },
+    "features": [
+     "Win32",
+     "Win32_Devices",
+     "Win32_Devices_HumanInterfaceDevice",
+     "Win32_Foundation",
+     "Win32_Globalization",
+     "Win32_Graphics",
+     "Win32_Graphics_Dwm",
+     "Win32_Graphics_Gdi",
+     "Win32_Media",
+     "Win32_Security",
+     "Win32_System",
+     "Win32_System_Com",
+     "Win32_System_Com_StructuredStorage",
+     "Win32_System_LibraryLoader",
+     "Win32_System_Ole",
+     "Win32_System_SystemInformation",
+     "Win32_System_SystemServices",
+     "Win32_System_Threading",
+     "Win32_System_WindowsProgramming",
+     "Win32_UI",
+     "Win32_UI_Accessibility",
+     "Win32_UI_Controls",
+     "Win32_UI_HiDpi",
+     "Win32_UI_Input",
+     "Win32_UI_Input_Ime",
+     "Win32_UI_Input_KeyboardAndMouse",
+     "Win32_UI_Input_Pointer",
+     "Win32_UI_Input_Touch",
+     "Win32_UI_Shell",
+     "Win32_UI_TextServices",
+     "Win32_UI_WindowsAndMessaging",
+     "default"
+    ]
+   },
+   "windows-sys@0.61.2": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": [
+     "Win32",
+     "Win32_Foundation",
+     "Win32_Globalization",
+     "Win32_Graphics",
+     "Win32_Graphics_Gdi",
+     "Win32_NetworkManagement",
+     "Win32_NetworkManagement_IpHelper",
+     "Win32_Networking",
+     "Win32_Networking_WinSock",
+     "Win32_Security",
+     "Win32_Security_Authorization",
+     "Win32_Storage",
+     "Win32_Storage_FileSystem",
+     "Win32_System",
+     "Win32_System_DataExchange",
+     "Win32_System_Diagnostics",
+     "Win32_System_Diagnostics_Debug",
+     "Win32_System_IO",
+     "Win32_System_Memory",
+     "Win32_System_Ole",
+     "Win32_System_Threading",
+     "Win32_System_WindowsProgramming",
+     "Win32_UI",
+     "Win32_UI_Accessibility",
+     "Win32_UI_Controls",
+     "Win32_UI_Controls_Dialogs",
+     "Win32_UI_Input",
+     "Win32_UI_Input_KeyboardAndMouse",
+     "Win32_UI_Shell",
+     "Win32_UI_WindowsAndMessaging",
+     "default"
+    ]
+   },
+   "windows-targets@0.52.6": {
+    "edges": {
+     "normal": [
+      "windows_x86_64_msvc@0.52.6"
+     ]
+    },
+    "features": []
+   },
+   "windows-threading@0.2.1": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": []
+   },
+   "windows@0.62.2": {
+    "edges": {
+     "normal": [
+      "windows-collections@0.3.2",
+      "windows-core@0.62.2",
+      "windows-future@0.3.2",
+      "windows-numerics@0.3.1"
+     ]
+    },
+    "features": [
+     "Win32",
+     "Win32_Foundation",
+     "Win32_Globalization",
+     "Win32_Graphics",
+     "Win32_Graphics_Gdi",
+     "Win32_System",
+     "Win32_System_Com",
+     "Win32_System_LibraryLoader",
+     "Win32_System_Ole",
+     "Win32_System_Variant",
+     "Win32_UI",
+     "Win32_UI_Accessibility",
+     "Win32_UI_Input",
+     "Win32_UI_Input_KeyboardAndMouse",
+     "Win32_UI_WindowsAndMessaging",
+     "default",
+     "std"
+    ]
+   },
+   "windows_x86_64_msvc@0.52.6": {
+    "edges": {},
+    "features": []
+   },
+   "winit@0.30.13": {
+    "edges": {
+     "build": [
+      "cfg_aliases@0.2.2"
+     ],
+     "normal": [
+      "bitflags@2.13.2",
+      "cursor-icon@1.2.0",
+      "dpi@0.1.2",
+      "raw-window-handle@0.6.2",
+      "smol_str@0.2.2",
+      "tracing@0.1.45",
+      "unicode-segmentation@1.14.0",
+      "windows-sys@0.52.0"
+     ]
+    },
+    "features": [
+     "ahash",
+     "bytemuck",
+     "memmap2",
+     "percent-encoding",
+     "rwh_06",
+     "sctk",
+     "wayland",
+     "wayland-backend",
+     "wayland-client",
+     "wayland-dlopen",
+     "wayland-protocols",
+     "wayland-protocols-plasma",
+     "x11",
+     "x11-dl",
+     "x11rb"
+    ]
+   },
+   "winnow@1.0.5": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4"
+     ]
+    },
+    "features": [
+     "alloc",
+     "ascii",
+     "binary",
+     "default",
+     "parser",
+     "std"
+    ]
+   },
+   "zlib-rs@0.6.10": {
+    "edges": {},
+    "features": [
+     "rust-allocator",
+     "std"
+    ]
+   },
+   "zmij@1.0.23": {
+    "edges": {},
+    "features": []
+   }
+  },
+  "lock": "63fc7a36f2214239e1a28bfb4e9ca34bbffd339484f83a77224c0b8c1bc7b74e",
+  "revision": "721936f4fcbea41fa9df64043548dafd766468ca",
+  "targets": {
+   "ruvis": [
+    [
+     "lib",
+     "ruvis",
+     true
+    ],
+    [
+     "example",
+     "authoring",
+     false
+    ],
+    [
+     "example",
+     "baseline",
+     false
+    ],
+    [
+     "example",
+     "canvas_matrix",
+     false
+    ],
+    [
+     "example",
+     "controls",
+     false
+    ],
+    [
+     "example",
+     "drawing",
+     false
+    ],
+    [
+     "example",
+     "editor_matrix",
+     false
+    ],
+    [
+     "example",
+     "effect_matrix",
+     false
+    ],
+    [
+     "example",
+     "frame",
+     false
+    ],
+    [
+     "example",
+     "gallery",
+     false
+    ],
+    [
+     "example",
+     "grid",
+     false
+    ],
+    [
+     "example",
+     "inspector",
+     false
+    ],
+    [
+     "example",
+     "language_layout",
+     false
+    ],
+    [
+     "example",
+     "live_inspector",
+     false
+    ],
+    [
+     "example",
+     "motion",
+     false
+    ],
+    [
+     "example",
+     "paint_bench",
+     false
+    ],
+    [
+     "example",
+     "paint_stress",
+     false
+    ],
+    [
+     "example",
+     "path_frames",
+     false
+    ],
+    [
+     "example",
+     "platform_probe",
+     false
+    ],
+    [
+     "example",
+     "primitive_parity",
+     false
+    ],
+    [
+     "example",
+     "restore",
+     false
+    ],
+    [
+     "example",
+     "settings",
+     false
+    ],
+    [
+     "example",
+     "skia_gpu",
+     false
+    ],
+    [
+     "example",
+     "trace",
+     false
+    ],
+    [
+     "example",
+     "transfer",
+     false
+    ],
+    [
+     "example",
+     "vectors",
+     false
+    ],
+    [
+     "example",
+     "web_settings",
+     false
+    ],
+    [
+     "example",
+     "window_events",
+     false
+    ],
+    [
+     "example",
+     "window_lifecycle",
+     false
+    ],
+    [
+     "example",
+     "windows",
+     false
+    ],
+    [
+     "test",
+     "application",
+     true
+    ],
+    [
+     "test",
+     "authoring",
+     true
+    ],
+    [
+     "test",
+     "block_controls",
+     true
+    ],
+    [
+     "test",
+     "block_flow",
+     true
+    ],
+    [
+     "test",
+     "budgets",
+     true
+    ],
+    [
+     "test",
+     "canvas",
+     true
+    ],
+    [
+     "test",
+     "canvas_pipeline",
+     true
+    ],
+    [
+     "test",
+     "canvas_resources",
+     true
+    ],
+    [
+     "test",
+     "checkpoints",
+     true
+    ],
+    [
+     "test",
+     "composition",
+     true
+    ],
+    [
+     "test",
+     "contours",
+     true
+    ],
+    [
+     "test",
+     "contract",
+     true
+    ],
+    [
+     "test",
+     "correctness",
+     true
+    ],
+    [
+     "test",
+     "devices",
+     true
+    ],
+    [
+     "test",
+     "drawing",
+     true
+    ],
+    [
+     "test",
+     "edit",
+     true
+    ],
+    [
+     "test",
+     "effects2",
+     true
+    ],
+    [
+     "test",
+     "fixed_table",
+     true
+    ],
+    [
+     "test",
+     "font_lifetime",
+     true
+    ],
+    [
+     "test",
+     "forms",
+     true
+    ],
+    [
+     "test",
+     "foundation",
+     true
+    ],
+    [
+     "test",
+     "graphics",
+     true
+    ],
+    [
+     "test",
+     "grid",
+     true
+    ],
+    [
+     "test",
+     "icu",
+     true
+    ],
+    [
+     "test",
+     "inline",
+     true
+    ],
+    [
+     "test",
+     "inspector",
+     true
+    ],
+    [
+     "test",
+     "intersection",
+     true
+    ],
+    [
+     "test",
+     "layout_boxes",
+     true
+    ],
+    [
+     "test",
+     "media",
+     true
+    ],
+    [
+     "test",
+     "media_profile",
+     true
+    ],
+    [
+     "test",
+     "motion",
+     true
+    ],
+    [
+     "test",
+     "motion_tracks",
+     true
+    ],
+    [
+     "test",
+     "paint_resources",
+     true
+    ],
+    [
+     "test",
+     "password",
+     true
+    ],
+    [
+     "test",
+     "patches",
+     true
+    ],
+    [
+     "test",
+     "path_submission",
+     true
+    ],
+    [
+     "test",
+     "performance",
+     true
+    ],
+    [
+     "test",
+     "pictures",
+     true
+    ],
+    [
+     "test",
+     "rounded_replay",
+     true
+    ],
+    [
+     "test",
+     "scale",
+     true
+    ],
+    [
+     "test",
+     "scene",
+     true
+    ],
+    [
+     "test",
+     "shadows",
+     true
+    ],
+    [
+     "test",
+     "skia_replay",
+     true
+    ],
+    [
+     "test",
+     "style",
+     true
+    ],
+    [
+     "test",
+     "surface_bitmap",
+     true
+    ],
+    [
+     "test",
+     "surfaces",
+     true
+    ],
+    [
+     "test",
+     "svg",
+     true
+    ],
+    [
+     "test",
+     "table_insets",
+     true
+    ],
+    [
+     "test",
+     "text_effects",
+     true
+    ],
+    [
+     "test",
+     "text_runs",
+     true
+    ],
+    [
+     "test",
+     "texture",
+     true
+    ],
+    [
+     "test",
+     "vector",
+     true
+    ],
+    [
+     "custom-build",
+     "build-script-build",
+     false
+    ]
+   ],
+   "ruvis-inspector": [
+    [
+     "bin",
+     "ruvis-inspector",
+     true
+    ]
+   ],
+   "ruvis-skia": [
+    [
+     "lib",
+     "ruvis_skia",
+     true
+    ]
+   ],
+   "ruvis-surface-win": [
+    [
+     "lib",
+     "ruvis_surface_win",
+     true
+    ]
+   ]
+  }
+ },
+ "Ruvue": {
+  "graph": {
+   "accesskit@0.25.2": {
+    "edges": {
+     "normal": [
+      "uuid@1.29.3"
+     ]
+    },
+    "features": []
+   },
+   "accesskit_consumer@0.39.3": {
+    "edges": {
+     "normal": [
+      "accesskit@0.25.2",
+      "hashbrown@0.17.2"
+     ]
+    },
+    "features": []
+   },
+   "adler2@2.0.1": {
+    "edges": {},
+    "features": []
+   },
+   "aho-corasick@1.1.5": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4"
+     ]
+    },
+    "features": [
+     "perf-literal",
+     "std"
+    ]
+   },
+   "allocator-api2@0.2.21": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "arrayvec@0.7.9": {
+    "edges": {},
+    "features": []
+   },
+   "autocfg@1.5.2": {
+    "edges": {},
+    "features": []
+   },
+   "base64@0.23.1": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "simd-unsafe",
+     "std"
+    ]
+   },
+   "bindgen@0.73.2": {
+    "edges": {
+     "normal": [
+      "bitflags@2.13.2",
+      "cexpr@0.6.0",
+      "clang-sys@1.9.1",
+      "log@0.4.35",
+      "prettyplease@0.2.37",
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "regex@1.13.2",
+      "rustc-hash@2.1.5",
+      "shlex@2.0.1",
+      "syn@2.0.119"
+     ]
+    },
+    "features": [
+     "default",
+     "logging",
+     "prettyplease",
+     "runtime"
+    ]
+   },
+   "bitflags@2.13.2": {
+    "edges": {},
+    "features": [
+     "std"
+    ]
+   },
+   "block-buffer@0.10.4": {
+    "edges": {
+     "normal": [
+      "generic-array@0.14.7"
+     ]
+    },
+    "features": []
+   },
+   "bytecount@0.6.9": {
+    "edges": {},
+    "features": [
+     "runtime-dispatch-simd"
+    ]
+   },
+   "bytemuck@1.25.2": {
+    "edges": {},
+    "features": [
+     "extern_crate_alloc"
+    ]
+   },
+   "castaway@0.2.4": {
+    "edges": {
+     "normal": [
+      "rustversion@1.0.23"
+     ]
+    },
+    "features": [
+     "alloc"
+    ]
+   },
+   "cc@1.14.0": {
+    "edges": {
+     "normal": [
+      "find-msvc-tools@0.1.18",
+      "jobserver@0.1.36",
+      "shlex@2.0.1"
+     ]
+    },
+    "features": [
+     "parallel"
+    ]
+   },
+   "cexpr@0.6.0": {
+    "edges": {
+     "normal": [
+      "nom@7.1.3"
+     ]
+    },
+    "features": []
+   },
+   "cfg-if@1.0.5": {
+    "edges": {},
+    "features": []
+   },
+   "cfg_aliases@0.2.2": {
+    "edges": {},
+    "features": []
+   },
+   "clang-sys@1.9.1": {
+    "edges": {
+     "build": [
+      "glob@0.3.4"
+     ],
+     "normal": [
+      "glob@0.3.4",
+      "libc@0.2.191",
+      "libloading@0.8.9"
+     ]
+    },
+    "features": [
+     "clang_10_0",
+     "clang_11_0",
+     "clang_3_5",
+     "clang_3_6",
+     "clang_3_7",
+     "clang_3_8",
+     "clang_3_9",
+     "clang_4_0",
+     "clang_5_0",
+     "clang_6_0",
+     "clang_7_0",
+     "clang_8_0",
+     "clang_9_0",
+     "libloading",
+     "runtime"
+    ]
+   },
+   "clipboard-win@5.5.0": {
+    "edges": {
+     "normal": [
+      "error-code@3.4.0"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "compact_str@0.10.0": {
+    "edges": {
+     "normal": [
+      "castaway@0.2.4",
+      "cfg-if@1.0.5",
+      "itoa@1.0.19",
+      "static_assertions@1.1.0",
+      "zmij@1.0.23"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "cow-utils@0.1.3": {
+    "edges": {},
+    "features": [
+     "default"
+    ]
+   },
+   "cpufeatures@0.2.17": {
+    "edges": {},
+    "features": []
+   },
+   "crc32fast@1.5.6": {
+    "edges": {
+     "normal": [
+      "cfg-if@1.0.5"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "crypto-common@0.1.7": {
+    "edges": {
+     "normal": [
+      "generic-array@0.14.7",
+      "typenum@1.20.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "cssparser-color@0.6.0": {
+    "edges": {
+     "normal": [
+      "cssparser@0.38.0"
+     ]
+    },
+    "features": []
+   },
+   "cssparser@0.38.0": {
+    "edges": {
+     "normal": [
+      "dtoa-short@0.3.5",
+      "itoa@1.0.19",
+      "smallvec@1.16.6"
+     ]
+    },
+    "features": []
+   },
+   "cursor-icon@1.2.0": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "digest@0.10.7": {
+    "edges": {
+     "normal": [
+      "block-buffer@0.10.4",
+      "crypto-common@0.1.7"
+     ]
+    },
+    "features": [
+     "alloc",
+     "block-buffer",
+     "core-api",
+     "default",
+     "std"
+    ]
+   },
+   "displaydoc@0.2.7": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": []
+   },
+   "dpi@0.1.2": {
+    "edges": {},
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "dtoa-short@0.3.5": {
+    "edges": {
+     "normal": [
+      "dtoa@1.0.11"
+     ]
+    },
+    "features": []
+   },
+   "dtoa@1.0.11": {
+    "edges": {},
+    "features": []
+   },
+   "equivalent@1.0.3": {
+    "edges": {},
+    "features": []
+   },
+   "error-code@3.4.0": {
+    "edges": {},
+    "features": [
+     "std"
+    ]
+   },
+   "euclid@0.22.14": {
+    "edges": {
+     "normal": [
+      "num-traits@0.2.19"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "fastrand@2.5.0": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "filetime@0.2.30": {
+    "edges": {
+     "normal": [
+      "cfg-if@1.0.5"
+     ]
+    },
+    "features": []
+   },
+   "find-msvc-tools@0.1.18": {
+    "edges": {},
+    "features": []
+   },
+   "flate2@1.1.11": {
+    "edges": {
+     "normal": [
+      "crc32fast@1.5.6",
+      "miniz_oxide@0.9.1",
+      "zlib-rs@0.6.10"
+     ]
+    },
+    "features": [
+     "any_impl",
+     "default",
+     "miniz_oxide",
+     "runtime_detection",
+     "rust_backend"
+    ]
+   },
+   "foldhash@0.2.0": {
+    "edges": {},
+    "features": []
+   },
+   "generic-array@0.14.7": {
+    "edges": {
+     "build": [
+      "version_check@0.9.5"
+     ],
+     "normal": [
+      "typenum@1.20.1"
+     ]
+    },
+    "features": [
+     "more_lengths"
+    ]
+   },
+   "getrandom@0.4.4": {
+    "edges": {
+     "normal": [
+      "cfg-if@1.0.5"
+     ]
+    },
+    "features": [
+     "std",
+     "wasm_js"
+    ]
+   },
+   "glob@0.3.4": {
+    "edges": {},
+    "features": []
+   },
+   "hashbrown@0.17.2": {
+    "edges": {
+     "normal": [
+      "allocator-api2@0.2.21",
+      "foldhash@0.2.0"
+     ]
+    },
+    "features": [
+     "allocator-api2",
+     "default-hasher",
+     "inline-more"
+    ]
+   },
+   "heck@0.5.0": {
+    "edges": {},
+    "features": []
+   },
+   "icu_collections@2.4.0": {
+    "edges": {
+     "normal": [
+      "displaydoc@0.2.7",
+      "potential_utf@0.1.6",
+      "utf8_iter@1.1.0",
+      "yoke@0.8.4",
+      "zerofrom@0.1.8",
+      "zerovec@0.11.9"
+     ]
+    },
+    "features": []
+   },
+   "icu_locale_core@2.4.0": {
+    "edges": {
+     "normal": [
+      "displaydoc@0.2.7",
+      "litemap@0.8.3",
+      "serde@1.0.230",
+      "tinystr@0.8.5",
+      "writeable@0.6.4",
+      "zerovec@0.11.9"
+     ]
+    },
+    "features": [
+     "alloc",
+     "zerovec"
+    ]
+   },
+   "icu_locale_fallback@2.4.0": {
+    "edges": {
+     "normal": [
+      "icu_locale_core@2.4.0",
+      "icu_locale_fallback_data@2.4.0",
+      "icu_provider@2.4.0",
+      "potential_utf@0.1.6",
+      "tinystr@0.8.5",
+      "zerovec@0.11.9"
+     ]
+    },
+    "features": [
+     "compiled_data"
+    ]
+   },
+   "icu_locale_fallback_data@2.4.0": {
+    "edges": {},
+    "features": []
+   },
+   "icu_provider@2.4.0": {
+    "edges": {
+     "normal": [
+      "displaydoc@0.2.7",
+      "icu_locale_core@2.4.0",
+      "serde@1.0.230",
+      "stable_deref_trait@1.2.1",
+      "writeable@0.6.4",
+      "yoke@0.8.4",
+      "zerofrom@0.1.8",
+      "zerotrie@0.2.5",
+      "zerovec@0.11.9"
+     ]
+    },
+    "features": [
+     "alloc",
+     "baked"
+    ]
+   },
+   "icu_segmenter@2.4.0": {
+    "edges": {
+     "normal": [
+      "icu_collections@2.4.0",
+      "icu_locale_fallback@2.4.0",
+      "icu_provider@2.4.0",
+      "icu_segmenter_data@2.4.0",
+      "potential_utf@0.1.6",
+      "smallvec@1.16.6",
+      "utf8_iter@1.1.0",
+      "zerotrie@0.2.5",
+      "zerovec@0.11.9"
+     ]
+    },
+    "features": [
+     "compiled_data"
+    ]
+   },
+   "icu_segmenter_data@2.4.0": {
+    "edges": {},
+    "features": []
+   },
+   "indexmap@2.15.0": {
+    "edges": {
+     "normal": [
+      "equivalent@1.0.3",
+      "hashbrown@0.17.2"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "itoa@1.0.19": {
+    "edges": {},
+    "features": []
+   },
+   "jobserver@0.1.36": {
+    "edges": {
+     "normal": [
+      "getrandom@0.4.4"
+     ]
+    },
+    "features": []
+   },
+   "kurbo@0.13.1": {
+    "edges": {
+     "normal": [
+      "arrayvec@0.7.9",
+      "euclid@0.22.14",
+      "polycool@0.4.0",
+      "smallvec@1.16.6"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "libc@0.2.191": {
+    "edges": {},
+    "features": [
+     "default",
+     "extra_traits",
+     "std"
+    ]
+   },
+   "libloading@0.8.9": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": []
+   },
+   "litemap@0.8.3": {
+    "edges": {},
+    "features": [
+     "alloc"
+    ]
+   },
+   "log@0.4.35": {
+    "edges": {},
+    "features": []
+   },
+   "memchr@2.8.4": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "minimal-lexical@0.2.1": {
+    "edges": {},
+    "features": [
+     "std"
+    ]
+   },
+   "miniz_oxide@0.9.1": {
+    "edges": {
+     "normal": [
+      "adler2@2.0.1",
+      "simd-adler32@0.3.10"
+     ]
+    },
+    "features": [
+     "default",
+     "simd",
+     "simd-adler32",
+     "with-alloc"
+    ]
+   },
+   "nom@7.1.3": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4",
+      "minimal-lexical@0.2.1"
+     ]
+    },
+    "features": [
+     "alloc",
+     "std"
+    ]
+   },
+   "nonmax@0.5.5": {
+    "edges": {},
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "notify-types@2.3.1": {
+    "edges": {
+     "normal": [
+      "bitflags@2.13.2"
+     ]
+    },
+    "features": []
+   },
+   "notify@9.0.0": {
+    "edges": {
+     "normal": [
+      "libc@0.2.191",
+      "log@0.4.35",
+      "notify-types@2.3.1",
+      "walkdir@2.5.1",
+      "windows-sys@0.61.2",
+      "xxhash-rust@0.8.21"
+     ]
+    },
+    "features": [
+     "default",
+     "macos_fsevent",
+     "objc2-core-foundation",
+     "objc2-core-services"
+    ]
+   },
+   "num-bigint@0.5.1": {
+    "edges": {
+     "normal": [
+      "num-integer@0.1.47",
+      "num-traits@0.2.19"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "num-integer@0.1.47": {
+    "edges": {
+     "normal": [
+      "num-traits@0.2.19"
+     ]
+    },
+    "features": [
+     "i128",
+     "std"
+    ]
+   },
+   "num-traits@0.2.19": {
+    "edges": {
+     "build": [
+      "autocfg@1.5.2"
+     ]
+    },
+    "features": [
+     "default",
+     "i128",
+     "std"
+    ]
+   },
+   "oxc_allocator@0.163.0": {
+    "edges": {
+     "normal": [
+      "allocator-api2@0.2.21",
+      "hashbrown@0.17.2",
+      "oxc_data_structures@0.163.0",
+      "rustc-hash@2.1.5"
+     ]
+    },
+    "features": []
+   },
+   "oxc_ast@0.163.0": {
+    "edges": {
+     "normal": [
+      "bitflags@2.13.2",
+      "oxc_allocator@0.163.0",
+      "oxc_ast_macros@0.163.0",
+      "oxc_data_structures@0.163.0",
+      "oxc_diagnostics@0.163.0",
+      "oxc_estree@0.163.0",
+      "oxc_regular_expression@0.163.0",
+      "oxc_span@0.163.0",
+      "oxc_str@0.163.0",
+      "oxc_syntax@0.163.0"
+     ]
+    },
+    "features": [
+     "default"
+    ]
+   },
+   "oxc_ast_macros@0.163.0": {
+    "edges": {
+     "normal": [
+      "phf@0.14.0",
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": []
+   },
+   "oxc_ast_visit@0.163.0": {
+    "edges": {
+     "normal": [
+      "oxc_allocator@0.163.0",
+      "oxc_ast@0.163.0",
+      "oxc_span@0.163.0",
+      "oxc_syntax@0.163.0"
+     ]
+    },
+    "features": [
+     "default"
+    ]
+   },
+   "oxc_data_structures@0.163.0": {
+    "edges": {},
+    "features": [
+     "assert_unchecked",
+     "branch_hints",
+     "brands",
+     "buffered_vec",
+     "default",
+     "fieldless_enum",
+     "inline_string",
+     "stack"
+    ]
+   },
+   "oxc_diagnostics@0.163.0": {
+    "edges": {
+     "normal": [
+      "bytecount@0.6.9",
+      "cow-utils@0.1.3",
+      "itoa@1.0.19",
+      "memchr@2.8.4",
+      "oxc_span@0.163.0",
+      "percent-encoding@2.3.2",
+      "smallvec@1.16.6",
+      "textwrap@0.16.4",
+      "unicode-segmentation@1.14.0",
+      "unicode-width@0.2.3"
+     ]
+    },
+    "features": []
+   },
+   "oxc_ecmascript@0.163.0": {
+    "edges": {
+     "normal": [
+      "itoa@1.0.19",
+      "memchr@2.8.4",
+      "num-bigint@0.5.1",
+      "num-traits@0.2.19",
+      "oxc_ast@0.163.0",
+      "oxc_ast_visit@0.163.0",
+      "oxc_data_structures@0.163.0",
+      "oxc_span@0.163.0",
+      "oxc_str@0.163.0",
+      "oxc_syntax@0.163.0",
+      "zmij_ecma@1.0.23"
+     ]
+    },
+    "features": []
+   },
+   "oxc_estree@0.163.0": {
+    "edges": {},
+    "features": [
+     "default"
+    ]
+   },
+   "oxc_index@5.0.1": {
+    "edges": {
+     "normal": [
+      "nonmax@0.5.5",
+      "serde@1.0.230"
+     ]
+    },
+    "features": [
+     "nonmax",
+     "serde"
+    ]
+   },
+   "oxc_parser@0.163.0": {
+    "edges": {
+     "normal": [
+      "bitflags@2.13.2",
+      "cow-utils@0.1.3",
+      "memchr@2.8.4",
+      "num-bigint@0.5.1",
+      "num-traits@0.2.19",
+      "oxc_allocator@0.163.0",
+      "oxc_ast@0.163.0",
+      "oxc_data_structures@0.163.0",
+      "oxc_diagnostics@0.163.0",
+      "oxc_ecmascript@0.163.0",
+      "oxc_regular_expression@0.163.0",
+      "oxc_span@0.163.0",
+      "oxc_str@0.163.0",
+      "oxc_syntax@0.163.0",
+      "rustc-hash@2.1.5",
+      "seq-macro@0.3.6",
+      "simdutf8@0.1.5"
+     ]
+    },
+    "features": [
+     "default",
+     "regular_expression"
+    ]
+   },
+   "oxc_regular_expression@0.163.0": {
+    "edges": {
+     "normal": [
+      "bitflags@2.13.2",
+      "oxc_allocator@0.163.0",
+      "oxc_ast_macros@0.163.0",
+      "oxc_data_structures@0.163.0",
+      "oxc_diagnostics@0.163.0",
+      "oxc_span@0.163.0",
+      "oxc_str@0.163.0",
+      "phf@0.14.0",
+      "rustc-hash@2.1.5",
+      "unicode-id-start@1.5.0"
+     ]
+    },
+    "features": []
+   },
+   "oxc_span@0.163.0": {
+    "edges": {
+     "normal": [
+      "oxc_allocator@0.163.0",
+      "oxc_ast_macros@0.163.0",
+      "oxc_estree@0.163.0"
+     ]
+    },
+    "features": [
+     "default"
+    ]
+   },
+   "oxc_str@0.163.0": {
+    "edges": {
+     "normal": [
+      "compact_str@0.10.0",
+      "hashbrown@0.17.2",
+      "memchr@2.8.4",
+      "oxc_allocator@0.163.0",
+      "oxc_estree@0.163.0",
+      "oxc_span@0.163.0"
+     ]
+    },
+    "features": [
+     "default"
+    ]
+   },
+   "oxc_syntax@0.163.0": {
+    "edges": {
+     "normal": [
+      "bitflags@2.13.2",
+      "cow-utils@0.1.3",
+      "nonmax@0.5.5",
+      "oxc_allocator@0.163.0",
+      "oxc_ast_macros@0.163.0",
+      "oxc_estree@0.163.0",
+      "oxc_index@5.0.1",
+      "oxc_span@0.163.0",
+      "oxc_str@0.163.0",
+      "phf@0.14.0",
+      "unicode-id-start@1.5.0",
+      "zmij_ecma@1.0.23"
+     ]
+    },
+    "features": [
+     "default",
+     "to_js_string"
+    ]
+   },
+   "parsec-url@0.4.1": {
+    "edges": {},
+    "features": []
+   },
+   "percent-encoding@2.3.2": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "phf@0.14.0": {
+    "edges": {
+     "normal": [
+      "phf_macros@0.14.0",
+      "phf_shared@0.14.0",
+      "serde@1.0.230"
+     ]
+    },
+    "features": [
+     "default",
+     "macros",
+     "phf_macros",
+     "std"
+    ]
+   },
+   "phf_generator@0.14.0": {
+    "edges": {
+     "normal": [
+      "fastrand@2.5.0",
+      "phf_shared@0.14.0"
+     ]
+    },
+    "features": []
+   },
+   "phf_macros@0.14.0": {
+    "edges": {
+     "normal": [
+      "phf_generator@0.14.0",
+      "phf_shared@0.14.0",
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@2.0.119"
+     ]
+    },
+    "features": []
+   },
+   "phf_shared@0.14.0": {
+    "edges": {
+     "normal": [
+      "siphasher@1.0.5"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "pin-project-lite@0.2.19": {
+    "edges": {},
+    "features": []
+   },
+   "pkg-config@0.3.34": {
+    "edges": {},
+    "features": []
+   },
+   "polycool@0.4.0": {
+    "edges": {
+     "normal": [
+      "arrayvec@0.7.9"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "potential_utf@0.1.6": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230",
+      "writeable@0.6.4",
+      "zerovec@0.11.9"
+     ]
+    },
+    "features": [
+     "alloc",
+     "writeable",
+     "zerovec"
+    ]
+   },
+   "prettyplease@0.2.37": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "syn@2.0.119"
+     ]
+    },
+    "features": [
+     "verbatim"
+    ]
+   },
+   "proc-macro2@1.0.107": {
+    "edges": {
+     "normal": [
+      "unicode-ident@1.0.27"
+     ]
+    },
+    "features": [
+     "default",
+     "proc-macro",
+     "span-locations"
+    ]
+   },
+   "quote@1.0.47": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107"
+     ]
+    },
+    "features": [
+     "default",
+     "proc-macro"
+    ]
+   },
+   "raw-window-handle@0.6.2": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "std"
+    ]
+   },
+   "regex-automata@0.4.19": {
+    "edges": {
+     "normal": [
+      "aho-corasick@1.1.5",
+      "memchr@2.8.4",
+      "regex-syntax@0.8.12"
+     ]
+    },
+    "features": [
+     "alloc",
+     "dfa-onepass",
+     "hybrid",
+     "meta",
+     "nfa-backtrack",
+     "nfa-pikevm",
+     "nfa-thompson",
+     "perf-inline",
+     "perf-literal",
+     "perf-literal-multisubstring",
+     "perf-literal-substring",
+     "std",
+     "syntax",
+     "unicode",
+     "unicode-age",
+     "unicode-bool",
+     "unicode-case",
+     "unicode-gencat",
+     "unicode-perl",
+     "unicode-script",
+     "unicode-segment",
+     "unicode-word-boundary"
+    ]
+   },
+   "regex-syntax@0.8.12": {
+    "edges": {},
+    "features": [
+     "default",
+     "std",
+     "unicode",
+     "unicode-age",
+     "unicode-bool",
+     "unicode-case",
+     "unicode-gencat",
+     "unicode-perl",
+     "unicode-script",
+     "unicode-segment"
+    ]
+   },
+   "regex@1.13.2": {
+    "edges": {
+     "normal": [
+      "aho-corasick@1.1.5",
+      "memchr@2.8.4",
+      "regex-automata@0.4.19",
+      "regex-syntax@0.8.12"
+     ]
+    },
+    "features": [
+     "default",
+     "perf",
+     "perf-backtrack",
+     "perf-cache",
+     "perf-dfa",
+     "perf-inline",
+     "perf-literal",
+     "perf-onepass",
+     "std",
+     "unicode",
+     "unicode-age",
+     "unicode-bool",
+     "unicode-case",
+     "unicode-gencat",
+     "unicode-perl",
+     "unicode-script",
+     "unicode-segment"
+    ]
+   },
+   "roxmltree@0.21.3": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4"
+     ]
+    },
+    "features": [
+     "default",
+     "positions",
+     "std"
+    ]
+   },
+   "rustc-hash@2.1.5": {
+    "edges": {},
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "rustversion@1.0.23": {
+    "edges": {},
+    "features": []
+   },
+   "ruvis-accesskit-windows@0.35.3": {
+    "edges": {
+     "normal": [
+      "accesskit@0.25.2",
+      "accesskit_consumer@0.39.3",
+      "hashbrown@0.17.2",
+      "static_assertions@1.1.0",
+      "windows-core@0.62.2",
+      "windows@0.62.2"
+     ]
+    },
+    "features": []
+   },
+   "ruvis-surface-win@0.1.2": {
+    "edges": {
+     "normal": [
+      "raw-window-handle@0.6.2",
+      "windows-sys@0.61.2"
+     ]
+    },
+    "features": [
+     "native"
+    ]
+   },
+   "ruvis@0.2.6": {
+    "edges": {
+     "build": [
+      "sha2@0.10.9",
+      "skia-bindings@0.157.0"
+     ],
+     "normal": [
+      "accesskit@0.25.2",
+      "bytemuck@1.25.2",
+      "clipboard-win@5.5.0",
+      "roxmltree@0.21.3",
+      "ruvis-accesskit-windows@0.35.3",
+      "ruvis-surface-win@0.1.2",
+      "sha2@0.10.9",
+      "skia-safe@0.157.0",
+      "softbuffer@0.4.8",
+      "taffy@0.16.1",
+      "unicode-bidi@0.3.18",
+      "unicode-segmentation@1.14.0",
+      "winit@0.30.13"
+     ]
+    },
+    "features": [
+     "accessibility",
+     "clipboard",
+     "clipboard-files",
+     "clipboard-image",
+     "default",
+     "desktop",
+     "jpeg",
+     "png",
+     "skia-cpu",
+     "skia-glyphs",
+     "skia-renderer",
+     "svg",
+     "text-input",
+     "ui",
+     "ui-core",
+     "webp",
+     "window"
+    ]
+   },
+   "ruvue-backend-ruvis@0.2.2": {
+    "edges": {
+     "normal": [
+      "cssparser@0.38.0",
+      "ruvue-compiler@0.2.2",
+      "ruvue-css@0.2.2",
+      "ruvue-view@0.2.2",
+      "serde@1.0.230",
+      "serde_json@1.0.157"
+     ]
+    },
+    "features": [
+     "default"
+    ]
+   },
+   "ruvue-build@0.2.2": {
+    "edges": {
+     "normal": [
+      "ruvue-backend-ruvis@0.2.2",
+      "ruvue-compiler@0.2.2",
+      "serde@1.0.230",
+      "serde_json@1.0.157",
+      "sha2@0.10.9",
+      "toml@0.8.23"
+     ]
+    },
+    "features": []
+   },
+   "ruvue-cli@0.2.2": {
+    "edges": {
+     "dev": [
+      "quote@1.0.47",
+      "ruvue-runtime@0.2.2",
+      "syn@2.0.119"
+     ],
+     "normal": [
+      "notify@9.0.0",
+      "ruvue-backend-ruvis@0.2.2",
+      "ruvue-build@0.2.2",
+      "ruvue-compiler@0.2.2",
+      "ruvue-parser@0.2.2",
+      "ruvue-web@0.2.2",
+      "serde@1.0.230",
+      "serde_json@1.0.157",
+      "sha2@0.10.9",
+      "shared_child@1.1.2",
+      "toml@0.8.23"
+     ]
+    },
+    "features": []
+   },
+   "ruvue-compiler@0.2.2": {
+    "edges": {
+     "normal": [
+      "oxc_allocator@0.163.0",
+      "oxc_ast@0.163.0",
+      "oxc_ast_visit@0.163.0",
+      "oxc_parser@0.163.0",
+      "oxc_span@0.163.0",
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "roxmltree@0.21.3",
+      "ruvue-css@0.2.2",
+      "ruvue-parser@0.2.2",
+      "ruvue-view@0.2.2",
+      "ruvue-web@0.2.2",
+      "serde@1.0.230",
+      "sha2@0.10.9",
+      "syn@2.0.119"
+     ]
+    },
+    "features": []
+   },
+   "ruvue-css@0.2.2": {
+    "edges": {
+     "normal": [
+      "cssparser-color@0.6.0",
+      "cssparser@0.38.0",
+      "serde@1.0.230"
+     ]
+    },
+    "features": []
+   },
+   "ruvue-parser@0.2.2": {
+    "edges": {},
+    "features": []
+   },
+   "ruvue-runtime@0.2.2": {
+    "edges": {
+     "normal": [
+      "ruvue-view@0.2.2",
+      "ruvue-web@0.2.2",
+      "scoped-tls@1.0.1",
+      "serde@1.0.230",
+      "serde_json@1.0.157"
+     ]
+    },
+    "features": []
+   },
+   "ruvue-view@0.2.2": {
+    "edges": {
+     "normal": [
+      "crc32fast@1.5.6",
+      "ruvue-web@0.2.2",
+      "serde@1.0.230",
+      "svgtypes@0.16.2"
+     ]
+    },
+    "features": []
+   },
+   "ruvue-web@0.2.2": {
+    "edges": {
+     "dev": [
+      "serde_json@1.0.157"
+     ],
+     "normal": [
+      "parsec-url@0.4.1",
+      "percent-encoding@2.3.2",
+      "serde@1.0.230"
+     ]
+    },
+    "features": []
+   },
+   "ruvue@0.2.2": {
+    "edges": {
+     "normal": [
+      "ruvis@0.2.6",
+      "ruvue-runtime@0.2.2"
+     ]
+    },
+    "features": [
+     "default"
+    ]
+   },
+   "same-file@1.0.6": {
+    "edges": {
+     "normal": [
+      "winapi-util@0.1.11"
+     ]
+    },
+    "features": []
+   },
+   "scoped-tls@1.0.1": {
+    "edges": {},
+    "features": []
+   },
+   "seq-macro@0.3.6": {
+    "edges": {},
+    "features": []
+   },
+   "serde@1.0.230": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230",
+      "serde_derive@1.0.230"
+     ]
+    },
+    "features": [
+     "alloc",
+     "default",
+     "derive",
+     "rc",
+     "serde_derive",
+     "std"
+    ]
+   },
+   "serde_core@1.0.230": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "rc",
+     "result",
+     "std"
+    ]
+   },
+   "serde_derive@1.0.230": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": [
+     "default"
+    ]
+   },
+   "serde_json@1.0.157": {
+    "edges": {
+     "normal": [
+      "itoa@1.0.19",
+      "memchr@2.8.4",
+      "serde_core@1.0.230",
+      "zmij@1.0.23"
+     ]
+    },
+    "features": [
+     "default",
+     "raw_value",
+     "std"
+    ]
+   },
+   "serde_spanned@0.6.9": {
+    "edges": {
+     "normal": [
+      "serde@1.0.230"
+     ]
+    },
+    "features": [
+     "serde"
+    ]
+   },
+   "serde_spanned@1.1.3": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230"
+     ]
+    },
+    "features": [
+     "alloc",
+     "serde",
+     "std"
+    ]
+   },
+   "sha2@0.10.9": {
+    "edges": {
+     "normal": [
+      "cfg-if@1.0.5",
+      "cpufeatures@0.2.17",
+      "digest@0.10.7"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "shared_child@1.1.2": {
+    "edges": {
+     "normal": [
+      "windows-sys@0.61.2"
+     ]
+    },
+    "features": []
+   },
+   "shlex@2.0.1": {
+    "edges": {},
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "simd-adler32@0.3.10": {
+    "edges": {},
+    "features": [
+     "const-generics",
+     "default",
+     "std"
+    ]
+   },
+   "simdutf8@0.1.5": {
+    "edges": {},
+    "features": [
+     "aarch64_neon",
+     "default",
+     "std"
+    ]
+   },
+   "siphasher@1.0.5": {
+    "edges": {},
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "skia-bindings@0.157.0": {
+    "edges": {
+     "build": [
+      "bindgen@0.73.2",
+      "cc@1.14.0",
+      "flate2@1.1.11",
+      "heck@0.5.0",
+      "pkg-config@0.3.34",
+      "regex@1.13.2",
+      "serde_json@1.0.157",
+      "tar@0.4.47",
+      "toml@1.2.3+spec-1.1.0"
+     ]
+    },
+    "features": [
+     "binary-cache",
+     "jpeg",
+     "jpeg-decode",
+     "jpeg-encode",
+     "pdf",
+     "svg",
+     "textlayout",
+     "webp-decode",
+     "webp-encode"
+    ]
+   },
+   "skia-safe@0.157.0": {
+    "edges": {
+     "normal": [
+      "base64@0.23.1",
+      "bitflags@2.13.2",
+      "percent-encoding@2.3.2",
+      "skia-bindings@0.157.0",
+      "skia-svg-macros@0.2.1"
+     ]
+    },
+    "features": [
+     "binary-cache",
+     "jpeg",
+     "pdf",
+     "skia-svg-macros",
+     "svg",
+     "textlayout",
+     "webp",
+     "webp-decode",
+     "webp-encode"
+    ]
+   },
+   "skia-svg-macros@0.2.1": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": []
+   },
+   "slotmap@1.1.1": {
+    "edges": {
+     "build": [
+      "version_check@0.9.5"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "smallvec@1.16.6": {
+    "edges": {
+     "normal": [
+      "serde@1.0.230"
+     ]
+    },
+    "features": [
+     "const_generics",
+     "const_new",
+     "serde",
+     "union"
+    ]
+   },
+   "smawk@0.3.3": {
+    "edges": {},
+    "features": []
+   },
+   "smol_str@0.2.2": {
+    "edges": {
+     "normal": [
+      "serde@1.0.230"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "softbuffer@0.4.8": {
+    "edges": {
+     "normal": [
+      "raw-window-handle@0.6.2",
+      "tracing@0.1.45",
+      "windows-sys@0.61.2"
+     ]
+    },
+    "features": [
+     "as-raw-xcb-connection",
+     "bytemuck",
+     "fastrand",
+     "memmap2",
+     "rustix",
+     "tiny-xlib",
+     "wayland",
+     "wayland-backend",
+     "wayland-client",
+     "wayland-dlopen",
+     "wayland-sys",
+     "x11",
+     "x11-dlopen",
+     "x11rb"
+    ]
+   },
+   "stable_deref_trait@1.2.1": {
+    "edges": {},
+    "features": [
+     "alloc"
+    ]
+   },
+   "static_assertions@1.1.0": {
+    "edges": {},
+    "features": []
+   },
+   "svgtypes@0.16.2": {
+    "edges": {
+     "normal": [
+      "kurbo@0.13.1",
+      "siphasher@1.0.5"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "syn@2.0.119": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "unicode-ident@1.0.27"
+     ]
+    },
+    "features": [
+     "clone-impls",
+     "default",
+     "derive",
+     "extra-traits",
+     "full",
+     "parsing",
+     "printing",
+     "proc-macro",
+     "visit-mut"
+    ]
+   },
+   "syn@3.0.10": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "unicode-ident@1.0.27"
+     ]
+    },
+    "features": [
+     "clone-impls",
+     "default",
+     "derive",
+     "extra-traits",
+     "fold",
+     "full",
+     "parsing",
+     "printing",
+     "proc-macro",
+     "visit",
+     "visit-mut"
+    ]
+   },
+   "synstructure@0.14.0": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": [
+     "default",
+     "proc-macro"
+    ]
+   },
+   "taffy@0.16.1": {
+    "edges": {
+     "normal": [
+      "rustc-hash@2.1.5",
+      "serde@1.0.230",
+      "slotmap@1.1.1",
+      "smallvec@1.16.6"
+     ]
+    },
+    "features": [
+     "block_layout",
+     "calc",
+     "content_size",
+     "default",
+     "detailed_layout_info",
+     "flexbox",
+     "flexbox_balance",
+     "float_layout",
+     "grid",
+     "std",
+     "taffy_tree"
+    ]
+   },
+   "tar@0.4.47": {
+    "edges": {
+     "normal": [
+      "filetime@0.2.30"
+     ]
+    },
+    "features": [
+     "default",
+     "xattr"
+    ]
+   },
+   "textwrap@0.16.4": {
+    "edges": {
+     "normal": [
+      "icu_segmenter@2.4.0",
+      "smawk@0.3.3",
+      "unicode-width@0.2.3"
+     ]
+    },
+    "features": [
+     "default",
+     "icu_segmenter",
+     "smawk",
+     "std",
+     "unicode-linebreak",
+     "unicode-width"
+    ]
+   },
+   "tinystr@0.8.5": {
+    "edges": {
+     "normal": [
+      "displaydoc@0.2.7",
+      "serde_core@1.0.230",
+      "zerovec@0.11.9"
+     ]
+    },
+    "features": [
+     "alloc",
+     "zerovec"
+    ]
+   },
+   "toml@0.8.23": {
+    "edges": {
+     "normal": [
+      "serde@1.0.230",
+      "serde_spanned@0.6.9",
+      "toml_datetime@0.6.11",
+      "toml_edit@0.22.27"
+     ]
+    },
+    "features": [
+     "default",
+     "display",
+     "parse"
+    ]
+   },
+   "toml@1.2.3+spec-1.1.0": {
+    "edges": {
+     "normal": [
+      "indexmap@2.15.0",
+      "serde_core@1.0.230",
+      "serde_spanned@1.1.3",
+      "toml_datetime@1.1.3+spec-1.1.0",
+      "toml_parser@1.1.7+spec-1.1.0",
+      "toml_writer@1.2.0+spec-1.1.0",
+      "winnow@1.0.5"
+     ]
+    },
+    "features": [
+     "default",
+     "display",
+     "parse",
+     "serde",
+     "std"
+    ]
+   },
+   "toml_datetime@0.6.11": {
+    "edges": {
+     "normal": [
+      "serde@1.0.230"
+     ]
+    },
+    "features": [
+     "serde"
+    ]
+   },
+   "toml_datetime@1.1.3+spec-1.1.0": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230"
+     ]
+    },
+    "features": [
+     "alloc",
+     "default",
+     "serde",
+     "std"
+    ]
+   },
+   "toml_edit@0.22.27": {
+    "edges": {
+     "normal": [
+      "indexmap@2.15.0",
+      "serde@1.0.230",
+      "serde_spanned@0.6.9",
+      "toml_datetime@0.6.11",
+      "toml_write@0.1.2",
+      "winnow@0.7.15"
+     ]
+    },
+    "features": [
+     "display",
+     "parse",
+     "serde"
+    ]
+   },
+   "toml_parser@1.1.7+spec-1.1.0": {
+    "edges": {
+     "normal": [
+      "winnow@1.0.5"
+     ]
+    },
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "toml_write@0.1.2": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "toml_writer@1.2.0+spec-1.1.0": {
+    "edges": {},
+    "features": [
+     "alloc",
+     "std"
+    ]
+   },
+   "tracing-attributes@0.1.32": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": []
+   },
+   "tracing-core@0.1.37": {
+    "edges": {},
+    "features": [
+     "std"
+    ]
+   },
+   "tracing@0.1.45": {
+    "edges": {
+     "normal": [
+      "pin-project-lite@0.2.19",
+      "tracing-attributes@0.1.32",
+      "tracing-core@0.1.37"
+     ]
+    },
+    "features": [
+     "attributes",
+     "default",
+     "std",
+     "tracing-attributes"
+    ]
+   },
+   "typenum@1.20.1": {
+    "edges": {},
+    "features": []
+   },
+   "unicode-bidi@0.3.18": {
+    "edges": {},
+    "features": [
+     "default",
+     "hardcoded-data",
+     "std"
+    ]
+   },
+   "unicode-id-start@1.5.0": {
+    "edges": {},
+    "features": []
+   },
+   "unicode-ident@1.0.27": {
+    "edges": {},
+    "features": []
+   },
+   "unicode-segmentation@1.14.0": {
+    "edges": {},
+    "features": []
+   },
+   "unicode-width@0.2.3": {
+    "edges": {},
+    "features": [
+     "cjk",
+     "default"
+    ]
+   },
+   "utf8_iter@1.1.0": {
+    "edges": {
+     "normal": [
+      "utf_types@1.0.0"
+     ]
+    },
+    "features": []
+   },
+   "utf_types@1.0.0": {
+    "edges": {},
+    "features": []
+   },
+   "uuid@1.29.3": {
+    "edges": {
+     "normal": [
+      "serde_core@1.0.230"
+     ]
+    },
+    "features": [
+     "default",
+     "serde",
+     "std"
+    ]
+   },
+   "version_check@0.9.5": {
+    "edges": {},
+    "features": []
+   },
+   "walkdir@2.5.1": {
+    "edges": {
+     "normal": [
+      "same-file@1.0.6",
+      "winapi-util@0.1.11"
+     ]
+    },
+    "features": []
+   },
+   "winapi-util@0.1.11": {
+    "edges": {
+     "normal": [
+      "windows-sys@0.61.2"
+     ]
+    },
+    "features": []
+   },
+   "windows-collections@0.3.2": {
+    "edges": {
+     "normal": [
+      "windows-core@0.62.2"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-core@0.62.2": {
+    "edges": {
+     "normal": [
+      "windows-implement@0.60.2",
+      "windows-interface@0.59.3",
+      "windows-link@0.2.1",
+      "windows-result@0.4.1",
+      "windows-strings@0.5.1"
+     ]
+    },
+    "features": [
+     "default",
+     "std"
+    ]
+   },
+   "windows-future@0.3.2": {
+    "edges": {
+     "normal": [
+      "windows-core@0.62.2",
+      "windows-link@0.2.1",
+      "windows-threading@0.2.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-implement@0.60.2": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@2.0.119"
+     ]
+    },
+    "features": []
+   },
+   "windows-interface@0.59.3": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@2.0.119"
+     ]
+    },
+    "features": []
+   },
+   "windows-link@0.2.1": {
+    "edges": {},
+    "features": []
+   },
+   "windows-numerics@0.3.1": {
+    "edges": {
+     "normal": [
+      "windows-core@0.62.2",
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-result@0.4.1": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-strings@0.5.1": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": [
+     "std"
+    ]
+   },
+   "windows-sys@0.52.0": {
+    "edges": {
+     "normal": [
+      "windows-targets@0.52.6"
+     ]
+    },
+    "features": [
+     "Win32",
+     "Win32_Devices",
+     "Win32_Devices_HumanInterfaceDevice",
+     "Win32_Foundation",
+     "Win32_Globalization",
+     "Win32_Graphics",
+     "Win32_Graphics_Dwm",
+     "Win32_Graphics_Gdi",
+     "Win32_Media",
+     "Win32_Security",
+     "Win32_System",
+     "Win32_System_Com",
+     "Win32_System_Com_StructuredStorage",
+     "Win32_System_LibraryLoader",
+     "Win32_System_Ole",
+     "Win32_System_SystemInformation",
+     "Win32_System_SystemServices",
+     "Win32_System_Threading",
+     "Win32_System_WindowsProgramming",
+     "Win32_UI",
+     "Win32_UI_Accessibility",
+     "Win32_UI_Controls",
+     "Win32_UI_HiDpi",
+     "Win32_UI_Input",
+     "Win32_UI_Input_Ime",
+     "Win32_UI_Input_KeyboardAndMouse",
+     "Win32_UI_Input_Pointer",
+     "Win32_UI_Input_Touch",
+     "Win32_UI_Shell",
+     "Win32_UI_TextServices",
+     "Win32_UI_WindowsAndMessaging",
+     "default"
+    ]
+   },
+   "windows-sys@0.61.2": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": [
+     "Wdk",
+     "Wdk_Foundation",
+     "Wdk_Storage",
+     "Wdk_Storage_FileSystem",
+     "Wdk_System",
+     "Wdk_System_IO",
+     "Win32",
+     "Win32_Foundation",
+     "Win32_Globalization",
+     "Win32_Graphics",
+     "Win32_Graphics_Gdi",
+     "Win32_NetworkManagement",
+     "Win32_NetworkManagement_IpHelper",
+     "Win32_Networking",
+     "Win32_Networking_WinSock",
+     "Win32_Security",
+     "Win32_Security_Authorization",
+     "Win32_Storage",
+     "Win32_Storage_FileSystem",
+     "Win32_System",
+     "Win32_System_Console",
+     "Win32_System_DataExchange",
+     "Win32_System_Diagnostics",
+     "Win32_System_Diagnostics_Debug",
+     "Win32_System_IO",
+     "Win32_System_LibraryLoader",
+     "Win32_System_Memory",
+     "Win32_System_Ole",
+     "Win32_System_Pipes",
+     "Win32_System_SystemInformation",
+     "Win32_System_Threading",
+     "Win32_System_WindowsProgramming",
+     "Win32_UI",
+     "Win32_UI_Accessibility",
+     "Win32_UI_Controls",
+     "Win32_UI_Controls_Dialogs",
+     "Win32_UI_Input",
+     "Win32_UI_Input_KeyboardAndMouse",
+     "Win32_UI_Shell",
+     "Win32_UI_WindowsAndMessaging",
+     "default"
+    ]
+   },
+   "windows-targets@0.52.6": {
+    "edges": {
+     "normal": [
+      "windows_x86_64_msvc@0.52.6"
+     ]
+    },
+    "features": []
+   },
+   "windows-threading@0.2.1": {
+    "edges": {
+     "normal": [
+      "windows-link@0.2.1"
+     ]
+    },
+    "features": []
+   },
+   "windows@0.62.2": {
+    "edges": {
+     "normal": [
+      "windows-collections@0.3.2",
+      "windows-core@0.62.2",
+      "windows-future@0.3.2",
+      "windows-numerics@0.3.1"
+     ]
+    },
+    "features": [
+     "Win32",
+     "Win32_Foundation",
+     "Win32_Globalization",
+     "Win32_Graphics",
+     "Win32_Graphics_Gdi",
+     "Win32_System",
+     "Win32_System_Com",
+     "Win32_System_LibraryLoader",
+     "Win32_System_Ole",
+     "Win32_System_Variant",
+     "Win32_UI",
+     "Win32_UI_Accessibility",
+     "Win32_UI_Input",
+     "Win32_UI_Input_KeyboardAndMouse",
+     "Win32_UI_WindowsAndMessaging",
+     "default",
+     "std"
+    ]
+   },
+   "windows_x86_64_msvc@0.52.6": {
+    "edges": {},
+    "features": []
+   },
+   "winit@0.30.13": {
+    "edges": {
+     "build": [
+      "cfg_aliases@0.2.2"
+     ],
+     "normal": [
+      "bitflags@2.13.2",
+      "cursor-icon@1.2.0",
+      "dpi@0.1.2",
+      "raw-window-handle@0.6.2",
+      "smol_str@0.2.2",
+      "tracing@0.1.45",
+      "unicode-segmentation@1.14.0",
+      "windows-sys@0.52.0"
+     ]
+    },
+    "features": [
+     "ahash",
+     "bytemuck",
+     "memmap2",
+     "percent-encoding",
+     "rwh_06",
+     "sctk",
+     "wayland",
+     "wayland-backend",
+     "wayland-client",
+     "wayland-dlopen",
+     "wayland-protocols",
+     "wayland-protocols-plasma",
+     "x11",
+     "x11-dl",
+     "x11rb"
+    ]
+   },
+   "winnow@0.7.15": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4"
+     ]
+    },
+    "features": [
+     "alloc",
+     "default",
+     "std"
+    ]
+   },
+   "winnow@1.0.5": {
+    "edges": {
+     "normal": [
+      "memchr@2.8.4"
+     ]
+    },
+    "features": [
+     "alloc",
+     "ascii",
+     "binary",
+     "default",
+     "parser",
+     "std"
+    ]
+   },
+   "writeable@0.6.4": {
+    "edges": {},
+    "features": [
+     "alloc"
+    ]
+   },
+   "xxhash-rust@0.8.21": {
+    "edges": {},
+    "features": [
+     "xxh3"
+    ]
+   },
+   "yoke-derive@0.8.4": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10",
+      "synstructure@0.14.0"
+     ]
+    },
+    "features": []
+   },
+   "yoke@0.8.4": {
+    "edges": {
+     "normal": [
+      "stable_deref_trait@1.2.1",
+      "yoke-derive@0.8.4",
+      "zerofrom@0.1.8"
+     ]
+    },
+    "features": [
+     "alloc",
+     "derive",
+     "zerofrom"
+    ]
+   },
+   "zerofrom-derive@0.1.8": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10",
+      "synstructure@0.14.0"
+     ]
+    },
+    "features": []
+   },
+   "zerofrom@0.1.8": {
+    "edges": {
+     "normal": [
+      "zerofrom-derive@0.1.8"
+     ]
+    },
+    "features": [
+     "alloc",
+     "derive"
+    ]
+   },
+   "zerotrie@0.2.5": {
+    "edges": {
+     "normal": [
+      "displaydoc@0.2.7",
+      "yoke@0.8.4",
+      "zerofrom@0.1.8",
+      "zerovec@0.11.9"
+     ]
+    },
+    "features": [
+     "alloc",
+     "yoke",
+     "zerofrom"
+    ]
+   },
+   "zerovec-derive@0.11.7": {
+    "edges": {
+     "normal": [
+      "proc-macro2@1.0.107",
+      "quote@1.0.47",
+      "syn@3.0.10"
+     ]
+    },
+    "features": []
+   },
+   "zerovec@0.11.9": {
+    "edges": {
+     "normal": [
+      "serde@1.0.230",
+      "yoke@0.8.4",
+      "zerofrom@0.1.8",
+      "zerovec-derive@0.11.7"
+     ]
+    },
+    "features": [
+     "alloc",
+     "derive",
+     "yoke"
+    ]
+   },
+   "zlib-rs@0.6.10": {
+    "edges": {},
+    "features": [
+     "rust-allocator",
+     "std"
+    ]
+   },
+   "zmij@1.0.23": {
+    "edges": {},
+    "features": []
+   },
+   "zmij_ecma@1.0.23": {
+    "edges": {},
+    "features": [
+     "default",
+     "ecma"
+    ]
+   }
+  },
+  "lock": "4585271106fbfb440e568b003ae4641a7dc8610628187d77229351f8f2ad3c95",
+  "revision": "8fee54dd2fa3c5883c0adedd40683867bfaf5714",
+  "targets": {
+   "ruvue": [
+    [
+     "lib",
+     "ruvue",
+     true
+    ],
+    [
+     "example",
+     "bitmap_transfer",
+     false
+    ],
+    [
+     "test",
+     "image_loader",
+     true
+    ]
+   ],
+   "ruvue-backend-ruvis": [
+    [
+     "lib",
+     "ruvue_backend_ruvis",
+     true
+    ],
+    [
+     "bin",
+     "ruvue-ruvis-check",
+     true
+    ],
+    [
+     "bin",
+     "ruvue-ruvis-emit",
+     true
+    ],
+    [
+     "example",
+     "native_watch",
+     false
+    ],
+    [
+     "example",
+     "style_bench",
+     false
+    ],
+    [
+     "example",
+     "watch_css",
+     false
+    ],
+    [
+     "test",
+     "array_models",
+     true
+    ],
+    [
+     "test",
+     "binary",
+     true
+    ],
+    [
+     "test",
+     "compact",
+     true
+    ],
+    [
+     "test",
+     "contracts",
+     true
+    ],
+    [
+     "test",
+     "mount_table",
+     true
+    ],
+    [
+     "test",
+     "watch",
+     true
+    ]
+   ],
+   "ruvue-build": [
+    [
+     "lib",
+     "ruvue_build",
+     true
+    ]
+   ],
+   "ruvue-cli": [
+    [
+     "bin",
+     "ruvue",
+     true
+    ],
+    [
+     "test",
+     "cache",
+     true
+    ],
+    [
+     "test",
+     "cli",
+     true
+    ],
+    [
+     "test",
+     "diagnostics",
+     true
+    ],
+    [
+     "test",
+     "events",
+     true
+    ],
+    [
+     "test",
+     "native_examples",
+     true
+    ],
+    [
+     "test",
+     "rust_views",
+     true
+    ],
+    [
+     "test",
+     "ruvis",
+     true
+    ],
+    [
+     "test",
+     "ruvis_visual",
+     true
+    ],
+    [
+     "test",
+     "signatures",
+     true
+    ],
+    [
+     "test",
+     "tag_contracts",
+     true
+    ],
+    [
+     "custom-build",
+     "build-script-build",
+     false
+    ]
+   ],
+   "ruvue-compiler": [
+    [
+     "lib",
+     "ruvue_compiler",
+     true
+    ],
+    [
+     "example",
+     "api_surface",
+     false
+    ],
+    [
+     "test",
+     "ir",
+     true
+    ],
+    [
+     "test",
+     "rust_contract",
+     true
+    ]
+   ],
+   "ruvue-css": [
+    [
+     "lib",
+     "ruvue_css",
+     true
+    ],
+    [
+     "test",
+     "relative_bound",
+     true
+    ]
+   ],
+   "ruvue-parser": [
+    [
+     "lib",
+     "ruvue_parser",
+     true
+    ]
+   ],
+   "ruvue-runtime": [
+    [
+     "lib",
+     "ruvue_runtime",
+     true
+    ],
+    [
+     "example",
+     "event_cost",
+     false
+    ],
+    [
+     "example",
+     "web_contract",
+     false
+    ],
+    [
+     "test",
+     "behavior",
+     true
+    ],
+    [
+     "test",
+     "event_target",
+     true
+    ],
+    [
+     "test",
+     "native_transactions",
+     true
+    ],
+    [
+     "test",
+     "resource_teardown",
+     true
+    ],
+    [
+     "test",
+     "standard_events",
+     true
+    ],
+    [
+     "test",
+     "web_geometry",
+     true
+    ],
+    [
+     "test",
+     "web_members",
+     true
+    ]
+   ],
+   "ruvue-view": [
+    [
+     "lib",
+     "ruvue_view",
+     true
+    ],
+    [
+     "example",
+     "inspect_view",
+     false
+    ],
+    [
+     "test",
+     "select_projection",
+     true
+    ]
+   ],
+   "ruvue-web": [
+    [
+     "lib",
+     "ruvue_web",
+     true
+    ]
+   ]
+  }
+ }
+}

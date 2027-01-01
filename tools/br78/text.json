@@ -1,0 +1,152 @@
+[
+ {
+  "crates/rufluent/ruvue-generated/views.rs": [
+   "6d1f02e1c458fc05445133ea56f91dcaad73c0cf7c3b1fd22c08ab06bc819a2c",
+   1672677
+  ],
+  "examples/buttons/target/ruvue/dynamic.rs": [
+   "19ad534e5454dd8773fa314ef15cf42fc8c110bc24910c6b492fa5debdfeb4ea",
+   785060
+  ],
+  "examples/buttons/target/ruvue/static.rs": [
+   "581ba6903d2e80aced0805afcdd055e76ecb1c6fb63473c1d949c87ccd18d55c",
+   3296458
+  ],
+  "examples/buttons/target/ruvue/app.rvui": [
+   "fab5e2959df9804dce8902d45bc66f9252f8e74b97f9932103617ebde569d587",
+   325065
+  ],
+  "examples/badges/target/ruvue/dynamic.rs": [
+   "4a7d2921b27f7cd2583ec5997eacb4485741482d7bf427012f3db2c996a3bcf4",
+   786029
+  ],
+  "examples/badges/target/ruvue/static.rs": [
+   "6b19df064ecbabac1e6784a1475ecb15217727fad63a3006775df7c0f77ececd",
+   6293659
+  ],
+  "examples/badges/target/ruvue/app.rvui": [
+   "f33f010d8dcc16f5d64ef8dc14507171167c9ca183f7a217c3ec22635e4609cf",
+   988831
+  ]
+ },
+ {
+  "crates/rufluent/ruvue-generated/views.rs": [
+   "6d1f02e1c458fc05445133ea56f91dcaad73c0cf7c3b1fd22c08ab06bc819a2c",
+   1672677
+  ],
+  "examples/buttons/target/ruvue/dynamic.rs": [
+   "19ad534e5454dd8773fa314ef15cf42fc8c110bc24910c6b492fa5debdfeb4ea",
+   785060
+  ],
+  "examples/buttons/target/ruvue/static.rs": [
+   "340a6ed12a0ef7c52817211bcf39f8226c336babf5011e4e1834909c7c91aa5e",
+   3314140
+  ],
+  "examples/buttons/target/ruvue/app.rvui": [
+   "a55cee629f50f6cda21ea246190d9527f0ecd3d977957f47ff3ff1f688a55fe9",
+   326332
+  ],
+  "examples/badges/target/ruvue/dynamic.rs": [
+   "4a7d2921b27f7cd2583ec5997eacb4485741482d7bf427012f3db2c996a3bcf4",
+   786029
+  ],
+  "examples/badges/target/ruvue/static.rs": [
+   "6b19df064ecbabac1e6784a1475ecb15217727fad63a3006775df7c0f77ececd",
+   6293659
+  ],
+  "examples/badges/target/ruvue/app.rvui": [
+   "f33f010d8dcc16f5d64ef8dc14507171167c9ca183f7a217c3ec22635e4609cf",
+   988831
+  ]
+ },
+ {
+  "crates/rufluent/ruvue-generated/views.rs": [
+   "6d1f02e1c458fc05445133ea56f91dcaad73c0cf7c3b1fd22c08ab06bc819a2c",
+   1672677
+  ],
+  "examples/buttons/target/ruvue/dynamic.rs": [
+   "19ad534e5454dd8773fa314ef15cf42fc8c110bc24910c6b492fa5debdfeb4ea",
+   785060
+  ],
+  "examples/buttons/target/ruvue/static.rs": [
+   "39249f0efb3b4eabcda2a4e186858227c542de2cdf45f30c1cd18ee15d6995cc",
+   3314140
+  ],
+  "examples/buttons/target/ruvue/app.rvui": [
+   "5f828fcd7f03ad816bc106751b7660b0376db7bcd67cead7ee99d56fed007e11",
+   326332
+  ],
+  "examples/badges/target/ruvue/dynamic.rs": [
+   "4a7d2921b27f7cd2583ec5997eacb4485741482d7bf427012f3db2c996a3bcf4",
+   786029
+  ],
+  "examples/badges/target/ruvue/static.rs": [
+   "6b19df064ecbabac1e6784a1475ecb15217727fad63a3006775df7c0f77ececd",
+   6293659
+  ],
+  "examples/badges/target/ruvue/app.rvui": [
+   "f33f010d8dcc16f5d64ef8dc14507171167c9ca183f7a217c3ec22635e4609cf",
+   988831
+  ]
+ },
+ {
+  "crates/rufluent/ruvue-generated/views.rs": [
+   "6d1f02e1c458fc05445133ea56f91dcaad73c0cf7c3b1fd22c08ab06bc819a2c",
+   1672677
+  ],
+  "examples/buttons/target/ruvue/dynamic.rs": [
+   "19ad534e5454dd8773fa314ef15cf42fc8c110bc24910c6b492fa5debdfeb4ea",
+   785060
+  ],
+  "examples/buttons/target/ruvue/static.rs": [
+   "c5df0485547b96988357240367048e251351005d883d2e4c51cdefecab95d45f",
+   3314140
+  ],
+  "examples/buttons/target/ruvue/app.rvui": [
+   "8689c610e80c99eec4b2b024e7893341740be6659987f2187f67240a157d3e42",
+   326332
+  ],
+  "examples/badges/target/ruvue/dynamic.rs": [
+   "4a7d2921b27f7cd2583ec5997eacb4485741482d7bf427012f3db2c996a3bcf4",
+   786029
+  ],
+  "examples/badges/target/ruvue/static.rs": [
+   "6b19df064ecbabac1e6784a1475ecb15217727fad63a3006775df7c0f77ececd",
+   6293659
+  ],
+  "examples/badges/target/ruvue/app.rvui": [
+   "f33f010d8dcc16f5d64ef8dc14507171167c9ca183f7a217c3ec22635e4609cf",
+   988831
+  ]
+ },
+ {
+  "crates/rufluent/ruvue-generated/views.rs": [
+   "6d1f02e1c458fc05445133ea56f91dcaad73c0cf7c3b1fd22c08ab06bc819a2c",
+   1672677
+  ],
+  "examples/buttons/target/ruvue/dynamic.rs": [
+   "19ad534e5454dd8773fa314ef15cf42fc8c110bc24910c6b492fa5debdfeb4ea",
+   785060
+  ],
+  "examples/buttons/target/ruvue/static.rs": [
+   "581ba6903d2e80aced0805afcdd055e76ecb1c6fb63473c1d949c87ccd18d55c",
+   3296458
+  ],
+  "examples/buttons/target/ruvue/app.rvui": [
+   "fab5e2959df9804dce8902d45bc66f9252f8e74b97f9932103617ebde569d587",
+   325065
+  ],
+  "examples/badges/target/ruvue/dynamic.rs": [
+   "4a7d2921b27f7cd2583ec5997eacb4485741482d7bf427012f3db2c996a3bcf4",
+   786029
+  ],
+  "examples/badges/target/ruvue/static.rs": [
+   "6b19df064ecbabac1e6784a1475ecb15217727fad63a3006775df7c0f77ececd",
+   6293659
+  ],
+  "examples/badges/target/ruvue/app.rvui": [
+   "f33f010d8dcc16f5d64ef8dc14507171167c9ca183f7a217c3ec22635e4609cf",
+   988831
+  ]
+ }
+]

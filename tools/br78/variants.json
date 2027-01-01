@@ -1,0 +1,2664 @@
+{
+ "accesskit_consumer": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "accesskit": 973977026339220990,
+    "hashbrown": 4870036272881132196
+   },
+   "features": "[]",
+   "hash": "2f231bfb1888ff32",
+   "path": 7333201405602440009,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 6345674,
+   "target": 14334490021362463951
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "accesskit": 973977026339220990,
+    "hashbrown": 15247549071526215043
+   },
+   "features": "[]",
+   "hash": "991c5ce004a32248",
+   "path": 7333201405602440009,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 6262876,
+   "target": 14334490021362463951
+  }
+ ],
+ "aho-corasick": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "memchr": 402371942706140855
+   },
+   "features": "[\"perf-literal\", \"std\"]",
+   "hash": "034c7ca224bc5eca",
+   "path": 15871319391308317371,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 5023006,
+   "target": 7534583537114156500
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "memchr": 5186681871466096968
+   },
+   "features": "[\"perf-literal\", \"std\"]",
+   "hash": "9687844ad3ba00ff",
+   "path": 15871319391308317371,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 5031476,
+   "target": 7534583537114156500
+  }
+ ],
+ "bindgen": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "bitflags": 16848865798392049021,
+    "build_script_build": 1677083926653093095,
+    "cexpr": 14152798038332598978,
+    "clang_sys": 12706269456598581782,
+    "log": 11774089804235541137,
+    "prettyplease": 3422320623816143612,
+    "proc_macro2": 13554892561866408995,
+    "quote": 8011254392547048669,
+    "regex": 8301210520218506006,
+    "rustc_hash": 8077177763513112053,
+    "shlex": 4021292668747254289,
+    "syn": 5461225505478830364
+   },
+   "features": "[\"default\", \"logging\", \"prettyplease\", \"runtime\"]",
+   "hash": "43494bed040e83bc",
+   "path": 18356528120879276894,
+   "profile": 4663637533479427782,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 17052098,
+   "target": 3886691532138051063
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "bitflags": 16848865798392049021,
+    "build_script_build": 5540110178284801936,
+    "cexpr": 2656335644920933589,
+    "clang_sys": 12706269456598581782,
+    "log": 1534337276025526880,
+    "prettyplease": 1168227602908733612,
+    "proc_macro2": 18434129083075877360,
+    "quote": 11668943253983352184,
+    "regex": 9251346159301476169,
+    "rustc_hash": 17411560567889839318,
+    "shlex": 4021292668747254289,
+    "syn": 2308979374090801002
+   },
+   "features": "[\"default\", \"logging\", \"prettyplease\", \"runtime\"]",
+   "hash": "9ed2c6ea7540f67d",
+   "path": 18356528120879276894,
+   "profile": 4663637533479427782,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 17089930,
+   "target": 3886691532138051063
+  }
+ ],
+ "cc": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "find_msvc_tools": 14233108422837234439,
+    "shlex": 4021292668747254289
+   },
+   "features": "[]",
+   "hash": "9e30c2694dd5833e",
+   "path": 17605621317138579953,
+   "profile": 444002096564945121,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 4980252,
+   "target": 17166610215175470089
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "find_msvc_tools": 14233108422837234439,
+    "shlex": 4021292668747254289
+   },
+   "features": "[]",
+   "hash": "fb177426139a214a",
+   "path": 1686604447409226821,
+   "profile": 444002096564945121,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 4918038,
+   "target": 17166610215175470089
+  }
+ ],
+ "cexpr": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "nom": 17246807154155809148
+   },
+   "features": "[]",
+   "hash": "67aad480bb96d098",
+   "path": 10319224223983212571,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1562552,
+   "target": 18139931998865716051
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "nom": 11742771973723182763
+   },
+   "features": "[]",
+   "hash": "ae3a605ca1308547",
+   "path": 10319224223983212571,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1563272,
+   "target": 18139931998865716051
+  }
+ ],
+ "crc32fast": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 8343490939651201337,
+    "cfg_if": 3065688269390822671
+   },
+   "features": "[\"std\"]",
+   "hash": "4fce654e6bffa444",
+   "path": 8340181885306039820,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 189582,
+   "target": 6791372840562857909
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 13250992401924084497,
+    "cfg_if": 3065688269390822671
+   },
+   "features": "[\"default\", \"std\"]",
+   "hash": "cca3285e0738001a",
+   "path": 8340181885306039820,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 333244,
+   "target": 6791372840562857909
+  }
+ ],
+ "hashbrown": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "allocator_api2": 10563605591845225897
+   },
+   "features": "[\"allocator-api2\", \"inline-more\"]",
+   "hash": "18cb7440246ae2d9",
+   "path": 7580841086729619177,
+   "profile": 12352182830921373116,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1332022,
+   "target": 7848994504142944354
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "foldhash": 16792077381591865636
+   },
+   "features": "[\"default-hasher\"]",
+   "hash": "917d844728c6e7da",
+   "path": 7580841086729619177,
+   "profile": 12352182830921373116,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1391408,
+   "target": 7848994504142944354
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "allocator_api2": 10563605591845225897,
+    "foldhash": 16792077381591865636
+   },
+   "features": "[\"allocator-api2\", \"default-hasher\", \"inline-more\"]",
+   "hash": "d95e475ca4c99ee2",
+   "path": 7580841086729619177,
+   "profile": 12352182830921373116,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1359894,
+   "target": 7848994504142944354
+  }
+ ],
+ "indexmap": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "equivalent": 14703851801959691842,
+    "hashbrown": 4870036272881132196
+   },
+   "features": "[\"default\", \"std\"]",
+   "hash": "ac02bb3b010758eb",
+   "path": 6630443508460758696,
+   "profile": 1065660588848610451,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1360030,
+   "target": 15738714612577068147
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "equivalent": 14703851801959691842,
+    "hashbrown": 2877097298167143274
+   },
+   "features": "[\"default\", \"std\"]",
+   "hash": "b8b92e70f031fb27",
+   "path": 6630443508460758696,
+   "profile": 1065660588848610451,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1359990,
+   "target": 15738714612577068147
+  }
+ ],
+ "kurbo": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "arrayvec": 5163292247346392999,
+    "polycool": 15003087991786293463,
+    "smallvec": 9453600654290130314
+   },
+   "features": "[\"std\"]",
+   "hash": "4a42b8d7e213ab08",
+   "path": 858977402419317773,
+   "profile": 13008890209767459156,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 7822460,
+   "target": 1535055527149920998
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "arrayvec": 5163292247346392999,
+    "polycool": 15003087991786293463,
+    "smallvec": 13224065661619405909
+   },
+   "features": "[\"std\"]",
+   "hash": "8ea0939fd20a75c6",
+   "path": 12332218459038065602,
+   "profile": 13008890209767459156,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 6087930,
+   "target": 1535055527149920998
+  }
+ ],
+ "libc": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 7698432393984366418
+   },
+   "features": "[\"default\", \"std\"]",
+   "hash": "94e35ffc0a3022f6",
+   "path": 14987913885489951019,
+   "profile": 4257197734456832517,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 248438,
+   "target": 17682796336736096309
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 11088595909925089008
+   },
+   "features": "[]",
+   "hash": "d9d18405097d79a4",
+   "path": 14987913885489951019,
+   "profile": 15490715990627648744,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 247742,
+   "target": 17682796336736096309
+  }
+ ],
+ "log": [
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[]",
+   "hash": "1f65d55d55d9b3cd",
+   "path": 10446840936624414215,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 352200,
+   "target": 6550155848337067049
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[]",
+   "hash": "88ccf348e74381f2",
+   "path": 10446840936624414215,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 250820,
+   "target": 6550155848337067049
+  }
+ ],
+ "memchr": [
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[\"alloc\", \"std\"]",
+   "hash": "4fb4af9a96d4c372",
+   "path": 13988178789389399529,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 2608830,
+   "target": 11745930252914242013
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[\"alloc\", \"default\", \"std\"]",
+   "hash": "52545a606a785f4d",
+   "path": 13988178789389399529,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 2608838,
+   "target": 11745930252914242013
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[\"alloc\", \"std\"]",
+   "hash": "88eb63c6bad6d4b2",
+   "path": 13988178789389399529,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1892758,
+   "target": 11745930252914242013
+  }
+ ],
+ "nom": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "memchr": 402371942706140855,
+    "minimal_lexical": 15064540199465687052
+   },
+   "features": "[\"alloc\", \"std\"]",
+   "hash": "5e39ba71eaed9edd",
+   "path": 13342376537466526674,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 3679610,
+   "target": 15126381483855761411
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "memchr": 5186681871466096968,
+    "minimal_lexical": 15064540199465687052
+   },
+   "features": "[\"alloc\", \"std\"]",
+   "hash": "b9812d4b9592cea7",
+   "path": 13342376537466526674,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 3679610,
+   "target": 15126381483855761411
+  }
+ ],
+ "notify": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 6095404806299097642,
+    "libc": 13957778454357145188,
+    "log": 11774089804235541137,
+    "notify_types": 9176578691337833254,
+    "walkdir": 699239373178574082,
+    "windows_sys": 6281629588514348484,
+    "xxhash_rust": 10930563777090016913
+   },
+   "features": "[\"default\", \"macos_fsevent\", \"objc2-core-foundation\", \"objc2-core-services\"]",
+   "hash": "1560b91cd5eb4b76",
+   "path": 8659097367177143600,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 13560010,
+   "target": 6451678746958354202
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 6095404806299097642,
+    "libc": 13957778454357145188,
+    "log": 11774089804235541137,
+    "notify_types": 9176578691337833254,
+    "walkdir": 7924689878095980206,
+    "windows_sys": 10732459725957503263,
+    "xxhash_rust": 10930563777090016913
+   },
+   "features": "[\"default\", \"macos_fsevent\", \"objc2-core-foundation\", \"objc2-core-services\"]",
+   "hash": "44ade017c25fa99a",
+   "path": 8659097367177143600,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 13554936,
+   "target": 6451678746958354202
+  }
+ ],
+ "oxc_allocator": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "allocator_api2": 10563605591845225897,
+    "hashbrown": 2877097298167143274,
+    "oxc_data_structures": 11593549840953134539,
+    "rustc_hash": 8077177763513112053
+   },
+   "features": "[]",
+   "hash": "09e6fbd05488c6dc",
+   "path": 7261330942616582444,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1461478,
+   "target": 1754452360312286584
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "allocator_api2": 10563605591845225897,
+    "hashbrown": 4870036272881132196,
+    "oxc_data_structures": 11593549840953134539,
+    "rustc_hash": 8077177763513112053
+   },
+   "features": "[]",
+   "hash": "6902dba9ed02c8bc",
+   "path": 7261330942616582444,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1457626,
+   "target": 1754452360312286584
+  }
+ ],
+ "oxc_ast": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "bitflags": 16848865798392049021,
+    "oxc_allocator": 782436709410216479,
+    "oxc_ast_macros": 12196269211565043488,
+    "oxc_data_structures": 11593549840953134539,
+    "oxc_diagnostics": 3523827142420780802,
+    "oxc_estree": 14913955472145913134,
+    "oxc_regular_expression": 4713663065100074692,
+    "oxc_span": 12202953018279476777,
+    "oxc_str": 3187515486356746977,
+    "oxc_syntax": 6540578009113325286
+   },
+   "features": "[\"default\"]",
+   "hash": "518cd4bdb524a766",
+   "path": 16726019089564745128,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 42370712,
+   "target": 2086987251000797973
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "bitflags": 16848865798392049021,
+    "oxc_allocator": 9291778462822763884,
+    "oxc_ast_macros": 12196269211565043488,
+    "oxc_data_structures": 11593549840953134539,
+    "oxc_diagnostics": 4303144515179409325,
+    "oxc_estree": 14913955472145913134,
+    "oxc_regular_expression": 8722551633153539332,
+    "oxc_span": 16422918736242351511,
+    "oxc_str": 4638061194559220389,
+    "oxc_syntax": 2662403356085346528
+   },
+   "features": "[\"default\"]",
+   "hash": "6d506cf7272171ae",
+   "path": 16726019089564745128,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 42362542,
+   "target": 2086987251000797973
+  }
+ ],
+ "oxc_ast_visit": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "oxc_allocator": 9291778462822763884,
+    "oxc_ast": 14397331034068103639,
+    "oxc_span": 16422918736242351511,
+    "oxc_syntax": 2662403356085346528
+   },
+   "features": "[\"default\"]",
+   "hash": "83b4b00c3d70409e",
+   "path": 16033397065659147807,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 2206242,
+   "target": 5714014914134466047
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "oxc_allocator": 782436709410216479,
+    "oxc_ast": 334884701101381313,
+    "oxc_span": 12202953018279476777,
+    "oxc_syntax": 6540578009113325286
+   },
+   "features": "[\"default\"]",
+   "hash": "83c5816822166554",
+   "path": 16033397065659147807,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 2206298,
+   "target": 5714014914134466047
+  }
+ ],
+ "oxc_diagnostics": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "bytecount": 7183793617963566672,
+    "cow_utils": 11633495257830330849,
+    "itoa": 2312989683742492799,
+    "memchr": 2525349143010954549,
+    "oxc_span": 12202953018279476777,
+    "percent_encoding": 13404255758058941459,
+    "smallvec": 13224065661619405909,
+    "textwrap": 13857767064861566921,
+    "unicode_segmentation": 12583340470616834772,
+    "unicode_width": 2219887123025733124
+   },
+   "features": "[]",
+   "hash": "2ab132476682b6c3",
+   "path": 12182491783628931502,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 6267230,
+   "target": 12150955981662684186
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "bytecount": 7183793617963566672,
+    "cow_utils": 11633495257830330849,
+    "itoa": 2312989683742492799,
+    "memchr": 2525349143010954549,
+    "oxc_span": 16422918736242351511,
+    "percent_encoding": 13404255758058941459,
+    "smallvec": 13224065661619405909,
+    "textwrap": 13857767064861566921,
+    "unicode_segmentation": 12583340470616834772,
+    "unicode_width": 2219887123025733124
+   },
+   "features": "[]",
+   "hash": "9c2103026059a16a",
+   "path": 12182491783628931502,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 6348634,
+   "target": 12150955981662684186
+  }
+ ],
+ "oxc_ecmascript": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "itoa": 2312989683742492799,
+    "memchr": 2525349143010954549,
+    "num_bigint": 13648637562435158458,
+    "num_traits": 12898988569552252459,
+    "oxc_ast": 14397331034068103639,
+    "oxc_ast_visit": 15568795838760255689,
+    "oxc_data_structures": 11593549840953134539,
+    "oxc_span": 16422918736242351511,
+    "oxc_str": 4638061194559220389,
+    "oxc_syntax": 2662403356085346528,
+    "zmij_ecma": 9648387349852960225
+   },
+   "features": "[]",
+   "hash": "443e6f1bf4557b08",
+   "path": 8585882100686617270,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 9649624,
+   "target": 5730613241759637888
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "itoa": 2312989683742492799,
+    "memchr": 2525349143010954549,
+    "num_bigint": 13648637562435158458,
+    "num_traits": 12898988569552252459,
+    "oxc_ast": 334884701101381313,
+    "oxc_ast_visit": 10002511370369677820,
+    "oxc_data_structures": 11593549840953134539,
+    "oxc_span": 12202953018279476777,
+    "oxc_str": 3187515486356746977,
+    "oxc_syntax": 6540578009113325286,
+    "zmij_ecma": 9648387349852960225
+   },
+   "features": "[]",
+   "hash": "e3b1dcc63b5f2ac5",
+   "path": 8585882100686617270,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 9651514,
+   "target": 5730613241759637888
+  }
+ ],
+ "oxc_parser": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "bitflags": 16848865798392049021,
+    "cow_utils": 11633495257830330849,
+    "memchr": 2525349143010954549,
+    "num_bigint": 13648637562435158458,
+    "num_traits": 12898988569552252459,
+    "oxc_allocator": 782436709410216479,
+    "oxc_ast": 334884701101381313,
+    "oxc_data_structures": 11593549840953134539,
+    "oxc_diagnostics": 3523827142420780802,
+    "oxc_ecmascript": 6486021113966720486,
+    "oxc_regular_expression": 4713663065100074692,
+    "oxc_span": 12202953018279476777,
+    "oxc_str": 3187515486356746977,
+    "oxc_syntax": 6540578009113325286,
+    "rustc_hash": 8077177763513112053,
+    "seq_macro": 16770088860804191165,
+    "simdutf8": 16508472338741707225
+   },
+   "features": "[\"default\", \"regular_expression\"]",
+   "hash": "1a97fe3ca0b39c89",
+   "path": 10232500836209839113,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 70662876,
+   "target": 2970274590330636119
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "bitflags": 16848865798392049021,
+    "cow_utils": 11633495257830330849,
+    "memchr": 2525349143010954549,
+    "num_bigint": 13648637562435158458,
+    "num_traits": 12898988569552252459,
+    "oxc_allocator": 9291778462822763884,
+    "oxc_ast": 14397331034068103639,
+    "oxc_data_structures": 11593549840953134539,
+    "oxc_diagnostics": 4303144515179409325,
+    "oxc_ecmascript": 13722527414753622027,
+    "oxc_regular_expression": 8722551633153539332,
+    "oxc_span": 16422918736242351511,
+    "oxc_str": 4638061194559220389,
+    "oxc_syntax": 2662403356085346528,
+    "rustc_hash": 8077177763513112053,
+    "seq_macro": 16770088860804191165,
+    "simdutf8": 16508472338741707225
+   },
+   "features": "[\"default\", \"regular_expression\"]",
+   "hash": "aed5bfed374c2e63",
+   "path": 10232500836209839113,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 70716098,
+   "target": 2970274590330636119
+  }
+ ],
+ "oxc_regular_expression": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "bitflags": 16848865798392049021,
+    "oxc_allocator": 9291778462822763884,
+    "oxc_ast_macros": 12196269211565043488,
+    "oxc_data_structures": 11593549840953134539,
+    "oxc_diagnostics": 4303144515179409325,
+    "oxc_span": 16422918736242351511,
+    "oxc_str": 4638061194559220389,
+    "phf": 7454393219183606285,
+    "rustc_hash": 8077177763513112053,
+    "unicode_id_start": 1902488945156976392
+   },
+   "features": "[]",
+   "hash": "7bf065f7879aa907",
+   "path": 7030712499970202730,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 8471156,
+   "target": 11517434241042013793
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "bitflags": 16848865798392049021,
+    "oxc_allocator": 782436709410216479,
+    "oxc_ast_macros": 12196269211565043488,
+    "oxc_data_structures": 11593549840953134539,
+    "oxc_diagnostics": 3523827142420780802,
+    "oxc_span": 12202953018279476777,
+    "oxc_str": 3187515486356746977,
+    "phf": 6575229088138067475,
+    "rustc_hash": 8077177763513112053,
+    "unicode_id_start": 1902488945156976392
+   },
+   "features": "[]",
+   "hash": "dee258b59a1d3eca",
+   "path": 7030712499970202730,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 8469850,
+   "target": 11517434241042013793
+  }
+ ],
+ "oxc_span": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "oxc_allocator": 782436709410216479,
+    "oxc_ast_macros": 12196269211565043488,
+    "oxc_estree": 14913955472145913134
+   },
+   "features": "[\"default\"]",
+   "hash": "126f98244e60b8eb",
+   "path": 15991359436560518453,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 801484,
+   "target": 14045944314907672307
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "oxc_allocator": 9291778462822763884,
+    "oxc_ast_macros": 12196269211565043488,
+    "oxc_estree": 14913955472145913134
+   },
+   "features": "[\"default\"]",
+   "hash": "cf512664b1a30c13",
+   "path": 15991359436560518453,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 801418,
+   "target": 14045944314907672307
+  }
+ ],
+ "oxc_str": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "compact_str": 7931481056417818360,
+    "hashbrown": 2877097298167143274,
+    "memchr": 2525349143010954549,
+    "oxc_allocator": 9291778462822763884,
+    "oxc_estree": 14913955472145913134,
+    "oxc_span": 16422918736242351511
+   },
+   "features": "[\"default\"]",
+   "hash": "36e6469d40d3ef72",
+   "path": 13777139968985258203,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 777318,
+   "target": 508288082489843634
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "compact_str": 7931481056417818360,
+    "hashbrown": 4870036272881132196,
+    "memchr": 2525349143010954549,
+    "oxc_allocator": 782436709410216479,
+    "oxc_estree": 14913955472145913134,
+    "oxc_span": 12202953018279476777
+   },
+   "features": "[\"default\"]",
+   "hash": "c1a2b02fd461dfbf",
+   "path": 13777139968985258203,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 777390,
+   "target": 508288082489843634
+  }
+ ],
+ "oxc_syntax": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "bitflags": 16848865798392049021,
+    "cow_utils": 11633495257830330849,
+    "nonmax": 1288300721504147412,
+    "oxc_allocator": 9291778462822763884,
+    "oxc_ast_macros": 12196269211565043488,
+    "oxc_estree": 14913955472145913134,
+    "oxc_index": 7803000451390740778,
+    "oxc_span": 16422918736242351511,
+    "oxc_str": 4638061194559220389,
+    "phf": 7454393219183606285,
+    "unicode_id_start": 1902488945156976392,
+    "zmij_ecma": 9648387349852960225
+   },
+   "features": "[\"default\", \"to_js_string\"]",
+   "hash": "c6af848ddb6669b3",
+   "path": 3986633678326313532,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 3315916,
+   "target": 16236610123306776140
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "bitflags": 16848865798392049021,
+    "cow_utils": 11633495257830330849,
+    "nonmax": 1288300721504147412,
+    "oxc_allocator": 782436709410216479,
+    "oxc_ast_macros": 12196269211565043488,
+    "oxc_estree": 14913955472145913134,
+    "oxc_index": 7803000451390740778,
+    "oxc_span": 12202953018279476777,
+    "oxc_str": 3187515486356746977,
+    "phf": 6575229088138067475,
+    "unicode_id_start": 1902488945156976392,
+    "zmij_ecma": 9648387349852960225
+   },
+   "features": "[\"default\", \"to_js_string\"]",
+   "hash": "fb571b8f41e763db",
+   "path": 3986633678326313532,
+   "profile": 1338853018657573514,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 3305464,
+   "target": 16236610123306776140
+  }
+ ],
+ "phf": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "phf_shared": 15707629267903507236
+   },
+   "features": "[\"default\", \"std\"]",
+   "hash": "0659728cc3511808",
+   "path": 3094716984076378,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 157760,
+   "target": 12921601067615056552
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "phf_macros": 11432309645774987701,
+    "phf_shared": 15707629267903507236
+   },
+   "features": "[\"default\", \"macros\", \"phf_macros\", \"std\"]",
+   "hash": "95a796fae4d2066e",
+   "path": 3094716984076378,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 162652,
+   "target": 12921601067615056552
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "phf_macros": 6494517966734810689,
+    "phf_shared": 15707629267903507236
+   },
+   "features": "[\"default\", \"macros\", \"phf_macros\", \"std\"]",
+   "hash": "ac8046b7be968637",
+   "path": 3094716984076378,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 162652,
+   "target": 12921601067615056552
+  }
+ ],
+ "prettyplease": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 8939343941624829027,
+    "proc_macro2": 13554892561866408995,
+    "syn": 5461225505478830364
+   },
+   "features": "[\"verbatim\"]",
+   "hash": "279e4d61b0e651e9",
+   "path": 2153515558444146573,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 2857728,
+   "target": 18426667244755495939
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 4333666576959365904,
+    "proc_macro2": 18434129083075877360,
+    "syn": 2308979374090801002
+   },
+   "features": "[\"verbatim\"]",
+   "hash": "e8b345aba31987bd",
+   "path": 9224768665510688691,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 2827052,
+   "target": 18426667244755495939
+  }
+ ],
+ "proc-macro2": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 8520313911601535600,
+    "unicode_ident": 15904575875583675164
+   },
+   "features": "[\"default\", \"proc-macro\"]",
+   "hash": "85f4c467a37d5156",
+   "path": 1947373086044308465,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1377428,
+   "target": 369203346396300798
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 8520313911601535600,
+    "unicode_ident": 909714018097910118
+   },
+   "features": "[\"default\", \"proc-macro\"]",
+   "hash": "93af50d137a08774",
+   "path": 1947373086044308465,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1379274,
+   "target": 369203346396300798
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 7129997261518165036,
+    "unicode_ident": 909714018097910118
+   },
+   "features": "[\"default\", \"proc-macro\", \"span-locations\"]",
+   "hash": "ee7d7f4db8fa6834",
+   "path": 1947373086044308465,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 5283498,
+   "target": 369203346396300798
+  }
+ ],
+ "quote": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 1711357736175368400,
+    "proc_macro2": 13554892561866408995
+   },
+   "features": "[\"default\", \"proc-macro\"]",
+   "hash": "60fce78b5ebc9744",
+   "path": 16100740312926206802,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 993512,
+   "target": 8313845041260779044
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 1711357736175368400,
+    "proc_macro2": 15733404964682510067
+   },
+   "features": "[\"default\", \"proc-macro\"]",
+   "hash": "ba933adbd4b64429",
+   "path": 16100740312926206802,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1000104,
+   "target": 8313845041260779044
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 16927547243493345062,
+    "proc_macro2": 18434129083075877360
+   },
+   "features": "[\"default\", \"proc-macro\"]",
+   "hash": "cd3e764a0de1574f",
+   "path": 16100740312926206802,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 567042,
+   "target": 8313845041260779044
+  }
+ ],
+ "regex": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "aho_corasick": 10889441380920112211,
+    "memchr": 402371942706140855,
+    "regex_automata": 2082318640898796572,
+    "regex_syntax": 3161858091890469920
+   },
+   "features": "[\"default\", \"perf\", \"perf-backtrack\", \"perf-cache\", \"perf-dfa\", \"perf-inline\", \"perf-literal\", \"perf-onepass\", \"std\", \"unicode\", \"unicode-age\", \"unicode-bool\", \"unicode-case\", \"unicode-gencat\", \"unicode-perl\", \"unicode-script\", \"unicode-segment\"]",
+   "hash": "3f390b6f32780752",
+   "path": 10634039957455390827,
+   "profile": 13896308074813141602,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1079826,
+   "target": 5796931310894148030
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "aho_corasick": 3215942797295572087,
+    "memchr": 5186681871466096968,
+    "regex_automata": 11174838472040694744,
+    "regex_syntax": 3161858091890469920
+   },
+   "features": "[\"default\", \"perf\", \"perf-backtrack\", \"perf-cache\", \"perf-dfa\", \"perf-inline\", \"perf-literal\", \"perf-onepass\", \"std\", \"unicode\", \"unicode-age\", \"unicode-bool\", \"unicode-case\", \"unicode-gencat\", \"unicode-perl\", \"unicode-script\", \"unicode-segment\"]",
+   "hash": "48c3041698c806c1",
+   "path": 10634039957455390827,
+   "profile": 13896308074813141602,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1079844,
+   "target": 5796931310894148030
+  }
+ ],
+ "regex-automata": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "aho_corasick": 3215942797295572087,
+    "memchr": 5186681871466096968,
+    "regex_syntax": 3161858091890469920
+   },
+   "features": "[\"alloc\", \"dfa-onepass\", \"hybrid\", \"meta\", \"nfa-backtrack\", \"nfa-pikevm\", \"nfa-thompson\", \"perf-inline\", \"perf-literal\", \"perf-literal-multisubstring\", \"perf-literal-substring\", \"std\", \"syntax\", \"unicode\", \"unicode-age\", \"unicode-bool\", \"unicode-case\", \"unicode-gencat\", \"unicode-perl\", \"unicode-script\", \"unicode-segment\", \"unicode-word-boundary\"]",
+   "hash": "1eacba4fa77a8f1d",
+   "path": 443622969566455645,
+   "profile": 13896308074813141602,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 9315340,
+   "target": 4726246767843925232
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "aho_corasick": 10889441380920112211,
+    "memchr": 402371942706140855,
+    "regex_syntax": 3161858091890469920
+   },
+   "features": "[\"alloc\", \"dfa-onepass\", \"hybrid\", \"meta\", \"nfa-backtrack\", \"nfa-pikevm\", \"nfa-thompson\", \"perf-inline\", \"perf-literal\", \"perf-literal-multisubstring\", \"perf-literal-substring\", \"std\", \"syntax\", \"unicode\", \"unicode-age\", \"unicode-bool\", \"unicode-case\", \"unicode-gencat\", \"unicode-perl\", \"unicode-script\", \"unicode-segment\", \"unicode-word-boundary\"]",
+   "hash": "82a958197ef5ebc1",
+   "path": 443622969566455645,
+   "profile": 13896308074813141602,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 9315600,
+   "target": 4726246767843925232
+  }
+ ],
+ "roxmltree": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "memchr": 5186681871466096968
+   },
+   "features": "[\"std\"]",
+   "hash": "6e5de48b64be239b",
+   "path": 10128360613318827013,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 3572392,
+   "target": 17212686897591682432
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "memchr": 2525349143010954549
+   },
+   "features": "[\"default\", \"positions\", \"std\"]",
+   "hash": "c5d322d0bdf21edb",
+   "path": 10128360613318827013,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 3560088,
+   "target": 17212686897591682432
+  }
+ ],
+ "rustc-hash": [
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[\"default\", \"std\"]",
+   "hash": "4c9bc2458c66ccde",
+   "path": 17827630158278761372,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 36014,
+   "target": 9398104387793270977
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[]",
+   "hash": "8722093928266706",
+   "path": 17827630158278761372,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 32850,
+   "target": 9398104387793270977
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[\"default\", \"std\"]",
+   "hash": "c25400cf3687ca78",
+   "path": 17827630158278761372,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 31760,
+   "target": 9398104387793270977
+  }
+ ],
+ "ruvis": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "accesskit": 973977026339220990,
+    "accesskit_windows": 11047310930560399451,
+    "build_script_build": 5678594676735060596,
+    "bytemuck": 3497280222417916566,
+    "clipboard_win": 13846323884866713674,
+    "roxmltree": 15519784919335106273,
+    "ruvis_surface_win": 3342277455422856187,
+    "sha2": 1868148163458975479,
+    "skia_safe": 15888897882823931764,
+    "softbuffer": 15505558644894265079,
+    "taffy": 10779908709419922283,
+    "unicode_bidi": 5716425691366190820,
+    "unicode_segmentation": 12583340470616834772,
+    "winit": 15767275347585707050
+   },
+   "features": "[\"accessibility\", \"clipboard\", \"clipboard-files\", \"clipboard-image\", \"default\", \"desktop\", \"jpeg\", \"png\", \"skia-cpu\", \"skia-glyphs\", \"skia-renderer\", \"svg\", \"text-input\", \"ui\", \"ui-core\", \"webp\", \"window\"]",
+   "hash": "04a90fd80f348922",
+   "path": 6827917521386063168,
+   "profile": 7333259681545804295,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 431747546,
+   "target": 8747656746196480743
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "accesskit": 973977026339220990,
+    "accesskit_windows": 4257941560028354708,
+    "build_script_build": 14596065899701294156,
+    "bytemuck": 3497280222417916566,
+    "clipboard_win": 13846323884866713674,
+    "roxmltree": 17606613259147427709,
+    "ruvis_surface_win": 9154051366491468530,
+    "sha2": 1868148163458975479,
+    "skia_safe": 12844559404430584481,
+    "softbuffer": 14055885478227788180,
+    "taffy": 6490052747487099840,
+    "unicode_bidi": 5716425691366190820,
+    "unicode_segmentation": 12583340470616834772,
+    "winit": 15767275347585707050
+   },
+   "features": "[\"accessibility\", \"clipboard\", \"clipboard-files\", \"clipboard-image\", \"default\", \"desktop\", \"jpeg\", \"png\", \"skia-cpu\", \"skia-glyphs\", \"skia-renderer\", \"svg\", \"text-input\", \"ui\", \"ui-core\", \"webp\", \"window\"]",
+   "hash": "c21d76b3ff2cae87",
+   "path": 12747048217228058073,
+   "profile": 7333259681545804295,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 432174440,
+   "target": 8747656746196480743
+  }
+ ],
+ "ruvis-accesskit-windows": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "accesskit": 973977026339220990,
+    "accesskit_consumer": 6584767616571581483,
+    "hashbrown": 4870036272881132196,
+    "static_assertions": 9153575705017712712,
+    "windows": 2742794680636221625,
+    "windows_core": 6196583266043637690
+   },
+   "features": "[]",
+   "hash": "0c9ebee9c39173af",
+   "path": 3126208105188468055,
+   "profile": 7333259681545804295,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 12163080,
+   "target": 16862160988563762131
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "accesskit": 973977026339220990,
+    "accesskit_consumer": 4093881532988181802,
+    "hashbrown": 15247549071526215043,
+    "static_assertions": 9153575705017712712,
+    "windows": 17617069114937321627,
+    "windows_core": 16407493374212271303
+   },
+   "features": "[]",
+   "hash": "e27bcbd2f916fb82",
+   "path": 17018191458602149421,
+   "profile": 7333259681545804295,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 12128246,
+   "target": 16862160988563762131
+  }
+ ],
+ "ruvis-surface-win": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "raw_window_handle": 13037765511901215821,
+    "windows_sys": 6281629588514348484
+   },
+   "features": "[\"native\"]",
+   "hash": "04e4bc9a1a95201a",
+   "path": 11811626557703352234,
+   "profile": 7333259681545804295,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1928174,
+   "target": 5169183237730617772
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "raw_window_handle": 13037765511901215821,
+    "windows_sys": 13191867661659233631
+   },
+   "features": "[\"native\"]",
+   "hash": "a20a6bc9266c738c",
+   "path": 18045221220117109206,
+   "profile": 7333259681545804295,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1934886,
+   "target": 5169183237730617772
+  }
+ ],
+ "ruvue": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "ruvis": 3186737919561629661,
+    "ruvue_runtime": 8937666242564893636
+   },
+   "features": "[\"default\"]",
+   "hash": "7d5b1a8b1a611ad4",
+   "path": 2608037203352184621,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1071090,
+   "target": 42638553600602394
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "ruvis": 4519893319945094449,
+    "ruvue_runtime": 8705003390492505751
+   },
+   "features": "[\"default\"]",
+   "hash": "cd6852928c0b4483",
+   "path": 6101471193616310408,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1072482,
+   "target": 42638553600602394
+  }
+ ],
+ "ruvue-backend-ruvis": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "cssparser": 1861943176537242625,
+    "ruvue_compiler": 595682330937382728,
+    "ruvue_css": 4627406481932680203,
+    "ruvue_view": 14644075830162818980,
+    "serde": 456349824609651990,
+    "serde_json": 16089195874732258770
+   },
+   "features": "[\"default\"]",
+   "hash": "b726f28e18e74ec5",
+   "path": 4321865399026371313,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 219359726,
+   "target": 18430776195324098642
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "cssparser": 1861943176537242625,
+    "ruvue_compiler": 3151849946509050881,
+    "ruvue_css": 4627406481932680203,
+    "ruvue_view": 14644075830162818980,
+    "serde": 456349824609651990,
+    "serde_json": 16089195874732258770
+   },
+   "features": "[\"default\"]",
+   "hash": "d3379225ef97f848",
+   "path": 4321865399026371313,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 219357688,
+   "target": 18430776195324098642
+  }
+ ],
+ "ruvue-build": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "ruvue_backend_ruvis": 2317974379016122784,
+    "ruvue_compiler": 3151849946509050881,
+    "serde": 456349824609651990,
+    "serde_json": 16089195874732258770,
+    "sha2": 1868148163458975479,
+    "toml": 8764334401566559977
+   },
+   "features": "[]",
+   "hash": "0e1557fb5dd50093",
+   "path": 11009765131792502996,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 30441770,
+   "target": 16835117007304752834
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "ruvue_backend_ruvis": 16243263948765572113,
+    "ruvue_compiler": 595682330937382728,
+    "serde": 456349824609651990,
+    "serde_json": 16089195874732258770,
+    "sha2": 1868148163458975479,
+    "toml": 7962508446120557664
+   },
+   "features": "[]",
+   "hash": "b4c652622f2f504b",
+   "path": 11009765131792502996,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 30441928,
+   "target": 16835117007304752834
+  }
+ ],
+ "ruvue-compiler": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "oxc_allocator": 9291778462822763884,
+    "oxc_ast": 14397331034068103639,
+    "oxc_ast_visit": 15568795838760255689,
+    "oxc_parser": 1111084061324092398,
+    "oxc_span": 16422918736242351511,
+    "proc_macro2": 15733404964682510067,
+    "quote": 12336805555972930516,
+    "roxmltree": 15519784919335106273,
+    "ruvue_css": 4627406481932680203,
+    "ruvue_parser": 12443477820482350329,
+    "ruvue_view": 14644075830162818980,
+    "ruvue_web": 15930139003814529518,
+    "serde": 456349824609651990,
+    "sha2": 1868148163458975479,
+    "syn": 3395235472930677438
+   },
+   "features": "[]",
+   "hash": "166847eafd1513d2",
+   "path": 7743199831231880154,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 145162328,
+   "target": 3975106522932882175
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "oxc_allocator": 782436709410216479,
+    "oxc_ast": 334884701101381313,
+    "oxc_ast_visit": 10002511370369677820,
+    "oxc_parser": 10777864023535215182,
+    "oxc_span": 12202953018279476777,
+    "proc_macro2": 15733404964682510067,
+    "quote": 12336805555972930516,
+    "roxmltree": 15519784919335106273,
+    "ruvue_css": 4627406481932680203,
+    "ruvue_parser": 12443477820482350329,
+    "ruvue_view": 14644075830162818980,
+    "ruvue_web": 15930139003814529518,
+    "serde": 456349824609651990,
+    "sha2": 1868148163458975479,
+    "syn": 3395235472930677438
+   },
+   "features": "[]",
+   "hash": "b35145b48021b3d8",
+   "path": 7743199831231880154,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 145163180,
+   "target": 3975106522932882175
+  }
+ ],
+ "ruvue-runtime": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "ruvue_view": 15035325556562556644,
+    "ruvue_web": 9760031572001850909,
+    "scoped_tls": 9524486524912104933,
+    "serde": 2543916525906109986,
+    "serde_json": 11146545117011181621
+   },
+   "features": "[]",
+   "hash": "07af32dd593dbbc0",
+   "path": 5487097854457651602,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 137975342,
+   "target": 3759537870659188411
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "ruvue_view": 14644075830162818980,
+    "ruvue_web": 15930139003814529518,
+    "scoped_tls": 9524486524912104933,
+    "serde": 456349824609651990,
+    "serde_json": 16089195874732258770
+   },
+   "features": "[]",
+   "hash": "e73c532afa5d3ee1",
+   "path": 942744956753142669,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 138239448,
+   "target": 3759537870659188411
+  }
+ ],
+ "ruvue-view": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "crc32fast": 7709526777753886212,
+    "ruvue_web": 15930139003814529518,
+    "serde": 456349824609651990,
+    "svgtypes": 10715343079766814687
+   },
+   "features": "[]",
+   "hash": "14591c04c0eae839",
+   "path": 8463328735428388045,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 29164624,
+   "target": 4437582269664070830
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "crc32fast": 7709526777753886212,
+    "ruvue_web": 9760031572001850909,
+    "serde": 2543916525906109986,
+    "svgtypes": 17562377040566840072
+   },
+   "features": "[]",
+   "hash": "351389abead149a9",
+   "path": 9713031428625750782,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 29178832,
+   "target": 4437582269664070830
+  }
+ ],
+ "ruvue-web": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "parsec_url": 5890377339276910971,
+    "percent_encoding": 13404255758058941459,
+    "serde": 2543916525906109986
+   },
+   "features": "[]",
+   "hash": "67aeed2c6e671c5a",
+   "path": 13473700232897061687,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 3142650,
+   "target": 2078605495439461875
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "parsec_url": 5890377339276910971,
+    "percent_encoding": 13404255758058941459,
+    "serde": 456349824609651990
+   },
+   "features": "[]",
+   "hash": "8011c0bb56da164c",
+   "path": 4145421606239240116,
+   "profile": 15390914021679445536,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 3133516,
+   "target": 2078605495439461875
+  }
+ ],
+ "same-file": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "winapi_util": 9114009072050893614
+   },
+   "features": "[]",
+   "hash": "11721ff99b9afa27",
+   "path": 1038811087137094641,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 175458,
+   "target": 5850851708384281287
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "winapi_util": 2404106900100849993
+   },
+   "features": "[]",
+   "hash": "e76ec757e820c8c9",
+   "path": 1038811087137094641,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 175482,
+   "target": 5850851708384281287
+  }
+ ],
+ "serde": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 8406860015834240603,
+    "serde_core": 5744735246595930808,
+    "serde_derive": 861206479647670173
+   },
+   "features": "[\"default\", \"derive\", \"serde_derive\", \"std\"]",
+   "hash": "32adb407ee786187",
+   "path": 143439280615270035,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1311230,
+   "target": 11327258112168116673
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 11508274526976188418,
+    "serde_core": 6477252111396463237,
+    "serde_derive": 18243738799801152755
+   },
+   "features": "[\"default\", \"derive\", \"rc\", \"serde_derive\", \"std\"]",
+   "hash": "d8e3cd35b61c1863",
+   "path": 143439280615270035,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1311238,
+   "target": 11327258112168116673
+  }
+ ],
+ "serde_core": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 11538644541186230990
+   },
+   "features": "[\"alloc\", \"std\"]",
+   "hash": "019f85ee9896096a",
+   "path": 12468110646993384136,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 5042932,
+   "target": 6810695588070812737
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 9389251640792611379
+   },
+   "features": "[\"result\", \"std\"]",
+   "hash": "1ded3e4f068483bf",
+   "path": 12468110646993384136,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 5414804,
+   "target": 6810695588070812737
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 12134952718376714601
+   },
+   "features": "[\"rc\", \"result\", \"std\"]",
+   "hash": "950161a218ff401a",
+   "path": 12468110646993384136,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 5433576,
+   "target": 6810695588070812737
+  }
+ ],
+ "serde_json": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 13559400394794026502,
+    "itoa": 2312989683742492799,
+    "memchr": 2525349143010954549,
+    "serde_core": 6477252111396463237,
+    "zmij": 3927578152545967872
+   },
+   "features": "[\"default\", \"raw_value\", \"std\"]",
+   "hash": "73bfbf0690fe5b9c",
+   "path": 6123441320172755629,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 6445414,
+   "target": 9592559880233824070
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 13503860545925548891,
+    "itoa": 2312989683742492799,
+    "memchr": 5186681871466096968,
+    "serde_core": 5744735246595930808,
+    "zmij": 3927578152545967872
+   },
+   "features": "[\"default\", \"std\"]",
+   "hash": "b585ace1678adfd5",
+   "path": 6123441320172755629,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 5443614,
+   "target": 9592559880233824070
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 13503860545925548891,
+    "itoa": 2312989683742492799,
+    "memchr": 5186681871466096968,
+    "serde_core": 13906031420574761870,
+    "zmij": 3927578152545967872
+   },
+   "features": "[\"default\", \"std\"]",
+   "hash": "d2d13f8da5763efd",
+   "path": 6123441320172755629,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 5447982,
+   "target": 9592559880233824070
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 16602047317173113745,
+    "itoa": 2312989683742492799,
+    "memchr": 402371942706140855,
+    "serde_core": 13906031420574761870,
+    "zmij": 3927578152545967872
+   },
+   "features": "[\"default\", \"std\"]",
+   "hash": "ffd3936a223bb91a",
+   "path": 6123441320172755629,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 2645248,
+   "target": 9592559880233824070
+  }
+ ],
+ "serde_spanned": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "serde": 456349824609651990
+   },
+   "features": "[\"serde\"]",
+   "hash": "3113a817c902514b",
+   "path": 5822150483902993507,
+   "profile": 2846575412276908900,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 60998,
+   "target": 5212962411116207836
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "serde_core": 13906031420574761870
+   },
+   "features": "[\"alloc\", \"serde\", \"std\"]",
+   "hash": "b18624f150dbc333",
+   "path": 17101914810359500037,
+   "profile": 3937975551651819053,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 54422,
+   "target": 8822758420524224047
+  }
+ ],
+ "shared_child": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_sys": 10732459725957503263
+   },
+   "features": "[]",
+   "hash": "689d7341148738c1",
+   "path": 480886600960205781,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 335998,
+   "target": 12943381666177786254
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_sys": 6281629588514348484
+   },
+   "features": "[]",
+   "hash": "bb7448a27b346ba5",
+   "path": 480886600960205781,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 336014,
+   "target": 12943381666177786254
+  }
+ ],
+ "skia-bindings": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 16012256307907616979
+   },
+   "features": "[\"binary-cache\", \"jpeg\", \"jpeg-decode\", \"jpeg-encode\", \"pdf\", \"svg\", \"textlayout\", \"webp-decode\", \"webp-encode\"]",
+   "hash": "5299e9757f72b7f9",
+   "path": 6426065491233830718,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 31710948,
+   "target": 14957009609500557990
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "build_script_build": 16102528331007054433
+   },
+   "features": "[\"binary-cache\", \"jpeg\", \"jpeg-decode\", \"jpeg-encode\", \"pdf\", \"svg\", \"textlayout\", \"webp-decode\", \"webp-encode\"]",
+   "hash": "941d3a712aaa74e3",
+   "path": 6426065491233830718,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 31710940,
+   "target": 14957009609500557990
+  }
+ ],
+ "skia-safe": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "base64": 17815568057965349301,
+    "bitflags": 16848865798392049021,
+    "percent_encoding": 13404255758058941459,
+    "skia_bindings": 1450459434759914437,
+    "skia_svg_macros": 2268263042998630799
+   },
+   "features": "[\"binary-cache\", \"jpeg\", \"pdf\", \"skia-svg-macros\", \"svg\", \"textlayout\", \"webp\", \"webp-decode\", \"webp-encode\"]",
+   "hash": "372c2212a8f32595",
+   "path": 3683128449031448622,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 31530276,
+   "target": 7151051232925618823
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "base64": 17815568057965349301,
+    "bitflags": 16848865798392049021,
+    "percent_encoding": 13404255758058941459,
+    "skia_bindings": 4017280379958083390,
+    "skia_svg_macros": 6738930918439281742
+   },
+   "features": "[\"binary-cache\", \"jpeg\", \"pdf\", \"skia-svg-macros\", \"svg\", \"textlayout\", \"webp\", \"webp-decode\", \"webp-encode\"]",
+   "hash": "651afff99c2a50c7",
+   "path": 3683128449031448622,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 31417732,
+   "target": 7151051232925618823
+  }
+ ],
+ "smallvec": [
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[\"const_generics\", \"const_new\"]",
+   "hash": "3652ba3a14b56fe5",
+   "path": 2524918668806744080,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 268422,
+   "target": 9091769176333489034
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "serde": 456349824609651990
+   },
+   "features": "[\"const_generics\", \"const_new\", \"serde\", \"union\"]",
+   "hash": "9309e69d680c6654",
+   "path": 2524918668806744080,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 275774,
+   "target": 9091769176333489034
+  }
+ ],
+ "softbuffer": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "raw_window_handle": 13037765511901215821,
+    "tracing": 6067781805711790036,
+    "windows_sys": 6281629588514348484
+   },
+   "features": "[\"as-raw-xcb-connection\", \"bytemuck\", \"fastrand\", \"memmap2\", \"rustix\", \"tiny-xlib\", \"wayland\", \"wayland-backend\", \"wayland-client\", \"wayland-dlopen\", \"wayland-sys\", \"x11\", \"x11-dlopen\", \"x11rb\"]",
+   "hash": "0b2dee8bcee78528",
+   "path": 7693997537349583755,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 3621794,
+   "target": 9174284484934603102
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "raw_window_handle": 13037765511901215821,
+    "tracing": 6067781805711790036,
+    "windows_sys": 13191867661659233631
+   },
+   "features": "[\"as-raw-xcb-connection\", \"bytemuck\", \"fastrand\", \"memmap2\", \"rustix\", \"tiny-xlib\", \"wayland\", \"wayland-backend\", \"wayland-client\", \"wayland-dlopen\", \"wayland-sys\", \"x11\", \"x11-dlopen\", \"x11rb\"]",
+   "hash": "efb5ce26d2b7ab0c",
+   "path": 7693997537349583755,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 3617320,
+   "target": 9174284484934603102
+  }
+ ],
+ "svgtypes": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "kurbo": 8827161977454076487,
+    "siphasher": 13282971052035769001
+   },
+   "features": "[\"default\", \"std\"]",
+   "hash": "261760fde6c27fab",
+   "path": 15903372808884871378,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 2635886,
+   "target": 712324226824155245
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "kurbo": 3771151236468744481,
+    "siphasher": 13282971052035769001
+   },
+   "features": "[\"default\", \"std\"]",
+   "hash": "c3cebc17db2713e8",
+   "path": 15903372808884871378,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 2787416,
+   "target": 712324226824155245
+  }
+ ],
+ "syn": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "proc_macro2": 18434129083075877360,
+    "quote": 11668943253983352184,
+    "unicode_ident": 15904575875583675164
+   },
+   "features": "[\"clone-impls\", \"default\", \"derive\", \"extra-traits\", \"full\", \"parsing\", \"printing\", \"proc-macro\", \"visit-mut\"]",
+   "hash": "4caf156ead237e8f",
+   "path": 8052182919909348583,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 13054110,
+   "target": 9442126953582868550
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "proc_macro2": 13554892561866408995,
+    "quote": 8011254392547048669,
+    "unicode_ident": 909714018097910118
+   },
+   "features": "[\"clone-impls\", \"default\", \"derive\", \"full\", \"parsing\", \"printing\", \"proc-macro\"]",
+   "hash": "7d0fa54b3d06d94f",
+   "path": 7268517636022777791,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 10160384,
+   "target": 9442126953582868550
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "proc_macro2": 13554892561866408995,
+    "quote": 8011254392547048669,
+    "unicode_ident": 909714018097910118
+   },
+   "features": "[\"clone-impls\", \"default\", \"derive\", \"extra-traits\", \"full\", \"parsing\", \"printing\", \"proc-macro\", \"visit-mut\"]",
+   "hash": "b30fe785d8e2221f",
+   "path": 7268517636022777791,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 12990442,
+   "target": 9442126953582868550
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "proc_macro2": 13554892561866408995,
+    "quote": 8011254392547048669,
+    "unicode_ident": 909714018097910118
+   },
+   "features": "[\"clone-impls\", \"default\", \"derive\", \"extra-traits\", \"fold\", \"full\", \"parsing\", \"printing\", \"proc-macro\", \"visit\"]",
+   "hash": "c06402e5862a2339",
+   "path": 8052182919909348583,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 13520222,
+   "target": 9442126953582868550
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "proc_macro2": 18434129083075877360,
+    "quote": 11668943253983352184,
+    "unicode_ident": 15904575875583675164
+   },
+   "features": "[\"clone-impls\", \"full\", \"parsing\", \"printing\", \"proc-macro\"]",
+   "hash": "e27550c6ca16bef7",
+   "path": 7268517636022777791,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 10154932,
+   "target": 9442126953582868550
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "proc_macro2": 15733404964682510067,
+    "quote": 12336805555972930516,
+    "unicode_ident": 909714018097910118
+   },
+   "features": "[\"clone-impls\", \"default\", \"derive\", \"full\", \"parsing\", \"printing\", \"proc-macro\", \"visit-mut\"]",
+   "hash": "e735cee86f4115a8",
+   "path": 7268517636022777791,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 29803600,
+   "target": 9442126953582868550
+  }
+ ],
+ "taffy": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "rustc_hash": 8077177763513112053,
+    "slotmap": 10429507142520076193,
+    "smallvec": 13224065661619405909
+   },
+   "features": "[\"block_layout\", \"calc\", \"content_size\", \"default\", \"detailed_layout_info\", \"flexbox\", \"flexbox_balance\", \"float_layout\", \"grid\", \"std\", \"taffy_tree\"]",
+   "hash": "096758c73080f53d",
+   "path": 7099834539571902734,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 8249466,
+   "target": 6023535867634385049
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "rustc_hash": 5017852765360960818,
+    "slotmap": 10429507142520076193,
+    "smallvec": 9453600654290130314
+   },
+   "features": "[\"block_layout\", \"calc\", \"content_size\", \"default\", \"detailed_layout_info\", \"flexbox\", \"flexbox_balance\", \"float_layout\", \"grid\", \"std\", \"taffy_tree\"]",
+   "hash": "37c426d339d7a60d",
+   "path": 7099834539571902734,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 8316106,
+   "target": 6023535867634385049
+  }
+ ],
+ "toml": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "serde": 456349824609651990,
+    "serde_spanned": 3835640787366506314,
+    "toml_datetime": 2418826956029118654,
+    "toml_edit": 17536437287313659639
+   },
+   "features": "[\"default\", \"display\", \"parse\"]",
+   "hash": "45520c7d50b202b6",
+   "path": 14217369695747421727,
+   "profile": 2846575412276908900,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 4092442,
+   "target": 11307174408538613157
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "serde_core": 13906031420574761870,
+    "serde_spanned": 841753348582594680,
+    "toml_datetime": 387577757206046827,
+    "toml_parser": 9615045990711623500,
+    "toml_writer": 16255392479683359365,
+    "winnow": 11464767117266308506
+   },
+   "features": "[\"default\", \"display\", \"parse\", \"serde\", \"std\"]",
+   "hash": "65c30143d46bbe2a",
+   "path": 15206063342430629605,
+   "profile": 3937975551651819053,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 3822136,
+   "target": 5253204251445549666
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "serde": 456349824609651990,
+    "serde_spanned": 3835640787366506314,
+    "toml_datetime": 2418826956029118654,
+    "toml_edit": 9287653144770835205
+   },
+   "features": "[\"default\", \"display\", \"parse\"]",
+   "hash": "f7c782da912fb9b3",
+   "path": 14217369695747421727,
+   "profile": 2846575412276908900,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 4091242,
+   "target": 11307174408538613157
+  }
+ ],
+ "toml_datetime": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "serde_core": 13906031420574761870
+   },
+   "features": "[\"alloc\", \"serde\", \"std\"]",
+   "hash": "f43372c019d1d088",
+   "path": 8656720257235653222,
+   "profile": 3937975551651819053,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 388038,
+   "target": 6829622772598562593
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "serde": 456349824609651990
+   },
+   "features": "[\"serde\"]",
+   "hash": "f44f338cd01a798c",
+   "path": 6989240597714853257,
+   "profile": 2846575412276908900,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 565008,
+   "target": 17332020374355320730
+  }
+ ],
+ "toml_edit": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "indexmap": 8839231321957885282,
+    "serde": 456349824609651990,
+    "serde_spanned": 3835640787366506314,
+    "toml_datetime": 2418826956029118654,
+    "toml_write": 7228196727052187836,
+    "winnow": 9493442815226324657
+   },
+   "features": "[\"display\", \"parse\", \"serde\"]",
+   "hash": "cd3a72219f3d4823",
+   "path": 9420014792731597616,
+   "profile": 2846575412276908900,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 30271944,
+   "target": 6238804416149507186
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "indexmap": 11074863728309999402,
+    "serde": 456349824609651990,
+    "serde_spanned": 3835640787366506314,
+    "toml_datetime": 2418826956029118654,
+    "toml_write": 7228196727052187836,
+    "winnow": 9493442815226324657
+   },
+   "features": "[\"display\", \"parse\", \"serde\"]",
+   "hash": "ebf71bc2c3f7696a",
+   "path": 9420014792731597616,
+   "profile": 2846575412276908900,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 30353290,
+   "target": 6238804416149507186
+  }
+ ],
+ "unicode-ident": [
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[]",
+   "hash": "016187c8ef6d8211",
+   "path": 15758410457043618792,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 69516,
+   "target": 14045917370260632744
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[]",
+   "hash": "e35f8895bd6efa44",
+   "path": 15758410457043618792,
+   "profile": 11528375766455597691,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 55964,
+   "target": 14045917370260632744
+  }
+ ],
+ "walkdir": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "same_file": 17310660782413012653,
+    "winapi_util": 9114009072050893614
+   },
+   "features": "[]",
+   "hash": "784a3e4ed4241e08",
+   "path": 2551340324937885589,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1522946,
+   "target": 5810707019031470393
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "same_file": 16422750724424175948,
+    "winapi_util": 2404106900100849993
+   },
+   "features": "[]",
+   "hash": "e5898c1d08eb63ca",
+   "path": 2551340324937885589,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1528308,
+   "target": 5810707019031470393
+  }
+ ],
+ "winapi-util": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_sys": 10732459725957503263
+   },
+   "features": "[]",
+   "hash": "96ddef7fbe167b31",
+   "path": 2872454853345878594,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 498348,
+   "target": 13060904917998432814
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_sys": 6281629588514348484
+   },
+   "features": "[]",
+   "hash": "e86f9b27891fb8e2",
+   "path": 2872454853345878594,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 498398,
+   "target": 13060904917998432814
+  }
+ ],
+ "windows": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_collections": 646246099204658905,
+    "windows_core": 6196583266043637690,
+    "windows_future": 8767393687639411321,
+    "windows_numerics": 8173672578746410354
+   },
+   "features": "[\"Win32\", \"Win32_Foundation\", \"Win32_Globalization\", \"Win32_Graphics\", \"Win32_Graphics_Gdi\", \"Win32_System\", \"Win32_System_Com\", \"Win32_System_LibraryLoader\", \"Win32_System_Ole\", \"Win32_System_Variant\", \"Win32_UI\", \"Win32_UI_Accessibility\", \"Win32_UI_Input\", \"Win32_UI_Input_KeyboardAndMouse\", \"Win32_UI_WindowsAndMessaging\", \"default\", \"std\"]",
+   "hash": "1815eceb1b52e0da",
+   "path": 8240340649250037664,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 43964796,
+   "target": 12079305173176943989
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_collections": 10146542114685902992,
+    "windows_core": 16407493374212271303,
+    "windows_future": 6285094135661297509,
+    "windows_numerics": 10170849256540637372
+   },
+   "features": "[\"Win32\", \"Win32_Foundation\", \"Win32_Globalization\", \"Win32_Graphics\", \"Win32_Graphics_Gdi\", \"Win32_System\", \"Win32_System_Com\", \"Win32_System_LibraryLoader\", \"Win32_System_Ole\", \"Win32_System_Variant\", \"Win32_UI\", \"Win32_UI_Accessibility\", \"Win32_UI_Input\", \"Win32_UI_Input_KeyboardAndMouse\", \"Win32_UI_WindowsAndMessaging\", \"default\", \"std\"]",
+   "hash": "e78180f0518b48bb",
+   "path": 8240340649250037664,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 43964636,
+   "target": 12079305173176943989
+  }
+ ],
+ "windows-collections": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_core": 16407493374212271303
+   },
+   "features": "[\"std\"]",
+   "hash": "37781a31f2b551be",
+   "path": 4616178434601773782,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 540644,
+   "target": 12696029068395624175
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_core": 6196583266043637690
+   },
+   "features": "[\"std\"]",
+   "hash": "9ec1a5e41bf1195c",
+   "path": 4616178434601773782,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 540644,
+   "target": 12696029068395624175
+  }
+ ],
+ "windows-core": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_implement": 2455716943107394010,
+    "windows_interface": 8569150251722509710,
+    "windows_link": 2692666358702025200,
+    "windows_result": 16350337455473523019,
+    "windows_strings": 12732345091366570020
+   },
+   "features": "[\"default\", \"std\"]",
+   "hash": "1cbce5dd128c0f0b",
+   "path": 12702777267714902530,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1412756,
+   "target": 13201692854421378145
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_implement": 6850982818143341098,
+    "windows_interface": 13085237464337721452,
+    "windows_link": 2692666358702025200,
+    "windows_result": 16350337455473523019,
+    "windows_strings": 12732345091366570020
+   },
+   "features": "[\"default\", \"std\"]",
+   "hash": "97ad09f9811051f0",
+   "path": 12702777267714902530,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1409908,
+   "target": 13201692854421378145
+  }
+ ],
+ "windows-future": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_core": 6196583266043637690,
+    "windows_link": 2692666358702025200,
+    "windows_threading": 3711661238750883772
+   },
+   "features": "[\"std\"]",
+   "hash": "b9987101208462a5",
+   "path": 5590253008389006422,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1504618,
+   "target": 14030189913129152040
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_core": 16407493374212271303,
+    "windows_link": 2692666358702025200,
+    "windows_threading": 3711661238750883772
+   },
+   "features": "[\"std\"]",
+   "hash": "cc28d407a437a1f6",
+   "path": 5590253008389006422,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 1504610,
+   "target": 14030189913129152040
+  }
+ ],
+ "windows-numerics": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_core": 16407493374212271303,
+    "windows_link": 2692666358702025200
+   },
+   "features": "[\"std\"]",
+   "hash": "29558beba3a866fb",
+   "path": 8899484782049497486,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 298710,
+   "target": 17705784576599448798
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_core": 6196583266043637690,
+    "windows_link": 2692666358702025200
+   },
+   "features": "[\"std\"]",
+   "hash": "afaeb2a0ec2f875b",
+   "path": 8899484782049497486,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 298710,
+   "target": 17705784576599448798
+  }
+ ],
+ "windows-sys": [
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_link": 2692666358702025200
+   },
+   "features": "[\"Win32\", \"Win32_Foundation\", \"Win32_Globalization\", \"Win32_Graphics\", \"Win32_Graphics_Gdi\", \"Win32_Security\", \"Win32_Storage\", \"Win32_Storage_FileSystem\", \"Win32_System\", \"Win32_System_Console\", \"Win32_System_IO\", \"Win32_System_LibraryLoader\", \"Win32_System_SystemInformation\", \"Win32_System_Threading\", \"Win32_System_WindowsProgramming\", \"Win32_UI\", \"Win32_UI_Accessibility\", \"Win32_UI_Controls\", \"Win32_UI_Controls_Dialogs\", \"Win32_UI_Input\", \"Win32_UI_Input_KeyboardAndMouse\", \"Win32_UI_Shell\", \"Win32_UI_WindowsAndMessaging\", \"default\"]",
+   "hash": "1e1adce1750e6a78",
+   "path": 4333117090424974199,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 20360250,
+   "target": 7306158158326771440
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_link": 2692666358702025200
+   },
+   "features": "[\"Win32\", \"Win32_Foundation\", \"Win32_Globalization\", \"Win32_Graphics\", \"Win32_Graphics_Gdi\", \"Win32_System\", \"Win32_System_Threading\", \"Win32_UI\", \"Win32_UI_Accessibility\", \"Win32_UI_Controls\", \"Win32_UI_Controls_Dialogs\", \"Win32_UI_Input\", \"Win32_UI_Input_KeyboardAndMouse\", \"Win32_UI_Shell\", \"Win32_UI_WindowsAndMessaging\", \"default\"]",
+   "hash": "6a0dc0e1c50bfe07",
+   "path": 4333117090424974199,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 15180368,
+   "target": 7306158158326771440
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_targets": 7260667485746122345
+   },
+   "features": "[\"Win32\", \"Win32_Devices\", \"Win32_Devices_HumanInterfaceDevice\", \"Win32_Foundation\", \"Win32_Globalization\", \"Win32_Graphics\", \"Win32_Graphics_Dwm\", \"Win32_Graphics_Gdi\", \"Win32_Media\", \"Win32_Security\", \"Win32_System\", \"Win32_System_Com\", \"Win32_System_Com_StructuredStorage\", \"Win32_System_LibraryLoader\", \"Win32_System_Ole\", \"Win32_System_SystemInformation\", \"Win32_System_SystemServices\", \"Win32_System_Threading\", \"Win32_System_WindowsProgramming\", \"Win32_UI\", \"Win32_UI_Accessibility\", \"Win32_UI_Controls\", \"Win32_UI_HiDpi\", \"Win32_UI_Input\", \"Win32_UI_Input_Ime\", \"Win32_UI_Input_KeyboardAndMouse\", \"Win32_UI_Input_Pointer\", \"Win32_UI_Input_Touch\", \"Win32_UI_Shell\", \"Win32_UI_TextServices\", \"Win32_UI_WindowsAndMessaging\", \"default\"]",
+   "hash": "7241a3c85c3f0b4d",
+   "path": 2062328690443354774,
+   "profile": 11926785003450549200,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 18536440,
+   "target": 8792409091008072386
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {
+    "windows_link": 2692666358702025200
+   },
+   "features": "[\"Win32\", \"Win32_Foundation\", \"Win32_Security\", \"Win32_Storage\", \"Win32_Storage_FileSystem\", \"Win32_System\", \"Win32_System_Console\", \"Win32_System_IO\", \"Win32_System_LibraryLoader\", \"Win32_System_SystemInformation\", \"Win32_System_Threading\", \"Win32_System_WindowsProgramming\", \"default\"]",
+   "hash": "fdde800ba4cf20db",
+   "path": 4333117090424974199,
+   "profile": 1964528355580757922,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 7801062,
+   "target": 7306158158326771440
+  }
+ ],
+ "winnow": [
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[\"alloc\", \"default\", \"std\"]",
+   "hash": "49d4f0d2076d841b",
+   "path": 8423962543441396259,
+   "profile": 3497797130716266940,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 4477996,
+   "target": 13376497836617006023
+  },
+  {
+   "config": 2819531191837541597,
+   "deps": {},
+   "features": "[]",
+   "hash": "83e982219d32d87c",
+   "path": 10702573841021949038,
+   "profile": 7351202571080743292,
+   "rustc": 16385448910752380894,
+   "rustflags": [],
+   "size": 732040,
+   "target": 13376497836617006023
+  }
+ ]
+}

@@ -1,0 +1,286 @@
+{
+  "vis": {
+    "n": 20,
+    "wall_ms": 6831.2,
+    "phase_ms": {
+      "app": 6831.2
+    },
+    "rustc_sum_ms": 10915.7,
+    "link_sum_ms": 5891.0,
+    "calls": {
+      "ruvue": 20,
+      "ruvis": 20,
+      "link": 40,
+      "rufluent_badges": 20,
+      "rufluent_buttons": 20
+    },
+    "changed_mib": 1464.5,
+    "pdb_mib": 698.2,
+    "start_mib": 9290.73,
+    "end_mib": 9264.29,
+    "net_mib": -26.44,
+    "max_after_mib": 9264.31,
+    "api": {
+      "n": 1,
+      "wall_ms": 10352.6,
+      "phase_ms": {
+        "test_build": 2793.6,
+        "app": 7559.0
+      },
+      "rustc_sum_ms": 14919.4,
+      "link_sum_ms": 7384.3,
+      "calls": {
+        "ruvis": 2,
+        "link": 3,
+        "canvas": 1,
+        "ruvue": 1,
+        "rufluent_badges": 1,
+        "rufluent_buttons": 1
+      },
+      "changed_mib": 1663.1,
+      "pdb_mib": 711.2,
+      "start_mib": 10076.9,
+      "end_mib": 10077.3,
+      "net_mib": 0.4,
+      "max_after_mib": 10077.3
+    }
+  },
+  "rt": {
+    "n": 20,
+    "wall_ms": 8622.7,
+    "phase_ms": {
+      "cli": 263.9,
+      "app": 8367.0
+    },
+    "rustc_sum_ms": 13923.4,
+    "link_sum_ms": 7257.9,
+    "calls": {
+      "ruvue": 20,
+      "ruvue_runtime": 20,
+      "rufluent": 20,
+      "link": 40,
+      "rufluent_badges": 20,
+      "rufluent_buttons": 20
+    },
+    "changed_mib": 1478.7,
+    "pdb_mib": 698.2,
+    "start_mib": 9273.22,
+    "end_mib": 9243.28,
+    "net_mib": -29.94,
+    "max_after_mib": 9243.78,
+    "api": {
+      "n": 1,
+      "wall_ms": 12682.7,
+      "phase_ms": {
+        "test_build": 2329.5,
+        "app": 10353.2
+      },
+      "rustc_sum_ms": 18874.1,
+      "link_sum_ms": 10032.4,
+      "calls": {
+        "ruvue_runtime": 2,
+        "link": 3,
+        "behavior": 1,
+        "ruvue": 1,
+        "rufluent": 1,
+        "rufluent_buttons": 1,
+        "rufluent_badges": 1
+      },
+      "changed_mib": 1724.8,
+      "pdb_mib": 743.3,
+      "start_mib": 10600.9,
+      "end_mib": 10602.67,
+      "net_mib": 1.77,
+      "max_after_mib": 10602.67
+    }
+  },
+  "html": {
+    "n": 20,
+    "wall_ms": 18905.8,
+    "phase_ms": {
+      "cli": 4040.9,
+      "prepare": 14561.4,
+      "app": 290.0
+    },
+    "rustc_sum_ms": 4067.4,
+    "link_sum_ms": 1327.9,
+    "calls": {
+      "ruvue_build": 20,
+      "ruvue_backend_ruvis": 20,
+      "link": 20,
+      "ruvue": 20
+    },
+    "changed_mib": 589.2,
+    "pdb_mib": 199.4,
+    "start_mib": 9283.95,
+    "end_mib": 9273.17,
+    "net_mib": -10.77,
+    "max_after_mib": 9273.19,
+    "api": {
+      "n": 1,
+      "wall_ms": 21412.9,
+      "phase_ms": {
+        "cli": 4654.3,
+        "prepare": 14573.5,
+        "test_build": 1897.7,
+        "app": 287.5
+      },
+      "rustc_sum_ms": 6498.7,
+      "link_sum_ms": 2621.4,
+      "calls": {
+        "ruvue_build": 1,
+        "ruvue_backend_ruvis": 1,
+        "link": 2,
+        "ruvue": 1,
+        "binary": 1
+      },
+      "changed_mib": 799.1,
+      "pdb_mib": 382.7,
+      "start_mib": 10801.85,
+      "end_mib": 10822.37,
+      "net_mib": 20.52,
+      "max_after_mib": 10822.37
+    }
+  },
+  "core": {
+    "n": 20,
+    "wall_ms": 6811.2,
+    "phase_ms": {
+      "app": 6811.2
+    },
+    "rustc_sum_ms": 11094.8,
+    "link_sum_ms": 6448.7,
+    "calls": {
+      "rufluent": 20,
+      "link": 40,
+      "rufluent_buttons": 20,
+      "rufluent_badges": 20
+    },
+    "changed_mib": 1280.0,
+    "pdb_mib": 698.2,
+    "start_mib": 9264.46,
+    "end_mib": 9258.34,
+    "net_mib": -6.12,
+    "max_after_mib": 9258.45,
+    "api": {
+      "n": 1,
+      "wall_ms": 14803.1,
+      "phase_ms": {
+        "test_build": 4313.9,
+        "app": 10489.2
+      },
+      "rustc_sum_ms": 21380.1,
+      "link_sum_ms": 11626.0,
+      "calls": {
+        "rufluent": 2,
+        "link": 3,
+        "branding": 1,
+        "rufluent_badges": 1,
+        "rufluent_buttons": 1
+      },
+      "changed_mib": 1803.5,
+      "pdb_mib": 780.2,
+      "start_mib": 11907.95,
+      "end_mib": 11918.9,
+      "net_mib": 10.95,
+      "max_after_mib": 11918.9
+    }
+  },
+  "button": {
+    "n": 20,
+    "wall_ms": 37914.4,
+    "phase_ms": {
+      "prepare": 14635.0,
+      "app": 23497.0
+    },
+    "rustc_sum_ms": 37207.0,
+    "link_sum_ms": 6527.4,
+    "calls": {
+      "rufluent": 20,
+      "link": 40,
+      "rufluent_buttons": 20,
+      "rufluent_badges": 20
+    },
+    "changed_mib": 2029.8,
+    "pdb_mib": 698.2,
+    "start_mib": 9258.35,
+    "end_mib": 9282.4,
+    "net_mib": 24.05,
+    "max_after_mib": 9284.03,
+    "api": {
+      "n": 1,
+      "wall_ms": 57677.9,
+      "phase_ms": {
+        "prepare": 14460.3,
+        "test_build": 12885.5,
+        "app": 30332.1
+      },
+      "rustc_sum_ms": 60610.3,
+      "link_sum_ms": 8520.5,
+      "calls": {
+        "rufluent": 2,
+        "link": 3,
+        "branding": 1,
+        "rufluent_buttons": 1,
+        "rufluent_badges": 1
+      },
+      "changed_mib": 2718.1,
+      "pdb_mib": 785.0,
+      "start_mib": 11918.95,
+      "end_mib": 11954.94,
+      "net_mib": 35.99,
+      "max_after_mib": 11954.94
+    }
+  },
+  "css": {
+    "n": 3,
+    "wall_ms": 14938.6,
+    "phase_ms": {
+      "prepare": 14650.6,
+      "app": 291.3
+    },
+    "rustc_sum_ms": 0,
+    "link_sum_ms": 0,
+    "calls": {},
+    "changed_mib": 3.5,
+    "pdb_mib": 0.0,
+    "start_mib": 9244.06,
+    "end_mib": 9244.06,
+    "net_mib": 0.0,
+    "max_after_mib": 9244.06
+  },
+  "template": {
+    "n": 3,
+    "wall_ms": 14545.3,
+    "phase_ms": {
+      "prepare": 14250.1,
+      "app": 295.2
+    },
+    "rustc_sum_ms": 0,
+    "link_sum_ms": 0,
+    "calls": {},
+    "changed_mib": 0.0,
+    "pdb_mib": 0.0,
+    "start_mib": 9244.06,
+    "end_mib": 9244.06,
+    "net_mib": 0.0,
+    "max_after_mib": 9244.06
+  },
+  "text": {
+    "n": 3,
+    "wall_ms": 14752.6,
+    "phase_ms": {
+      "prepare": 14467.0,
+      "app": 299.7
+    },
+    "rustc_sum_ms": 0,
+    "link_sum_ms": 0,
+    "calls": {},
+    "changed_mib": 3.5,
+    "pdb_mib": 0.0,
+    "start_mib": 11954.24,
+    "end_mib": 11954.26,
+    "net_mib": 0.02,
+    "max_after_mib": 11954.26
+  }
+}
