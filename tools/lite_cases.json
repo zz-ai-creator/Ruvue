@@ -1,4 +1,5 @@
 {
+  "app::windows::screen::tests::frame_controls": ["BrowserWindow.getTitle", "BrowserWindow.isResizable", "BrowserWindow.setMinimumSize", "BrowserWindow.setMaximumSize", "BrowserWindow.center", "BrowserWindow.setAlwaysOnTop", "BrowserWindow.isAlwaysOnTop", "BrowserWindow.setSkipTaskbar", "BrowserWindow.setIcon"],
   "urls::tests::url_vectors": ["URL", "URL.canParse", "URL.parse", "URL.origin", "URL.href", "URL.protocol", "URL.username", "URL.password", "URL.host", "URL.hostname", "URL.port", "URL.pathname", "URL.search", "URL.hash", "URL.toJSON"],
   "urls::tests::setters": ["URL.href", "URL.protocol", "URL.username", "URL.password", "URL.host", "URL.hostname", "URL.port", "URL.pathname", "URL.search", "URL.hash"],
   "urls::tests::form": ["URLSearchParams", "URLSearchParams.size", "URLSearchParams.get", "URLSearchParams.getAll", "URLSearchParams.has", "URLSearchParams.set", "URLSearchParams.delete"],
@@ -16,7 +17,7 @@
   "app::windows::tests::shell_receipts_survive_message_pressure_and_stale_callbacks": ["Menu.popup", "Tray.constructor", "Tray.setToolTip", "Tray.setContextMenu", "Tray.destroy", "Tray.isDestroyed"],
   "app::windows::screen::tests::stacked_displays_and_half_open_pixels": ["screen.getPrimaryDisplay", "screen.getAllDisplays", "screen.getDisplayNearestPoint", "screen.getDisplayMatching", "screen.getCursorScreenPoint", "Display.id", "Display.scaleFactor", "Display.workArea", "Display.bounds"],
   "app::windows::screen::tests::straddling_frame_round_trips_in_destination_scale": ["BrowserWindow.getBounds", "BrowserWindow.getSize", "BrowserWindow.getPosition", "BrowserWindow.getContentBounds", "BrowserWindow.setBounds", "BrowserWindow.setPosition", "BrowserWindow.setSize"],
-  "app::windows::screen::tests::unsupported_driver_does_not_submit_or_reserve": ["Menu.popup", "Tray.constructor", "BrowserWindow.setSize", "screen.getCursorScreenPoint", "Display.workArea"],
+  "app::windows::screen::tests::unsupported_driver_does_not_submit_or_reserve": ["BrowserWindow.getTitle", "BrowserWindow.isResizable", "BrowserWindow.setMinimumSize", "BrowserWindow.setMaximumSize", "BrowserWindow.center", "BrowserWindow.setAlwaysOnTop", "BrowserWindow.isAlwaysOnTop", "BrowserWindow.setSkipTaskbar", "BrowserWindow.setIcon", "Menu.popup", "Tray.constructor", "BrowserWindow.setSize", "screen.getCursorScreenPoint", "Display.workArea"],
   "app::windows::screen::tests::reordering_is_not_hotplug": ["screen.event.display-added", "screen.event.display-removed", "screen.event.display-metrics-changed"],
   "app::references::tests::lite_member_routing_preserves_scope_and_utf16_offsets": ["Document.getElementById", "Document.querySelector", "Element.querySelectorAll", "Element.getBoundingClientRect", "Element.scrollBy", "Element.scrollIntoView", "Element.scrollTo", "Element.setSelectionRange"]
 }

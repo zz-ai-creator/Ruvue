@@ -28,7 +28,15 @@ impl State {
     fn flip(&mut self){self.flipped = !self.flipped;}
     fn open(&mut self){self.opened = true;}
     fn swap(&mut self){self.source = if self.source == "./shape.svg" {"./missing.png"}else{"./shape.svg"}.into();}
-    fn enter(&mut self, tasks:&mut Tasks<Self>){let _=tasks.host().browser_window().and_then(|w|w.set_full_screen(true));}
+    fn enter(&mut self, tasks:&mut Tasks<Self>){
+        // The offline host has no native window. Exercise a real rejected command.
+        let host=tasks.host();
+        let lease=app::WindowLease::root(Some(Default::default()));
+        lease.bind(&host);
+        lease.ready(|_|true);
+        host.connect(|_|false);
+        assert!(host.browser_window().unwrap().set_full_screen(true).is_err());
+    }
 }
 </script>
 """

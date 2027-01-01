@@ -2,21 +2,33 @@
   "linux": {
     "cursor": false,
     "frame": false,
+    "icon": false,
     "popup": false,
+    "properties": false,
+    "taskbar": false,
+    "topmost": false,
     "tray": false,
     "work_area": false
   },
   "macos": {
     "cursor": false,
     "frame": false,
+    "icon": false,
     "popup": false,
+    "properties": true,
+    "taskbar": false,
+    "topmost": false,
     "tray": false,
     "work_area": false
   },
   "windows": {
     "cursor": true,
     "frame": true,
+    "icon": true,
     "popup": true,
+    "properties": true,
+    "taskbar": true,
+    "topmost": true,
     "tray": true,
     "work_area": true
   }

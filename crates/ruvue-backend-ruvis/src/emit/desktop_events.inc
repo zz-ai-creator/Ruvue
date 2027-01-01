@@ -5,7 +5,7 @@ mod system_windows {
     use ruvue_runtime::app::{Host as Port,WindowEvent as Event,WindowSnapshot,Monitor};
     pub fn driver()->ruvue_runtime::app::DesktopCapabilities{
         let d=desktop::capabilities();
-        ruvue_runtime::app::DesktopCapabilities{popup:d.popup,tray:d.tray,frame:d.frame,cursor:d.cursor}
+        ruvue_runtime::app::DesktopCapabilities{popup:d.popup,tray:d.tray,frame:d.frame,cursor:d.cursor,properties:d.properties,icon:d.icon,topmost:d.topmost,taskbar:d.taskbar}
     }
     // Opened precedes the first presentation. Keep only the latest observation until binding.
     #[derive(Default)]
@@ -43,7 +43,7 @@ mod system_windows {
     fn snapshot(s:desktop::WindowState)->WindowSnapshot{
         WindowSnapshot{
             index:s.index,owner:s.owner,modal:s.modal,blocked:s.blocked,focused:s.focused,
-            maximized:s.maximized,fullscreen:s.fullscreen,visible:s.visible,minimized:s.minimized,
+            maximized:s.maximized,fullscreen:s.fullscreen,visible:s.visible,minimized:s.minimized,title:s.title,resizable:s.resizable,topmost:s.topmost,
             dark:s.dark,position:s.position,outer_size:s.outer_size,client_position:s.client_position,cursor:s.cursor,size:s.size,scale:s.scale,current_monitor:s.current_monitor,
             monitors:s.monitors.into_iter().map(|m|Monitor{id:m.id,work_area_supported:desktop::capabilities().work_area,work_area:m.work_area,name:m.name,position:m.position,size:m.size,scale:m.scale,primary:m.primary}).collect()
         }

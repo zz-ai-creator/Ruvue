@@ -353,7 +353,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
             .as_array()
             .unwrap()
             .len(),
-        96
+        105
     );
     for member in base["liteContract"]["allowedMembers"].as_array().unwrap() {
         let result = api(&[member.as_str().unwrap()], true);
@@ -363,6 +363,11 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
         ("web.Document.getElementById", r#"["root"]"#),
         ("electron.BrowserWindow.setTitle", r#"["Demo"]"#),
         ("electron.BrowserWindow.setFullScreen", "[false]"),
+        ("electron.BrowserWindow.setMinimumSize", "[0,0]"),
+        ("electron.BrowserWindow.setMaximumSize", "[1234,567]"),
+        ("electron.BrowserWindow.setIcon", r#"[{"byteLength":4096}]"#),
+        ("electron.BrowserWindow.setAlwaysOnTop", "[true]"),
+        ("electron.BrowserWindow.setSkipTaskbar", "[false]"),
         ("electron.BrowserWindow.show", "[]"),
         ("electron.BrowserWindow.hide", "[]"),
         ("electron.BrowserWindow.focus", "[]"),
@@ -557,6 +562,30 @@ fn native_calls_are_bound_to_the_actual_signature() {
 
 #[test]
 fn facade_and_platform_contracts_are_closed() {
+    for method in ["getTitle", "isResizable", "isAlwaysOnTop"] {
+        let item = api(&[&format!("electron.BrowserWindow.{method}")], true);
+        assert_eq!(item["nativeBinding"]["timing"], "synchronous snapshot");
+        assert_eq!(item["platform"]["matrix"]["linux"], false);
+        assert_eq!(
+            item["platform"]["matrix"]["macos"],
+            method != "isAlwaysOnTop"
+        );
+    }
+    for (name, args) in [
+        ("setMinimumSize", "[0,50]"),
+        ("setMaximumSize", "[16385,1]"),
+        ("setIcon", r#"[{"byteLength":1}]"#),
+        ("setAlwaysOnTop", r#"[true,"floating"]"#),
+    ] {
+        api(
+            &[
+                &format!("electron.BrowserWindow.{name}"),
+                "--arguments",
+                args,
+            ],
+            false,
+        );
+    }
     let catalog = api(&["lite"], true);
     for key in [
         "ScrollBehavior::Smooth",

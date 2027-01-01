@@ -283,6 +283,99 @@ impl BrowserWindow {
     pub fn set_bounds(&self, bounds: Rectangle) -> Outcome<()> {
         self.frame(Some(origin(bounds)), Some([bounds.width, bounds.height]))
     }
+    fn require_driver(&self, supported: fn(DesktopCapabilities) -> bool) -> Outcome<()> {
+        self.entry(|e| {
+            e.driver
+                .filter(|d| supported(*d))
+                .map(|_| ())
+                .ok_or(WindowError::Unsupported)
+        })
+    }
+    /// Last native title. A queued title change does not update this observation.
+    pub fn get_title(&self) -> Outcome<String> {
+        self.require_driver(|d| d.properties)?;
+        self.observed(|s| s.title.clone())
+    }
+    pub fn is_resizable(&self) -> Outcome<bool> {
+        self.require_driver(|d| d.properties)?;
+        self.observed(|s| s.resizable)
+    }
+    pub fn is_always_on_top(&self) -> Outcome<bool> {
+        self.require_driver(|d| d.topmost)?;
+        self.observed(|s| s.topmost)
+    }
+    pub fn set_always_on_top(&self, flag: bool) -> Outcome<()> {
+        self.require_driver(|d| d.topmost)?;
+        self.command(WindowCommand::Topmost(flag))
+    }
+    pub fn set_skip_taskbar(&self, skip: bool) -> Outcome<()> {
+        self.require_driver(|d| d.taskbar)?;
+        self.command(WindowCommand::SkipTaskbar(skip))
+    }
+    /// Transfer one 32x32 straight RGBA8 window icon.
+    pub fn set_icon(&self, rgba: Vec<u8>) -> Outcome<()> {
+        if rgba.len() != 4096 {
+            return Err(WindowError::InvalidArgument);
+        }
+        self.require_driver(|d| d.icon)?;
+        self.command(WindowCommand::Icon(rgba))
+    }
+    /// Center the outer frame in the current display's work area in physical pixels.
+    pub fn center(&self) -> Outcome<()> {
+        self.require_driver(|d| d.frame)?;
+        let p = self.observed(|s| {
+            let m = s.monitors.get(s.current_monitor?)?;
+            let area = m.work_area?;
+            let mut p = [0; 2];
+            for i in 0..2 {
+                if area[i + 2] <= area[i] || s.outer_size[i] == 0 {
+                    return None;
+                }
+                p[i] = i32::try_from(
+                    (i64::from(area[i]) + i64::from(area[i + 2]) - i64::from(s.outer_size[i]))
+                        .div_euclid(2),
+                )
+                .ok()?;
+            }
+            Some(p)
+        })?;
+        self.command(WindowCommand::Frame(Some(p), None))
+    }
+    pub fn set_minimum_size(&self, width: u32, height: u32) -> Outcome<()> {
+        self.set_limit(0, [width, height])
+    }
+    pub fn set_maximum_size(&self, width: u32, height: u32) -> Outcome<()> {
+        self.set_limit(1, [width, height])
+    }
+    fn set_limit(&self, index: usize, size: [u32; 2]) -> Outcome<()> {
+        if size != [0, 0] && size.iter().any(|d| !(1..=16384).contains(d)) {
+            return Err(WindowError::InvalidArgument);
+        }
+        self.require_driver(|d| d.frame)?;
+        // Reserve only this pair across delivery. The host may re-enter the registry.
+        let pair = self.entry(|e| {
+            if e.sending_limits {
+                return Err(WindowError::Rejected);
+            }
+            let mut pair = e.frame_limits;
+            pair[index] = (size != [0, 0]).then_some(size);
+            if let [Some(a), Some(b)] = pair
+                && (a[0] > b[0] || a[1] > b[1])
+            {
+                return Err(WindowError::InvalidArgument);
+            }
+            e.sending_limits = true;
+            Ok(pair)
+        })?;
+        let result = self.command(WindowCommand::FrameLimits(pair));
+        self.entry(|e| {
+            e.sending_limits = false;
+            if result.is_ok() {
+                e.frame_limits = pair;
+            }
+            result
+        })
+    }
     pub fn set_size(&self, width: u32, height: u32) -> Outcome<()> {
         self.frame(None, Some([width, height]))
     }
@@ -426,6 +519,9 @@ mod tests {
             fullscreen: false,
             visible: Some(true),
             minimized: Some(false),
+            title: Some("Native".into()),
+            resizable: Some(true),
+            topmost: Some(false),
             dark: None,
             position: Some([1720, 100]),
             outer_size: [1600, 1000],
@@ -458,6 +554,15 @@ mod tests {
             Tray::new(&win, vec![0; 4096]),
             Err(WindowError::Unsupported)
         ));
+        assert_eq!(win.get_title(), Err(WindowError::Unsupported));
+        assert_eq!(win.is_resizable(), Err(WindowError::Unsupported));
+        assert_eq!(win.center(), Err(WindowError::Unsupported));
+        assert_eq!(win.set_minimum_size(1, 1), Err(WindowError::Unsupported));
+        assert_eq!(win.set_maximum_size(2, 2), Err(WindowError::Unsupported));
+        assert_eq!(win.set_always_on_top(true), Err(WindowError::Unsupported));
+        assert_eq!(win.is_always_on_top(), Err(WindowError::Unsupported));
+        assert_eq!(win.set_skip_taskbar(true), Err(WindowError::Unsupported));
+        assert_eq!(win.set_icon(vec![0; 4096]), Err(WindowError::Unsupported));
         assert_eq!(win.set_size(40, 30), Err(WindowError::Unsupported));
         assert_eq!(
             win.screen().get_cursor_screen_point(),
@@ -561,6 +666,48 @@ mod tests {
                 WindowEvent::DisplayAdded { id: 3 }
             ]
         );
+    }
+    #[test]
+    fn frame_controls() {
+        let lease = WindowLease::root(test_driver());
+        let host = Host::default();
+        lease.bind(&host);
+        lease.ready(|_| true);
+        let (tx, rx) = std::sync::mpsc::channel();
+        host.connect(move |op| tx.send(op).is_ok());
+        let w = host.browser_window().unwrap();
+        assert_eq!(w.get_title(), Err(WindowError::Unavailable));
+        host.observe_window(
+            sample(vec![monitor(1, 0, 0, 1.), monitor(2, -3840, -120, 2.)]),
+            WindowEvent::Opened,
+        );
+        w.set_title("queued".into()).unwrap();
+        w.set_resizable(false).unwrap();
+        w.set_always_on_top(true).unwrap();
+        assert_eq!(w.get_title().unwrap(), "Native");
+        assert!(w.is_resizable().unwrap());
+        assert!(!w.is_always_on_top().unwrap());
+        w.center().unwrap();
+        w.set_minimum_size(300, 200).unwrap();
+        assert_eq!(
+            w.set_maximum_size(299, 500),
+            Err(WindowError::InvalidArgument)
+        );
+        assert_eq!(w.set_minimum_size(0, 1), Err(WindowError::InvalidArgument));
+        w.set_maximum_size(600, 400).unwrap();
+        w.set_minimum_size(0, 0).unwrap();
+        w.set_skip_taskbar(true).unwrap();
+        assert_eq!(w.set_icon(vec![]), Err(WindowError::InvalidArgument));
+        w.set_icon(vec![0; 4096]).unwrap();
+        use WindowCommand::*;
+        assert!(matches!(rx.try_iter().collect::<Vec<_>>().as_slice(),[
+            Title(_),Resizable(false),Topmost(true),Frame(Some([-2720,440]),None),
+            FrameLimits([Some([300,200]),None]),FrameLimits([Some([300,200]),Some([600,400])]),
+            FrameLimits([None,Some([600,400])]),SkipTaskbar(true),Icon(p)] if p.len()==4096));
+        host.connect(|_| false);
+        assert_eq!(w.set_maximum_size(50, 50), Err(WindowError::Rejected));
+        host.connect(|_| true);
+        w.set_minimum_size(200, 100).unwrap();
     }
     #[test]
     fn straddling_frame_round_trips_in_destination_scale() {

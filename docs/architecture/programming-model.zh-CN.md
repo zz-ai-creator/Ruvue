@@ -200,15 +200,15 @@ Electron 是桌面行为参照。以下是候选范围，当前桌面命令均�
 
 构建目标、MSVC 链接、ICU 文件部署、缓存安全检查、测试数据及平台专机验收属于工具链。它们不参与应用桌面行为分派。平台名称仅作环境信息，不能代替能力判定。
 
-### 窗口候选能力
+### BrowserWindow 平台支持
 
-下表是实现评估，未发布的成员保持拒绝。标准参照 [Electron BaseWindow](https://www.electronjs.org/docs/latest/api/base-window)，平台限制见 [winit 0.30.13](https://docs.rs/winit/0.30.13/winit/window/struct.Window.html)。同一个 Rust 方法在各平台使用同一套坐标、参数和错误定义。Linux 需按实际窗口系统分别判断。
+参照 [Electron BaseWindow](https://www.electronjs.org/docs/latest/api/base-window) 和 [winit 0.30.13](https://docs.rs/winit/0.30.13/winit/window/struct.Window.html)。下表以外的平台返回 `Unsupported`。已接入驱动但缺少观测时返回 `Unavailable`。命令成功仅说明已提交。读取以最近一次系统观测为准，调用 `query_snapshot` 可以请求刷新。
 
-| 顺序 | 候选成员 | 实施条件 |
+| 成员 | 驱动 | Lite 范围 |
 | --- | --- | --- |
-| 1 | getTitle、isResizable | Windows、macOS 优先读取系统观测。X11 不支持可靠的可调整大小查询，X11 和 Wayland 的标题不能直接用空字符串作读回。仅能获知请求值时不能当作实际值 |
-| 1 | setMinimumSize、setMaximumSize | 复用 Ruvis Limits。现有命令约束客户区，需先转换外框 DIP，单边更新保留另一边，跨屏重算并验证冲突及取整 |
-| 2 | center | 优先 Windows 复用工作区和外框，macOS、X11 补齐工作区和定位驱动后再开放，Wayland 无全局定位能力时拒绝 |
-| 2 | setAlwaysOnTop、isAlwaysOnTop | Windows、macOS 优先验证普通置顶和取消。X11 取决于窗口管理器，Wayland 不承诺。缺读回时不能用最后命令冒充真实值 |
-| 2 | setIcon、setSkipTaskbar | Windows 优先。X11 可评估窗口图标。macOS 没有等价的逐窗图标，任务栏行为需单独核实，禁止以隐藏整个应用代替 |
-| 3 | setOpacity | Windows、macOS 需要独立合成和透明窗口验证。不能用 CSS opacity 或二值透明开关代替整窗透明度 |
+| getTitle、isResizable | Windows、macOS | 标题和调整大小策略。Linux 不用空字符串或最后命令充当读回 |
+| setMinimumSize、setMaximumSize | Windows | 外框宽高各 1–16384 DIP，两个零清除单侧限制。保留另一侧，拒绝交叉限制。按 DPI 和窗口样式换算，客户区至少 1 物理像素，系统可进一步限制 |
+| center | Windows | 当前显示器工作区居中，物理坐标向下取整 |
+| setAlwaysOnTop、isAlwaysOnTop | Windows | 仅普通置顶布尔值，不接受层级，读回系统扩展样式 |
+| setIcon、setSkipTaskbar | Windows | 仅单个 32×32 非预乘 RGBA8 图标和布尔任务栏开关，不接受文件路径 |
+| setOpacity | 暂缓 | 需要独立验证原生合成及透明窗口 |

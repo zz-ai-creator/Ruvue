@@ -36,9 +36,10 @@ def platform_matrix():
     if not body.startswith("DesktopCapabilities {") or not body.endswith("}"):
         raise ValueError("review capability selection")
     fields = unique(tuple(x.strip().split(": ", 1)) for x in body.split("{", 1)[1][:-1].split(",") if x.strip())
-    if set(fields) != {"popup", "tray", "cursor", "work_area", "frame"}:
+    if set(fields) != {"popup", "tray", "cursor", "work_area", "frame", "properties", "icon", "taskbar", "topmost"}:
         raise ValueError("review new desktop capabilities")
-    return {os: {k: {"cfg!(windows)": os == "windows", "true": True, "false": False}[v]
+    return {os: {k: {'cfg!(windows) || cfg!(target_os = "macos")': os in ("windows", "macos"),
+                     "cfg!(windows)": os == "windows", "true": True, "false": False}[v]
                  for k, v in fields.items()} for os in ("windows", "linux", "macos")}
 
 

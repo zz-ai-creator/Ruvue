@@ -258,6 +258,26 @@ fn semantics(key: &str) -> Option<Value> {
             "request logical client size, DIP",
             "invalid dimensions or dispatch failure",
         ),
+        "BrowserWindow.getTitle" | "BrowserWindow.isResizable" | "BrowserWindow.isAlwaysOnTop" => (
+            "last native observation; query_snapshot requests a refresh, queued changes are not observations",
+            "Unsupported driver, Unavailable observation, Destroyed",
+        ),
+        "BrowserWindow.center" => (
+            "center outer frame in current display work area, physical pixels rounded down",
+            "Unsupported, Unavailable, NotReady, Destroyed or Rejected",
+        ),
+        "BrowserWindow.setMinimumSize" | "BrowserWindow.setMaximumSize" => (
+            "outer DIP pair, [0,0] clears this bound; preserve opposite bound, native client minimum one pixel",
+            "InvalidArgument on mixed zero or crossed bounds, Unsupported, NotReady, Destroyed or Rejected",
+        ),
+        "BrowserWindow.setIcon" => (
+            "submit one owned 32x32 straight RGBA8 window icon, no path lookup",
+            "InvalidArgument, Unsupported, NotReady, Destroyed or Rejected",
+        ),
+        "BrowserWindow.setAlwaysOnTop" | "BrowserWindow.setSkipTaskbar" => (
+            "submit boolean request only, no level or relative offset",
+            "Unsupported, NotReady, Destroyed or Rejected",
+        ),
         "BrowserWindow.setTitle" => (
             "submit a title for the current window",
             "WindowError on invalid title, missing target or rejected dispatch",
@@ -335,7 +355,7 @@ fn describe_parameter(p: &mut Value, key: &str) {
             p["items"]=json!({"required":["id","label","enabled"],"additionalProperties":false,
                 "id":{"type":"u32","max":i32::MAX,"uniqueExceptZero":true},"label":{"type":"String","maxBytes":256,"controls":false},"enabled":{"type":"bool"}});
         }
-        "Vec<u8>" if key=="Tray.constructor"=>{p["exactBytes"]=4096.into();p["format"]="32x32 RGBA8".into();p["validationExample"]=json!({"byteLength":4096});}
+        "Vec<u8>" if matches!(key,"Tray.constructor"|"BrowserWindow.setIcon")=>{p["exactBytes"]=4096.into();p["format"]="32x32 RGBA8".into();p["validationExample"]=json!({"byteLength":4096});}
         "Option<&Menu>"=>{p["nullable"]=true.into();p["placeholder"]=json!({"rustType":"Menu"});}
         "String" if key=="Tray.setToolTip"=>{p["maxUtf16"]=127.into();p["nul"]=false.into();}
         "Vec<u8>" if key == "FontFace" => {
@@ -357,6 +377,7 @@ fn describe_parameter(p: &mut Value, key: &str) {
         }
         "i32" => {p["min"]=i32::MIN.into();p["max"]=i32::MAX.into();p["unit"]="DIP".into();}
         "u32" if key=="screen.getDisplayMatching"=>{p["min"]=1.into();p["max"]=u32::MAX.into();p["unit"]="DIP".into();}
+        "u32" if matches!(key,"BrowserWindow.setMinimumSize"|"BrowserWindow.setMaximumSize")=>{p["min"]=0.into();p["max"]=16384.into();p["unit"]="DIP".into();p["zeroOnlyAsPair"]=true.into();}
         "u32" if matches!(key,"BrowserWindow.setContentSize"|"BrowserWindow.setSize"|"BrowserWindow.setBounds")=>{p["min"]=1.into();p["max"]=16384.into();p["unit"]="DIP".into();}
         "impl FnOnce () + Send + 'static" => p["placeholder"]=json!({"rustType":"ReadyCallback"}),
         "WindowId"=>p["placeholder"]=json!({"rustType":"WindowId"}),
@@ -518,9 +539,10 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
                     .is_some_and(|n| n > 0 && n <= p["maxBytes"].as_u64().unwrap_or(0))
         }
         "i32" => v.as_i64().is_some_and(|n| i32::try_from(n).is_ok()),
-        "u32" if p.get("min").is_some() => v
-            .as_u64()
-            .is_some_and(|n| n > 0 && n <= p["max"].as_u64().unwrap_or(0)),
+        "u32" if p.get("min").is_some() => v.as_u64().is_some_and(|n| {
+            p["min"].as_u64().is_some_and(|min| n >= min)
+                && p["max"].as_u64().is_some_and(|max| n <= max)
+        }),
         "impl FnOnce () + Send + 'static" => *v == json!({"rustType":"ReadyCallback"}),
         "WindowId" => *v == p["placeholder"],
         "&BrowserWindow" => *v == json!({"rustType":"BrowserWindow"}),
@@ -610,6 +632,11 @@ fn check(signature: &Value, args: &str) -> std::result::Result<(), String> {
     if params.len() != values.len() {
         return Err(format!("expected {} positional arguments", params.len()));
     }
+    if params.first().is_some_and(|p| p["zeroOnlyAsPair"] == true)
+        && values.iter().filter(|v| v.0 == 0).count() == 1
+    {
+        return Err("width and height must both be zero to clear a bound".into());
+    }
     for (p, v) in params.iter().zip(values) {
         validate(p, &v.0, p["name"].as_str().unwrap())?;
     }
@@ -621,6 +648,12 @@ static PLATFORMS: LazyLock<Value> =
 
 fn requires(key: &str) -> &'static [&'static str] {
     match key {
+        "BrowserWindow.getTitle" | "BrowserWindow.isResizable" => &["properties"],
+        "BrowserWindow.center" => &["frame", "work_area"],
+        "BrowserWindow.setMinimumSize" | "BrowserWindow.setMaximumSize" => &["frame"],
+        "BrowserWindow.setAlwaysOnTop" | "BrowserWindow.isAlwaysOnTop" => &["topmost"],
+        "BrowserWindow.setSkipTaskbar" => &["taskbar"],
+        "BrowserWindow.setIcon" => &["icon"],
         "Menu.popup" => &["popup"],
         "Tray.setContextMenu" => &["tray", "popup"],
         k if k.starts_with("Tray.") => &["tray"],
@@ -904,10 +937,20 @@ fn member(name: Option<&str>, args: Option<&str>, api: &Value, platform: &str) -
                 "BrowserWindow.isDestroyed" => Some("BrowserWindow::is_destroyed"),
                 "BrowserWindow.getContentSize" => Some("BrowserWindow::get_content_size"),
                 "BrowserWindow.setContentSize" => Some("BrowserWindow::set_content_size"),
+                "BrowserWindow.getTitle" => Some("BrowserWindow::get_title"),
+                "BrowserWindow.isResizable" => Some("BrowserWindow::is_resizable"),
+                "BrowserWindow.setMinimumSize" => Some("BrowserWindow::set_minimum_size"),
+                "BrowserWindow.setMaximumSize" => Some("BrowserWindow::set_maximum_size"),
+                "BrowserWindow.center" => Some("BrowserWindow::center"),
+                "BrowserWindow.setAlwaysOnTop" => Some("BrowserWindow::set_always_on_top"),
+                "BrowserWindow.isAlwaysOnTop" => Some("BrowserWindow::is_always_on_top"),
+                "BrowserWindow.setSkipTaskbar" => Some("BrowserWindow::set_skip_taskbar"),
+                "BrowserWindow.setIcon" => Some("BrowserWindow::set_icon"),
                 "BrowserWindow.setTitle" => Some("BrowserWindow::set_title"),
                 "BrowserWindow.setFullScreen" => Some("BrowserWindow::set_full_screen"),
                 _ => None,
             }.map(|binding| json!({"rust":binding,"level":"partial","timing":match key.as_str(){
+ "BrowserWindow.getTitle"|"BrowserWindow.isResizable"|"BrowserWindow.isAlwaysOnTop"|
  "BrowserWindow.getAllWindows"|"BrowserWindow.fromId"|"BrowserWindow.id"|"BrowserWindow.isVisible"|"BrowserWindow.isFocused"|"BrowserWindow.isMinimized"|"BrowserWindow.isMaximized"|"BrowserWindow.isFullScreen"|"BrowserWindow.getParentWindow"|"BrowserWindow.getChildWindows"|
  "BrowserWindow.getBounds"|"BrowserWindow.getContentBounds"|"BrowserWindow.getSize"|"BrowserWindow.getPosition"|"screen.getPrimaryDisplay"|"screen.getAllDisplays"|"screen.getDisplayNearestPoint"|"screen.getDisplayMatching"|"screen.getCursorScreenPoint"|"Display.id"|"Display.bounds"|"Display.workArea"|"Display.scaleFactor"|
  "BrowserWindow.isDestroyed"|"app.isReady"|"BrowserWindow.getContentSize"=>"synchronous snapshot",

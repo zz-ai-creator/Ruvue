@@ -41,6 +41,9 @@ pub struct WindowSnapshot {
     pub fullscreen: bool,
     pub visible: Option<bool>,
     pub minimized: Option<bool>,
+    pub title: Option<String>,
+    pub resizable: Option<bool>,
+    pub topmost: Option<bool>,
     pub dark: Option<bool>,
     pub position: Option<[i32; 2]>,
     pub outer_size: [u32; 2],
@@ -135,6 +138,10 @@ pub struct DesktopCapabilities {
     pub tray: bool,
     pub frame: bool,
     pub cursor: bool,
+    pub properties: bool,
+    pub icon: bool,
+    pub taskbar: bool,
+    pub topmost: bool,
 }
 #[cfg(test)]
 fn test_driver() -> Option<DesktopCapabilities> {
@@ -143,9 +150,15 @@ fn test_driver() -> Option<DesktopCapabilities> {
         tray: true,
         frame: true,
         cursor: true,
+        properties: true,
+        icon: true,
+        taskbar: true,
+        topmost: true,
     })
 }
 struct Entry {
+    frame_limits: [Option<[u32; 2]>; 2],
+    sending_limits: bool,
     driver: Option<DesktopCapabilities>,
     host: Weak<Mutex<State>>,
     resolving: bool,
@@ -170,6 +183,8 @@ impl Entry {
     ) -> Self {
         Self {
             driver,
+            frame_limits: [None; 2],
+            sending_limits: false,
             host: Weak::new(),
             resolving: false,
             guard: false,
@@ -591,6 +606,9 @@ mod tests {
             fullscreen: false,
             visible: Some(true),
             minimized: None,
+            title: None,
+            resizable: None,
+            topmost: None,
             dark: None,
             position: None,
             outer_size: [660, 520],
@@ -906,6 +924,9 @@ mod tests {
             fullscreen: false,
             visible: None,
             minimized: None,
+            title: None,
+            resizable: None,
+            topmost: None,
             dark: Some(false),
             position: None,
             outer_size: [100, 100],

@@ -37,7 +37,7 @@
   "BrowserWindow.center": [
     "electron/base-window",
     "\u6210\u5458",
-    "candidate"
+    "partial"
   ],
   "BrowserWindow.close": [
     "electron/base-window",
@@ -117,7 +117,7 @@
   "BrowserWindow.getTitle": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.hide": [
     "electron/base-window",
@@ -132,7 +132,7 @@
   "BrowserWindow.isAlwaysOnTop": [
     "electron/base-window",
     "\u6210\u5458",
-    "candidate"
+    "partial"
   ],
   "BrowserWindow.isDestroyed": [
     "electron/base-window",
@@ -162,7 +162,7 @@
   "BrowserWindow.isResizable": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isVisible": [
     "electron/base-window",
@@ -187,7 +187,7 @@
   "BrowserWindow.setAlwaysOnTop": [
     "electron/base-window",
     "\u6210\u5458",
-    "candidate"
+    "partial"
   ],
   "BrowserWindow.setBounds": [
     "electron/base-window",
@@ -207,17 +207,17 @@
   "BrowserWindow.setIcon": [
     "electron/base-window",
     "\u6210\u5458",
-    "candidate"
+    "partial"
   ],
   "BrowserWindow.setMaximumSize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.setMinimumSize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.setOpacity": [
     "electron/base-window",
@@ -242,7 +242,7 @@
   "BrowserWindow.setSkipTaskbar": [
     "electron/base-window",
     "\u6210\u5458",
-    "candidate"
+    "partial"
   ],
   "BrowserWindow.setTitle": [
     "electron/base-window",
