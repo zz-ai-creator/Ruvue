@@ -1,0 +1,11 @@
+[workspace]
+[package]
+name="ap-probe"
+version="0.0.0"
+edition="2024"
+publish=false
+[dependencies]
+ruvis={path="../../../Ruvis-standard-api/crates/ruvis",default-features=false,features=["window","ui"]}
+ruvue-runtime={path="../../crates/ruvue-runtime"}
+stats_alloc="=0.1.10"
+roxmltree="0.21"

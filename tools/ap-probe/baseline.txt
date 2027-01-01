@@ -1,0 +1,30 @@
+1000 writes 10 workers dispatch=[0, 1, 0, 0, 0, 0, 0, 1, 0, 0] us=181
+local n=500 median_ns=14900 p95_ns=15400 alloc_bytes=290500 alloc_count=2000
+refresh n=500 median_ns=15200 p95_ns=16100 alloc_bytes=291500 alloc_count=2000
+message n=500 median_ns=15600 p95_ns=16400 alloc_bytes=291500 alloc_count=2000
+both_presented_us=99190
+two views presented, editor->preview received, closed=2 total_us=117412
+1000 writes 10 workers dispatch=[0, 1, 0, 0, 0, 0, 0, 1, 0, 0] us=123
+local n=500 median_ns=14700 p95_ns=23300 alloc_bytes=290500 alloc_count=2000
+refresh n=500 median_ns=13900 p95_ns=18700 alloc_bytes=291500 alloc_count=2000
+message n=500 median_ns=17500 p95_ns=28900 alloc_bytes=291500 alloc_count=2000
+both_presented_us=223803
+two views presented, editor->preview received, closed=2 total_us=243349
+1000 writes 10 workers dispatch=[0, 1, 0, 0, 0, 0, 0, 1, 0, 0] us=162
+local n=500 median_ns=21600 p95_ns=34400 alloc_bytes=290500 alloc_count=2000
+refresh n=500 median_ns=18300 p95_ns=29200 alloc_bytes=291500 alloc_count=2000
+message n=500 median_ns=18000 p95_ns=33100 alloc_bytes=291500 alloc_count=2000
+both_presented_us=143399
+two views presented, editor->preview received, closed=2 total_us=167671
+1000 writes 10 workers dispatch=[0, 1, 0, 0, 0, 0, 0, 1, 0, 0] us=169
+local n=500 median_ns=18400 p95_ns=29500 alloc_bytes=290500 alloc_count=2000
+refresh n=500 median_ns=16600 p95_ns=28200 alloc_bytes=291500 alloc_count=2000
+message n=500 median_ns=16900 p95_ns=29500 alloc_bytes=291500 alloc_count=2000
+both_presented_us=181371
+two views presented, editor->preview received, closed=2 total_us=207325
+1000 writes 10 workers dispatch=[0, 1, 0, 0, 0, 0, 0, 1, 0, 0] us=153
+local n=500 median_ns=18800 p95_ns=31400 alloc_bytes=290500 alloc_count=2000
+refresh n=500 median_ns=17700 p95_ns=34300 alloc_bytes=291500 alloc_count=2000
+message n=500 median_ns=17100 p95_ns=31400 alloc_bytes=291500 alloc_count=2000
+both_presented_us=124802
+two views presented, editor->preview received, closed=2 total_us=144296
