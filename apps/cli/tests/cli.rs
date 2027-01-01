@@ -395,7 +395,7 @@ fn desktop_renderer_selection_is_explicit() {
     let capabilities = cli(&dir, &["capabilities"], true);
     let names = capabilities["desktopRenderers"].as_array().unwrap();
     assert_eq!(names[0], "software");
-    let gpu = cfg!(windows) && ruvue_build::supports_hardware_reporting();
+    let gpu = ruvue_build::supports_hardware_reporting();
     assert_eq!(names.len(), if gpu { 2 } else { 1 });
     assert_eq!(names.iter().any(|s| s == "gpu"), gpu);
     for command in ["preview", "render", "tree", "test", "check", "emit"] {
@@ -419,14 +419,10 @@ fn desktop_renderer_selection_is_explicit() {
                 false,
             );
             let reason = result["diagnostics"][0]["message"].as_str().unwrap();
-            if name == "gpu" && !cfg!(windows) {
-                assert!(reason.contains("GPU desktop rendering requires Windows"));
-            } else {
-                assert!(
-                    reason.contains("Ruvis development crate missing"),
-                    "{reason}"
-                );
-            }
+            assert!(
+                reason.contains("Ruvis development crate missing"),
+                "{reason}"
+            );
         }
     }
     fs::remove_dir_all(dir).unwrap();

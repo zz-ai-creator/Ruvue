@@ -176,11 +176,15 @@ fn semantics(key: &str) -> Option<Value> {
         ),
         "screen.getCursorScreenPoint" => (
             "Windows pointer at last observation in desktop DIP, refresh via query_snapshot",
-            "Unavailable for unsupported platform or missing sample",
+            "Unsupported without global cursor capability, Unavailable for missing sample",
         ),
-        "Display.bounds" | "Display.scaleFactor" | "Display.id" | "Display.workArea" => (
+        "Display.workArea" => (
+            "observed work area in desktop DIP",
+            "Unsupported without work area capability, Unavailable for missing sample",
+        ),
+        "Display.bounds" | "Display.scaleFactor" | "Display.id" => (
             "immutable observed display, DIP, scale factor, event-loop-local ID",
-            "work area may be None",
+            "infallible on a captured display",
         ),
         "BrowserWindow.getBounds" | "BrowserWindow.getPosition" | "BrowserWindow.getSize" => (
             "last observed outer frame in desktop DIP",
@@ -208,7 +212,7 @@ fn semantics(key: &str) -> Option<Value> {
         ),
         "Tray.setContextMenu" => (
             "Windows right click opens immutable menu, None clears",
-            "Destroyed, rejected command or TrayFailed",
+            "Unsupported without popup capability when attaching, Destroyed, rejected command or TrayFailed",
         ),
         "Tray.setToolTip" => (
             "Windows notification area hover text",

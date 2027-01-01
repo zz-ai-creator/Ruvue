@@ -3,7 +3,10 @@ mod system_windows {
     use super::*;
     use desktop::{CloseDecision,DesktopEvent};
     use ruvue_runtime::app::{Host as Port,WindowEvent as Event,WindowSnapshot,Monitor};
-    pub const AVAILABLE:bool=true;
+    pub fn driver()->ruvue_runtime::app::DesktopCapabilities{
+        let d=desktop::capabilities();
+        ruvue_runtime::app::DesktopCapabilities{popup:d.popup,tray:d.tray,frame:d.frame,cursor:d.cursor}
+    }
     // Opened precedes the first presentation. Keep only the latest observation until binding.
     #[derive(Default)]
     struct Routes{
@@ -20,7 +23,6 @@ mod system_windows {
     }
     pub fn command(w:&desktop::Wake,cmd:DesktopCommand)->bool{
         match cmd{
-            #[cfg(windows)]
             DesktopCommand::Shell(cmd)=>{
                 use ruvue_runtime::app::ShellCommand as R;
                 use desktop::ShellCommand as S;
@@ -43,14 +45,13 @@ mod system_windows {
             index:s.index,owner:s.owner,modal:s.modal,blocked:s.blocked,focused:s.focused,
             maximized:s.maximized,fullscreen:s.fullscreen,visible:s.visible,minimized:s.minimized,
             dark:s.dark,position:s.position,outer_size:s.outer_size,client_position:s.client_position,cursor:s.cursor,size:s.size,scale:s.scale,current_monitor:s.current_monitor,
-            monitors:s.monitors.into_iter().map(|m|Monitor{id:m.id,work_area:m.work_area,name:m.name,position:m.position,size:m.size,scale:m.scale,primary:m.primary}).collect()
+            monitors:s.monitors.into_iter().map(|m|Monitor{id:m.id,work_area_supported:desktop::capabilities().work_area,work_area:m.work_area,name:m.name,position:m.position,size:m.size,scale:m.scale,primary:m.primary}).collect()
         }
     }
     fn observe(w:&desktop::Wake,event:DesktopEvent)->CloseDecision{
         let Some(i)=w.window_index() else{return CloseDecision::Allow};
         ROUTES.with_borrow_mut(|routes|{
             let (state,event)=match event{
-                #[cfg(windows)]
                 DesktopEvent::Shell(ev)=>{
                     use desktop::ShellEvent as S;
                     if let Some(port)=routes.live.get(&i){

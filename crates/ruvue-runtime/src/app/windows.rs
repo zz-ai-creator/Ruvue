@@ -21,6 +21,7 @@ pub struct WindowInfo {
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct Monitor {
     pub id: u64,
+    pub work_area_supported: bool,
     pub work_area: Option<[i32; 4]>,
     pub name: Option<String>,
     pub position: [i32; 2],
@@ -127,7 +128,25 @@ pub enum DesktopCommand {
     Shell(ShellCommand),
 }
 type SendWindow = Arc<dyn Fn(DesktopCommand) -> bool + Send + Sync>;
+#[doc(hidden)]
+#[derive(Clone, Copy, Default)]
+pub struct DesktopCapabilities {
+    pub popup: bool,
+    pub tray: bool,
+    pub frame: bool,
+    pub cursor: bool,
+}
+#[cfg(test)]
+fn test_driver() -> Option<DesktopCapabilities> {
+    Some(DesktopCapabilities {
+        popup: true,
+        tray: true,
+        frame: true,
+        cursor: true,
+    })
+}
 struct Entry {
+    driver: Option<DesktopCapabilities>,
     host: Weak<Mutex<State>>,
     resolving: bool,
     guard: bool,
@@ -147,9 +166,10 @@ impl Entry {
         id: WindowId,
         opener: Option<WindowId>,
         opts: &BrowserWindowOptions,
-        events: bool,
+        driver: Option<DesktopCapabilities>,
     ) -> Self {
         Self {
+            driver,
             host: Weak::new(),
             resolving: false,
             guard: false,
@@ -161,7 +181,7 @@ impl Entry {
                 owned: opts.parent.is_some(),
                 modal: opts.modal,
                 data: opts.data.clone(),
-                desktop_events: events,
+                desktop_events: driver.is_some(),
                 pending_close: None,
             },
             sender: None,
@@ -243,7 +263,7 @@ fn wake(sender: Option<SendWindow>) {
     }
 }
 impl WindowLease {
-    pub fn root(events: bool) -> Self {
+    pub fn root(events: Option<DesktopCapabilities>) -> Self {
         let this = Self {
             id: WindowId::root(),
             book: Default::default(),
@@ -705,7 +725,7 @@ mod tests {
     }
     fn family(n: usize) -> (Host, WindowLease, Vec<(Host, WindowLease)>) {
         let parent = Host::default();
-        let root = WindowLease::root(true);
+        let root = WindowLease::root(test_driver());
         root.bind(&parent);
         let (tx, rx) = std::sync::mpsc::channel();
         root.ready(move |cmd| {
@@ -802,7 +822,7 @@ mod tests {
         assert!(parent.get_parent_window().unwrap().is_none());
         drop(children);
         assert!(parent.get_child_windows().unwrap().is_empty());
-        let root = WindowLease::root(true);
+        let root = WindowLease::root(test_driver());
         let host = Host::default();
         root.bind(&host);
         let (tx, rx) = std::sync::mpsc::channel();
@@ -924,7 +944,6 @@ mod tests {
         );
         assert!(Menu::build_from_template((1..=129).map(item).collect()).is_err());
     }
-    #[cfg(windows)]
     #[test]
     fn shell_receipts_survive_message_pressure_and_stale_callbacks() {
         let (h, _lease, children) = family(2);
@@ -1037,7 +1056,7 @@ mod tests {
     #[test]
     fn reentrant_veto_cannot_cancel_a_new_quit_epoch() {
         let h = Host::default();
-        let root = WindowLease::root(true);
+        let root = WindowLease::root(test_driver());
         root.bind(&h);
         let reentrant = h.clone();
         root.ready(move |cmd| {
@@ -1065,7 +1084,7 @@ mod tests {
     #[test]
     fn reentrant_close_keeps_the_new_serial() {
         let h = Host::default();
-        let root = WindowLease::root(true);
+        let root = WindowLease::root(test_driver());
         root.bind(&h);
         let reentrant = h.clone();
         root.ready(move |cmd| {
@@ -1112,7 +1131,7 @@ mod tests {
     fn unsupported_and_failed_delivery() {
         let p = Host::default();
         assert!(p.browser_window().is_err());
-        let root = WindowLease::root(false);
+        let root = WindowLease::root(None);
         root.bind(&p);
         let w = p.browser_window().unwrap();
         let app = w.app().unwrap();
@@ -1160,7 +1179,7 @@ mod tests {
                 AppEvent::Quit
             ]
         );
-        let next = WindowLease::root(true);
+        let next = WindowLease::root(test_driver());
         next.bind(&p);
         next.ready(|_| false);
         let other = p.browser_window().unwrap();

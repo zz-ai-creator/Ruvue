@@ -278,6 +278,16 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
         assert_eq!(api(&[field], true)["role"], "rustSetter");
     }
     api(&["web.URL.origin.value"], false);
+    for member in [
+        "electron.Display.workArea",
+        "electron.screen.getCursorScreenPoint",
+    ] {
+        let result = api(&[member], true);
+        let failure = result["nativeBinding"]["behavior"]["failure"]
+            .as_str()
+            .unwrap();
+        assert!(failure.contains("Unsupported") && failure.contains("Unavailable"));
+    }
     let all = api(&["native"], true);
     let base = api(&[], true);
     assert_eq!(base["liteContract"], all["liteContract"]);

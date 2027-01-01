@@ -26,7 +26,6 @@ pub enum WindowCommand {
     Resize([u32; 2]),
     Limits(Option<[u32; 2]>, Option<[u32; 2]>),
     Monitor(usize, [i32; 2]),
-    #[cfg(windows)]
     Frame(Option<[i32; 2]>, Option<[u32; 2]>),
     Drag,
     Redraw,
@@ -406,7 +405,7 @@ mod tests {
         h.connect(|op| !matches!(op, WindowCommand::Close));
         assert!(h.submit_window(WindowCommand::Redraw));
         assert!(!h.submit_window(WindowCommand::Close));
-        let lease = WindowLease::root(true);
+        let lease = WindowLease::root(Some(Default::default()));
         lease.bind(&h);
         lease.ready(|_| true);
         let win = h.browser_window().unwrap();

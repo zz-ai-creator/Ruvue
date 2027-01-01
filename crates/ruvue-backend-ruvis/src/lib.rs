@@ -313,6 +313,26 @@ fn inspector_is_opt_in_for_reactive_hosts() {
     let enabled = inspector_host(ordinary, None, "App.rv".as_ref()).unwrap();
     assert_eq!(enabled.matches("scene.start_inspector()").count(), 1);
     assert!(enabled.contains("RUVUE_INSPECTOR_PIPE"));
+    assert!(enabled.contains("Scene::inspector_sink("));
+    assert!(enabled.contains("desktop::capabilities()"));
+    for source in [
+        enabled.as_str(),
+        desktop_host(false),
+        include_str!("emit/raw_input.rs"),
+    ] {
+        for direct in [
+            "cfg(windows)",
+            "cfg!(windows)",
+            "target_os",
+            "std::os::",
+            "os::windows::",
+        ] {
+            assert!(
+                !source.contains(direct),
+                "platform dispatch belongs in Ruvis: {direct}"
+            );
+        }
+    }
     assert!(!enabled.contains("// @provider_"));
     assert!(inspector_host(desktop_host(false), None, "App.rv".as_ref()).is_none());
 }

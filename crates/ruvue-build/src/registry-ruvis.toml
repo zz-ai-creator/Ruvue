@@ -166,6 +166,7 @@ frame-callbacks = 1
 desktop-events = 1
 desktop-frame = 1
 desktop-shell = 1
+desktop-capabilities = 1
 
 automatic-outline = 1
 clip-inset = 1

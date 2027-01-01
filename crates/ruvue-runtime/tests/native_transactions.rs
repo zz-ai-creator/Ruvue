@@ -1295,7 +1295,7 @@ fn cross_window_signals_follow_getter_dependencies_and_retire() {
         let port = TaskPort::new(move || {
             count.fetch_add(1, Ordering::SeqCst);
         });
-        let lease = WindowLease::root(true);
+        let lease = WindowLease::root(Some(Default::default()));
         lease.bind(port.host());
         port.host()
             .browser_window()
@@ -1370,7 +1370,7 @@ fn cross_window_signals_follow_getter_dependencies_and_retire() {
     drop(independent);
     let signals = Arc::new(Signals::default());
     let port = TaskPort::default();
-    let lease = WindowLease::root(true);
+    let lease = WindowLease::root(Some(Default::default()));
     lease.bind(port.host());
     port.host()
         .browser_window()

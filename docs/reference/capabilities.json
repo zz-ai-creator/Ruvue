@@ -14149,6 +14149,12 @@
         ]
       }
     },
+    "driver": {
+      "missingObservation": "Unavailable",
+      "requires": "desktop-capabilities 1",
+      "source": "ruvis::desktop::capabilities",
+      "unsupported": "Unsupported"
+    },
     "graphics": {
       "batchLimit": 4096,
       "canvas": "full frame",
@@ -14243,7 +14249,7 @@
       "metrics",
       "text"
     ],
-    "revision": 13,
+    "revision": 14,
     "runtime": [
       "native"
     ],

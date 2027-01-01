@@ -88,7 +88,7 @@ close 请求可拦截，guard_close 开启后以 CloseRequested 序号调用 res
 
 ## 显示器和窗口几何
 
-通过 `let screen = win.screen();` 获取窗口关联的 Screen。使用 `get_primary_display()`、`get_all_displays()`、`get_display_nearest_point(Point { x, y })` 或 `get_display_matching(rect)` 查询。Point 与 Rectangle 位于 `ruvue::electron`。Display 提供 `id()`、`bounds()`、`scale_factor()` 和可缺失的 `work_area()`。Windows 的 `get_cursor_screen_point()` 返回最近观测的指针位置。需要刷新时调用窗口的 `query_snapshot()` 并等待 Snapshot。
+通过 `let screen = win.screen();` 获取窗口关联的 Screen。使用 `get_primary_display()`、`get_all_displays()`、`get_display_nearest_point(Point { x, y })` 或 `get_display_matching(rect)` 查询。Point 与 Rectangle 位于 `ruvue::electron`。Display 提供 `id()`、`bounds()`、`scale_factor()` 和 `work_area()`。工作区、光标和外框设置缺少驱动能力时返回 Unsupported，已支持但缺少观测时返回 Unavailable。Windows 的 `get_cursor_screen_point()` 返回最近观测的指针位置。需要刷新时调用窗口的 `query_snapshot()` 并等待 Snapshot。
 
 `get_bounds()`、`get_position()`、`get_size()` 读取外框，`get_content_bounds()` 读取客户区。以上几何量为整数 DIP。`get_content_size()` 保留浮点精度。Windows 的 `set_bounds(Rectangle { x, y, width, height })` 要求全部字段，`set_position(x, y)` 和 `set_size(width, height)` 可独立调用。坐标允许负数，宽高各 1–16384 DIP。成功仅代表请求已提交，系统可能调整结果。其他平台的外框写入返回 Unsupported。参见[坐标和身份约束](../architecture/ap-model.zh-CN.md)。
 

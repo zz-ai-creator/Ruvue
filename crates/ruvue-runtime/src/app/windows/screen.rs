@@ -17,6 +17,7 @@ pub struct Rectangle {
 pub struct Display {
     id: u64,
     bounds: Rectangle,
+    work_area_supported: bool,
     work_area: Option<Rectangle>,
     scale_factor: f64,
 }
@@ -27,8 +28,11 @@ impl Display {
     pub fn bounds(&self) -> Rectangle {
         self.bounds
     }
-    pub fn work_area(&self) -> Option<Rectangle> {
-        self.work_area
+    pub fn work_area(&self) -> Outcome<Rectangle> {
+        if !self.work_area_supported {
+            return Err(WindowError::Unsupported);
+        }
+        self.work_area.ok_or(WindowError::Unavailable)
     }
     pub fn scale_factor(&self) -> f64 {
         self.scale_factor
@@ -106,6 +110,7 @@ fn output(m: &Monitor, pos: [i32; 2]) -> Option<Display> {
         id: m.id,
         scale_factor: m.scale,
         bounds: Rectangle::new(pos, dimensions(m.size, 1. / m.scale)?),
+        work_area_supported: m.work_area_supported,
         work_area: None,
     };
     if let Some([x, y, r, b]) = m.work_area {
@@ -209,6 +214,13 @@ impl Screen {
         })
     }
     pub fn get_cursor_screen_point(&self) -> Outcome<Point> {
+        self.0.entry(|e| {
+            if e.driver.is_some_and(|d| d.cursor) {
+                Ok(())
+            } else {
+                Err(WindowError::Unsupported)
+            }
+        })?;
         self.0.observed(|s| {
             let p = s.cursor?;
             let i = nearest(&s.monitors, Rectangle::new(p, [1, 1]), |i| {
@@ -281,14 +293,11 @@ impl BrowserWindow {
         if size.is_some_and(|v| v.iter().any(|d| !(1..=16384).contains(d))) {
             return Err(WindowError::InvalidArgument);
         }
-        #[cfg(not(windows))]
-        {
-            let _ = pos;
-            Err(WindowError::Unsupported)
-        }
-        #[cfg(windows)]
         {
             let cmd = self.entry(|e| {
+                if !e.driver.is_some_and(|d| d.frame) {
+                    return Err(WindowError::Unsupported);
+                }
                 let s = e.snapshot.as_ref().ok_or(WindowError::Unavailable)?;
                 let (pos, k) = if let Some(p) = pos {
                     let ds = layout(&s.monitors).ok_or(WindowError::Unavailable)?;
@@ -402,6 +411,7 @@ mod tests {
             position: [x, y],
             size: [w, h],
             scale: k,
+            work_area_supported: true,
             work_area: Some([x, y, x + w as i32, y + h as i32 - 40]),
         }
     }
@@ -428,8 +438,51 @@ mod tests {
         }
     }
     #[test]
+    fn unsupported_driver_does_not_submit_or_reserve() {
+        let lease = WindowLease::root(Some(Default::default()));
+        let host = Host::default();
+        lease.bind(&host);
+        lease.ready(|cmd| {
+            assert!(matches!(cmd, DesktopCommand::Notify));
+            true
+        });
+        let win = host.browser_window().unwrap();
+        let menu = Menu::build_from_template(vec![MenuItem {
+            id: 1,
+            label: "Open".into(),
+            enabled: true,
+        }])
+        .unwrap();
+        assert_eq!(menu.popup(&win), Err(WindowError::Unsupported));
+        assert!(matches!(
+            Tray::new(&win, vec![0; 4096]),
+            Err(WindowError::Unsupported)
+        ));
+        assert_eq!(win.set_size(40, 30), Err(WindowError::Unsupported));
+        assert_eq!(
+            win.screen().get_cursor_screen_point(),
+            Err(WindowError::Unsupported)
+        );
+        win.entry(|e| {
+            assert!(!e.popup && e.tray.is_none());
+            Ok(())
+        })
+        .unwrap();
+        let mut m = monitor(1, 0, 0, 1.);
+        m.work_area = None;
+        assert_eq!(
+            layout(&[m.clone()]).unwrap()[0].work_area(),
+            Err(WindowError::Unavailable)
+        );
+        m.work_area_supported = false;
+        assert_eq!(
+            layout(&[m]).unwrap()[0].work_area(),
+            Err(WindowError::Unsupported)
+        );
+    }
+    #[test]
     fn stacked_displays_and_half_open_pixels() {
-        let lease = WindowLease::root(true);
+        let lease = WindowLease::root(test_driver());
         let host = Host::default();
         lease.bind(&host);
         lease.ready(|_| true);
@@ -508,10 +561,9 @@ mod tests {
             ]
         );
     }
-    #[cfg(windows)]
     #[test]
     fn straddling_frame_round_trips_in_destination_scale() {
-        let lease = WindowLease::root(true);
+        let lease = WindowLease::root(test_driver());
         let host = Host::default();
         lease.bind(&host);
         lease.ready(|_| true);

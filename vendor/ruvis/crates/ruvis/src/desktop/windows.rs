@@ -5,7 +5,6 @@ pub enum WindowCommand {
     /// Begin a system drag during a pointer press.
     Drag,
     /// Physical outer frame origin and/or dimensions. Windows only.
-    #[cfg(windows)]
     Frame(Option<[i32; 2]>, Option<[u32; 2]>),
     /// Change the window title.
     Title(String),
@@ -36,6 +35,8 @@ impl WindowCommand {
             }
             #[cfg(windows)]
             Self::Frame(p, s) => ruvis_surface_win::set_frame(w, p, s),
+            #[cfg(not(windows))]
+            Self::Frame(..) => unreachable!("rejected by Wake::command"),
             Self::Title(s) => w.set_title(&s),
             Self::Decorations(b) => w.set_decorations(b),
             Self::Minimize(b) => w.set_minimized(b),
@@ -517,14 +518,8 @@ impl ApplicationHandler<Message> for Windows {
             if let Message::Pick(job) = msg {
                 return job.fail("owner blocked");
             }
-            match &msg {
-                Message::Input(..) => return,
-                #[cfg(feature = "accessibility")]
-                Message::Access(platform_access::Event {
-                    window_event: platform_access::WindowEvent::ActionRequested(_),
-                    ..
-                }) => return,
-                _ => {}
+            if is_blocked_input(&msg) {
+                return;
             }
         }
         if let Some(c) = &mut self.clients[i] {
@@ -832,4 +827,28 @@ fn run(specs: Vec<WindowSpec>, observer: events::Events) -> Result<(), String> {
     };
     events.run_app(&mut windows).map_err(|e| e.to_string())?;
     windows.error.take().map_or(Ok(()), Err)
+}
+
+fn is_blocked_input(message: &Message) -> bool {
+    #[cfg(feature = "accessibility")]
+    if matches!(
+        message,
+        Message::Access(platform_access::Event {
+            window_event: platform_access::WindowEvent::ActionRequested(_),
+            ..
+        })
+    ) {
+        return true;
+    }
+    matches!(message, Message::Input(..) | Message::Wheel(..))
+}
+
+#[test]
+fn modal_blocks_synthetic_wheel_but_allows_snapshots() {
+    assert!(is_blocked_input(&Message::Wheel(
+        Instant::now(),
+        [4, 6],
+        [0., 120.]
+    )));
+    assert!(!is_blocked_input(&Message::QueryWindow));
 }

@@ -1037,7 +1037,7 @@ impl InputTree {
                         match contact.phase {
                             Edge::Start if *button > 0 => {
                                 auxiliary.insert(*button, dest);
-                                if !cfg!(windows) && *button == 2 {
+                                if !ui::CONTEXT_MENU_ON_RELEASE && *button == 2 {
                                     let mut menu = p;
                                     menu.client_x = menu.client_x.floor();
                                     menu.client_y = menu.client_y.floor();
@@ -1065,7 +1065,7 @@ impl InputTree {
                             Edge::Cancel => auxiliary.clear(),
                             _ => {}
                         }
-                        if cfg!(windows) && *button == 2 && matches!(contact.phase, Edge::End) {
+                        if ui::CONTEXT_MENU_ON_RELEASE && *button == 2 && matches!(contact.phase, Edge::End) {
                             let mut menu = p;
                             menu.client_x = menu.client_x.floor();
                             menu.client_y = menu.client_y.floor();

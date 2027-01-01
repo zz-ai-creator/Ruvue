@@ -34,7 +34,7 @@ pub(crate) fn capabilities() -> Value {
         .keys()
         .collect::<Vec<_>>();
 
-    let renderers: &[&str] = if cfg!(windows) && ruvue_build::supports_hardware_reporting() {
+    let renderers: &[&str] = if ruvue_build::supports_hardware_reporting() {
         &["software", "gpu"]
     } else {
         &["software"]
@@ -207,7 +207,7 @@ pub(crate) fn capabilities() -> Value {
             "numericLength":"logical-px"}
     });
     capabilities["nativeHost"] = json!({
-        "revision":13,"rust":"Tasks::host","rendererVersion":"0.2.6",
+        "revision":14,"driver":{"requires":"desktop-capabilities 1","source":"ruvis::desktop::capabilities","unsupported":"Unsupported","missingObservation":"Unavailable"},"rust":"Tasks::host","rendererVersion":"0.2.6",
         "document":web_api::document(),
         "desktop":{"frameRequires":"desktop-frame 1","screen":{"rust":"BrowserWindow::screen()","scope":"window observation stream","displayId":"event loop, stable across enumeration reorder","coordinates":"desktop DIP, anchored at primary display","refresh":"query_snapshot, no polling","windowsOnly":["cursor","work_area","set_bounds","set_position","set_size"]},"eventsRequires":"desktop-events 1","registryEvents":true,"instances":"compiled component factories selected at entry initialization, independent workers","shared":"App::provide/shared per run","messages":["Text","Bytes","Integer","Flag"],"watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, destroy bypasses guard","coordinates":"DIP client, physical snapshot","observation":"WindowSnapshot"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},

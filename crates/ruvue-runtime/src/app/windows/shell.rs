@@ -74,11 +74,13 @@ pub enum ShellCommand {
     Remove(u32),
 }
 fn submit(window: &BrowserWindow, cmd: ShellCommand) -> Outcome<()> {
-    if !cfg!(windows) {
-        return Err(WindowError::Unsupported);
-    }
     let send = window.entry(|e| {
-        if !e.info.desktop_events {
+        let driver = e.driver.ok_or(WindowError::Unsupported)?;
+        if !match &cmd {
+            ShellCommand::Popup(_) => driver.popup,
+            ShellCommand::Context(_, Some(_)) => driver.tray && driver.popup,
+            _ => driver.tray,
+        } {
             return Err(WindowError::Unsupported);
         }
         let send = e.sender.clone().ok_or(WindowError::NotReady)?;

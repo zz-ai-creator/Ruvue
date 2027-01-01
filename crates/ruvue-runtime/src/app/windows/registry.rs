@@ -277,7 +277,7 @@ impl BrowserWindow {
             let mut b = book.lock().unwrap();
             let p = b.entries.get(&opener.id).ok_or(WindowError::Destroyed)?;
             let send = p.sender.clone().ok_or(WindowError::NotReady)?;
-            let events = p.info.desktop_events;
+            let events = p.driver;
             if b.quitting.is_some() {
                 return Err(WindowError::Busy);
             }

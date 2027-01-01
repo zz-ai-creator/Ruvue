@@ -116,8 +116,7 @@ impl Options {
                     }
                     opts.renderer = match value()?.as_str() {
                         "software" => "software",
-                        "gpu" if cfg!(windows) => "gpu",
-                        "gpu" => return Err("GPU desktop rendering requires Windows".into()),
+                        "gpu" => "gpu",
                         _ => return Err("Expected renderer software or gpu".into()),
                     }
                     .into();
@@ -289,7 +288,7 @@ impl Options {
         if self.engine != "native" {
             return Err(format!("Unavailable engine '{}'. Choose native", self.engine).into());
         }
-        if self.renderer != "software" && !(cfg!(windows) && self.renderer == "gpu") {
+        if self.renderer != "software" && self.renderer != "gpu" {
             return Err("Unavailable desktop renderer".into());
         }
         Ok(())

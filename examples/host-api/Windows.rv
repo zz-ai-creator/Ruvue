@@ -84,7 +84,7 @@ impl State {
     fn frame(&mut self,tasks:&mut Tasks<Self>) {
         let Ok(win)=tasks.host().browser_window() else{return};
         let Ok(primary)=win.screen().get_primary_display() else{return};
-        let Some(area)=primary.work_area() else{return};
+        let Ok(area)=primary.work_area() else{return};
         let bounds=electron::Rectangle{x:area.x+24,y:area.y+32,width:520,height:500};
         if win.set_bounds(bounds).is_ok(){let _=win.set_title(format!("Frame {} {}",bounds.x,bounds.y));}
     }

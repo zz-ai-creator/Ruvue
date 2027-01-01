@@ -349,7 +349,7 @@ fn run_desktop(
     if std::env::var_os("RUVUE_VIEW_WATCH").is_some(){
         return run_desktop_with(size,None,|_,_|{},present)
     }
-    let root=make_window(initial_title(TITLE,),size,WindowLease::root(system_windows::AVAILABLE),Box::new(present));
+    let root=make_window(initial_title(TITLE,),size,WindowLease::root(Some(system_windows::driver())),Box::new(present));
     system_windows::run(root).unwrap();
     if WINDOW_FAILURE.replace(false){std::process::exit(1)}
 }
@@ -446,7 +446,6 @@ fn desktop_parts(
                     Title(t) => W::Title(t),
                     Minimize(b) => W::Minimize(b),
                     Maximize(b) => W::Maximize(b),
-                    #[cfg(windows)]
                     Frame(p,s) => W::Frame(p,s),
                     Focus => W::Focus,
                     Visible(b) => W::Visible(b),
@@ -513,7 +512,7 @@ fn run_desktop_with(
     before: impl FnMut(&mut Scene, &mut WindowState) + 'static,
     present: impl FnMut(&Scene, &ui::Stats, &desktop::Wake, &WindowState),
 ) {
-    let (scene,state,activate,prepare_frame,presented_frame)=desktop_parts(size,WindowLease::root(false),before,present);
+    let (scene,state,activate,prepare_frame,presented_frame)=desktop_parts(size,WindowLease::root(None),before,present);
     match scale {
         Some(scale) => desktop::run_with_frame_at_scale(
             TITLE,
