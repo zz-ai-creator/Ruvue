@@ -67,7 +67,81 @@ fn discover(o: &Options) -> Result<Option<PathBuf>> {
     }
     Ok(None)
 }
+// Reuse a caller's locked Cargo resolution only for a local library with no
+// Ruvue imports. Read the actual declaration and never accept an output path.
+fn local_library(name: &str) -> Result<Project> {
+    let input: Value = serde_json::from_reader(std::io::stdin().lock())?;
+    let workspace = env::current_dir()?.canonicalize()?;
+    let member = field(&input, "member")?;
+    let manifest = workspace.join("Cargo.toml");
+    let bytes = std::fs::read(&manifest)?;
+    if format!("{:x}", Sha256::digest(&bytes)) != field(&input, "workspace")?
+        || format!(
+            "{:x}",
+            Sha256::digest(std::fs::read(workspace.join("Cargo.lock"))?)
+        ) != field(&input, "lock")?
+    {
+        return Err("Changed Cargo workspace or lock".into());
+    }
+    let data: toml::Value = toml::from_str(std::str::from_utf8(&bytes)?)?;
+    if !data
+        .get("workspace")
+        .and_then(|w| w.get("members"))
+        .and_then(|m| m.as_array())
+        .is_some_and(|a| a.iter().any(|v| v.as_str() == Some(member)))
+    {
+        return Err("Expected an explicit workspace member".into());
+    }
+    let path = workspace.join(member).join("Cargo.toml").canonicalize()?;
+    if !path.starts_with(&workspace)
+        || path != Path::new(field(&input, "manifest")?).canonicalize()?
+    {
+        return Err("Foreign library manifest".into());
+    }
+    let bytes = std::fs::read(&path)?;
+    if format!("{:x}", Sha256::digest(&bytes)) != field(&input, "digest")? {
+        return Err("Changed library manifest".into());
+    }
+    let declaration: toml::Value = toml::from_str(std::str::from_utf8(&bytes)?)?;
+    let pkg = declaration.get("package").ok_or("Missing package")?;
+    if pkg.get("name").and_then(|v| v.as_str()) != Some(name) {
+        return Err("Unexpected library name".into());
+    }
+    let version = pkg.get("version").ok_or("Missing package version")?;
+    let version = if version.get("workspace").and_then(|v| v.as_bool()) == Some(true) {
+        data.get("workspace")
+            .and_then(|w| w.get("package"))
+            .and_then(|p| p.get("version"))
+            .and_then(|v| v.as_str())
+    } else {
+        version.as_str()
+    };
+    if version != Some(field(&input, "version")?) {
+        return Err("Unexpected library version".into());
+    }
+    let package = load_package(
+        &json!({"manifest_path":path,"name":name,"version":field(&input,"version")?,"metadata":pkg.get("metadata")}),
+    )?;
+    if package.config.entry.is_some() || package.exports.is_empty() {
+        return Err("Library input does not support applications".into());
+    }
+    let id = field(&input, "id")?.to_owned();
+    let mut graph = Map::from([(id.clone(), package)]);
+    link_exports(&mut graph)?;
+    Ok(Project {
+        id,
+        packages: Arc::new(graph),
+        target: workspace.join("target"),
+        workspace,
+    })
+}
+
 pub fn projects(o: &Options) -> Result<Vec<Project>> {
+    if o.library_input {
+        return Ok(vec![local_library(
+            o.package.as_deref().ok_or("Missing library name")?,
+        )?]);
+    }
     let Some(manifest) = discover(o)? else {
         return Ok(vec![]);
     };

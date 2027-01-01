@@ -26,25 +26,46 @@ fn read(path: &Path) -> Option<Cache> {
     serde_json::from_slice(body).ok()
 }
 
-fn snapshot(dir: &Path, files: &mut BTreeMap<PathBuf, [u8; 32]>) -> Result<()> {
-    if !dir.is_dir() || dir.is_symlink() {
-        return Ok(());
+fn redirected(metadata: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if metadata.file_attributes() & 0x400 != 0 {
+            // FILE_ATTRIBUTE_REPARSE_POINT
+            return true;
+        }
+    }
+    metadata.is_symlink()
+}
+
+fn snapshot(dir: &Path, files: &mut BTreeMap<PathBuf, [u8; 32]>) -> Result<bool> {
+    if redirected(&fs::symlink_metadata(dir)?) {
+        return Ok(false);
     }
     for entry in fs::read_dir(dir)? {
-        let path = entry?.path();
-        if path.is_symlink() {
-            continue;
+        let entry = entry?;
+        let path = entry.path();
+        let meta = entry.metadata()?;
+        if redirected(&meta) {
+            return Ok(false);
         }
-        if path.is_dir() {
-            snapshot(&path, files)?;
-        } else if matches!(
-            path.extension().and_then(|e| e.to_str()),
-            Some("rv" | "css" | "vue" | "ruvue")
-        ) {
+        if meta.is_dir() {
+            if !snapshot(&path, files)? {
+                return Ok(false);
+            }
+        } else if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|ext| {
+                ["rv", "css", "vue", "ruvue"]
+                    .iter()
+                    .any(|v| ext.eq_ignore_ascii_case(v))
+            })
+        {
             files.insert(path.clone(), hash(&path)?);
         }
     }
-    Ok(())
+    Ok(true)
 }
 
 fn hash(file: &Path) -> Result<[u8; 32]> {
@@ -66,7 +87,11 @@ pub(super) fn generate(project: &project::Project) -> Result<(String, usize, Val
         key.update(serde_json::to_vec(&(id, pkg, &pkg.rust_names))?);
     }
     let mut initial = BTreeMap::new();
-    snapshot(&package.root.join("src"), &mut initial)?;
+    let src = package.root.join("src");
+    if !src.is_dir() || !snapshot(&src, &mut initial)? {
+        let code = super::library_source(project, &mut BTreeSet::new())?;
+        return indexed(code, 0, BTreeMap::new(), Vec::new());
+    }
     // Additions and removals can change which local import resolves.
     key.update(serde_json::to_vec(&initial.keys().collect::<Vec<_>>())?);
     for file in project.inputs() {
@@ -129,8 +154,7 @@ pub(super) fn generate(project: &project::Project) -> Result<(String, usize, Val
         return Err("No Rust or static component exports".into());
     }
     let mut final_files = BTreeMap::new();
-    snapshot(&package.root.join("src"), &mut final_files)?;
-    if initial != final_files {
+    if !snapshot(&src, &mut final_files)? || initial != final_files {
         return Err("Component changed during prepare, retry".into());
     }
     if reused != cache.entries.len() {
@@ -148,6 +172,15 @@ pub(super) fn generate(project: &project::Project) -> Result<(String, usize, Val
         .collect();
     parts.extend(cache.entries.into_iter().map(|(n, e)| (n, e.part)));
     let (code, ranges) = LibraryPart::indexed(&parts);
+    indexed(code, reused, ranges, getters)
+}
+
+fn indexed(
+    code: String,
+    reused: usize,
+    ranges: BTreeMap<String, (usize, usize)>,
+    getters: Vec<(PathBuf, String, String)>,
+) -> Result<(String, usize, Value)> {
     let digest = format!("{:x}", Sha256::digest(code.as_bytes()));
     Ok((
         code,

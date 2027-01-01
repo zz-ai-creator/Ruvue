@@ -5,6 +5,7 @@ pub struct Options {
     pub command: String,
     pub package: Option<String>,
     pub additional: Vec<String>,
+    pub library_input: bool,
     pub git: Option<String>,
     pub lang: Option<String>,
     pub workspace: bool,
@@ -91,6 +92,7 @@ impl Options {
                     }
                 }
                 "--workspace" => opts.workspace = true,
+                "--library-input" if command == "prepare" => opts.library_input = true,
                 "--git" if command == "new" && opts.git.is_none() => {
                     let url = value()?;
                     if url.trim().is_empty()
@@ -282,6 +284,17 @@ impl Options {
         }
         if target.is_some_and(|name| name != "rust") {
             return Err("Ruvis requires --target rust".into());
+        }
+        if opts.library_input
+            && (explicit
+                || opts.package.is_none()
+                || !opts.additional.is_empty()
+                || opts.manifest.is_some()
+                || !opts.json)
+        {
+            return Err(
+                "--library-input requires prepare -p NAME --json from the workspace root".into(),
+            );
         }
         if explicit && !opts.additional.is_empty() {
             return Err("Cannot combine a file with multiple packages".into());
