@@ -5,6 +5,26 @@ use oxc_ast::ast::*;
 use oxc_ast_visit::Visit;
 use oxc_span::{GetSpan, SourceType};
 
+// A URL assembled from a single forwarded prop has the same owner as
+// <img :src="prop">. Keep computed paths and literal URLs at the declaration.
+fn background_prop<'a>(expr: &'a Expression<'_>) -> Option<&'a str> {
+    match expr {
+        Expression::Identifier(id) => Some(id.name.as_str()),
+        Expression::TemplateLiteral(t) => {
+            let [Expression::Identifier(id)] = t.expressions.as_slice() else {
+                return None;
+            };
+            let [prefix, suffix] = t.quasis.as_slice() else {
+                return None;
+            };
+            let before = prefix.value.cooked.as_ref()?.as_str()?;
+            let after = suffix.value.cooked.as_ref()?.as_str()?;
+            (css_url(&format!("{before}x{after}")) == Some("x")).then(|| id.name.as_str())
+        }
+        _ => None,
+    }
+}
+
 // A host control is a complete, side-effect-free predicate and a single
 // operation. Never move a decision across a worker call or a state mutation.
 fn control_step(stmt: &Statement<'_>, receiver: &str) -> Option<String> {
@@ -1634,6 +1654,15 @@ impl Pass<'_> {
                             continue;
                         }
 
+                        if !class
+                            && key == "background-image"
+                            && n.tag != "img"
+                            && let Some(module) = self.rust.as_deref()
+                            && let Some(name) = background_prop(&parse(&arena, &src, a.byte)?)
+                            && let Some(origin) = module.image_origin(name)
+                        {
+                            n.origin = Some(origin);
+                        }
                         let field = if class {
                             self.condition(&src, a.byte)?
                         } else {
@@ -2271,4 +2300,21 @@ fn lower(
         outlets: vec![BTreeMap::new()],
     }
     .visit(&mut c.root)
+}
+
+#[test]
+fn background_template_preserves_forwarded_image_origin() {
+    let arena = Allocator::default();
+    for (source, expected) in [
+        ("icon", Some("icon")),
+        ("`url(${icon})`", Some("icon")),
+        ("`url('${icon}')`", Some("icon")),
+        ("`url(./icons/${icon})`", None),
+        ("`url(${dir}/${icon})`", None),
+        ("`url(${flag ? a : b})`", None),
+        ("'url(./local.svg)'", None),
+    ] {
+        let expr = parse(&arena, source, 0).unwrap();
+        assert_eq!(background_prop(&expr), expected, "{source}");
+    }
 }
