@@ -10,5 +10,5 @@ fn saved(s:&mut State, label:String, count:i32) { s.result=format!("{label} {cou
     <text>{{ result }}</text>
   </template>
 <style scoped>
-.page { --accent: #124567; padding: 16px; gap: 12px; background: white; }
+.page { display: flex; flex-direction: column; --accent: #124567; padding: 16px; gap: 12px; background: white; }
 </style>
