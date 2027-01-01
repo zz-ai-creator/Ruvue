@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 
 PROFILE = "windows-warp-v1"
+# Set only by the batch reader after verifying the complete local reference.
+offline_verified = False
 
 
 def hosted():
@@ -12,7 +14,7 @@ def hosted():
     if not value:
         return False
     if value != PROFILE or (os.environ.get("GITHUB_ACTIONS") != "true" and
-                            (os.name != "nt" or not os.environ.get("RUVUE_BROWSER"))):
+                            (os.name != "nt" or not (offline_verified or os.environ.get("RUVUE_BROWSER")))):
         raise RuntimeError("Unknown or misplaced visual profile")
     return True
 

@@ -13,7 +13,6 @@ from ruvis_snapshot import registry_revision, renderer_revision
 
 ROOT = Path(__file__).resolve().parents[1]
 PY = [sys.executable, "-X", "utf8"]
-PURE = {"ruvue-css", "ruvue-web", "ruvue-parser", "ruvue-view"}
 VISUAL = {"ruvue-css", "ruvue-compiler", "ruvue-backend-ruvis"}
 
 
@@ -152,35 +151,22 @@ def plan(args, metadata):
             add("css-batch", *PY, script, cli, "--browser", browser, "--seal",
                 cli.parent.parent / "release" / cli.name)
         elif not full:
-            add("css-batch", *PY, script, cli, "--browser", browser, *selection)
+            add("css-batch", *PY, script, cli, "--prefer-baseline", "--browser", browser, *selection)
     return level, steps
 
 
-def key_for(cmd):
-    """Only used for local, explicitly requested pure leaf suites."""
-    if os.getenv("CI") or len(cmd) < 5 or not all(name in PURE for name in cmd[4::2]):
-        return None
-    import platform
+def preserve_debug_cli(artifacts, folder):
     import shutil
-    h = hashlib.sha256()
-    def record(item):
-        h.update(json.dumps(item, sort_keys=True).encode() + b"\0")
-    record([cmd, str(ROOT), platform.platform(), platform.machine(), dict(os.environ),
-            output("rustc", "-vV"), output("cargo", "-Vv"), shutil.which("cargo"), sys.version])
-    if os.getenv("CARGO_HOME") or os.getenv("RUSTC_WRAPPER") or os.getenv("RUSTC_WORKSPACE_WRAPPER"):
-        return None
-    for parent in [ROOT, *ROOT.parents, Path.home()]:
-        if any((parent / ".cargo" / file).exists() for file in ("config", "config.toml")):
-            return None
-    for file in sorted(output("git", "ls-files", "-z", "--cached", "--others",
-                              "--exclude-standard").split("\0")):
-        if not file:
-            continue
-        path = ROOT / file
-        if path.is_symlink() or not path.is_file():
-            return None
-        record([file, hashlib.sha256(path.read_bytes()).hexdigest()])
-    return h.hexdigest()
+    candidates = [(Path(exe), sha) for exe, sha in artifacts.items() if Path(exe).stem == "ruvue"]
+    if len(candidates) != 1:
+        raise RuntimeError("Expected one debug CLI artifact")
+    source, expected = candidates[0]
+    # Later Cargo integration tests may relink target/debug/ruvue with different symbols.
+    dest = folder / source.name
+    shutil.copy(source, dest)
+    if hashlib.sha256(dest.read_bytes()).hexdigest() != expected:
+        raise RuntimeError("CLI changed before handoff")
+    return str(dest), expected
 
 
 def execute(name, cmd, row):
@@ -207,6 +193,8 @@ def execute(name, cmd, row):
                     exe = obj.get("executable")
                     if exe:
                         row["link_targets"] += int(not obj["fresh"])
+                        if name == "cli-build" and obj["target"]["name"] == "ruvue":
+                            violation |= not obj["profile"]["debug_assertions"]
                         if "ruvue-cli" in obj["package_id"] and Path(exe).is_file():
                             artifacts[exe] = hashlib.sha256(Path(exe).read_bytes()).hexdigest()
                     continue
@@ -328,6 +316,7 @@ def main():
             report["receipt"] = state["source"]
     failures = []
     workspace = standalone = {}
+    debug_cli = handoff = None
     for row in report["stages"]:
         name, cmd = row["name"], row["command"]
         if name in prior:
@@ -344,12 +333,8 @@ def main():
                     and any(Path(p).stem == "ruvue" for p in workspace)):
                 row.update(status="reused", evidence="identical CLI artifacts in workspace")
                 continue
-            key = key_for(cmd) if name == "modules" and args.reuse else None
-            if key:
-                path = ROOT / "target/verification/passed" / key
-                if path.is_file() and path.read_text() == key:
-                    row.update(status="reused", evidence=key)
-                    continue
+            if name == "desktop" and debug_cli:
+                cmd = [*cmd, "--debug-artifact", *debug_cli]
             if name == "hosts" and args.ci_shard:
                 from ci_desktop import HOSTS, INDEX, read
                 import ci_host_tests
@@ -363,13 +348,16 @@ def main():
                     artifacts = execute(name, cmd, row)
             else:
                 artifacts = execute(name, cmd, row)
+            if name == "cli-build" and not args.ci_shard and level in ("L3", "L4"):
+                import tempfile
+                handoff = tempfile.TemporaryDirectory(dir=args.report.parent.resolve())
+                debug_cli = preserve_debug_cli(artifacts, Path(handoff.name))
+            if name == "desktop" and handoff:
+                handoff.cleanup()
             if name == "workspace":
                 workspace = artifacts
             if name == "cli-artifacts":
                 standalone = artifacts
-            if key and key_for(cmd) == key:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(key)
             row["status"] = "passed"
         except RuntimeError as error:
             if not os.getenv("GITHUB_ACTIONS") or level not in ("L3", "L4"):

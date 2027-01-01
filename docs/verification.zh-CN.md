@@ -30,9 +30,31 @@ python tools/test_css_parity.py
 每次检查读取 target/verification/report.json 或指定的报告。阶段包含命令、耗时、状态、Cargo 新构建与新鲜产物数、可执行目标及测试行。pending 表示尚未执行，failed 表示失败，reused 附复用依据。deferred 需另行补证。并发任务分配独立工作树、报告和可写 target。交付时列出提交、工作树差异、已跑、复用、未选、待验和失败项。
 
 - 验证命令关闭 dev 调试符号，保留断言。CLI 独立构建与 workspace 的可执行文件路径和摘要都一致才复用。普通测试已覆盖时原生阶段只跑 ignored。
-- `-Reuse` 仅允许本地纯模块成功结果或静态 boxes 参考图复用。模块键覆盖仓库路径、Git 文件及内容、命令、环境、平台和工具链。自定义 Cargo 配置、包装器和 CI 禁用模块复用。变更后重新计算，失败不写成功记录。
-- 仅 Windows 的自包含 boxes 可读参考缓存。校验浏览器版本、通道、字体内容、平台、脚本、输入、视口、缩放和主题，五帧一致且摘要完好才命中。原生仍逐场景启动独立进程，由 CLI 管理共享宿主与文档。本地完整验收每次重新采集。
-- 跨工作树只共享 Cargo 自身的依赖下载缓存。可写 target 会产生构建锁竞争和路径污染，宿主及链接产物不直接搬运。未将未经实测的 sccache 收益计入结果。
+- `-Reuse` 只控制静态 boxes 的 Chrome 参考缓存。每次都执行已选模块的测试。L3/L4 在本地复制并校验已构建的 Debug CLI，避免集成测试重新链接同一路径。独立 CSS 验收自行准备缺少的 CLI。
+- 本机 RuCache 可跨工作树共享同仓依赖构建产物。仍隔离工作区、显式 target、生成式宿主和 CI 任务，编译命中不能代替测试。静态 boxes 的独立参考缓存、CI 的受信任验收凭据及宿主来源校验保持独立。
+
+## 随库视觉基准
+
+本地 CSS 批量测试在匹配的 Windows 环境优先使用 [随库清单](../tools/css-compat/visual/windows-warp/manifest.json)。运行前按 CSS 工具原有流程在 tools/css-compat 下执行 npm ci。独立场景、系统字体映射、其他渲染环境和托管 CI 继续现场验证。CI 在前置检查中额外校验随库数据。
+
+在仓库根目录运行以下命令。第一条只校验数据完整性，第二条运行所有参考端断言且不启动 Chrome，第三条用已经构建的两个 CLI 完整执行两条原生路径。
+
+```powershell
+python -B tools/css-compat/batch/reference.py --inspect
+python -B tools/css-compat/batch/reference.py
+python -B tools/css-compat/batch/run.py target/debug/ruvue.exe --seal target/release/ruvue.exe --baseline tools/css-compat/visual/windows-warp
+```
+
+- 清单使用 ru-visual-v1。cases 按执行顺序登记用例，inputsSha256 覆盖用例定义、参考夹具、样式和依赖清单，environment 记录浏览器、渲染配置、驱动及字体摘要。files 逐个绑定 PNG 和压缩的浏览器观察记录。每次重放都核对浏览器调用、实参、视口、动作、返回顺序和最终产出的场景与文件。Rust 实现变化只需重新运行测试。
+- 参考数据只来自 Chrome。相同 PNG 按 SHA-256 去重。浏览器几何、计算样式和内存截图随用例重放，原有逻辑、像素和两条原生路径的交叉断言继续执行。指定 --baseline 时缺失、损坏或环境不符直接失败。自动选择只在匹配的环境复用。通过 --browser 单独指定真实浏览器可以强制现场跑。用例筛选仍会校验完整参考序列，仅执行选中的原生用例。
+- [Inter Variable 和许可证](../tools/css-compat/visual/fonts/Inter-LICENSE) 随库提供。Chrome FontFace 和 Rust Canvas2D 使用相同字节及 RuReference 别名校验六个字形的宽度。现有系统字体用例仍依赖 Windows 的 Arial、Calibri、Consolas 和 Segoe UI，固定文件摘要并在采集时通过 CDP 核实字体。不得用另一字体替换原有基准追求通过。
+- 生成新候选时指定 RUVUE_BROWSER、RUVUE_VISUAL_PROFILE=windows-warp-v1、RUVUE_LOCAL_WARP=10.0.19041.5794，使用清单指定的 Chrome 与驱动。候选目录必须不存在。分别对现场和候选运行相同的 --seal 命令，用下列命令核对，审查差异后再整体替换旧目录，删除失效帧。更新字体另用 python -B tools/css-compat/visual/font_probe.py target/new-metrics.json 采集，运行 cargo test --locked -p ruvue --test visual_font 复验。日常验收不会改写基准。
+
+```powershell
+python -B tools/css-compat/batch/reference.py --capture target/new-reference
+python -B tools/css-compat/batch/reference.py --verify target/new-reference
+python -B tools/css-compat/batch/reference.py --verify target/new-reference --compare target/live/report.json target/offline/report.json
+```
 
 ## GitHub Actions
 
