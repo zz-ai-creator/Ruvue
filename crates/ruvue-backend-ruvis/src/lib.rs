@@ -2,6 +2,7 @@
 pub use ruvue_view::binary;
 mod elements;
 mod emit;
+pub use emit::LibraryPart;
 mod renderer;
 mod style;
 pub use renderer::RendererFeatures;

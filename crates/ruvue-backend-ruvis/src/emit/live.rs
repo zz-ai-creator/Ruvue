@@ -3780,6 +3780,7 @@ pub(super) mod delta;
 #[path = "development.rs"]
 mod development;
 pub use delta::{WatchFrame, WatchState};
+pub use development::LibraryPart;
 
 const INLINE_STYLE_KEYS: &[&str] = &[
     "transform",

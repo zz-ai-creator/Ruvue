@@ -1,0 +1,127 @@
+//! CLI-only reuse. Cargo build scripts still track their own complete input set.
+use super::*;
+use ruvue_backend_ruvis::LibraryPart;
+use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Entry {
+    files: BTreeMap<PathBuf, [u8; 32]>,
+    part: LibraryPart,
+}
+
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct Cache {
+    context: Vec<u8>,
+    entries: BTreeMap<String, Entry>,
+}
+
+fn read(path: &Path) -> Option<Cache> {
+    let bytes = fs::read(path).ok()?;
+    let (checksum, body) = bytes.split_at_checked(32)?;
+    if checksum != &Sha256::digest(body)[..] {
+        return None;
+    }
+    serde_json::from_slice(body).ok()
+}
+
+fn snapshot(dir: &Path, files: &mut BTreeMap<PathBuf, [u8; 32]>) -> Result<()> {
+    if !dir.is_dir() || dir.is_symlink() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_symlink() {
+            continue;
+        }
+        if path.is_dir() {
+            snapshot(&path, files)?;
+        } else if matches!(
+            path.extension().and_then(|e| e.to_str()),
+            Some("rv" | "css" | "vue" | "ruvue")
+        ) {
+            files.insert(path.clone(), hash(&path)?);
+        }
+    }
+    Ok(())
+}
+
+fn hash(file: &Path) -> Result<[u8; 32]> {
+    let mut hash = Sha256::new();
+    std::io::copy(&mut fs::File::open(file)?, &mut hash)?;
+    Ok(hash.finalize().into())
+}
+
+pub(super) fn generate(project: &project::Project) -> Result<(String, usize)> {
+    let package = project.package();
+    let path = package.root.join("target/ruvue/exports.cache");
+    let mut key = Sha256::new();
+    key.update(hash(&env::current_exe()?)?);
+    key.update(serde_json::to_vec(&(&project.id, &project.packages))?);
+    for pkg in project.packages.values() {
+        key.update(serde_json::to_vec(&pkg.rust_names)?);
+    }
+    let mut initial = BTreeMap::new();
+    snapshot(&package.root.join("src"), &mut initial)?;
+    for file in project.inputs() {
+        if file.is_file() {
+            key.update(hash(&file)?);
+        }
+    }
+    let context = key.finalize().to_vec();
+    let mut cache = read(&path)
+        .filter(|c| c.context == context)
+        .unwrap_or_default();
+    cache.context = context;
+    let mut parts = BTreeMap::new();
+    let resolver = project.resolver();
+    let mut reused = 0;
+    for (name, file) in &package.exports {
+        if !ruvue_compiler::rust::valid_marker(name) {
+            return Err(format!("Invalid Rust component name {name}").into());
+        }
+        if let Some(e) = cache.entries.get(name)
+            && e.files.contains_key(file)
+            && e.files.iter().all(|(p, h)| initial.get(p) == Some(h))
+        {
+            reused += 1;
+            continue;
+        }
+        cache.entries.remove(name);
+        let mut seen = BTreeSet::new();
+        let module = project.export_module(file, &mut seen, &resolver)?;
+        let part = LibraryPart::new(&module);
+        // Composite exports can resolve other components. Revisit their topology.
+        if module.modules.is_empty()
+            && module.imports.is_empty()
+            && module.external.is_none()
+            && seen
+                .iter()
+                .all(|p| initial.contains_key(p) && p.canonicalize().as_ref().ok() == Some(p))
+        {
+            let files = seen
+                .into_iter()
+                .map(|p| Ok((p.clone(), initial[&p])))
+                .collect::<Result<_>>()?;
+            cache.entries.insert(name.clone(), Entry { files, part });
+        } else {
+            parts.insert(name.clone(), part);
+        }
+    }
+    if package.exports.is_empty() {
+        return Err("No Rust or static component exports".into());
+    }
+    if cache
+        .entries
+        .values()
+        .flat_map(|e| &e.files)
+        .any(|(p, h)| hash(p).ok().as_ref() != Some(h))
+    {
+        return Err("Component changed during prepare, retry".into());
+    }
+    let bytes = serde_json::to_vec(&cache)?;
+    fs::create_dir_all(path.parent().unwrap())?;
+    let _ = fs::write(path, [&Sha256::digest(&bytes)[..], &bytes].concat());
+    parts.extend(cache.entries.into_iter().map(|(n, e)| (n, e.part)));
+    Ok((LibraryPart::assemble(&parts), reused))
+}

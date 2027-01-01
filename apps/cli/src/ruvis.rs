@@ -338,6 +338,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
             result["program"] = json!(program);
         }
         "prepare" => {
+            result["inputs"] = json!(program.sources);
             let root = &o
                 .project
                 .as_ref()

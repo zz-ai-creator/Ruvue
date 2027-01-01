@@ -468,7 +468,7 @@ impl Project {
     }
     pub fn validate_export(&self, file: &Path, seen: &mut BTreeSet<PathBuf>) -> Result<()> {
         if !seen.contains(file) {
-            self.export_module(file, seen)?;
+            self.export_module(file, seen, &self.resolver())?;
         }
         Ok(())
     }
@@ -476,12 +476,16 @@ impl Project {
         &self,
         file: &Path,
         seen: &mut BTreeSet<PathBuf>,
+        resolver: &Resolver,
     ) -> Result<ruvue_compiler::rust::Module> {
-        let mut component = self
-            .compile_source(file, &fs::read_to_string(file)?)
-            .map_err(|e| format!("{}: {}", file.display(), e.message))?;
+        let mut component = ruvue_compiler::compile_with_resolver(
+            &fs::read_to_string(file)?,
+            file.parent().unwrap(),
+            resolver,
+        )
+        .map_err(|e| format!("{}: {}", file.display(), e.message))?;
         component.rust.get_or_insert_with(Default::default);
-        ruvue_compiler::rust::load_library(&mut component, file, &self.resolver())
+        ruvue_compiler::rust::load_library(&mut component, file, resolver)
             .map_err(|e| format!("{}: {}", file.display(), e.message))?;
         if let Some(root) = &component.rust {
             fn visit(

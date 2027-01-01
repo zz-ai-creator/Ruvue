@@ -82,6 +82,7 @@ pub fn projects(o: &Options) -> Result<Vec<Project>> {
         }
         if o.workspace
             || o.package.as_ref().is_some_and(|name| p["name"] == **name)
+            || o.additional.iter().any(|name| p["name"] == **name)
             || (o.package.is_none()
                 && Path::new(field(p, "manifest_path")?).canonicalize()? == manifest)
         {
@@ -438,8 +439,8 @@ impl Commands for Project {
                 return Err("This check requires an application entry".into());
             }
             if o.command == "prepare" {
-                let file = ruvue_build::prepare_library(self)?;
-                return Ok(json!({"library":true,"generated":file}));
+                let (file, reused) = ruvue_build::prepare_library(self)?;
+                return Ok(json!({"library":true,"generated":file,"reusedExports":reused}));
             }
             if !o.fast && matches!(o.command.as_str(), "build" | "check" | "test") {
                 let result = Command::new("cargo")
@@ -526,8 +527,18 @@ pub fn dispatch(mut o: Options) -> Result<Value> {
         return ruvis::execute(&o);
     }
     let selected = projects(&o)?;
-    if o.workspace {
-        if !matches!(
+    if o.workspace || !o.additional.is_empty() {
+        let mut selected = selected;
+        if !o.additional.is_empty() {
+            let names = o.package.iter().chain(&o.additional).collect::<Vec<_>>();
+            if names
+                .iter()
+                .any(|name| !selected.iter().any(|p| &p.package().name == *name))
+            {
+                return Err("Unknown Ruvue prepare package".into());
+            }
+            selected.sort_by_key(|p| names.iter().position(|n| *n == &p.package().name));
+        } else if !matches!(
             o.command.as_str(),
             "check" | "build" | "test" | "metadata" | "context"
         ) {

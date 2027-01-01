@@ -1,5 +1,6 @@
 use super::*;
 mod live;
+pub use live::LibraryPart;
 mod revision;
 pub use live::{
     Program, WatchFrame, WatchState, compile_development, compile_for_renderer, compile_live,

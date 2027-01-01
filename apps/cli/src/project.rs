@@ -4,6 +4,7 @@ use super::*;
 pub struct Options {
     pub command: String,
     pub package: Option<String>,
+    pub additional: Vec<String>,
     pub git: Option<String>,
     pub lang: Option<String>,
     pub workspace: bool,
@@ -77,7 +78,18 @@ impl Options {
                 "--strict" if command == "check" && !opts.strict => opts.strict = true,
                 "--fast" if command == "check" && !opts.fast => opts.fast = true,
                 "--manifest-path" => opts.manifest = Some(value()?.into()),
-                "--package" | "-p" => opts.package = Some(value()?),
+                "--package" | "-p" => {
+                    let name = value()?;
+                    if let Some(first) = &opts.package {
+                        if command != "prepare" || first == &name || opts.additional.contains(&name)
+                        {
+                            return Err("Repeated -p requires distinct packages and prepare".into());
+                        }
+                        opts.additional.push(name);
+                    } else {
+                        opts.package = Some(name);
+                    }
+                }
                 "--workspace" => opts.workspace = true,
                 "--git" if command == "new" && opts.git.is_none() => {
                     let url = value()?;
@@ -270,6 +282,9 @@ impl Options {
         }
         if target.is_some_and(|name| name != "rust") {
             return Err("Ruvis requires --target rust".into());
+        }
+        if explicit && !opts.additional.is_empty() {
+            return Err("Cannot combine a file with multiple packages".into());
         }
         if opts.workspace && (explicit || opts.package.is_some()) {
             return Err("Cannot combine --workspace with a file or -p".into());
