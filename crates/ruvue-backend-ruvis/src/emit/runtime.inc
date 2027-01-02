@@ -90,12 +90,29 @@ mod inline_properties {
 mod relative_gradient {
 // @relative_parser
 }
+// Resolved units at the host boundary. CssScalar::Percent(50) resolves
+// to Fraction(0.5). Keep percentages relative until native layout.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum UsedScalar {
+    Px(f32),
+    Fraction(f32),
+    Number(f32),
+}
+impl UsedScalar {
+    fn length(self)->[f32;2] {
+        match self {
+            Self::Px(n)=>[n,0.],
+            Self::Fraction(n)=>[0.,n],
+            Self::Number(_)=>unreachable!("unitless ratio used as a length"),
+        }
+    }
+}
 #[derive(Clone, Debug, PartialEq)]
 enum Inline {
     Transform(Vec<CssOp>),
     Durations(Vec<u64>),
     BackgroundImage(Option<String>),
-    Measure(&'static str, f32, bool),
+    Measure(&'static str, UsedScalar),
     Variable(usize, CssScalar),
     Hidden,
     AutoSize(&'static str),
@@ -106,26 +123,27 @@ impl Inline {
     fn computed(name:&str, value:CssScalar)->Result<Self,String>{
         let key=CSS_MEASURES.iter().copied().find(|k|*k==name)
             .ok_or_else(||format!("Invalid CSS measure target {name}"))?;
-        let (signed,auto_reset)=match key {
-            "width"|"height"|"min-width"|"min-height"|"max-width"|"max-height"|"flex-basis"=>(false,true),
-            "top"|"left"|"bottom"|"right"=>(true,true),
-            "margin-left"|"margin-right"|"margin-top"|"margin-bottom"=>(true,false),
-            "padding-left"|"padding-right"|"padding-top"|"padding-bottom"|"row-gap"|"column-gap"=>(false,false),
-            "flex-grow"|"flex-shrink"=>return Ok(Self::Measure(key,match value {
+        use inline_properties::ValueKind;
+        let property=inline_properties::inline_property(key).ok_or("Missing measure property")?;
+        let signed=match property.kind {
+            ValueKind::SignedLength=>true,
+            ValueKind::Length=>false,
+            ValueKind::Ratio=>return Ok(Self::Measure(key,UsedScalar::Number(match value {
                 CssScalar::Number(n)=>n.max(0.),
                 _ if key=="flex-shrink"=>1.,
                 _=>0.,
-            },false)),
+            }))),
             _=>return Err(format!("Invalid CSS measure target {key}")),
         };
-        let (n,percent)=match value{
-            CssScalar::Percent(n)=>(n/100.,true),
-            CssScalar::Px(n)=>(n,false),
-            CssScalar::Number(0.)=>(0.,false),
-            _ if auto_reset=>return Ok(Self::AutoSize(key)),
-            _=>(0.,false),
+        let clamp=|n:f32| if signed {n} else {n.max(0.)};
+        let resolved=match value {
+            CssScalar::Percent(n)=>UsedScalar::Fraction(clamp(n/100.)),
+            CssScalar::Px(n)=>UsedScalar::Px(clamp(n)),
+            CssScalar::Number(0.)=>UsedScalar::Px(0.),
+            _ if matches!(key,"width"|"height"|"min-width"|"min-height"|"max-width"|"max-height"|"flex-basis"|"left"|"right"|"top"|"bottom")=>return Ok(Self::AutoSize(key)),
+            _=>UsedScalar::Px(0.),
         };
-        Ok(Self::Measure(key,if signed{n}else{n.max(0.)},percent))
+        Ok(Self::Measure(key,resolved))
     }
 
     fn parse(key: &str, value: &str) -> Result<Option<Self>, String> {
@@ -187,13 +205,18 @@ impl Inline {
             return Ok(Some(Self::AutoSize(key)));
         }
         let (n,percent)=property.scalar(v).ok_or_else(||format!("Invalid inline {key}: {value}"))?;
-        Ok(Some(Self::Measure(key,n,percent)))
+        let resolved=match property.kind {
+            inline_properties::ValueKind::Ratio|inline_properties::ValueKind::Opacity=>UsedScalar::Number(n),
+            _ if percent=>UsedScalar::Fraction(n),
+            _=>UsedScalar::Px(n),
+        };
+        Ok(Some(Self::Measure(key,resolved)))
     }
     fn append(self, items:&mut Vec<Self>){
-        if let Self::Measure(name,n,percent)=self {
+        if let Self::Measure(name,value)=self {
             let sides=inline_properties::inline_sides(name);
             if !sides.is_empty(){
-                items.extend(sides.iter().map(|side|Self::Measure(side,n,percent)));
+                items.extend(sides.iter().map(|side|Self::Measure(side,value)));
                 return;
             }
         }
@@ -211,11 +234,24 @@ impl Inline {
     }
     fn opacity(items:&[Self])->Option<f32>{
         items.iter().rev().find_map(|item|match item {
-            Self::Measure("opacity",n,_)=>Some(*n),_=>None,
+            Self::Measure("opacity",UsedScalar::Number(n))=>Some(*n),_=>None,
         })
     }
-    fn apply(&self, s: &mut Style, visual: &mut Visual, important: &[&str]) {
-        let (k, n, p) = match *self {
+    fn property<'t>(&self,t:&'t Template)->&'t str {
+        match self {
+            Self::Variable(i,_)=>t.inline[*i].0,
+            _=>self.name().unwrap(),
+        }
+    }
+    // Only template declarations are filtered here. Computed variable
+    // programs belong to the sheet and are evaluated before this overlay.
+    fn covered_by(&self,t:&Template,key:&str)->bool {
+        let name=self.property(t);
+        key==name || inline_properties::inline_sides(key).contains(&name)
+            || key=="inset" && matches!(name,"top"|"left"|"bottom"|"right")
+    }
+    fn apply(&self, s: &mut Style, visual: &mut Visual) {
+        let (k, value) = match *self {
             Self::Variable(..)=>return,
             Self::Transform(_)|Self::BackgroundImage(_)|Self::Durations(_)=>return,
             Self::AutoSize(key) => {
@@ -252,17 +288,32 @@ impl Inline {
                 }
                 return;
             }
-            Self::Measure(k, n, p) => (k, n, p),
+            Self::Measure(k, value) => (k, value),
         };
+        Self::apply_measure(s,k,value)
+    }
+    fn apply_measure(s:&mut Style,k:&str,value:UsedScalar) {
+        if let UsedScalar::Number(n)=value {
+            match k {
+                "flex-grow"=>s.flex_grow=n,
+                "flex-shrink"=>s.flex_shrink=n,
+                "opacity"=>{}, // Effects consume the winning value separately.
+                _=>unreachable!(),
+            }
+            return
+        }
         macro_rules! set {
             ($slot:expr) => {
-                $slot = if p { percent(n) } else { length(n) }
+                $slot = match value {
+                    UsedScalar::Fraction(n)=>percent(n),
+                    UsedScalar::Px(n)=>length(n),
+                    UsedScalar::Number(_)=>unreachable!(),
+                }
             };
         }
         match k {
             "$window-top" => set!(s.margin.top),
             "$window-bottom" => set!(s.margin.bottom),
-            "opacity" => {}, // Applied to Effects, not box geometry.
             "width" => set!(s.size.width),
             "height" => set!(s.size.height),
             "min-width" => set!(s.min_size.width),
@@ -283,25 +334,7 @@ impl Inline {
             "margin-bottom" => set!(s.margin.bottom),
             "row-gap" => set!(s.gap.height),
             "column-gap" => set!(s.gap.width),
-            "gap" => {
-                if !important.contains(&"column-gap") { set!(s.gap.width) };
-                if !important.contains(&"row-gap") { set!(s.gap.height) }
-            }
-            "padding" => {
-                if !important.contains(&"padding-left") { set!(s.padding.left) };
-                if !important.contains(&"padding-right") { set!(s.padding.right) };
-                if !important.contains(&"padding-top") { set!(s.padding.top) };
-                if !important.contains(&"padding-bottom") { set!(s.padding.bottom) }
-            }
-            "margin" => {
-                if !important.contains(&"margin-left") { set!(s.margin.left) };
-                if !important.contains(&"margin-right") { set!(s.margin.right) };
-                if !important.contains(&"margin-top") { set!(s.margin.top) };
-                if !important.contains(&"margin-bottom") { set!(s.margin.bottom) }
-            }
             "flex-basis" => set!(s.flex_basis),
-            "flex-grow" => s.flex_grow = n,
-            "flex-shrink" => s.flex_shrink = n,
             _ => unreachable!(),
         }
     }
@@ -1678,11 +1711,7 @@ impl Live {
                     for (slot, &(key, field)) in t.inline.iter().enumerate() {
                         if let Some(name)=key.strip_prefix("$reset=") {
                             if field.is_empty() || read(field)?=="true" {
-                                inline.retain(|item:&Inline|match item {
-                                    Inline::Variable(i,_)=>t.inline[*i].0!=name,
-                                    Inline::Hidden=>true,
-                                    _=>item.name().is_none_or(|k|k!=name && !inline_properties::inline_sides(name).contains(&k)),
-                                });
+                                inline.retain(|item:&Inline|matches!(item,Inline::Hidden) || !item.covered_by(t,name));
                             }
                             continue;
                         }
@@ -1842,8 +1871,8 @@ impl Live {
                         .filter(|s| !s.is_empty());
                     // @single_control_check
                     if let Some(w)=self.row_window.filter(|w|w.root==i) {
-                        if pos==w.first && pos>0 {inline.push(Inline::Measure("$window-top",pos as f32*w.height,false));}
-                        if pos+1==w.end && w.end<w.len {inline.push(Inline::Measure("$window-bottom",(w.len-w.end) as f32*w.height,false));}
+                        if pos==w.first && pos>0 {inline.push(Inline::Measure("$window-top",UsedScalar::Px(pos as f32*w.height)));}
+                        if pos+1==w.end && w.end<w.len {inline.push(Inline::Measure("$window-bottom",UsedScalar::Px((w.len-w.end) as f32*w.height)));}
                     }
                     scope_rows.push(row);
                     result.push(Desired {
@@ -3212,13 +3241,7 @@ impl Live {
             }
             let important = t.important[variant].as_ref();
             if !important.is_empty() {
-                d.inline.retain(|item| {
-                    let name = match item {
-                        Inline::Variable(i,_)=>t.inline[*i].0,
-                        _=>item.name().unwrap(),
-                    };
-                    !important.contains(&name) && !important.iter().any(|k| inline_properties::inline_sides(k).contains(&name)) && !(important.contains(&"inset") && matches!(name,"top"|"left"|"bottom"|"right"))
-                });
+                d.inline.retain(|item|!important.iter().any(|key|item.covered_by(t,key)));
             }
             // A logical parent may be boxless. Read this occurrence's slots
             // before comparing with the mounted style, even on a variant hit.
@@ -3256,10 +3279,10 @@ impl Live {
                 let owner=&self.mounted[track.parent.as_ref().ok_or("Missing progress owner")?];
                 if let Some((_,max,Some(now)))=owner.semantics.range {
                     if !important.contains(&"width") {
-                        d.inline.push(Inline::Measure("width",(now/max) as f32,true));
+                        d.inline.push(Inline::Measure("width",UsedScalar::Fraction((now/max) as f32)));
                     }
                     if !important.contains(&"height") {
-                        d.inline.push(Inline::Measure("height",1.,true));
+                        d.inline.push(Inline::Measure("height",UsedScalar::Fraction(1.)));
                     }
                 } else {d.inline.push(Inline::Hidden);}
             }
@@ -3349,10 +3372,10 @@ impl Live {
             // @watch_style
             let mut bound_radius = None;
             for binding in &d.inline {
-                if let Inline::Measure("border-radius", radius, _) = binding {
+                if let Inline::Measure("border-radius", UsedScalar::Px(radius)) = binding {
                     bound_radius = Some(*radius);
                 } else {
-                    binding.apply(&mut layout, &mut visual, important)
+                    binding.apply(&mut layout, &mut visual)
                 }
             }
             // Page emulation changes the output DPR without changing the
@@ -3437,17 +3460,17 @@ impl Live {
                 && let Some(limit)=d.inline.iter().rev().find(|v|matches!(v,Inline::Measure("max-height",..)|Inline::AutoSize("max-height"))) {
                 let plan=std::sync::Arc::make_mut(plan);
                 plan.base.retain(|(key,_)|key!="max-height");
-                if let Inline::Measure(_,value,percent)=limit {
-                    plan.base.push(("max-height".into(),CssValue::Length(if *percent{[0.,*value]}else{[*value,0.]})));
+                if let Inline::Measure(_,value)=limit {
+                    plan.base.push(("max-height".into(),CssValue::Length(value.length())));
                 }
             }
             if let Some(plan)=&mut fx.plan {
                 for item in &d.inline {
-                    if let Inline::Measure(key,n,percent)=*item
+                    if let Inline::Measure(key,value)=*item
                         && matches!(key,"row-gap"|"column-gap"|"padding-left"|"padding-right"|"padding-top"|"padding-bottom"|"margin-left"|"margin-right"|"margin-top"|"margin-bottom") {
                         let base=&mut std::sync::Arc::make_mut(plan).base;
                         base.retain(|(k,_)|k!=key);
-                        base.push((key.into(),CssValue::Length(if percent{[0.,n]}else{[n,0.]})));
+                        base.push((key.into(),CssValue::Length(value.length())));
                     }
                 }
             }

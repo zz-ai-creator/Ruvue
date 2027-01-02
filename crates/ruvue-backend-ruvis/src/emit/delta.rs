@@ -751,6 +751,32 @@ mod tests {
     }
 
     #[test]
+    fn watch_layout_targets_are_unique_typed_longhands() {
+        use ruvue_css::properties::{Impact, inline_property, inline_sides};
+        let mut paths = std::collections::BTreeSet::new();
+        let mut names = std::collections::BTreeSet::new();
+        for &(path, name) in crate::watch_wire::LAYOUT_EDGES {
+            assert!(paths.insert(path) && names.insert(name));
+            let target = inline_property(name).unwrap();
+            assert_eq!(target.name, name);
+            assert_eq!(target.impact, Impact::Layout);
+            assert!(inline_sides(name).is_empty());
+            assert_eq!(target.scalar("12px"), Some((12., false)));
+            let mut edit = StyleEdit {
+                slots: vec![1],
+                edges: Default::default(),
+                background: None,
+            };
+            for raw in ["length(-1)", "length(4097)", "length(NaN)", "percent(1)"] {
+                edit.edges.insert(path.into(), Some(raw.into()));
+                assert!(!edit.valid());
+            }
+            edit.edges.insert(path.into(), None);
+            assert_eq!(edit.valid(), !path.starts_with("min_size."));
+        }
+    }
+
+    #[test]
     fn watch_style_scalar_and_removal() {
         let mut v = view();
         v["styles"][0]["layout"] = json!({"gap.width":"length(3.0)","padding.top":"length(1)"});

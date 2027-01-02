@@ -363,7 +363,7 @@ impl Bridge {
                     });
                     return V::Style(StyleSnapshot{
                         width:size.map(|v|v[0]),height:size.map(|v|v[1]),
-                        opacity:fx.opacity,z_index:fx.z.unwrap_or_default(),z_index_auto:fx.z.is_none()
+                        opacity:Inline::opacity(&node.inline).unwrap_or(fx.opacity),z_index:fx.z.unwrap_or_default(),z_index_auto:fx.z.is_none()
                     })
                 }
                 W::ClientWidth|W::ClientHeight|W::OffsetWidth|W::OffsetHeight=>{

@@ -26,12 +26,14 @@ impl State {
     fn bubble(&mut self, event: InputEvent) {
         self.result = format!("Input {}", event.target().value.clone().unwrap());
     }
+    fn alpha(&self)->String { if self.explicit { "50%" } else { "" }.into() }
     fn sample(&mut self, _event: PointerEvent, tasks: &mut Tasks<Self>) {
         let doc=tasks.host().document();
         self.explicit=!self.explicit;
         tasks.after_frame("geometry",move |s| {
             let node=doc.get_element_by_id("overflowing").unwrap();
             let style=node.computed_style().unwrap();
+            assert_eq!(style.opacity,if s.explicit {0.5} else {0.75});
             assert_eq!(style.width, Some(28.));
             assert_eq!(style.height, Some(32.));
             assert_eq!(style.z_index, 0);
@@ -51,14 +53,14 @@ impl State {
       <input aria-label="Rewrite" v-bind:value.prop="value" @input="rewrite"/>
       <input aria-label="Step" :value.prop="value" @keydown="replace_key" @input="ignore"/>
     </div>
-    <input aria-label="Long" id="overflowing" :class="{ zero: explicit }" :value.prop="value" @input="ignore"/>
+    <input aria-label="Long" id="overflowing" :style="{ opacity: alpha }" :class="{ zero: explicit }" :value.prop="value" @input="ignore"/>
     <button @click="sample">Sample</button>
     <text>{{ result }}</text>
   </template>
 <style scoped>
 div { display:flex; flex-direction:column; }
 input { width: 164px; height:32px; }
-#overflowing { width:28px; position:relative; }
+#overflowing { opacity:0.75; width:28px; position:relative; }
 .zero { z-index: 0; }
 button { width:108px; height:32px; }
 </style>

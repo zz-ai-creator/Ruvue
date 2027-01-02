@@ -2,8 +2,24 @@
 // The same values are used on later mounts and variant switches.
 #[derive(Default,Clone)]
 struct StyleOverride {
-    edges: rvui::Layout,
+    edges: BTreeMap<&'static str, (&'static str, UsedScalar)>,
     background: Option<u32>,
+}
+
+impl StyleOverride {
+    fn compatible(&self,key:&str)->bool {
+        if self.background.is_some(){return false}
+        matches!(key,"opacity"|"padding") || inline_properties::inline_sides("padding").contains(&key)
+    }
+    // HMR changes the underlying sheet, never the mounted binding. On a
+    // remount the normal cascade applies all bindings after this overlay.
+    fn apply_layout(&self,layout:&mut Style,bindings:&[Inline]){
+        for &(name,value) in self.edges.values() {
+            if !bindings.iter().any(|item|item.name()==Some(name)){
+                Inline::apply_measure(layout,name,value);
+            }
+        }
+    }
 }
 
 fn paint_slot(doc: &Document, index: usize, variant: usize) -> usize {
@@ -47,8 +63,8 @@ impl PaintUsers{
         let mut check=|i:usize,edit:&StyleOverride|{
             let t=&specs[i];
             if i==0 || t.contents || t.image.is_some() || t.popup.is_some()
-                || t.editor.is_some()
-                || t.inline.iter().any(|(key,_)|*key!="opacity" || edit.background.is_some())
+                || t.editor.is_some() || t.measures.iter().any(|row|!row.is_empty())
+                || t.inline.iter().any(|(key,_)|!edit.compatible(key))
                 || edit.background.is_some() && (nodes[i].literal.is_some() || t.native_choice){
                 return None
             }
@@ -89,7 +105,7 @@ impl Live {
             .style_edits
             .get(&paint_slot(&document(), index, variant))
         {
-            *layout = patch_layout(std::mem::take(layout), edit.edges.iter(), [0.; 2]);
+            edit.apply_layout(layout,&[]);
             if let (Some(rgb), Visual::Panel(ink, _)) = (edit.background, visual) {
                 *ink = ui::Ink::Rgb(rgb);
             }
@@ -151,7 +167,8 @@ impl Live {
         let mut updates = BTreeMap::new();
         let mut remaining=1usize<<20;
         for edit in edits {
-            if !edit.valid(){return false}
+            let mut edges=BTreeMap::new();
+            if !edit.visit_edges(|path,name,n|{edges.insert(path,(name,UsedScalar::Px(n)));}){return false}
             // Bound expansion of repeated layout values before allocating overrides.
             let cost=edit.edges.iter().map(|(k,v)|k.len()+v.as_ref().map_or(0,String::len)+16).sum::<usize>()+24;
             let Some(left)=remaining.checked_sub(cost.saturating_mul(edit.slots.len())) else{return false};
@@ -176,17 +193,6 @@ impl Live {
                 return false;
             }
             }
-            let edges = edit
-                .edges
-                .into_iter()
-                .map(|(key, value)| {
-                    // Omitted margins, padding and gaps have the Taffy initial length zero.
-                    (
-                        key,
-                        rvui::LayoutValue::Literal(value.unwrap_or_else(|| "length(0)".into())),
-                    )
-                })
-                .collect();
             let patch=Rc::new(StyleOverride{edges,background:edit.background});
             for slot in edit.slots {
                 if updates.insert(slot,patch.clone()).is_some(){return false}
@@ -205,6 +211,7 @@ impl Live {
         // Copy fields for rollback; clone the complete Taffy style once on
         // success, and reconstruct it from the committed state on failure.
         let mut old_edges = Vec::new();
+        let mut reapply = Vec::new();
         // Indexed slots are in template order. Resolve fresh handles after every
         // remount. A keyed template may own multiple instances, so scan those.
         let targets:Box<dyn Iterator<Item=(&Key,&Mounted)>+'_>=match &self.mounted {
@@ -212,11 +219,15 @@ impl Live {
                 Box::new(touched.iter().filter_map(|&i|self.mounted.get_key_value(&Key(i,None)))),
             _=>Box::new(self.mounted.iter())
         };
+        // A shared ancestor may grow on partial removal even when each
+        // occurrence alone is safe. Compare directions across the transaction.
+        let mut grows=false;
+        let mut shrinks=false;
         for (key, m) in targets {
             let Some(edit) = updates.get(&paint_slot(&doc, key.0, m.variant)) else {
                 continue;
             };
-            if m.inline.iter().any(|v|v.name()!=Some("opacity") || edit.background.is_some())
+            if m.inline.iter().any(|v|!v.name().is_some_and(|name| edit.compatible(name)))
                 || m.handle == scene.root()
                 || self.animations.contains_key(&(m.handle, 0))
                 || self.css_clocks.contains_key(&m.handle)
@@ -228,21 +239,51 @@ impl Live {
             };
             if !edit.edges.is_empty() {
                 let current=layout;
-                let layout = patch_layout(layout.clone(), edit.edges.iter(), [0.; 2]);
-                // Padding alone can exceed the surface budget. Reject before
-                // asking flex layout to resolve a negative inner viewport.
-                let pixels = |v: ui::taffy::style::LengthPercentage| match v.expand() {
-                    ui::taffy::style::ExpandedLengthPercentage::Length(px) => f64::from(px),
-                    _ => 0.,
+                let mut sheet=current.clone();
+                // Only padding bindings can mask an edge on this path. Recover
+                // the original sheet, including sides untouched by this edit.
+                let bound=m.inline.iter().any(|item|item.name()!=Some("opacity"));
+                if bound {
+                    sheet.padding=(self.specs[key.0].style)(m.variant,scene.logical_size()).0.padding;
+                    if let Some(prior)=self.style_edits.get(&paint_slot(&doc,key.0,m.variant)) {
+                        prior.apply_layout(&mut sheet,&[]);
+                    }
+                }
+                edit.apply_layout(&mut sheet,&[]);
+                let effective=if bound {
+                    let mut active=current.clone();
+                    edit.apply_layout(&mut active,&m.inline);
+                    (active!=sheet).then_some(active)
+                } else {None};
+                // If the two states grow on opposite sides, partial removal
+                // could be larger than both. Decline mixed or relative cases.
+                let scale=f64::from(scene.scale_factor());
+                let pads=|s:&Style| {
+                    let p=s.padding;
+                    [p.left,p.right,p.top,p.bottom].map(|v|match v.expand(){
+                        ui::taffy::style::ExpandedLengthPercentage::Length(px)=>Some(f64::from(px)),
+                        _=>None,
+                    })
                 };
-                let pad = layout.padding;
-                let scale = f64::from(scene.scale_factor());
-                let width = (pixels(pad.left) + pixels(pad.right)) * scale;
-                let height = (pixels(pad.top) + pixels(pad.bottom)) * scale;
-                if (width.ceil()+2.) * (height.ceil()+2.) > pixel_limit {
+                let mut upper=pads(&sheet);
+                if let Some(active)=&effective {
+                    for (base,value) in upper.iter_mut().zip(pads(active)) {
+                        let (Some(a),Some(b))=(*base,value) else{return false};
+                        grows|=a<b;
+                        shrinks|=a>b;
+                        if grows && shrinks {return false}
+                        *base=Some(a.max(b));
+                    }
+                }
+                let [l,r,t,b]=upper.map(|v|v.unwrap_or_default());
+                if (((l+r)*scale).ceil()+2.) * (((t+b)*scale).ceil()+2.) > pixel_limit {
                     return false;
                 }
-                if queue_layout(&mut changes,m.handle,layout,Some(current)){
+                let masked=effective.is_some();
+                if let Some(bound)=effective {
+                    queue_layout(&mut reapply,m.handle,bound,Some(&sheet));
+                }
+                if queue_layout(&mut changes,m.handle,sheet,Some(current)) || masked {
                     old_edges.push((m.handle,current.margin,current.padding,current.gap,current.min_size));
                 }
             }
@@ -271,7 +312,7 @@ impl Live {
             }
             return false;
         }
-        let writes = changes.len();
+        let writes = changes.len()+reapply.len();
         let focused = scene.focused();
         let checked = start.elapsed();
         // Ruvis validates the entire batch before its first write. Commit the
@@ -281,7 +322,11 @@ impl Live {
         }
         // Batch validation does not check raster sizes. Resolve without consuming
         // paint damage. Even an untouched descendant may now exceed a surface limit.
-        if !old_edges.is_empty() && !self.layout_fits(scene, pixel_limit) {
+        let fits=old_edges.is_empty() || self.layout_fits(scene,pixel_limit);
+        // No presentation or model callback between these synchronous batches.
+        // A transient loss of focus must take the same rollback path.
+        if !fits || !reapply.is_empty() && (scene.focused()!=focused
+            || scene.apply(reapply).is_err() || !self.layout_fits(scene,pixel_limit)) {
             for (handle, margin, padding, gap, min_size) in old_edges {
                 let mut layout = scene.properties(handle).expect("synchronous layout undo").1.clone();
                 layout.margin = margin;
@@ -318,9 +363,9 @@ impl Live {
             // Compare against the immutable document, including dormant slots.
             // Omitted edges decode to the same zero used for removal above.
             let base=&doc.styles[id];
-            row.edges.retain(|name,v|match (base.layout.get(name),v){
-                (Some(rvui::LayoutValue::Literal(a)),rvui::LayoutValue::Literal(b))=>a!=b,
-                (None,rvui::LayoutValue::Literal(b))=>b!="length(0)",
+            row.edges.retain(|path,(_,value)|match base.layout.get(*path){
+                Some(rvui::LayoutValue::Literal(a))=>watch_wire::pixels(a).map(UsedScalar::Px)!=Some(*value),
+                None=>*value!=UsedScalar::Px(0.) || path.starts_with("min_size."),
                 _=>true,
             });
             if row.background==base.background{row.background=None;}

@@ -93,6 +93,42 @@ fn revision_transaction(){
         check(&scene,9.);
         assert!(state.live.apply_style_edits(&mut scene,&patch(8),32_000_000.));
         check(&scene,8.);
+        // An HMR edit changes the sheet while a binding owns the same edge.
+        // The active occurrence keeps its value until the binding is removed.
+        let both=|px|serde_json::json!([{"slots":[slot],"edges":{
+            "padding.left":format!("length({px})"),"padding.right":format!("length({px})")}}]).to_string();
+        let padding=|scene:&Scene,left:f32,right:f32|{
+            let mut owned=0;
+            for &(handle,_) in &rows {
+                let pad=scene.properties(handle).unwrap().1.padding;
+                if pad.left==length(15.) {owned+=1;} else {assert_eq!(pad.left,length(left));}
+                assert_eq!(pad.right,length(right));
+            }
+            assert_eq!(owned,1);
+        };
+        padding(&scene,10.,14.);
+        // Even the unbound left edge fits with the active right binding.
+        // Clearing both would expose an unsafe size.
+        let hidden=serde_json::json!([{"slots":[slot],"edges":{
+            "padding.left":"length(4096)","padding.right":"length(4096)",
+            "padding.top":"length(2048)","padding.bottom":"length(2048)"}}]);
+        assert!(!state.live.apply_style_edits(&mut scene,&hidden.to_string(),32_000_000.));
+        assert!(state.live.style_edits.is_empty());
+        padding(&scene,10.,14.);
+        let mixed=serde_json::json!([{"slots":[slot],"edges":{
+            "padding.left":"length(16)","padding.right":"length(12)"}}]);
+        assert!(!state.live.apply_style_edits(&mut scene,&mixed.to_string(),32_000_000.));
+        assert!(state.live.style_edits.is_empty());
+        padding(&scene,10.,14.);
+        assert!(state.live.apply_style_edits(&mut scene,&both(12),32_000_000.));
+        padding(&scene,12.,14.);
+        scene.edit(Edit::Type("d".into()));
+        observe(&mut state,&mut scene);
+        flush(&mut state,&mut scene);
+        padding(&scene,12.,12.);
+        assert!(state.live.apply_style_edits(&mut scene,&both(10),32_000_000.));
+        padding(&scene,10.,10.);
+        assert!(state.live.style_edits.is_empty());
         return;
     }
     // Differential check on the existing fixture, also covering duplicate ACKs,
@@ -250,9 +286,13 @@ def run_case(cli, out, mode):
         source = entry.read_text(encoding="utf8").replace(
             "tasks: vec![]", 'tasks: vec![Task { id: 1, title: "First".into(), done: false }]')
         source = source.replace("</template>", '<div/><div/><div/><input aria-label="Suffix" v-model="draft"/></template>')
-        source = source.replace('class="row" v-for=', 'class="row" :style="{ opacity: fade }" v-for=')
-        source = source.replace("impl State {", 'impl State { fn fade(&self)->String { "0.75".into() }')
+        source = source.replace('class="row" v-for=', 'class="row" :style="{ opacity: fade, paddingLeft: task.inset, paddingRight: inset }" v-for=')
+        source = source.replace("impl State {", 'impl State { fn fade(&self)->String { "0.75".into() } fn inset(&self)->String { if self.draft == "abc" { "14px" } else { "" }.into() }')
         source = source.replace('done: false }]', 'done: false }, Task { id: 2, title: "Second".into(), done: false }]')
+        source = source.replace("struct Task {", "struct Task { inset: String,")
+        source = source.replace("Task { id: 1,", 'Task { inset: "15px".into(), id: 1,')
+        source = source.replace("Task { id: 2,", 'Task { inset: String::new(), id: 2,')
+        source = source.replace("self.tasks.push(Task {", "self.tasks.push(Task { inset: String::new(),")
         entry.write_text(source, encoding="utf8")
     def flatten_entry():
         body = component.read_text(encoding="utf8")
