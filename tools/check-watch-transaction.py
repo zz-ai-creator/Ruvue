@@ -161,6 +161,23 @@ fn revision_transaction(){
         state.bridge.model.lists.insert(list.into(),original);
         state.live.sync(&mut scene,&state.bridge.model).unwrap();
         assert!(state.bridge.model.changes.borrow().indices.is_empty());
+        let model=&mut state.bridge.model;
+        let mut changed=model.lists[list].iter().cloned().collect::<Vec<_>>();
+        *changed[1].get_mut(field).unwrap()="0.5".into();
+        let original=model.lists.insert(list.into(),changed.into()).unwrap();
+        model.changes.borrow_mut().indices.entry(list.into()).or_default().insert(1);
+        state.live.sync(&mut scene,model).unwrap();
+        scene.render().unwrap();
+        let partial=scene.pixels().to_vec();
+        assert!(partial!=accepted);
+        assert_eq!(scene.editor(h).unwrap().selected(),"c");
+        model.changes.borrow_mut().structural=true;
+        state.live.sync(&mut scene,model).unwrap();
+        scene.render().unwrap();
+        assert!(scene.pixels()==partial.as_slice());
+        model.lists.insert(list.into(),original);
+        model.changes.borrow_mut().structural=true;
+        state.live.sync(&mut scene,model).unwrap();
         // Even the unbound left edge fits with the active right binding.
         // Clearing both would expose an unsafe size.
         let hidden=serde_json::json!([{"slots":[slot],"edges":{

@@ -77,7 +77,9 @@ impl Bridge {
     fn isolated_ink(&self,live:&Live,scene:&Scene,key:&Key,node:&Mounted)->bool{
         let t=&live.specs[key.0];
         if live.force_full || live.row_window.is_some() || !FixedPaint::eligible(t)
-            || t.text.is_none() || !node.inline.is_empty() || node.hidden
+            || t.text.is_none() || !Inline::opacity_only(&node.inline) || node.hidden
+            || t.important.iter().any(|keys|keys.contains(&"opacity"))
+            || live.css_clocks.contains_key(&node.handle) || live.motion.contains_key(&(node.handle,0))
             || t.measures.iter().any(|v|!v.is_empty()) || live.needs_refresh(scene,&self.model)
             || live.specs.iter().any(|s|s.parent==Some(key.0)||!s.relations.is_empty())
             /* @ink_overlays */ {return false}
@@ -300,7 +302,7 @@ impl Bridge {
                 };
                 if next!=prior{
                     let key=key.clone();
-                    if next.class==prior.class && Inline::opacity_only(&node.inline)
+                    if next.class==prior.class
                         && Inline::opacity(&node.inline)==prior.opacity_value(t,node.variant)
                         && t.measures[node.variant].is_empty()
                     {
@@ -309,7 +311,7 @@ impl Bridge {
                                 let variant=node.variant;
                                 let mounted=live.mounted.get_mut(&key).expect("current opacity instance");
                                 let items=mounted.inline_mut(&live.empty_content);
-                                items.clear();
+                                items.retain(|item|item.name()!=Some("opacity"));
                                 next.project_opacity(t,variant,items);
                                 live.commit_declarations(key,next);
                                 self.web_dirty.set(true);
@@ -320,19 +322,27 @@ impl Bridge {
                         }
                     }
                     let ink=next.class!=prior.class && self.isolated_ink(live,scene,&key,node);
+                    // The flat index already maps native handles to list
+                    // positions. Never retain another reverse map for classes.
+                    let row=ink.then(||live.flat.as_ref()?.handles.get(&node.handle).copied()).flatten();
                     live.commit_declarations(key.clone(),next);
                     if !ink && !self.validate_declarations(live,scene){
                         live.commit_declarations(key,prior);
                         return V::Failure(WebError::NotSupportedError)
                     }
                     let focused=scene.focused();
-                    live.declaration_edit=Some(key.0);
+                    if let Some((list,index))=row{
+                        self.model.changes.borrow_mut().indices.entry(list.into()).or_default().insert(index);
+                    }else{
+                        live.declaration_edit=Some(key.0);
+                    }
                     let result=live.sync(scene,&self.model);
                     live.declaration_edit=None;
                     if result.is_err(){
                         // A native fault can still differ from validation. Do
                         // not retry a failed projection in the web callback.
                         live.commit_declarations(key,prior);
+                        if row.is_some(){self.model.changes.borrow_mut().indices.clear();}
                         self.model.changes.borrow_mut().structural=true;
                         restore_focus(scene,focused);
                         return V::Failure(WebError::NotSupportedError)

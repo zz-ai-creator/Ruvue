@@ -12,6 +12,7 @@ mod meter {
     struct Meter;
     #[global_allocator] static ALLOC:Meter=Meter;
     static BYTES:AtomicUsize=AtomicUsize::new(0);
+    pub static KEYS:AtomicUsize=AtomicUsize::new(0);
     pub static COPIES:AtomicUsize=AtomicUsize::new(0);
     pub static OPACITY:AtomicUsize=AtomicUsize::new(0);
     pub static NODES:AtomicUsize=AtomicUsize::new(0);
@@ -31,7 +32,7 @@ mod meter {
         let mut samples=Vec::with_capacity(200);
         for i in 0..220 {
             COPIES.store(0,Relaxed); NODES.store(0,Relaxed);
-            if i==20 {OPACITY.store(0,Relaxed);}
+            if i==20 {KEYS.store(0,Relaxed);OPACITY.store(0,Relaxed);}
             let before=BYTES.load(Relaxed);
             let start=std::time::Instant::now();
             step(i);
@@ -40,8 +41,8 @@ mod meter {
         }
         if matches!(name,"opacity"|"binding") {assert_eq!(OPACITY.load(Relaxed),200);}
         samples.sort_unstable();
-        eprintln!("RA11 {name} p50_ns={} p95_ns={} avg_bytes={} copies={} planned={}",samples[99].0,samples[189].0,
-            samples.iter().map(|s|s.1).sum::<usize>()/200,samples.iter().map(|s|s.2).sum::<usize>(),samples.iter().map(|s|s.3).sum::<usize>());
+        eprintln!("RA11 {name} p50_ns={} p95_ns={} avg_bytes={} copies={} planned={} keys={}",samples[99].0,samples[189].0,
+            samples.iter().map(|s|s.1).sum::<usize>()/200,samples.iter().map(|s|s.2).sum::<usize>(),samples.iter().map(|s|s.3).sum::<usize>(),KEYS.load(Relaxed));
     }
 }
 """
@@ -83,6 +84,17 @@ PROBE = r"""
             assert!(matches!(reply,WebValue::Bool(on) if on==(i%2==0)));
             assert_eq!(state.live.by_instance(token).unwrap().1.classes&(1<<13)!=0,i%2==0);
         });
+        let alpha=WebOp::InlineOpacity(Some(("0.6".into(),false)),false);
+        assert!(matches!(state.bridge.probe(&mut state.live,&mut scene,token,alpha),WebValue::Text(_)));
+        meter::run("mixed",|i|{
+            let reply=state.bridge.probe(&mut state.live,&mut scene,token,WebOp::ToggleClass("done".into(),None));
+            assert!(matches!(reply,WebValue::Bool(on) if on==(i%2==0)));
+            assert_eq!(Inline::opacity(&state.live.by_instance(token).unwrap().1.inline),Some(0.6));
+            assert_eq!(state.live.by_instance(token).unwrap().1.classes&(1<<13)!=0,i%2==0);
+        });
+        let clear=WebOp::InlineOpacity(Some((String::new(),false)),false);
+        assert!(matches!(state.bridge.probe(&mut state.live,&mut scene,token,clear),WebValue::Text(ref v) if v=="0.6"));
+        assert!(state.live.declarations.is_empty());
         eprintln!("RA11 mounts={}",state.live.mounted.len());
 """
 
@@ -103,6 +115,10 @@ impl Bridge {
     marker = "        if let (Some(start), Some(p)) = (timer, &mut self.profile) {"
     point = s.rindex(marker, 0, s.index("p.planned += desired.len()"))
     s = s[:point] + "        meter::NODES.fetch_add(desired.len()+extra+local.as_ref().map_or(0,|p|p.paint_nodes.len()),std::sync::atomic::Ordering::Relaxed);\n" + s[point:]
+    marker = "Some(id.clone())"
+    begin = s.index("let path = if let Some(field) = t.key")
+    point = s.index(marker,begin)
+    s = s[:point]+"meter::KEYS.fetch_add(1,std::sync::atomic::Ordering::Relaxed);"+s[point:]
     begin = s.index("fn apply_style_edits(")
     end = s.index("let writes =", begin)
     part = s[begin:end]

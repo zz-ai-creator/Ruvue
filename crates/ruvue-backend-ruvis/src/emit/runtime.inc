@@ -1637,12 +1637,14 @@ impl Live {
         (node.instance==id).then_some((key,node))
     }
     // Resolve and validate all links before touching the scene.
-    fn plan<'m>(&self, expired:&mut Vec<Key>, scene:&Scene, model: &'m Model, changed:Option<&RowChanges>,
+    fn plan<'m>(&self, expired:&mut Vec<Key>, scene:&Scene, model: &'m Model, changed:Option<(&RowChanges,bool)>,
         local:Option<&LocalPlan>, reads:Option<&std::cell::RefCell<BindingReads>>) -> Result<Vec<Desired>, String> {
         // A full refresh usually preserves the previous population. A partial
         // row update must not allocate for the entire mounted list.
+        let rows_only=changed.is_some_and(|(_,only)|only);
+        let changed=changed.map(|(delta,_)|delta);
         let capacity = match (changed,&self.flat) {
-            (Some(rows),Some(index)) => index.base.len()+rows.indices.iter().map(|(name,selected)|
+            (Some(rows),Some(index)) => (if rows_only {0}else{index.base.len()})+rows.indices.iter().map(|(name,selected)|
                 selected.len()*index.widths.get(name).copied().unwrap_or(0)).sum::<usize>(),
             // Binding reads are collected only for a fixed candidate. Each
             // declaration already represents one occurrence on first mount.
@@ -1663,6 +1665,9 @@ impl Live {
         for slot in 0..local.map_or_else(||self.specs.len(), |plan|plan.nodes.len()) {
             let i = local.map_or(slot,|plan|plan.nodes[slot]);
             let t = &self.specs[i];
+            // In a flat projection the first row borrows its unchanged parent.
+            // Descendants still use the normal parent and scope machinery.
+            if rows_only && t.list.is_none() && t.parent.is_none_or(|p|scopes[p].is_empty()) {continue;}
             if let Some((id, ..)) = t.popup
                 && !model.fields.get(id).is_some_and(|v| v == "true")
             {
@@ -1671,6 +1676,7 @@ impl Live {
             let start = result.len();
             match t.parent {
                 None => parents.push((None, None, Vec::new())),
+                Some(p) if rows_only && t.list.is_some()=>parents.push((Some(Key(p,None)),None,Vec::new())),
                 Some(p) if local.is_some() => parents.push((Some(self.order[p].clone()),None,Vec::new())),
                 Some(p) => parents.extend(scopes[p].clone().map(|index|
                     (Some(result[index].key.clone()), scope_rows[index], Vec::new())
@@ -2986,33 +2992,49 @@ impl Live {
         let reads = (selection.is_err() && !self.force_full && self.row_window.is_none()
             && self.fixed_candidate()).then(||std::cell::RefCell::new(BindingReads::default()));
         let mut expired=Vec::new();
-        let mut desired = self.plan(&mut expired,scene,model, selection.is_ok().then_some(&*changes),local.as_ref(),reads.as_ref())?;
+        // Only explicit row-only deltas can omit the stable part of a flat
+        // projection. Keep interaction changes, selectors and resets on their
+        // existing paths. The flat proof excludes nested repeats and portals.
+        let rows_only=selection.is_ok() && self.flat.is_some() && local.is_none()
+            && !changes.indices.is_empty() && changes.scalars.is_empty()
+            && self.interaction==Some(Interaction::read(scene))
+            && self.editors.iter().all(|k|self.mounted.get(k).is_some_and(|m|
+                !m.reset_editor.get() && scene.editor(m.handle).is_some_and(|e|Some(e.text())==m.text.as_deref())))
+            && self.specs.iter().all(|t|!t.fixed && !t.contents && t.relations.is_empty() && t.mask & 0xf80==0
+                && !matches!(t.source_tag,"$details-content"|"table"|"thead"|"tbody"|"tr"|"td"|"th")
+                && (t.list.is_none() || t.parent.is_none_or(|p|self.mounted.contains_key(&Key(p,None)))));
+        let mut desired = self.plan(&mut expired,scene,model, selection.is_ok().then_some((&*changes,rows_only)),local.as_ref(),reads.as_ref())?;
         // Conditional content under an independent parent cannot affect the order
         // of a repeat. Reconcile that branch without expanding the repeat again.
         let mut branch = false;
         let mut extra = 0;
         let mut extra_rows = 0;
-        if selection.is_ok()
-            && let Some(flat) = &self.flat
-        {
-            let base: BTreeSet<_> = desired
-                .iter()
-                .filter(|d| d.key.row().is_empty())
-                .map(|d| d.key.0)
-                .collect();
-            if base != flat.base {
-                if changes.indices.is_empty()
-                    && base
-                        .symmetric_difference(&flat.base)
-                        .all(|&i| !flat.containers.contains(&self.specs[i].parent))
-                {
-                    branch = true;
-                } else {
-                    selection = Err("condition");
-                    extra = desired.len();
-                    extra_rows = desired.iter().filter(|d| !d.key.row().is_empty()).count();
-                    desired = self.plan(&mut expired,scene, model, None, None, None)?;
+        if selection.is_ok() && let Some(flat)=&self.flat {
+            if rows_only {
+                let expected=changes.indices.iter().map(|(list,ids)|
+                    ids.len()*flat.widths.get(list).copied().unwrap_or_default()).sum::<usize>();
+                if desired.len()!=expected || !desired.iter().all(|d|{
+                    let Some(m)=self.mounted.get(&d.key) else{return false};
+                    let Some(&(list,i))=flat.handles.get(&m.handle) else{return false};
+                    m.parent==d.parent && changes.indices.get(list).is_some_and(|ids|ids.contains(&i))
+                        && self.specs[d.key.0].key.is_none_or(|field|
+                            model.lists.get(list).and_then(|rows|rows.get(i)).and_then(|r|r.get(field))
+                                .is_some_and(|v|v==d.key.row()))
+                }) { selection=Err("row identity"); }
+            } else {
+                let base:BTreeSet<_>=desired.iter().filter(|d|d.key.row().is_empty()).map(|d|d.key.0).collect();
+                if base!=flat.base {
+                    if changes.indices.is_empty() && base.symmetric_difference(&flat.base)
+                        .all(|&i|!flat.containers.contains(&self.specs[i].parent)) {
+                        branch=true;
+                    } else { selection=Err("condition"); }
                 }
+            }
+            if selection.is_err() {
+                extra=desired.len();
+                extra_rows=desired.iter().filter(|d|!d.key.row().is_empty()).count();
+                expired.clear();
+                desired=self.plan(&mut expired,scene,model,None,None,None)?;
             }
         }
         let partial = selection.is_ok() && !branch;
@@ -3132,6 +3154,10 @@ impl Live {
         // A fixed plan has already checked the identities and excludes editors,
         // portals and structural changes. Read the old value in its slot and
         // replace it only after patching. Parents are visited before children.
+        // Resolve interaction ancestry while stable parents and selected rows
+        // still share a mount table.
+        let row_states=(partial && rows_only && !self.watched.is_empty())
+            .then(||Self::style_states(scene,&self.mounted));
         let in_place = local.is_some();
         let (keep, mut old, opening) = if in_place {
             (None, MountTable::default(), None)
@@ -3140,7 +3166,7 @@ impl Live {
             // removing every entry and rebuilding the same temporary map.
             (None,std::mem::take(&mut self.mounted),None)
         } else if partial {
-            // All ancestor and base nodes are present. Leave unrelated rows,
+            // Stable ancestors may stay mounted. Leave unrelated rows,
             // callbacks, navigation order and editor handles in place.
             let mut old = MountTable::default();
             for d in &desired {
@@ -3199,7 +3225,7 @@ impl Live {
         } else if self.watched.is_empty() {
             BTreeMap::new()
         } else {
-            Self::style_states(scene, &old)
+            row_states.unwrap_or_else(||Self::style_states(scene, &old))
         };
         self.motion.retain(|(h, _), _| scene.properties(*h).is_ok());
         self.animations.retain(|(h,_), _| scene.properties(*h).is_ok());
