@@ -79,16 +79,24 @@ fn revision_transaction(){
     let color_id=paint_slot(&document(),button.0,b.variant);
     let button_handle=b.handle;
     let message=|base,body:&str| *pending.lock().unwrap()=Some(format!("{} {body}",watch_wire::header("test",base,base+1,body.as_bytes())));
-    let delta=|px:u32|format!("!{}",serde_json::json!([{"slot":id,"edges":{"gap.height":format!("length({px})")}},{"slot":color_id,"edges":{},"background":1193046}]));
+    let dup=serde_json::json!([{"slots":[id,id],"edges":{"gap.height":"length(4)"}}]);
+    assert!(!state.live.apply_style_edits(&mut scene,&dup.to_string(),32_000_000.));
+    let repeated=serde_json::json!([
+        {"slots":[id,color_id],"edges":{"gap.height":"length(4)"}},
+        {"slots":[id],"edges":{"gap.height":"length(8)"}}
+    ]);
+    assert!(!state.live.apply_style_edits(&mut scene,&repeated.to_string(),32_000_000.));
+    assert!(state.live.style_edits.is_empty());
+    let delta=|px:u32|format!("!{}",serde_json::json!([{"slots":[id],"edges":{"gap.height":format!("length({px})")}},{"slots":[color_id],"edges":{},"background":1193046}]));
     scene.render().unwrap();
     let initial_pixels=scene.pixels().to_vec();
     // A valid edit can still exceed the raster budget after layout. Exercise
     // rollback of all three edge groups and a simultaneous visual change.
     let oversize=serde_json::json!([
-        {"slot":id,"edges":{"padding.left":"length(4096)","padding.right":"length(4096)",
+        {"slots":[id],"edges":{"padding.left":"length(4096)","padding.right":"length(4096)",
          "padding.top":"length(4096)","padding.bottom":"length(4096)",
          "margin.top":"length(3)","gap.height":"length(23)"}},
-        {"slot":color_id,"edges":{},"background":1193046}
+        {"slots":[color_id],"edges":{},"background":1193046}
     ]);
     let before=scene.properties(stack).unwrap().1.clone();
     assert!(!state.live.apply_style_edits(&mut scene,&oversize.to_string(),32_000_000.));

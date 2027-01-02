@@ -327,11 +327,16 @@ impl WatchFrame {
                 let wrapper = |link: &Link| matches!(link.run_ids.as_slice(),[(0,len,false,name,0,_)] if *len as usize==link.runs.len() && name.is_empty());
                 if a.runs != b.runs
                     || a.runs.is_empty()
-                    || !(a.run_ids.is_empty() && wrapper(b) || b.run_ids.is_empty() && wrapper(a))
+                    || !(a.run_ids.is_empty() || wrapper(a))
+                    || !(b.run_ids.is_empty() || wrapper(b))
                 {
                     return None;
                 }
-                wrappers.push((i, b.run_ids.first().map(|row| row.5.as_str())));
+                wrappers.push((
+                    i,
+                    a.run_ids.first().map(|row| row.5.as_str()),
+                    b.run_ids.first().map(|row| row.5.as_str()),
+                ));
                 left["run_ids"] = right["run_ids"].clone();
             }
             left["runs"] = right["runs"].clone();
@@ -524,11 +529,19 @@ impl WatchFrame {
             return self.inline_changes(old);
         }
         let mut size = old.size;
-        let mut edits = Vec::new();
+        let mut edits: Vec<StyleEdit> = Vec::new();
         for (slot, (a, b)) in old.paints.iter().zip(&self.paints).enumerate() {
             if a != b {
                 size = size.checked_sub(a.len())?.checked_add(b.len())?;
-                edits.push(edit(slot, a, b)?);
+                let change = edit(slot, a, b)?;
+                if let Some(last) = edits.last_mut()
+                    && last.edges == change.edges
+                    && last.background == change.background
+                {
+                    last.slots.push(slot);
+                } else {
+                    edits.push(change);
+                }
             }
         }
         if edits.is_empty() {
@@ -546,7 +559,7 @@ fn edit(slot: usize, old: &str, new: &str) -> Option<StyleEdit> {
     let a: Fields = serde_json::from_str(old).ok()?;
     let b: Fields = serde_json::from_str(new).ok()?;
     let mut change = StyleEdit {
-        slot,
+        slots: vec![slot],
         edges: BTreeMap::new(),
         background: None,
     };
@@ -618,13 +631,21 @@ mod tests {
         if a.len() != b.len() {
             return None;
         }
-        let edits = a
+        let mut edits = a
             .iter()
             .zip(b)
             .enumerate()
             .filter(|(_, (l, r))| l.get() != r.get())
             .map(|(slot, (l, r))| edit(slot, l.get(), r.get()))
             .collect::<Option<Vec<_>>>()?;
+        edits.dedup_by(|next, prev| {
+            if next.edges == prev.edges && next.background == prev.background {
+                prev.slots.append(&mut next.slots);
+                true
+            } else {
+                false
+            }
+        });
         if edits.is_empty() {
             return None;
         }
@@ -871,6 +892,7 @@ mod tests {
             ("b", "a", "plain"),
             ("b", "a", ""),
             ("b", "a", "inert"),
+            ("b", "a", "plain"),
             ("b", "a", ""),
             ("b", "a", "named"),
             ("b", "a", "warn"),
@@ -924,7 +946,7 @@ mod tests {
             let delta = state.as_ref().and_then(|old| frame.changes(old));
             assert_eq!(
                 delta.as_ref().is_some_and(|(v, _)| v.starts_with(b":")),
-                matches!(round, 2..=5 | 9),
+                matches!(round, 2..=6 | 10),
                 "round {round}"
             );
             if let Some((_, n)) = delta {

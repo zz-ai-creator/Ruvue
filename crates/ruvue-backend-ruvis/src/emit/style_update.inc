@@ -1,6 +1,6 @@
 // A bounded overlay on the immutable snapshot, indexed by paint slot.
 // The same values are used on later mounts and variant switches.
-#[derive(Default)]
+#[derive(Default,Clone)]
 struct StyleOverride {
     edges: rvui::Layout,
     background: Option<u32>,
@@ -9,6 +9,71 @@ struct StyleOverride {
 fn paint_slot(doc: &Document, index: usize, variant: usize) -> usize {
     let node = &doc.nodes[index];
     doc.nodes[node.style_owner.unwrap_or(index)].styles[variant]
+}
+
+#[derive(Default)]
+struct PaintUsers {
+    nodes:std::sync::Weak<Vec<Arc<rvui::Node>>>,
+    heads:Vec<u32>,
+    refs:Vec<(u32,u32)>,
+}
+impl PaintUsers{
+    fn targets(&mut self,doc:&Document,specs:&[Template],updates:&BTreeMap<usize,Rc<StyleOverride>>)->Option<Vec<usize>>{
+        let nodes=&doc.nodes;
+        let identity=Arc::downgrade(nodes);
+        if !self.nodes.ptr_eq(&identity) || (!self.heads.is_empty() && self.heads.len()!=doc.styles.len()){
+            *self=Self::default();
+            // Small edits are cheaper to scan. Bound the index even for
+            // documents where many nodes reuse the same owner's variants.
+            if updates.len()>16 {
+                self.nodes=identity;
+                let count=nodes.iter().enumerate().try_fold(0usize,|n,(i,node)|
+                    n.checked_add(nodes[node.style_owner.unwrap_or(i)].styles.len()));
+                if let Some(count)=count.filter(|&n|n<=65536)
+                    && nodes.len()<=65536 && doc.styles.len()<=65536 {
+                    self.heads=vec![u32::MAX;doc.styles.len()];
+                    self.refs=Vec::with_capacity(count);
+                    for (i,node) in nodes.iter().enumerate(){
+                        for &slot in &nodes[node.style_owner.unwrap_or(i)].styles{
+                            let head=&mut self.heads[slot];
+                            self.refs.push((i as u32,*head));
+                            *head=self.refs.len() as u32-1;
+                        }
+                    }
+                }
+            }
+        }
+        let mut touched=Vec::new();
+        let mut check=|i:usize,edit:&StyleOverride|{
+            let t=&specs[i];
+            if i==0 || t.contents || t.image.is_some() || t.popup.is_some()
+                || t.editor.is_some() || !t.inline.is_empty()
+                || edit.background.is_some() && (nodes[i].literal.is_some() || t.native_choice){
+                return None
+            }
+            if touched.last()!=Some(&i){touched.push(i);}
+            Some(())
+        };
+        if !self.heads.is_empty(){
+            for (&slot,edit) in updates{
+                let mut head=self.heads[slot];
+                while head!=u32::MAX{
+                    let (i,next)=self.refs[head as usize];
+                    check(i as usize,edit)?;
+                    head=next;
+                }
+            }
+            touched.sort_unstable();
+            touched.dedup();
+        }else{
+            for (i,node) in nodes.iter().enumerate(){
+                for id in &nodes[node.style_owner.unwrap_or(i)].styles{
+                    if let Some(edit)=updates.get(id){check(i,edit)?;}
+                }
+            }
+        }
+        Some(touched)
+    }
 }
 
 impl Live {
@@ -57,12 +122,18 @@ impl Live {
         };
         let doc = document();
         let mut updates = BTreeMap::new();
+        let mut remaining=1usize<<20;
         for edit in edits {
-            let Some(paint) = doc.styles.get(edit.slot) else {
+            if !edit.valid(){return false}
+            // Bound expansion of repeated layout values before allocating overrides.
+            let cost=edit.edges.iter().map(|(k,v)|k.len()+v.as_ref().map_or(0,String::len)+16).sum::<usize>()+24;
+            let Some(left)=remaining.checked_sub(cost.saturating_mul(edit.slots.len())) else{return false};
+            remaining=left;
+            for &slot in &edit.slots {
+            let Some(paint) = doc.styles.get(slot) else {
                 return false;
             };
-            if !edit.valid()
-                || updates.contains_key(&edit.slot)
+            if updates.contains_key(&slot)
                 || paint.effects.motion.is_some()
                 || paint.transition != 0
                 || paint.svg.is_some()
@@ -77,6 +148,7 @@ impl Live {
             {
                 return false;
             }
+            }
             let edges = edit
                 .edges
                 .into_iter()
@@ -88,38 +160,17 @@ impl Live {
                     )
                 })
                 .collect();
-            updates.insert(
-                edit.slot,
-                StyleOverride {
-                    edges,
-                    background: edit.background,
-                },
-            );
+            let patch=Rc::new(StyleOverride{edges,background:edit.background});
+            for slot in edit.slots {
+                if updates.insert(slot,patch.clone()).is_some(){return false}
+            }
         }
         if updates.is_empty() {
             return false;
         }
         let decoded = start.elapsed();
-        // Check every occurrence, including dormant conditions and hover variants.
-        for (i, node) in doc.nodes.iter().enumerate() {
-            let t = &self.specs[i];
-            let source = &doc.nodes[node.style_owner.unwrap_or(i)];
-            for id in &source.styles {
-                let Some(edit) = updates.get(id) else {
-                    continue;
-                };
-                if i == 0
-                    || t.contents
-                    || t.image.is_some()
-                    || t.popup.is_some()
-                    || t.editor.is_some()
-                    || !t.inline.is_empty()
-                    || edit.background.is_some() && (node.literal.is_some() || t.native_choice)
-                {
-                    return false;
-                }
-            }
-        }
+        // Resolve dormant and active templates alike. No mounted handle is cached.
+        let Some(touched)=self.paint_users.targets(&doc,&self.specs,&updates) else{return false};
         let mut changes = Vec::new();
         let mut inks = Vec::new();
         let mut undo = Vec::new();
@@ -127,7 +178,14 @@ impl Live {
         // Copy fields for rollback; clone the complete Taffy style once on
         // success, and reconstruct it from the committed state on failure.
         let mut old_edges = Vec::new();
-        for (key, m) in self.mounted.iter() {
+        // Indexed slots are in template order. Resolve fresh handles after every
+        // remount. A keyed template may own multiple instances, so scan those.
+        let targets:Box<dyn Iterator<Item=(&Key,&Mounted)>+'_>=match &self.mounted {
+            MountTable::Indexed{..} if touched.len()*2<self.mounted.len() =>
+                Box::new(touched.iter().filter_map(|&i|self.mounted.get_key_value(&Key(i,None)))),
+            _=>Box::new(self.mounted.iter())
+        };
+        for (key, m) in targets {
             let Some(edit) = updates.get(&paint_slot(&doc, key.0, m.variant)) else {
                 continue;
             };
@@ -220,6 +278,7 @@ impl Live {
         }
         for (id, edit) in updates {
             let row = self.style_edits.entry(id).or_default();
+            let edit=Rc::unwrap_or_clone(edit);
             row.edges.extend(edit.edges);
             if edit.background.is_some() {
                 row.background = edit.background;

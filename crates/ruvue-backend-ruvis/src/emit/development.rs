@@ -707,6 +707,7 @@ impl Program {
                 host=host
                     .replace("type ViewPaint=rvui::Paint;", "type ViewPaint=std::sync::Arc<rvui::Paint>;")
                     .replace("type Wire=rvui::View;", "type Wire=rvui::View<rvui::Bindings,ViewPaint>;")
+                    .replace("struct Template {","#[derive(Clone)] struct Template {")
                     .replace("struct Document {","#[derive(Clone)] struct Document {")
                     .replace("nodes: Vec<rvui::Node>,","nodes: std::sync::Arc<Vec<std::sync::Arc<rvui::Node>>>,")
                     .replace("nodes:data.nodes,","nodes:std::sync::Arc::new(data.nodes.into_iter().map(std::sync::Arc::new).collect()),")
@@ -718,8 +719,8 @@ impl Program {
                     .replace("let editor_doc=document();","let editor_doc=doc.styles.clone();")
                     .replace("layout_doc.styles[","layout_doc[")
                     .replace("editor_doc.styles[","editor_doc[")
-                    .replace("// @revision_state","prior:HashMap<Handle,(Effects,bool)>,style_edits:BTreeMap<usize,StyleOverride>,")
-                    .replace("// @revision_init","prior:Default::default(),style_edits:Default::default(),")
+                    .replace("// @revision_state","prior:HashMap<Handle,(Effects,bool)>,style_edits:BTreeMap<usize,StyleOverride>,paint_users:PaintUsers,")
+                    .replace("// @revision_init","prior:Default::default(),style_edits:Default::default(),paint_users:Default::default(),")
                     .replace("/* @fixed_watch */","&& self.style_edits.is_empty() && self.prior.is_empty()")
                     .replace("// @watch_style","if !self.style_edits.is_empty() { self.override_style(d.key.0,variant,&mut layout,&mut visual); }")
                     .replace("/* @revision_effects */ (t.effects)(m.variant)","self.prior.get(&m.handle).map_or_else(|| (t.effects)(m.variant), |p| p.0.clone())")

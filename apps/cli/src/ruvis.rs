@@ -1073,8 +1073,7 @@ fn watch(
                         serde_json::from_slice(body)?;
                     // Keep only the original Arc for each outstanding overlay.
                     // Never promote a rejected edit to the comparison base.
-                    for edit in edits {
-                        let slot = edit.slot;
+                    for slot in edits.into_iter().flat_map(|edit| edit.slots) {
                         let original = overlays.entry(slot).or_insert_with(|| {
                             accepted.paint(slot).expect("accepted slot").clone()
                         });

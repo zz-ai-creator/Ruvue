@@ -322,19 +322,23 @@ impl WindowState {
         let mut nodes=(*old.nodes).clone();
         let mut last=None;
         if wrappers {
-            let Ok(edits)=serde_json::from_str::<Vec<(usize,Option<String>)>>(body) else{return Ok(false)};
-            for (i,wrap) in edits {
+            let Ok(edits)=serde_json::from_str::<Vec<(usize,Option<String>,Option<String>)>>(body) else{return Ok(false)};
+            for (i,prior,wrap) in edits {
                 if last>=Some((i,0)){return Ok(false)}
                 let Some(node)=nodes.get_mut(i) else{return Ok(false)};
                 let b=&mut Arc::make_mut(node).bindings;
                 let len=b.runs.len();
                 if len==0{return Ok(false)}
+                match b.run_ids.as_slice(){
+                    [] if prior.is_none()=>{},
+                    [(0,n,false,name,0,class)] if *n as usize==len && name.is_empty() && prior.as_ref()==Some(class)=>{},
+                    _=>return Ok(false),
+                }
+                if prior==wrap{return Ok(false)}
+                b.run_ids.clear();
                 if let Some(classes)=wrap{
-                    if !b.run_ids.is_empty(){return Ok(false)}
                     b.run_ids.push((0,len as u32,false,String::new(),0,classes));
-                }else if matches!(b.run_ids.as_slice(),[(0,n,false,name,0,_)] if *n as usize==len && name.is_empty()){
-                    b.run_ids.clear();
-                }else{return Ok(false)}
+                }
                 last=Some((i,0));
             }
         }else{
@@ -353,7 +357,18 @@ impl WindowState {
         // Only run bindings changed. Rebind against the accepted immutable
         // blocks; the trial and published templates share the same table.
         let specs=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||candidate(doc.clone(),||
-            table(doc.nodes.iter().zip(self.live.specs.iter()).map(|(node,t)|template(node,t.block.clone())))
+            table(doc.nodes.iter().zip(old.nodes.iter()).zip(self.live.specs.iter()).map(|((node,prior),t)|{
+                let mut updated=t.clone();
+                if !Arc::ptr_eq(node,prior) {
+                    let b=&node.bindings;
+                    if wrappers {
+                        updated.run_ids=table(b.run_ids.iter().map(|(at,len,bound,name,parent,class)|(*at,*len,*bound,name.bind(),*parent,class.bind())));
+                    }else{
+                        updated.runs=table(b.runs.iter().map(Bind::bind));
+                    }
+                }
+                updated
+            }))
         )))
             .map_err(|_|"Invalid literal binding or symbol budget exceeded".to_owned())?;
         let mut trial=Live::with_specs(specs.clone());

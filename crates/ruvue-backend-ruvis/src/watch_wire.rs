@@ -12,13 +12,14 @@ pub fn header(session: &str, base: u64, next: u64, content: &[u8]) -> String {
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StyleEdit {
-    pub slot: usize,
+    pub slots: Vec<usize>,
     pub edges: std::collections::BTreeMap<String, Option<String>>,
     pub background: Option<u32>,
 }
 impl StyleEdit {
     pub fn valid(&self) -> bool {
-        (!self.edges.is_empty() || self.background.is_some())
+        !self.slots.is_empty()
+            && (!self.edges.is_empty() || self.background.is_some())
             && self.background.is_none_or(|rgb| rgb <= 0xffffff)
             && self.edges.iter().all(|(key, value)| {
                 matches!(
