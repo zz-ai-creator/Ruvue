@@ -8,6 +8,7 @@
   },
   "private": true,
   "scripts": {
+    "diff": "node audit.cjs --diff",
     "audit": "node audit.cjs",
     "test": "node audit.cjs --check"
   }

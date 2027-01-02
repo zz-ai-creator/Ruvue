@@ -46,6 +46,11 @@ jobs:
           GH_TOKEN: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/') && github.token || '' }}
         run: python tools/ci_scope.py
       - run: python tools/test_ci_scope.py
+      - name: Compare WebRef projection with the integration base
+        if: contains(fromJSON(steps.plan.outputs.plan).jobs, 'contracts') || contains(fromJSON(steps.plan.outputs.plan).jobs, 'generated')
+        env:
+          WEBREF_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: node tools/webref/diff.cjs
       - name: Check verification tooling and workspace formatting
         if: contains(fromJSON(steps.plan.outputs.plan).jobs, 'desktop') || contains(fromJSON(steps.plan.outputs.plan).jobs, 'affected')
         shell: bash

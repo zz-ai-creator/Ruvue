@@ -57,7 +57,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 o.tag.as_deref(),
                 o.arguments.as_deref(),
                 o.platform.as_deref(),
-                &capabilities()["nativeHost"]["document"],
+                &capabilities(),
             );
         }
         "list" => {

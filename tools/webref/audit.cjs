@@ -13,6 +13,10 @@ function group(rows, key) {
 
 async function index() {
   const lock = read('package-lock.json').packages;
+  const manifest = read('package.json').dependencies;
+  assert.deepEqual(manifest,lock[''].dependencies);
+  for (const [name,version] of Object.entries(manifest))
+    assert.equal(version,lock['node_modules/'+name].version,'pin exact versions: '+name);
   const sources = {};
   for (const [path, pkg] of Object.entries(lock)) {
     if (!path) continue;
@@ -143,6 +147,63 @@ function attributeRelations(db,cap,attributes) {
   return {counts,links};
 }
 
+// Only link receivers in the local UI vocabulary. Preserve each target's own flags.
+// Missing WebRef flags remain unknown. Local dispatch always comes from the Rust contract.
+function project(db, report) {
+  const cap = read('../../docs/reference/capabilities.json');
+  const receivers = new Set(['Element','HTMLElement','SVGElement','Document','Window','Node','Text']);
+  for (const [tag,contract] of Object.entries(cap.elementContracts)) {
+    if (contract.semantics === 'native') continue;
+    for (const t of db.tags[tag] ?? []) {
+      if (t.spec === (tag==='svg'?'SVG2':'html') && t.interface) receivers.add(t.interface);
+    }
+  }
+  const events = {};
+  function compareFlag(local, upstream) {
+    if (typeof upstream !== 'boolean') return 'unknown';
+    if (local === 'Conditional') return 'conditional';
+    assert(['Yes','No'].includes(local));
+    return (local === 'Yes') === upstream ? 'equal' : 'different';
+  }
+  for (const {name,corePayloads,bubbles,cancelable} of cap.eventContract.events) {
+    const evidence = [];
+    for (const e of db.events[name] ?? []) {
+      const targets = (e.targets ?? []).filter(t=>receivers.has(t.target))
+        .map(t=>({target:t.target,bubbles:t.bubbles ?? null,
+          bubbleComparison:compareFlag(bubbles,t.bubbles)}));
+      if (targets.length) evidence.push({interface:e.interface,targets,
+        localPayload:corePayloads.includes(e.interface),
+        cancelable:e.cancelable ?? null,cancelComparison:compareFlag(cancelable,e.cancelable),
+        href:e.href ?? e.src?.href ?? null});
+    }
+    const unmatched = corePayloads.filter(i=>!evidence.some(e=>e.interface===i));
+    const status = !db.events[name] ? 'unlisted' : !evidence.length ? 'no-ui-target' :
+      unmatched.length ? 'payload-gap' : 'payload-listed';
+    events[name] = {status,unmatched,evidence,behaviorVerified:false};
+  }
+  const web = {};
+  for (const qualified of cap.liteContract.allowedMembers) {
+    if (!qualified.startsWith('web.')) continue;
+    const key = qualified.slice(4);
+    const direct = report.members[key];
+    // Only this reviewed facade uses a broader receiver than its two IDL declarations.
+    const owners = key==='Element.setSelectionRange' ? report.ownerCandidates[key] ?? [] : [];
+    const member = key.split('.')[1];
+    const hits = direct.length ? direct : owners.flatMap(o=>lookup(db,o+'.'+member));
+    const declarations = [];
+    for (const [owner,spec,kind] of hits) {
+      const defs = db.idl[owner].filter(d=>d.spec===spec);
+      const signatures = defs.flatMap(d=>d.members ?? []).filter(m=>
+        kind==='interface' ? m.type==='constructor' : m.type===kind && (kind==='setlike'||m.name===member));
+      if (!declarations.some(d=>d.owner===owner && d.spec===spec && d.kind===kind))
+        declarations.push({owner,spec,kind,signatureHash:hash(signatures),
+          idl:signatures.map(m=>require('webidl2').write([m]).trim().replace(/\s+/g,' '))});
+    }
+    web[key] = {signatureVerified:false,status:direct.length?'direct':owners.length?'receiver-specific':'unlisted',declarations};
+  }
+  return {grantsAccess:false,indexHash:report.indexHash,web,events};
+}
+
 function audit(db) {
   const cap = read('../../docs/reference/capabilities.json');
   const matrix = read('../../docs/architecture/style-matrix.json');
@@ -230,8 +291,26 @@ index().then(db=>{
   }
   assert.equal(report.groups.boundEvent.missing.includes('submit.prevent'),false);
   const file = '../../docs/architecture/webref-audit.json';
-  if (process.argv.includes('--check')) assert.deepEqual(read(file),report);
-  else fs.writeFileSync(file,JSON.stringify(report,null,2)+'\n');
+  const projection = '../../apps/cli/src/webref.json';
+  const projected = project(db,report);
+  for (const [key,item] of Object.entries(projected.web))
+    assert(item.declarations.length, 'Missing reviewed Web IDL declaration for '+key);
+  assert.deepEqual(projected.web['Element.setSelectionRange'].declarations.map(d=>d.owner).sort(),
+    ['HTMLInputElement','HTMLTextAreaElement']);
+  assert(projected.web['Element.scrollTo'].declarations.some(d=>d.idl.length>=2));
+  assert(projected.events.selectionchange.evidence.some(e=>e.targets.some(t=>t.bubbleComparison==='conditional')));
+  assert(!JSON.stringify(projected.events.reset).includes('XRReferenceSpace'));
+  assert(projected.events.reset.evidence.some(e=>e.targets.some(t=>t.target==='HTMLFormElement')));
+  if (process.argv.includes('--diff')) {
+    const {compare} = require('./diff.cjs');
+    compare(projected,report,process.argv[process.argv.indexOf('--diff')+1] ?? 'HEAD');
+    return;
+  }
+  for (const [path,data] of [[file,report],[projection,projected]]) {
+    if (process.argv.includes('--check')) {
+      if (hash(read(path))!==hash(data)) throw new Error('Stale '+path+'; review npm run diff before regeneration');
+    } else fs.writeFileSync(path,JSON.stringify(data,null,2)+'\n');
+  }
   fs.writeFileSync('index.json',JSON.stringify(db)+'\n');
   console.log(report.inventory,report.groups,report.ownerCandidates,report.unresolved);
 }).catch(error=>{ console.error(error);process.exitCode=1; });

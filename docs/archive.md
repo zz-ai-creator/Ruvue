@@ -2,11 +2,12 @@
 
 Start with the [guides](README.md). Use the CLI from the same checkout as the reference.
 
-## API and syntax (5)
+## API and syntax (6)
 
 - [CSS reference](reference/css.md) · `reference/css.md`
 - [Element reference](reference/elements.md) · `reference/elements.md`
 - [DOM events and component communication](reference/events.md) · `reference/events.md`
+- [Lite API and event index](reference/lite.md) · `reference/lite.md`
 - [Parser API](reference/parser.md) · `reference/parser.md`
 - [Rust component syntax](reference/syntax.md) · `reference/syntax.md`
 
@@ -40,7 +41,7 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Ruvue 整体编程模型](architecture/programming-model.zh-CN.md) · `architecture/programming-model.zh-CN.md`
 - [模板属性和样式访问范围规划](architecture/style-access.zh-CN.md) · `architecture/style-access.zh-CN.md`
 - [RA0–RA2 属性与样式审计](architecture/style-audit.zh-CN.md) · `architecture/style-audit.zh-CN.md`
-- [WR0–WR5 WebRef 标准归属审计](architecture/webref-audit.zh-CN.md) · `architecture/webref-audit.zh-CN.md`
+- [WR0–WR8 WebRef 标准归属审计](architecture/webref-audit.zh-CN.md) · `architecture/webref-audit.zh-CN.md`
 
 ## Compatibility (1)
 
@@ -65,13 +66,14 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Ruvue Web API 标准化规范](web-api-standard.zh-CN.md) · `web-api-standard.zh-CN.md`
 - [Web APIs and native extensions](web-api.md) · `web-api.md`
 
-## Data and schemas (6)
+## Data and schemas (7)
 
 - [style-matrix.json](architecture/style-matrix.json) · `architecture/style-matrix.json`
 - [webref-audit.json](architecture/webref-audit.json) · `architecture/webref-audit.json`
 - [css-gallery.json](media/css-gallery.json) · `media/css-gallery.json`
 - [capabilities.json](reference/capabilities.json) · `reference/capabilities.json`
 - [css-probes.json](reference/css-probes.json) · `reference/css-probes.json`
+- [lite.json](reference/lite.json) · `reference/lite.json`
 - [ruvue.schema.json](ruvue.schema.json) · `ruvue.schema.json`
 
 ## Maintenance (1)

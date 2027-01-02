@@ -1,9 +1,9 @@
 #![doc = include_str!("../README.md")]
 use serde::Serialize;
 mod css;
-pub mod properties;
 pub mod font_variants;
 pub mod perceptual;
+pub mod properties;
 pub mod relative;
 #[doc(hidden)]
 pub const RELATIVE_GRADIENT_SOURCE: &str = include_str!("relative.rs");

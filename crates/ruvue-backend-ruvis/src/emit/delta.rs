@@ -813,7 +813,7 @@ mod tests {
         ] {
             let mut prior = WatchRevision::default();
             for w in [30, 32, 30] {
-                fs::write(&path,format!(r#"<template><window><div class="parent"><span class="child">Text</span></div></window></template>
+                fs::write(&path,format!(r#"<template><div class="parent"><span class="child">Text</span></div></template>
 <script lang="rust">type State=i32;</script>
 <style>.parent{{min-width:{w}px;padding:4px}}.child{{{rule}}}</style>"#)).unwrap();
                 let (p, mut next) = prior.compile(&path, None, Default::default()).unwrap();
@@ -856,7 +856,7 @@ mod tests {
             ("中文", "same", true),
             ("B", "other", false),
         ] {
-            fs::write(&path,format!(r#"<template><window><div>Before <span>{word}</span> after</div><button id="{id}">OK</button></window></template>
+            fs::write(&path,format!(r#"<template><div>Before <span>{word}</span> after</div><button id="{id}">OK</button></template>
 <script lang="rust">type State=i32;</script>"#)).unwrap();
             let (p, mut next) = prior.compile(&path, None, Default::default()).unwrap();
             let frame = p.watch_frame("software", &mut next).unwrap();
@@ -918,7 +918,7 @@ mod tests {
             };
             let left = caption("Alpha");
             let right = caption("Beta");
-            fs::write(&path,format!(r#"<template><window><div class="outer"><div class="{first}"/><div class="{second}"/><span class="caption">{left}</span><span class="caption">{right}</span></div></window></template>
+            fs::write(&path,format!(r#"<template><div class="outer"><div class="{first}"/><div class="{second}"/><span class="caption">{left}</span><span class="caption">{right}</span></div></template>
 <script lang="rust">type State=i32;</script>
 <style>.outer{{--ink:#123456}}.a{{color:var(--ink)}}.b{{color:#223344}}.hot{{color:#334455}}.caption:hover{{color:#ff0000}}</style><style src="./warn.css"></style>"#)).unwrap();
             let (program, mut next) = prior.compile(&path, None, Default::default()).unwrap();
@@ -977,7 +977,7 @@ mod tests {
             ("<span>more</span>", true),
             ("<span class=\"new\">more</span>", false),
         ] {
-            fs::write(&path,format!(r#"<template><window><div class="a"><button>stable</button></div><div class="b">body{extra}</div></window></template>
+            fs::write(&path,format!(r#"<template><div class="a"><button>stable</button></div><div class="b">body{extra}</div></template>
 <script lang="rust">type State=i32;</script>
 <style>.a{{color:#223344}}.b{{padding:2px}}</style>"#)).unwrap();
             let (program, mut next) = prior.compile(&path, None, Default::default()).unwrap();
@@ -1025,7 +1025,7 @@ mod tests {
             ("b", "b", "var(--pad, 14px)", "#334455", false),
             ("b", "b", "inherit", "#334455", false),
         ] {
-            fs::write(&path,format!(r#"<template><window><div class="{class}"><span>Child</span></div><div>Other</div></window></template>
+            fs::write(&path,format!(r#"<template><div class="{class}"><span>Child</span></div><div>Other</div></template>
 <script lang="rust">type State=i32;</script>
 <style>.{selector}{{padding:{value};color:{color}}}</style>"#)).unwrap();
             let (program, mut next) = revision.compile(&path, None, Default::default()).unwrap();
@@ -1065,7 +1065,7 @@ mod tests {
             ("31px", "var(--w, 40px)", "Longer", false),
             ("32px", "var(--w, 40px)", "Longer", false),
         ] {
-            fs::write(&path,format!(r#"<template><window><button>Button</button><div>Before <span>{text}</span> after</div></window></template>
+            fs::write(&path,format!(r#"<template><button>Button</button><div>Before <span>{text}</span> after</div></template>
 <script lang="rust">type State=i32;</script>
 <style>button{{min-width:{width}}}button:hover{{min-width:{hover}}}</style>"#)).unwrap();
             let (p, mut next) = revision.compile(&path, None, Default::default()).unwrap();
@@ -1122,7 +1122,7 @@ mod tests {
             fs::write(
                 &path,
                 format!(
-                    r#"<template><window><div>{text}</div><div class="photo"/></window></template>
+                    r#"<template><div>{text}</div><div class="photo"/></template>
 <script lang="rust">type State=i32;</script>
 <style src="./art/picture.css"></style>"#
                 ),
@@ -1163,7 +1163,7 @@ mod tests {
             fs::write(
                 &path,
                 format!(
-                    r#"<template><window><div class="row"><div>{word}</div>{siblings}</div></window></template>
+                    r#"<template><div class="row"><div>{word}</div>{siblings}</div></template>
 <script lang="rust">type State=i32;</script>
 <style>.row{{gap:{gap}px}}</style>"#
                 ),

@@ -1,0 +1,2743 @@
+{
+  "grantsAccess": false,
+  "indexHash": "c0832ce9a0ec07953bcfd9dbfe1660ac36759655b16f901cda1df7ff925d2e5d",
+  "web": {
+    "Document.getElementById": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "NonElementParentNode",
+          "spec": "dom",
+          "kind": "operation",
+          "signatureHash": "8e7f5bb750926db822fccacb5d09bc52b155acdcf0d0ecbb1301af667661a7d1",
+          "idl": [
+            "Element? getElementById(DOMString elementId);"
+          ]
+        }
+      ]
+    },
+    "Document.querySelector": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "ParentNode",
+          "spec": "dom",
+          "kind": "operation",
+          "signatureHash": "617e167ee59ae28ab1ee2b67547aa22c25e79d5271b4b11b716f251f26ba73c6",
+          "idl": [
+            "Element? querySelector(DOMString selectors);"
+          ]
+        }
+      ]
+    },
+    "Element.querySelector": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "ParentNode",
+          "spec": "dom",
+          "kind": "operation",
+          "signatureHash": "617e167ee59ae28ab1ee2b67547aa22c25e79d5271b4b11b716f251f26ba73c6",
+          "idl": [
+            "Element? querySelector(DOMString selectors);"
+          ]
+        }
+      ]
+    },
+    "Element.closest": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "Element",
+          "spec": "dom",
+          "kind": "operation",
+          "signatureHash": "76618037ff69353808a2098864e131f7bae8f39c443d402f7604071854eb0dac",
+          "idl": [
+            "Element? closest(DOMString selectors);"
+          ]
+        }
+      ]
+    },
+    "Element.querySelectorAll": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "ParentNode",
+          "spec": "dom",
+          "kind": "operation",
+          "signatureHash": "9fc0ae9692c80da3918f46ac44557232e01e582288429655c8fb1c8faac9ed5f",
+          "idl": [
+            "[NewObject] NodeList querySelectorAll(DOMString selectors);"
+          ]
+        }
+      ]
+    },
+    "Document.querySelectorAll": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "ParentNode",
+          "spec": "dom",
+          "kind": "operation",
+          "signatureHash": "9fc0ae9692c80da3918f46ac44557232e01e582288429655c8fb1c8faac9ed5f",
+          "idl": [
+            "[NewObject] NodeList querySelectorAll(DOMString selectors);"
+          ]
+        }
+      ]
+    },
+    "Element.matches": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "Element",
+          "spec": "dom",
+          "kind": "operation",
+          "signatureHash": "974f1299fd822f9c664c01eb56f6c0cd9bee613249f30f7e6e6798b2aa106a2e",
+          "idl": [
+            "boolean matches(DOMString selectors);"
+          ]
+        }
+      ]
+    },
+    "Element.scrollTo": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "Element",
+          "spec": "cssom-view",
+          "kind": "operation",
+          "signatureHash": "b8d6149277b544eb4f1a9dac6b7814d298326e6c4d0f4285de37c015b3c91b1f",
+          "idl": [
+            "Promise<ScrollResult> scrollTo(optional ScrollToOptions options = {});",
+            "Promise<ScrollResult> scrollTo(unrestricted double x, unrestricted double y);"
+          ]
+        }
+      ]
+    },
+    "Element.scrollBy": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "Element",
+          "spec": "cssom-view",
+          "kind": "operation",
+          "signatureHash": "ee7e72c24a0cd94181cee47b66e4ef0679200dcafc3e8c7d523402c9106781f9",
+          "idl": [
+            "Promise<ScrollResult> scrollBy(optional ScrollToOptions options = {});",
+            "Promise<ScrollResult> scrollBy(unrestricted double x, unrestricted double y);"
+          ]
+        }
+      ]
+    },
+    "Element.scrollIntoView": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "Element",
+          "spec": "cssom-view",
+          "kind": "operation",
+          "signatureHash": "ef5d8d730e94695f61267c467f20a27f91a8c80d4c67ea21d6706dbc234e543e",
+          "idl": [
+            "Promise<ScrollResult> scrollIntoView(optional (boolean or ScrollIntoViewOptions) arg = {});"
+          ]
+        }
+      ]
+    },
+    "Element.setSelectionRange": {
+      "signatureVerified": false,
+      "status": "receiver-specific",
+      "declarations": [
+        {
+          "owner": "HTMLInputElement",
+          "spec": "html",
+          "kind": "operation",
+          "signatureHash": "a4899781cdd19a81a4dd1143e92abb380f4351b13190e76ce979049e1abc67f7",
+          "idl": [
+            "undefined setSelectionRange(unsigned long start, unsigned long end, optional DOMString direction);"
+          ]
+        },
+        {
+          "owner": "HTMLTextAreaElement",
+          "spec": "html",
+          "kind": "operation",
+          "signatureHash": "a4899781cdd19a81a4dd1143e92abb380f4351b13190e76ce979049e1abc67f7",
+          "idl": [
+            "undefined setSelectionRange(unsigned long start, unsigned long end, optional DOMString direction);"
+          ]
+        }
+      ]
+    },
+    "Element.getBoundingClientRect": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "Element",
+          "spec": "cssom-view",
+          "kind": "operation",
+          "signatureHash": "93aac0003dca0139600cf62096debd50d18b2f06c60aa8f2e30deb94c79e1011",
+          "idl": [
+            "[NewObject] DOMRect getBoundingClientRect();"
+          ]
+        }
+      ]
+    },
+    "Document.fonts": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "FontFaceSource",
+          "spec": "css-font-loading",
+          "kind": "attribute",
+          "signatureHash": "4bd4e795a8caa408594fbb274317ceebc91d9a3de468c371c950d5f3f695f97a",
+          "idl": [
+            "readonly attribute FontFaceSet fonts;"
+          ]
+        }
+      ]
+    },
+    "FontFace": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "FontFace",
+          "spec": "css-font-loading",
+          "kind": "interface",
+          "signatureHash": "a31ece415bf34ba6d05a40c00eae06268da4470c0f3b3c12a07cb3ee3eb0853a",
+          "idl": [
+            "constructor(CSSOMString family, (CSSOMString or BufferSource) source, optional FontFaceDescriptors descriptors = {});"
+          ]
+        }
+      ]
+    },
+    "FontFace.family": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "FontFace",
+          "spec": "css-font-loading",
+          "kind": "attribute",
+          "signatureHash": "a913fb314f1db50f35610369491aafbd2cf4a3342af16161a11b1968c03b9b53",
+          "idl": [
+            "attribute CSSOMString family;"
+          ]
+        }
+      ]
+    },
+    "FontFaceSet.add": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "FontFaceSet",
+          "spec": "css-font-loading",
+          "kind": "setlike",
+          "signatureHash": "1de4ae4c635d18aefea4384784b17bb20b077a8baf5907ac3d3d98fd50fce399",
+          "idl": [
+            "setlike<FontFace>;"
+          ]
+        },
+        {
+          "owner": "FontFaceSet",
+          "spec": "css-font-loading",
+          "kind": "operation",
+          "signatureHash": "a7a7761d71c1d313f533cd1e4305d0ad88b50bb11f3eec523a9926b333847abe",
+          "idl": [
+            "FontFaceSet add(FontFace font);"
+          ]
+        }
+      ]
+    },
+    "FontFaceSet.has": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "FontFaceSet",
+          "spec": "css-font-loading",
+          "kind": "setlike",
+          "signatureHash": "1de4ae4c635d18aefea4384784b17bb20b077a8baf5907ac3d3d98fd50fce399",
+          "idl": [
+            "setlike<FontFace>;"
+          ]
+        }
+      ]
+    },
+    "FontFaceSet.delete": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "FontFaceSet",
+          "spec": "css-font-loading",
+          "kind": "setlike",
+          "signatureHash": "1de4ae4c635d18aefea4384784b17bb20b077a8baf5907ac3d3d98fd50fce399",
+          "idl": [
+            "setlike<FontFace>;"
+          ]
+        },
+        {
+          "owner": "FontFaceSet",
+          "spec": "css-font-loading",
+          "kind": "operation",
+          "signatureHash": "97ac78dddf37496305a7adbac8723057c4615d6cfa7390f3eab3c6e30975ac25",
+          "idl": [
+            "boolean delete(FontFace font);"
+          ]
+        }
+      ]
+    },
+    "URL": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "interface",
+          "signatureHash": "063b83f3cda643e36748953f3b60aa135f5c6da3b936460ec3a41640811ac0f7",
+          "idl": [
+            "constructor(USVString url, optional USVString base);"
+          ]
+        }
+      ]
+    },
+    "URL.parse": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "operation",
+          "signatureHash": "1c3179bbb3542049d5aa613576506d6f80c1867970093fdbf293710e10035869",
+          "idl": [
+            "static URL? parse(USVString url, optional USVString base);"
+          ]
+        }
+      ]
+    },
+    "URL.canParse": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "operation",
+          "signatureHash": "8de50fba58a8642879873e67d9d126e052506410754d47fbeecf958c563d168f",
+          "idl": [
+            "static boolean canParse(USVString url, optional USVString base);"
+          ]
+        }
+      ]
+    },
+    "URL.href": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "5b6191aca6624f796997a933de16dedabf0d410c099a00f4b9089b5aa66b73fb",
+          "idl": [
+            "stringifier attribute USVString href;"
+          ]
+        }
+      ]
+    },
+    "URL.origin": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "851eca63f8ccf1ab9de615a954375fa1a70835c8c44d726d8f815d9dcbc8c61a",
+          "idl": [
+            "readonly attribute USVString origin;"
+          ]
+        }
+      ]
+    },
+    "URL.protocol": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "fe1b39dc754ecad43c97c73c7ea9b2170bc60cea7b53a3200410ad230f10028a",
+          "idl": [
+            "attribute USVString protocol;"
+          ]
+        }
+      ]
+    },
+    "URL.username": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "9f47b6a37624e27a138e4225164d59ec1fd5addd387f403843bae7e9fa82bc26",
+          "idl": [
+            "attribute USVString username;"
+          ]
+        }
+      ]
+    },
+    "URL.password": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "f76811bd6ad31ccb797237bb01954af0ba4a2544595a0538b853f68b77741eef",
+          "idl": [
+            "attribute USVString password;"
+          ]
+        }
+      ]
+    },
+    "URL.host": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "c326f3ccf3cb107f552b5bf4066bebf0e596ed67b949c22048ce3ee91d54a9c9",
+          "idl": [
+            "attribute USVString host;"
+          ]
+        }
+      ]
+    },
+    "URL.hostname": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "cdc6ec4be161ce8d00347fceacb9bbda05e7561b1b53d9d38ad7a4fc94d1d1d6",
+          "idl": [
+            "attribute USVString hostname;"
+          ]
+        }
+      ]
+    },
+    "URL.port": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "b9515c2b84c97a7330de3e51a173ccc2f9964dcdd70ea42cb803381dfd913557",
+          "idl": [
+            "attribute USVString port;"
+          ]
+        }
+      ]
+    },
+    "URL.pathname": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "16982024e86d72478ec15c4ec7feade2a5fd1849da5a003d2d419534492d93eb",
+          "idl": [
+            "attribute USVString pathname;"
+          ]
+        }
+      ]
+    },
+    "URL.search": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "f325523b74acf866a473158fcc907050d1b7ce7d6e8b8114f8b24a98b0f31be5",
+          "idl": [
+            "attribute USVString search;"
+          ]
+        }
+      ]
+    },
+    "URL.searchParams": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "74444b687eb60523248bedb9e0049eeb260bf1e95a4d44e39b130e33c25dcdc5",
+          "idl": [
+            "[SameObject] readonly attribute URLSearchParams searchParams;"
+          ]
+        }
+      ]
+    },
+    "URL.hash": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "d5105e668ac1cec7fd033a56aa48307c3bf483994e0959bff39707298c0f5c9e",
+          "idl": [
+            "attribute USVString hash;"
+          ]
+        }
+      ]
+    },
+    "URL.toJSON": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URL",
+          "spec": "url",
+          "kind": "operation",
+          "signatureHash": "0672d34285de11f9fce870fa6d9894e4292187ce3f7bcba6c05edf4b693aff1e",
+          "idl": [
+            "USVString toJSON();"
+          ]
+        }
+      ]
+    },
+    "URLSearchParams": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URLSearchParams",
+          "spec": "url",
+          "kind": "interface",
+          "signatureHash": "95cd80c873fa46599808aed88e2192657d58dcb87da6c7ed1b2d42c781ec4817",
+          "idl": [
+            "constructor(optional (sequence<sequence<USVString>> or record<USVString, USVString> or USVString) init = \"\");"
+          ]
+        }
+      ]
+    },
+    "URLSearchParams.size": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URLSearchParams",
+          "spec": "url",
+          "kind": "attribute",
+          "signatureHash": "da56b634b68133f01c0bb21e003525f3e761b17ff4831349e5ee7d5fecc6913d",
+          "idl": [
+            "readonly attribute unsigned long size;"
+          ]
+        }
+      ]
+    },
+    "URLSearchParams.append": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URLSearchParams",
+          "spec": "url",
+          "kind": "operation",
+          "signatureHash": "962e4eda149cc093473e57c0b7ee0a3d214058f47974b5264ac26004f70d589b",
+          "idl": [
+            "undefined append(USVString name, USVString value);"
+          ]
+        }
+      ]
+    },
+    "URLSearchParams.delete": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URLSearchParams",
+          "spec": "url",
+          "kind": "operation",
+          "signatureHash": "2b120ff4afcbe14a06b9359755c8a4974770503dce6050bce6ddeb3e704d836d",
+          "idl": [
+            "undefined delete(USVString name, optional USVString value);"
+          ]
+        }
+      ]
+    },
+    "URLSearchParams.get": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URLSearchParams",
+          "spec": "url",
+          "kind": "operation",
+          "signatureHash": "47be0de4904a41544c00cbf07370d8639c9c8ac98ef948b561d904826993a45e",
+          "idl": [
+            "USVString? get(USVString name);"
+          ]
+        }
+      ]
+    },
+    "URLSearchParams.getAll": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URLSearchParams",
+          "spec": "url",
+          "kind": "operation",
+          "signatureHash": "c0914c18c968c26884cded7a35e8135dd68e5e2a5bfaaf63df7cdb539f136b03",
+          "idl": [
+            "sequence<USVString> getAll(USVString name);"
+          ]
+        }
+      ]
+    },
+    "URLSearchParams.has": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URLSearchParams",
+          "spec": "url",
+          "kind": "operation",
+          "signatureHash": "1e36ec457bd2218219ddc6d0f70d2b291ac67c9d4fea13ce6bb0355c5f714616",
+          "idl": [
+            "boolean has(USVString name, optional USVString value);"
+          ]
+        }
+      ]
+    },
+    "URLSearchParams.set": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URLSearchParams",
+          "spec": "url",
+          "kind": "operation",
+          "signatureHash": "ab8ff3e477d49899a81e4a87e3ff258de87a593fdf082b193f1ab3f347892916",
+          "idl": [
+            "undefined set(USVString name, USVString value);"
+          ]
+        }
+      ]
+    },
+    "URLSearchParams.sort": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "URLSearchParams",
+          "spec": "url",
+          "kind": "operation",
+          "signatureHash": "b6421ff80b1594419c7e907ac3851d3033e00db5371ad7c621bfe20d72f81741",
+          "idl": [
+            "undefined sort();"
+          ]
+        }
+      ]
+    }
+  },
+  "events": {
+    "click": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "Element",
+              "bubbles": false,
+              "bubbleComparison": "different"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-click"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "auxclick": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-auxclick"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "contextmenu": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-contextmenu"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "pointerdown": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-pointerdown"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "pointermove": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-pointermove"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "pointerup": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-pointerup"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "pointerover": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-pointerover"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "pointerout": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-pointerout"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "pointercancel": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "Text",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-pointercancel"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "gotpointercapture": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-gotpointercapture"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "lostpointercapture": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-lostpointercapture"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "pointerenter": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "Document",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "HTMLElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-pointerenter"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "pointerleave": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "Document",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "HTMLElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-pointerleave"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "dblclick": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "MouseEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-dblclick"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "mousedown": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "MouseEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-mousedown"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "mouseup": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "MouseEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-mouseup"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "mousemove": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "MouseEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-mousemove"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "mouseover": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "MouseEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-mouseover"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "mouseout": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "MouseEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-mouseout"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "mouseenter": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "MouseEvent",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "Document",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "HTMLElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-mouseenter"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "mouseleave": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "MouseEvent",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "Document",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "HTMLElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/pointerevents/#dfn-mouseleave"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "wheel": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "WheelEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": false,
+              "bubbleComparison": "different"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://w3c.github.io/mediacapture-surface-control/#subroutine-forward-wheel-event"
+        },
+        {
+          "interface": "WheelEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "conditional",
+          "href": "https://w3c.github.io/pointerevents/#dfn-wheel"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "keydown": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "KeyboardEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#keydown"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "keyup": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "KeyboardEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#keyup"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "focus": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "HTMLElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": false,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-focus"
+        },
+        {
+          "interface": "FocusEvent",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "Element",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#focus"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "blur": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "HTMLElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": false,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-blur"
+        },
+        {
+          "interface": "FocusEvent",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "Element",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#blur"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "focusin": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "FocusEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#focusin"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "focusout": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "FocusEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#focusout"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "scroll": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://drafts.csswg.org/cssom-view-1/#eventdef-document-scroll"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Document",
+              "bubbles": true,
+              "bubbleComparison": "different"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": null
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "scrollend": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://drafts.csswg.org/cssom-view-1/#eventdef-document-scrollend"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Document",
+              "bubbles": true,
+              "bubbleComparison": "different"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": null
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "beforeinput": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "InputEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "conditional",
+          "href": "https://w3c.github.io/uievents/#beforeinput"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "input": {
+      "status": "payload-gap",
+      "unmatched": [
+        "Event"
+      ],
+      "evidence": [
+        {
+          "interface": "InputEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#input"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "change": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLInputElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "HTMLSelectElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-change"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "select": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLInputElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "HTMLTextAreaElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-select"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#select"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "selectionchange": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "conditional"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "conditional"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/selection-api/#firing-selectionchange-event"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "compositionstart": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "CompositionEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#compositionstart"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "compositionupdate": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "CompositionEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#compositionupdate"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "compositionend": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "CompositionEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#compositionend"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "copy": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "ClipboardEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://w3c.github.io/clipboard-apis/#eventdef-globaleventhandlers-copy"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "cut": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "ClipboardEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://w3c.github.io/clipboard-apis/#eventdef-globaleventhandlers-cut"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "paste": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "ClipboardEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://w3c.github.io/clipboard-apis/#eventdef-globaleventhandlers-paste"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "submit": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "SubmitEvent",
+          "targets": [
+            {
+              "target": "HTMLFormElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-submit"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "reset": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLFormElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-reset"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "invalid": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLButtonElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "HTMLInputElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "HTMLSelectElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "HTMLTextAreaElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-invalid"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "formdata": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "FormDataEvent",
+          "targets": [
+            {
+              "target": "HTMLFormElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-formdata"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "beforetoggle": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "ToggleEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "conditional",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-beforetoggle"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "toggle": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "ToggleEvent",
+          "targets": [
+            {
+              "target": "HTMLDetailsElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-toggle"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "cancel": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLInputElement",
+              "bubbles": true,
+              "bubbleComparison": "different"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "conditional",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-cancel"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLDialogElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "conditional",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-cancel"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "close": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLDialogElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-close"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "dragstart": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "DragEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "Text",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://html.spec.whatwg.org/multipage/dnd.html#event-dnd-dragstart"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "drag": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "DragEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "Text",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://html.spec.whatwg.org/multipage/dnd.html#event-dnd-drag"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "dragend": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "DragEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "Text",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://html.spec.whatwg.org/multipage/dnd.html#event-dnd-dragend"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "dragenter": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "DragEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://html.spec.whatwg.org/multipage/dnd.html#event-dnd-dragenter"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "dragover": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "DragEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://html.spec.whatwg.org/multipage/dnd.html#event-dnd-dragover"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "drop": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "DragEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://html.spec.whatwg.org/multipage/dnd.html#event-dnd-drop"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "dragleave": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "DragEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://html.spec.whatwg.org/multipage/dnd.html#event-dnd-dragleave"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "load": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "HTMLElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-load"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "Document",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "Element",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#load"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "error": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "HTMLElement",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "different",
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-error"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "Element",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#error"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "abort": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            },
+            {
+              "target": "Element",
+              "bubbles": false,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/uievents/#abort"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "resize": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window",
+              "bubbles": null,
+              "bubbleComparison": "unknown"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://drafts.csswg.org/cssom-view-1/#eventdef-window-resize"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "transitionrun": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "TransitionEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://drafts.csswg.org/css-transitions-1/#transitionrun"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "transitionstart": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "TransitionEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://drafts.csswg.org/css-transitions-1/#transitionstart"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "transitionend": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "TransitionEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://drafts.csswg.org/css-transitions-1/#transitionend"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "transitioncancel": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "TransitionEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://drafts.csswg.org/css-transitions-1/#transitioncancel"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "animationstart": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "AnimationEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://drafts.csswg.org/css-animations-1/#eventdef-globaleventhandlers-animationstart"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "animationiteration": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "AnimationEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://drafts.csswg.org/css-animations-1/#eventdef-globaleventhandlers-animationiteration"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "animationend": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "AnimationEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://drafts.csswg.org/css-animations-1/#eventdef-globaleventhandlers-animationend"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "animationcancel": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "AnimationEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://drafts.csswg.org/css-animations-1/#eventdef-globaleventhandlers-animationcancel"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "search": {
+      "status": "unlisted",
+      "unmatched": [
+        "Event"
+      ],
+      "evidence": [],
+      "behaviorVerified": false
+    },
+    "selectstart": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/selection-api/#selectstart-event"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "touchstart": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "TouchEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "conditional",
+          "href": "https://w3c.github.io/touch-events/#dfn-touchstart"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "touchmove": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "TouchEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "conditional",
+          "href": "https://w3c.github.io/touch-events/#dfn-touchmove"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "touchend": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "TouchEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": true,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/touch-events/#dfn-touchend"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "touchcancel": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "TouchEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": false,
+          "cancelComparison": "equal",
+          "href": "https://w3c.github.io/touch-events/#dfn-touchcancel"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "fullscreenchange": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://fullscreen.spec.whatwg.org/#eventdef-document-fullscreenchange"
+        }
+      ],
+      "behaviorVerified": false
+    },
+    "fullscreenerror": {
+      "status": "payload-listed",
+      "unmatched": [],
+      "evidence": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubbleComparison": "equal"
+            }
+          ],
+          "localPayload": true,
+          "cancelable": null,
+          "cancelComparison": "unknown",
+          "href": "https://fullscreen.spec.whatwg.org/#eventdef-document-fullscreenerror"
+        }
+      ],
+      "behaviorVerified": false
+    }
+  }
+}

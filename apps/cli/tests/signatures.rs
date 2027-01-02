@@ -295,6 +295,48 @@ fn api(args: &[&str], success: bool) -> Value {
 }
 
 #[test]
+fn standard_evidence_is_discovery_only() {
+    let catalog = api(&["lite"], true);
+    assert_eq!(catalog["decision"], "deny");
+    assert_eq!(
+        catalog["members"]["web.Document.querySelector"]["standard"]["declarations"][0]["owner"],
+        "ParentNode"
+    );
+    for (name, status) in [
+        ("reset", "payload-listed"),
+        ("input", "payload-gap"),
+        ("search", "unlisted"),
+    ] {
+        let query = format!("event.{name}");
+        let row = api(&[&query], true);
+        assert_eq!(row["decision"], "deny");
+        assert_eq!(row["standard"]["status"], status);
+        assert_eq!(row["dispatch"], catalog["events"][name]["dispatch"]);
+        assert_eq!(row["standard"], catalog["events"][name]["standard"]);
+    }
+    let scroll = &catalog["events"]["scroll"]["standard"];
+    assert_eq!(scroll["behaviorVerified"], false);
+    let targets: Vec<_> = scroll["evidence"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|e| e["targets"].as_array().unwrap())
+        .collect();
+    assert!(
+        targets
+            .iter()
+            .any(|t| t["target"] == "Document" && t["bubbles"] == true)
+    );
+    assert!(
+        targets
+            .iter()
+            .any(|t| t["target"] == "Element" && t["bubbles"] == false)
+    );
+    api(&["event.click.extra"], false);
+    api(&["event.click", "--arguments", "[]"], false);
+}
+
+#[test]
 fn deny_unreleased_unknown_and_unreviewed_calls() {
     let range = api(&["web.Element.setSelectionRange"], true);
     assert_eq!(

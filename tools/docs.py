@@ -19,7 +19,10 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("cli", type=Path)
 parser.add_argument("--check", action="store_true")
 parser.add_argument("--smoke", action="store_true")
+parser.add_argument("--webref-inputs", action="store_true", help="Refresh source snapshots before regenerating WebRef")
 args = parser.parse_args()
+if args.webref_inputs and (args.check or args.smoke):
+    parser.error("--webref-inputs is only for regeneration")
 errors = []
 
 
@@ -235,6 +238,8 @@ for probe in records:
 output(ROOT / "tools/css-compat/properties.csv", matrix.getvalue())
 data["cssProbes"] = probes
 output(REF / "capabilities.json", dump(data))
+if args.webref_inputs:
+    raise SystemExit(0)
 # Keep the target contract separate from currently usable template bindings.
 contract = data["eventContract"]
 events = contract["events"]
@@ -420,6 +425,50 @@ def page(name, title):
             f"[{tr('Docs','文档')}](../README{suffix}.md) · [JSON](capabilities.json)"]
 
 
+def lite_reference():
+    # Pin the discovery target for reproducibility. Keep all driver matrices, never a host grant.
+    catalog = cli("api", "lite", "--platform", "windows")
+    upstream = json.loads((ROOT / "apps/cli/src/webref.json").read_bytes())
+    policy = data["liteContract"]
+    allowed = policy["allowedMembers"]
+    if (catalog["decision"] != "deny" or catalog["liteContract"] != policy
+            or policy["defaultDecision"] != "deny" or upstream["grantsAccess"] is not False
+            or len(set(allowed)) != len(allowed) or set(catalog["members"]) != set(allowed)
+            or catalog["indexHash"] != upstream["indexHash"]
+            or set(upstream["web"]) != {n[4:] for n in allowed if n.startswith("web.")}):
+        raise SystemExit("Lite policy, CLI or generated WebRef index differs")
+    members = {}
+    for name, row in catalog["members"].items():
+        binding = row["nativeBinding"]
+        if (row["decision"] != "deny" or not binding["reviewed"] or not binding["overloads"]
+                or name.startswith("web.") and row["standard"] != upstream["web"][name[4:]]):
+            raise SystemExit(f"Unreviewed or stale Lite member {name}")
+        members[name] = dict(module=row["module"], declaredBy=row["declaredBy"],
+                             standard=row.get("standard"), drivers=row["platform"]["matrix"],
+                             requires=row["platform"]["requires"], nativeBinding=binding)
+    if set(catalog["events"]) != set(names) or set(upstream["events"]) != set(names):
+        raise SystemExit("Event inventory differs")
+    by_name = {}
+    for event in events:
+        name = event["name"]
+        row = catalog["events"][name]
+        if row["dispatch"] != event or row["standard"] != upstream["events"][name]:
+            raise SystemExit(f"Event contract differs for {name}")
+        by_name[name] = dict(dispatch={k: event[k] for k in (
+            "target", "interface", "corePayloads", "bubbles", "cancelable", "composed", "requires")},
+            standard=row["standard"])
+    return dict(schemaVersion=1, decision="deny", grantsAccess=False, indexHash=catalog["indexHash"],
+                instructions=policy["instructions"], profiles=policy["profiles"],
+                validate="ruvue api MEMBER --platform PLATFORM --arguments JSON_ARRAY --json",
+                eventQuery="ruvue api event.NAME --json",
+                scope="Discovery only. Driver prerequisites do not prove availability. WebRef evidence lists UI candidates across targets. Null means unknown.",
+                members=members, events=by_name)
+
+
+lite = lite_reference()
+output(REF / "lite.json", dump(lite))
+
+
 def tr(en, cn):
     return cn if zh else en
 
@@ -518,6 +567,31 @@ for zh in (False, True):
             syntax.append(f"**[{lang}](../../examples/{rel}.rv)**\n\n```vue\n{script_block}\n```")
     output(REF / f"syntax{suffix}.md", "\n\n".join(syntax))
 
+    lines = [
+        "# " + tr("Lite API and event index", "Lite API 与事件索引"),
+        tr("Generated from the CLI. [AI contract](lite.json) · [Capabilities](capabilities.json)",
+           "由 CLI 生成。[AI 机器契约](lite.json) · [能力清单](capabilities.json)"),
+        tr("Discovery grants no access. Validate the complete call on the target platform. Driver prerequisites alone do not prove runtime support.",
+           "查询不授予调用权限。请验证目标平台上的完整参数。驱动条件满足仍需检查实际宿主。"),
+        "```sh\nruvue api lite --json\nruvue api web.Document.querySelector --platform windows --arguments '[\".item\"]' --json\nruvue api event.input --json\n```",
+        tr("| Member | Module | Rust binding | WebRef relation |",
+           "| 成员 | 模块 | Rust 绑定 | WebRef 关系 |") + "\n|---|---|---|---|",
+    ]
+    for name, item in lite["members"].items():
+        bindings = ", ".join("`" + b["binding"] + "`" for b in item["nativeBinding"]["overloads"])
+        lines[-1] += f"\n| `{name}` | {item['module']} | {bindings} | {(item['standard'] or {}).get('status', '—')} |"
+    lines += [
+        "## " + tr("Events", "事件"),
+        tr("Flags come from Rust dispatch. WebRef lists candidate UI targets only. Payload matches do not establish behavior. Compare flags per target using the AI contract.",
+           "传播与取消标志来自 Rust 派发契约。WebRef 提供候选 UI 目标，载荷名称匹配不能证明行为一致。逐目标标志比较见 AI 机器契约。"),
+        tr("| Event | Target | Payload | Bubbles | Cancelable | Composed | WebRef |",
+           "| 事件 | 目标 | 载荷 | 冒泡 | 可取消 | 跨边界 | WebRef |") + "\n|---|---|---|---|---|---|---|",
+    ]
+    for name, item in lite["events"].items():
+        e = item["dispatch"]
+        lines[-1] += (f"\n| `{name}` | {e['target']} | {', '.join(e['corePayloads'])} | "
+                      f"{e['bubbles']} | {e['cancelable']} | {e['composed']} | {item['standard']['status']} |")
+    output(REF / f"lite{suffix}.md", "\n\n".join(lines))
     document_index(suffix, output)
 
 for tag in ("input","button","select"):

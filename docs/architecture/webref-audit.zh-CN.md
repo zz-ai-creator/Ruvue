@@ -1,4 +1,4 @@
-# WR0–WR5 WebRef 标准归属审计
+# WR0–WR8 WebRef 标准归属审计
 
 基于 standard-api 的 [能力快照](../reference/capabilities.json) 与 [RA 矩阵](style-matrix.json)。[逐项差异](webref-audit.json) 只用于审计。公开能力继续由同版 CLI、Lite 参数约束和宿主条件判定。WR3–WR5 已重新采集 CLI 快照。
 
@@ -45,7 +45,16 @@ ruvue capabilities --json 的 propertyRegistry.properties 为唯一聚合入口�
 
 报告 attributeRelations 将 1811 个标签属性组合归为 Web IDL 显式 Reflect 1080、仅有同名或对应 IDL 属性 468、原生 75、dataset 族 68、默认与当前值 3、仅当前值 2、未确定 115。原生 canvas 不参与 HTML 归属推断。仅 IDL 属性与未确定项保留人工核对，禁止按名称推导可写性。详见 [HTML 属性反射](https://html.spec.whatwg.org/multipage/common-dom-interfaces.html#reflecting-content-attributes-in-idl-attributes)。
 
-## 后续迁移
+## WR6–WR8 标准证据与更新
 
-1. WR6 逐目标比对事件接口、默认行为、时序与解绑，逐签名核对 Web Lite。候选项不自动开放。
-2. WR7–WR8 由已审核契约生成 CLI 和文档，固定规范与 WPT 版本，加入漂移检查。行为与渲染继续独立验收。
+[Lite 速查](../reference/lite.zh-CN.md)和 [AI 契约](../reference/lite.json)由同版 CLI 的 `api lite` 生成。使用 `ruvue api event.input --json` 查看 Rust 派发字段与 UI 目标证据。派发来自 eventContract，声明来自 WebRef。Rust 接收者、参数、约束、生命周期和失败语义仍由 nativeBinding 决定。标准 IDL 和摘要用于逐签名审阅，signatureVerified 为 false 时不能推导等价。上游重载不能启用 Rust 重载。
+
+事件按 UI 候选目标逐项保存冒泡比较、接口和取消标志。缺省标志为 unknown，条件行为为 conditional。同名事件的不同目标不可合并为行为结论。payload-listed 只核对载荷名。input 的第二个 Event 和 search 缺上游证据。click、wheel、scroll、scrollend、cancel、error 存在至少一条候选标志差异，需结合实际接收对象判读。behaviorVerified 为 false，不凭上游摘要推断时序、默认行为或解绑。现有 Rust 事件与生命周期测试、[URL WPT 固定用例](../../tools/web-seal.py)、原生视觉门禁独立保留。
+
+### 更新顺序
+
+1. 在 tools/webref 使用 npm install --save-exact --ignore-scripts 更新指定包。使用 npm ci --ignore-scripts 安装锁定包。
+2. 仅当 Rust 能力变化时，先在根目录执行 cargo ui-dev、python tools/docs.py target/debug/ruvue.exe --webref-inputs 和 python tools/style_matrix_audit.py。
+3. 在 tools/webref 执行 npm run diff，默认与 Git HEAD 比较，也可用 npm run diff -- BASE 指定基准。审阅来源、成员签名、事件目标及差异后运行 npm run audit 和 npm test。生成的 apps/cli/src/webref.json 只携带当前范围内的标准证据。
+4. 回到根目录重建 CLI，运行 python tools/docs.py target/debug/ruvue.exe，随后加 --check 复核。将源码、锁、投影和文档一起提交。日常构建不访问 npm。
+5. GitHub scope 日志与摘要按合入基准列出变化。reference 在 contracts 和 generated 计划下独立重算报告和 CLI 投影，再由文档检查核对 CLI、能力快照和 AI 描述。差异报告供评审，自动门禁检查一致性，不代替人工批准。

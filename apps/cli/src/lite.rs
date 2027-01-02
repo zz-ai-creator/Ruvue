@@ -4,6 +4,9 @@ use std::sync::LazyLock;
 
 static POLICY: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("lite-policy.json")).unwrap());
+// Generated offline from pinned WebRef. Never consulted by released() or validate().
+static WEBREF: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(include_str!("webref.json")).unwrap());
 static INDEX: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("lite-index.json")).unwrap());
 static RUST: LazyLock<Value> =
@@ -819,17 +822,33 @@ pub(super) fn query(
     name: Option<&str>,
     args: Option<&str>,
     target: Option<&str>,
-    api: &Value,
+    capabilities: &Value,
 ) -> Result<Value> {
+    let api = &capabilities["nativeHost"]["document"];
     let platform = target.unwrap_or(std::env::consts::OS);
     if target.is_some() && PLATFORMS.get(platform).is_none() {
         return Err("unknown desktop platform".into());
+    }
+    if let Some(event) = name.and_then(|n| n.strip_prefix("event.")) {
+        let spec = capabilities["eventContract"]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["name"] == event);
+        let Some(spec) = spec.filter(|_| args.is_none()) else {
+            return Ok(json!({"ok":false,"query":name,"decision":"deny",
+                "reason":"unknown event or arguments supplied to discovery"}));
+        };
+        return Ok(
+            json!({"ok":true,"query":name,"decision":"deny","reason":"discovery only",
+            "dispatch":spec,"standard":WEBREF["events"][event],"indexHash":WEBREF["indexHash"]}),
+        );
     }
     if name == Some("lite") || name.is_some_and(|n| n.starts_with("rust.")) {
         if args.is_some() {
             return Err("discovery does not accept arguments".into());
         }
-        let catalog = audit(api, platform)?;
+        let mut catalog = audit(api, platform)?;
         if let Some(key) = name.and_then(|n| n.strip_prefix("rust.")) {
             if key.contains(':') {
                 return Err("expected rust.TYPE.MEMBER".into());
@@ -842,6 +861,16 @@ pub(super) fn query(
             result["reason"] = "discovery only; validate a profile-qualified call".into();
             return Ok(result);
         }
+        catalog["indexHash"] = WEBREF["indexHash"].clone();
+        let mut events = serde_json::Map::new();
+        for spec in capabilities["eventContract"]["events"].as_array().unwrap() {
+            let event = spec["name"].as_str().unwrap();
+            events.insert(
+                event.into(),
+                json!({"dispatch":spec,"standard":WEBREF["events"][event]}),
+            );
+        }
+        catalog["events"] = events.into();
         return Ok(catalog);
     }
     member(name, args, api, platform)
@@ -913,8 +942,17 @@ fn member(name: Option<&str>, args: Option<&str>, api: &Value, platform: &str) -
         out["platform"] = json!({"target":platform,"requires":needs,"driverAvailable":supported(platform),"matrix":matrix,"scope":"static driver prerequisites only; no guarantee of runtime availability or verification"});
         out["module"] = meta[0].clone();
         out["declaredBy"] = meta[1].clone();
-        if key == "Element.setSelectionRange" {
-            out["standardReceivers"] = json!([meta[1], "HTMLTextAreaElement"]);
+        if let Some(standard) = WEBREF["web"].get(key) {
+            out["standard"] = standard.clone();
+            if standard["status"] == "receiver-specific" {
+                out["standardReceivers"] = standard["declarations"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|d| d["owner"].clone())
+                    .collect::<Vec<_>>()
+                    .into();
+            }
         }
         out["auditStatus"] = meta[2].clone();
         out["member"] = key.as_str().into();

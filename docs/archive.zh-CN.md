@@ -41,21 +41,23 @@
 - [在 VS Code 预览 .rv](guide/vscode.zh-CN.md) · `guide/vscode.zh-CN.md`
 - [构建并验证任务列表](guide/workflow.zh-CN.md) · `guide/workflow.zh-CN.md`
 
-## 接口与语法 (5)
+## 接口与语法 (6)
 
 - [CSS 支持参考](reference/css.zh-CN.md) · `reference/css.zh-CN.md`
 - [标签参考](reference/elements.zh-CN.md) · `reference/elements.zh-CN.md`
 - [DOM 事件与组件通信](reference/events.zh-CN.md) · `reference/events.zh-CN.md`
+- [Lite API 与事件索引](reference/lite.zh-CN.md) · `reference/lite.zh-CN.md`
 - [解析器 API](reference/parser.zh-CN.md) · `reference/parser.zh-CN.md`
 - [Rust 组件语法](reference/syntax.zh-CN.md) · `reference/syntax.zh-CN.md`
 
-## 数据与结构定义 (6)
+## 数据与结构定义 (7)
 
 - [style-matrix.json](architecture/style-matrix.json) · `architecture/style-matrix.json`
 - [webref-audit.json](architecture/webref-audit.json) · `architecture/webref-audit.json`
 - [css-gallery.json](media/css-gallery.json) · `media/css-gallery.json`
 - [capabilities.json](reference/capabilities.json) · `reference/capabilities.json`
 - [css-probes.json](reference/css-probes.json) · `reference/css-probes.json`
+- [lite.json](reference/lite.json) · `reference/lite.json`
 - [ruvue.schema.json](ruvue.schema.json) · `ruvue.schema.json`
 
 ## 架构 (13)
@@ -72,7 +74,7 @@
 - [Ruvue 整体编程模型](architecture/programming-model.zh-CN.md) · `architecture/programming-model.zh-CN.md`
 - [模板属性和样式访问范围规划](architecture/style-access.zh-CN.md) · `architecture/style-access.zh-CN.md`
 - [RA0–RA2 属性与样式审计](architecture/style-audit.zh-CN.md) · `architecture/style-audit.zh-CN.md`
-- [WR0–WR5 WebRef 标准归属审计](architecture/webref-audit.zh-CN.md) · `architecture/webref-audit.zh-CN.md`
+- [WR0–WR8 WebRef 标准归属审计](architecture/webref-audit.zh-CN.md) · `architecture/webref-audit.zh-CN.md`
 
 ## 样式与布局 (9)
 
