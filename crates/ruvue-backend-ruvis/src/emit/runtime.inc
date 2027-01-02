@@ -75,6 +75,14 @@ fn inline_transform(mut s:&str)->Option<Vec<CssOp>> {
     }
     Some(ops)
 }
+// Both template bindings and validated development overlays commit resolved
+// layout values. Keep the renderer in charge of measurement and damage.
+fn queue_layout(changes:&mut Vec<Change>,handle:Handle,layout:Style,current:Option<&Style>)->bool {
+    if current==Some(&layout){return false;}
+    changes.push(Change::Layout(handle,Box::new(layout)));
+    true
+}
+
 #[allow(dead_code)]
 mod inline_properties {
 // @inline_properties
@@ -3611,11 +3619,10 @@ impl Live {
                     }
                     // Compare the resolved values after transitions and overrides.
                     // The renderer remains the owner of measurement and damage.
-                    if self.fixed.is_none() || !partial
-                        || !scene.properties(h).is_ok_and(|(_,current)|*current==layout)
-                    {
-                        changes.push(Change::Layout(h, Box::new(layout)))
-                    }
+                    let current=if self.fixed.is_some() && partial {
+                        scene.properties(h).ok().map(|(_,style)|style)
+                    } else {None};
+                    queue_layout(&mut changes,h,layout,current);
                 }
                 if restyle || prev.as_ref().is_some_and(|p| p.text != d.text || p.semantics.vector_fields != d.semantics.vector_fields) {
                     let target = || match &visual {

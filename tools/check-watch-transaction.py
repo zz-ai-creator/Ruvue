@@ -68,6 +68,31 @@ fn revision_transaction(){
                 retired=Some(extra);
             }
         }
+        let rows=state.live.mounted.iter().filter_map(|(k,m)|
+            (k.1.is_some() && Inline::opacity(&m.inline)==Some(0.75))
+                .then(||(m.handle,paint_slot(&document(),k.0,m.variant)))).collect::<Vec<_>>();
+        assert_eq!(rows.len(),2);
+        let slot=rows[0].1;
+        assert_eq!(rows[1].1,slot);
+        let patch=|n|serde_json::json!([{"slots":[slot],"edges":{"gap.width":format!("length({n})")}}]).to_string();
+        let check=|scene:&Scene,n:f32|for &(handle,_) in &rows {
+            assert_eq!(scene.properties(handle).unwrap().1.gap.width,length(n));
+        };
+        check(&scene,8.);
+        state.live.css_clocks.insert(rows[1].0,Default::default());
+        assert!(!state.live.apply_style_edits(&mut scene,&patch(9),32_000_000.));
+        state.live.css_clocks.remove(&rows[1].0);
+        check(&scene,8.);
+        // Each row has 10px padding at scale 1 (22² preflight), but the
+        // full scene exceeds this budget only after applying the layout.
+        assert!(!state.live.layout_fits(&mut scene,10_000.));
+        assert!(!state.live.apply_style_edits(&mut scene,&patch(9),10_000.));
+        assert!(state.live.style_edits.is_empty());
+        check(&scene,8.);
+        assert!(state.live.apply_style_edits(&mut scene,&patch(9),32_000_000.));
+        check(&scene,9.);
+        assert!(state.live.apply_style_edits(&mut scene,&patch(8),32_000_000.));
+        check(&scene,8.);
         return;
     }
     // Differential check on the existing fixture, also covering duplicate ACKs,
@@ -225,6 +250,9 @@ def run_case(cli, out, mode):
         source = entry.read_text(encoding="utf8").replace(
             "tasks: vec![]", 'tasks: vec![Task { id: 1, title: "First".into(), done: false }]')
         source = source.replace("</template>", '<div/><div/><div/><input aria-label="Suffix" v-model="draft"/></template>')
+        source = source.replace('class="row" v-for=', 'class="row" :style="{ opacity: fade }" v-for=')
+        source = source.replace("impl State {", 'impl State { fn fade(&self)->String { "0.75".into() }')
+        source = source.replace('done: false }]', 'done: false }, Task { id: 2, title: "Second".into(), done: false }]')
         entry.write_text(source, encoding="utf8")
     def flatten_entry():
         body = component.read_text(encoding="utf8")

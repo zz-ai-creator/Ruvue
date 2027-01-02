@@ -553,51 +553,121 @@ impl WatchFrame {
     }
 }
 
-type Fields<'a> = BTreeMap<String, &'a RawValue>;
+#[cfg(test)]
+thread_local! {static FULL_PARSES:std::cell::Cell<usize>=const {std::cell::Cell::new(0)};static FIELD_COPIES:std::cell::Cell<usize>=const {std::cell::Cell::new(0)};}
+type Fields<'a> = BTreeMap<&'a str, &'a RawValue>;
+fn fields(json: &str) -> Option<Fields<'_>> {
+    let map: Fields = serde_json::from_str(json).ok()?;
+    #[cfg(test)]
+    FIELD_COPIES.with(|c| {
+        c.set(
+            c.get()
+                + map
+                    .keys()
+                    .filter(|k| !json.as_bytes().as_ptr_range().contains(&k.as_ptr()))
+                    .count(),
+        )
+    });
+    Some(map)
+}
+
+// Both inputs are canonical compiler paints, never untrusted wire input.
+// Their single top-level layout object is always present. Reject nested or
+// escaped layout data and any ambiguous marker, then prove that every byte
+// outside the scalar substitutions is unchanged.
+fn flat_layout(paint: &str) -> Option<(&str, &str, &str)> {
+    let marker = r#""layout":{"#;
+    let (pre, rest) = paint.split_once(marker)?;
+    let (edges, post) = rest.split_once('}')?;
+    if rest.contains(marker) || edges.contains(['{', '[', '\\']) {
+        return None;
+    }
+    Some((pre, edges, post))
+}
+
+fn scalar_edit(slot: usize, old: &str, new: &str) -> Option<StyleEdit> {
+    let (pre, a, post) = flat_layout(old)?;
+    let (start, b, end) = flat_layout(new)?;
+    if pre != start || post != end || a == b {
+        return None;
+    }
+    let mut edges = BTreeMap::new();
+    let mut next = b.split(',');
+    for left in a.split(',') {
+        let right = next.next()?;
+        if left == right {
+            continue;
+        }
+        let (name, before) = left.split_once(':')?;
+        let (key, after) = right.split_once(':')?;
+        if name != key || !before.starts_with("\"length(") {
+            return None;
+        }
+        let key = key.strip_prefix('"')?.strip_suffix('"')?;
+        let value = after.strip_prefix('"')?.strip_suffix('"')?;
+        edges.insert(key.to_owned(), Some(value.to_owned()));
+    }
+    if next.next().is_some() {
+        return None;
+    }
+    let change = StyleEdit {
+        slots: vec![slot],
+        edges,
+        background: None,
+    };
+    change.valid().then_some(change)
+}
+
+fn edge_delta(change: &mut StyleEdit, old: &str, new: &str) -> Option<()> {
+    let x = fields(old)?;
+    let y = fields(new)?;
+    for &name in x.keys().chain(y.keys().filter(|k| !x.contains_key(**k))) {
+        let left = x.get(name).map(|v| v.get());
+        let right = y.get(name).map(|v| v.get());
+        if left == right {
+            continue;
+        }
+        if name.starts_with("min_size.") && !left.is_some_and(|s| s.starts_with("\"length(")) {
+            return None;
+        }
+        change.edges.insert(
+            name.to_owned(),
+            right.map(serde_json::from_str).transpose().ok()?,
+        );
+    }
+    Some(())
+}
 
 fn edit(slot: usize, old: &str, new: &str) -> Option<StyleEdit> {
-    let a: Fields = serde_json::from_str(old).ok()?;
-    let b: Fields = serde_json::from_str(new).ok()?;
     let mut change = StyleEdit {
         slots: vec![slot],
         edges: BTreeMap::new(),
         background: None,
     };
-    if !a.keys().eq(b.keys()) {
-        return None;
+    if let Some(direct) = scalar_edit(slot, old, new) {
+        return Some(direct);
     }
-    for (k, v) in a {
-        let next = b[&k].get();
-        if v.get() == next {
-            continue;
+    #[cfg(test)]
+    FULL_PARSES.with(|c| c.set(c.get() + 2));
+    {
+        let a = fields(old)?;
+        let b = fields(new)?;
+        if !a.keys().eq(b.keys()) {
+            return None;
         }
-        match k.as_str() {
-            "background" => {
-                serde_json::from_str::<u32>(v.get()).ok()?;
-                change.background = Some(serde_json::from_str(next).ok()?);
+        for (key, v) in a {
+            let next = b[key].get();
+            if v.get() == next {
+                continue;
             }
-            "layout" => {
-                let x: Fields = serde_json::from_str(v.get()).ok()?;
-                let y: Fields = serde_json::from_str(next).ok()?;
-                for name in x.keys().chain(y.keys()) {
-                    let left = x.get(name).map(|v| v.get());
-                    let right = y.get(name).map(|v| v.get());
-                    if left != right {
-                        // Minimum dimensions default to auto, never to length zero.
-                        // Restrict overlays to existing, literal dimensions.
-                        if name.starts_with("min_size.")
-                            && !left.is_some_and(|s| s.starts_with("\"length("))
-                        {
-                            return None;
-                        }
-                        change.edges.insert(
-                            name.clone(),
-                            right.map(serde_json::from_str).transpose().ok()?,
-                        );
-                    }
+            match key {
+                "background" => {
+                    serde_json::from_str::<u32>(v.get()).ok()?;
+                    change.background = Some(serde_json::from_str(next).ok()?);
                 }
+                "layout" => edge_delta(&mut change, v.get(), next)?,
+                _ => return None,
             }
-            _ => return None,
         }
     }
     change.valid().then_some(change)
@@ -665,6 +735,22 @@ mod tests {
         )
     }
     #[test]
+    fn watch_direct_layout_proof() {
+        let old = r#"{"background":5,"layout":{"padding.top":"length(2)","padding.bottom":"length(2)"},"opacity":1}"#;
+        let new = old.replace("length(2)", "length(3)");
+        let delta = scalar_edit(1, old, &new).unwrap();
+        assert_eq!(delta.edges.len(), 2);
+        for bad in [
+            new.replace("opacity\":1", "opacity\":0"),
+            new.replace("length(3)", "length(6000)"),
+            new.replace("padding.top", "margin.top"),
+            new.replace("length(3)", "percent(0.3)"),
+        ] {
+            assert!(scalar_edit(1, old, &bad).is_none());
+        }
+    }
+
+    #[test]
     fn watch_style_scalar_and_removal() {
         let mut v = view();
         v["styles"][0]["layout"] = json!({"gap.width":"length(3.0)","padding.top":"length(1)"});
@@ -730,9 +816,12 @@ mod tests {
         let path = root.join("App.rv");
         let css = root.join("style.css");
         let alternating = std::env::var_os("RUVUE_BENCH_ALTERNATE").is_some();
+        let workload = std::env::var("RUVUE_BENCH_STYLE").unwrap_or_default();
         let siblings = (1..count)
             .map(|i| {
-                if alternating && i % 2 == 0 {
+                if !workload.is_empty() && i % 10 == 0 {
+                    r#"<div class="hot"></div>"#
+                } else if alternating && i % 2 == 0 {
                     r#"<div class="other"></div>"#
                 } else {
                     r#"<div class="cold"></div>"#
@@ -753,8 +842,16 @@ mod tests {
         let mut state = None;
         for i in 0..9 {
             let color = if i % 2 == 0 { "#123456" } else { "#654321" };
-            fs::write(&css,format!(".cold{{width:4px;height:4px}}.other{{width:5px;height:6px}}.hot{{width:8px;height:8px;background-color:{color}}}")).unwrap();
+            let n = 5 + i % 2;
+            let declaration = match workload.as_str() {
+                "padding" => format!("--gap:2px;padding:{n}px var(--gap)"),
+                "minimum" => format!("min-width:{n}px"),
+                _ => format!("background-color:{color}"),
+            };
+            fs::write(&css,format!(".cold{{width:4px;height:4px}}.other{{width:5px;height:6px}}.hot{{width:8px;height:8px;{declaration}}}")).unwrap();
             super::super::development::NODE_ENCODINGS.with(|n| n.set(0));
+            FULL_PARSES.with(|c| c.set(0));
+            FIELD_COPIES.with(|c| c.set(0));
             let start = Instant::now();
             let (program, mut next) = prior.compile(&path, None, Default::default()).unwrap();
             let compiled = start.elapsed();
@@ -773,6 +870,18 @@ mod tests {
                 assert_eq!(encoded, 0);
                 assert!(Arc::ptr_eq(&prior.structure, &frame.structure));
                 if i >= 2 {
+                    if !workload.is_empty() {
+                        println!("FULL_PARSES {}", FULL_PARSES.with(|c| c.get()));
+                        println!(
+                            "STYLE {} {} {} {} {} {}",
+                            next.timings.reused_matches,
+                            next.timings.cascades,
+                            next.timings.computed,
+                            FIELD_COPIES.with(|c| c.replace(0)),
+                            elapsed.as_micros(),
+                            bytes.len()
+                        );
+                    }
                     println!(
                         "BENCH2 {} {} {} {} {} {}",
                         compiled.as_micros(),
@@ -1022,6 +1131,11 @@ mod tests {
             ("a", "a", "14px", "#112233", true),
             ("a", "a", "14px", "#334455", true),
             ("a", "a", "14.5px", "#334455", true),
+            ("a", "a", "5px var(--gap, 2px)", "#334455", false),
+            ("a", "a", "6px var(--gap, 2px)", "#334455", true),
+            ("a", "a", "6px var(--gap, 3px)", "#334455", false),
+            ("a", "a", "7px var(--other, 3px)", "#334455", false),
+            ("a", "a", "7px var(--other, 3px) 4px", "#334455", false),
             ("a", "a", "var(--pad, 14px)", "#334455", false),
             ("a", "b", "var(--pad, 14px)", "#334455", false),
             ("b", "b", "var(--pad, 14px)", "#334455", false),

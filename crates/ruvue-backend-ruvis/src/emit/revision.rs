@@ -55,12 +55,12 @@ struct Environment {
 // The serialized CSS contract omits source, rank and diagnostic fields.
 // Compare the effective rules after expansion and relation binding instead.
 fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
-    compare_rule(a, b, false)
+    compare_rule(a, b, false, None)
 }
 
 // Selector analysis can survive a value-only edit. Computed style and paint
 // still use the strict comparison, including declaration source positions.
-fn compare_rule(a: &StyleRule, b: &StyleRule, analysis: bool) -> bool {
+fn compare_rule(a: &StyleRule, b: &StyleRule, analysis: bool, replacement: Option<usize>) -> bool {
     let StyleRule {
         font_face,
         starting,
@@ -106,29 +106,34 @@ fn compare_rule(a: &StyleRule, b: &StyleRule, analysis: bool) -> bool {
         && (analysis || *byte == b.byte)
         && *class == b.class
         && values.len() == b.values.len()
-        && values.iter().zip(&b.values).all(|(x, y)| {
-            let ruvue_css::Declaration {
-                registration,
-                keyframes,
-                important,
-                name,
-                domain,
-                value,
-                byte,
-                source,
-            } = x;
-            (analysis
-                || byte
-                    .checked_sub(*declaration_base)
-                    .is_some_and(|offset| Some(offset) == y.byte.checked_sub(b.declaration_base)))
-                && *registration == y.registration
-                && *keyframes == y.keyframes
-                && *important == y.important
-                && *name == y.name
-                && *domain == y.domain
-                && ((*value == y.value && *source == y.source)
-                    || (analysis && *source != y.source && value_only(name, source, &y.source)))
-        })
+        && values
+            .iter()
+            .zip(&b.values)
+            .enumerate()
+            .all(|(index, (x, y))| {
+                let ruvue_css::Declaration {
+                    registration,
+                    keyframes,
+                    important,
+                    name,
+                    domain,
+                    value,
+                    byte,
+                    source,
+                } = x;
+                (analysis
+                    || byte.checked_sub(*declaration_base).is_some_and(|offset| {
+                        Some(offset) == y.byte.checked_sub(b.declaration_base)
+                    }))
+                    && *registration == y.registration
+                    && *keyframes == y.keyframes
+                    && *important == y.important
+                    && *name == y.name
+                    && *domain == y.domain
+                    && (replacement == Some(index)
+                        || (*value == y.value && *source == y.source)
+                        || (analysis && *source != y.source && value_only(name, source, &y.source)))
+            })
 }
 
 // Inline runs have independent selector trees. Include skipped compiler fields
@@ -252,7 +257,6 @@ fn literal_minimum(
         return None;
     }
     let old = previous.get(index)?;
-    let mut normalized = rule.clone();
     let pos = rule
         .values
         .iter()
@@ -263,9 +267,7 @@ fn literal_minimum(
     if !matches!(a.name.as_str(), "min-width" | "min-height") || a.name != b.name {
         return None;
     }
-    normalized.values[pos].source.clone_from(&a.source);
-    normalized.values[pos].value.clone_from(&a.value);
-    if !same_rule(&normalized, old) {
+    if !compare_rule(rule, old, false, Some(pos)) {
         return None;
     }
     let pixels = |raw: &str| {
@@ -739,6 +741,21 @@ fn value_only(name: &str, old: &str, new: &str) -> bool {
     if name.starts_with("--") {
         return false;
     }
+    // Only the first component changes. The exact remaining token stream
+    // preserves shorthand arity, references and fallback precedence.
+    if matches!(name, "padding" | "margin" | "gap")
+        && let (Some((x, tail)), Some((y, other))) = (old.split_once(' '), new.split_once(' '))
+        && tail == other
+        && tail.starts_with("var(")
+        && tail.ends_with(')')
+        && let Some(property) = ruvue_css::properties::inline_property(name)
+        && [x, y]
+            .iter()
+            .all(|n| n.ends_with("px") && property.scalar(n).is_some())
+    {
+        let mut reads = Vec::new();
+        return crate::style::token_reads(tail, &mut reads) && !reads.is_empty();
+    }
     let literal = |s: &str| {
         s.strip_suffix("px")
             .is_some_and(|n| n.parse::<u16>().is_ok())
@@ -759,7 +776,7 @@ fn value_only(name: &str, old: &str, new: &str) -> bool {
 }
 
 fn same_dependencies(a: &StyleRule, b: &StyleRule) -> bool {
-    compare_rule(a, b, true)
+    compare_rule(a, b, true, None)
 }
 impl<'a> Pass<'a> {
     pub fn index_tree(

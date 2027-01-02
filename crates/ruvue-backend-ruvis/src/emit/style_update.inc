@@ -47,7 +47,8 @@ impl PaintUsers{
         let mut check=|i:usize,edit:&StyleOverride|{
             let t=&specs[i];
             if i==0 || t.contents || t.image.is_some() || t.popup.is_some()
-                || t.editor.is_some() || !t.inline.is_empty()
+                || t.editor.is_some()
+                || t.inline.iter().any(|(key,_)|*key!="opacity" || edit.background.is_some())
                 || edit.background.is_some() && (nodes[i].literal.is_some() || t.native_choice){
                 return None
             }
@@ -189,7 +190,7 @@ impl Live {
             let Some(edit) = updates.get(&paint_slot(&doc, key.0, m.variant)) else {
                 continue;
             };
-            if !m.inline.is_empty()
+            if m.inline.iter().any(|v|v.name()!=Some("opacity") || edit.background.is_some())
                 || m.handle == scene.root()
                 || self.animations.contains_key(&(m.handle, 0))
                 || self.css_clocks.contains_key(&m.handle)
@@ -200,7 +201,7 @@ impl Live {
                 return false;
             };
             if !edit.edges.is_empty() {
-                old_edges.push((m.handle, layout.margin, layout.padding, layout.gap, layout.min_size));
+                let current=layout;
                 let layout = patch_layout(layout.clone(), edit.edges.iter(), [0.; 2]);
                 // Padding alone can exceed the surface budget. Reject before
                 // asking flex layout to resolve a negative inner viewport.
@@ -215,7 +216,9 @@ impl Live {
                 if (width.ceil()+2.) * (height.ceil()+2.) > pixel_limit {
                     return false;
                 }
-                changes.push(Change::Layout(m.handle, Box::new(layout)));
+                if queue_layout(&mut changes,m.handle,layout,Some(current)){
+                    old_edges.push((m.handle,current.margin,current.padding,current.gap,current.min_size));
+                }
             }
             if let Some(rgb) = edit.background {
                 let Visual::Panel(ink, radius) = visual else {
