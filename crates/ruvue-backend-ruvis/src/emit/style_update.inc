@@ -106,7 +106,11 @@ impl Live {
             .all(|m| match scene.layout_boxes(m.handle) {
                 Ok(Some(b)) => {
                     let [w, h] = b.border_size.map(|d| (f64::from(d) * scale).ceil() + 2.);
-                    w >= 2. && h >= 2. && w * h <= pixel_limit
+                    let fits = w >= 2. && h >= 2. && w * h <= pixel_limit;
+                    if !fits && std::env::var_os("RUVUE_WATCH_AUDIT").is_some() {
+                        eprintln!("watch snapshot_reason=raster width={w} height={h}");
+                    }
+                    fits
                 }
                 Ok(None) => true,
                 Err(_) => false,
@@ -240,6 +244,9 @@ impl Live {
                 .values()
                 .any(|m| m.css_scroll || scene.scroll_range(m.handle).is_some())
         {
+            if std::env::var_os("RUVUE_WATCH_AUDIT").is_some() {
+                eprintln!("watch snapshot_reason=scroll");
+            }
             return false;
         }
         let writes = changes.len();

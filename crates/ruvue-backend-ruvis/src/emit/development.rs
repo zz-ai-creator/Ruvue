@@ -162,7 +162,7 @@ impl Program {
         let mut owners = Vec::new();
         let mut tables = BTreeMap::new();
         let mut pool = Vec::new();
-        for (node, link) in ui.nodes.iter().zip(&self.links) {
+        for (node, link) in ui.nodes.iter().zip(self.links.iter()) {
             // Reuse only immutable tables. Literals and script bindings remain
             // instance-local. Images can override dimensions during encoding.
             let owner = node.style_owner;

@@ -4,11 +4,11 @@ use std::{
     path::{Path, PathBuf},
 };
 pub(super) fn prepare_styles(
-    c: &mut ruvue_compiler::Component,
+    styles: &mut Vec<ruvue_css::StyleRule>,
     mut next_offset: usize,
 ) -> BTreeMap<usize, (PathBuf, String)> {
     let mut sources = BTreeMap::new();
-    crate::style::prepare(&mut c.styles);
+    crate::style::prepare(styles);
     let mut offsets = BTreeMap::new();
     let mut file_base = |file: &Path| {
         *offsets.entry(file.to_owned()).or_insert_with(|| {
@@ -19,7 +19,7 @@ pub(super) fn prepare_styles(
             base
         })
     };
-    for rule in &mut c.styles {
+    for rule in styles {
         if let Some(file) = rule.origin.as_ref().or(rule.component_source.as_deref()) {
             rule.declaration_base = file_base(file);
         }

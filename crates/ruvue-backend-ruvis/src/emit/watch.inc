@@ -57,7 +57,8 @@ impl ViewUpdates {
             && let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
         {
             *last = self.revisions;
-            eprintln!("ruvue-present {} {} {}", std::process::id(), self.revisions, now.as_nanos());
+            let line=format!("ruvue-present {} {} {}\n", std::process::id(), self.revisions, now.as_nanos());
+            let _=std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
         }
     }
     fn new(wake: Arc<OnceLock<desktop::Wake>>) -> Option<Self> {

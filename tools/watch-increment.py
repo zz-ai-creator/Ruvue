@@ -56,6 +56,15 @@ def measure(binary, count, alternating, style=None):
         for sample, detail in zip(rows, details, strict=True):
             if detail[4:] != sample[2:4] or detail[3] or sample[4]:
                 raise RuntimeError(f"Unexpected style update: {sample}, {detail}")
+        stages = [json.loads(line[4:]) for line in output.splitlines() if line.startswith("RA9 ")]
+        if len(stages) != len(rows) or any(
+            not stage["reused_frontend"] or not stage["reused_tree_index"]
+            or stage["shared_leaves"] != count - 2 or stage["reused_matches"] != 4
+            for stage in stages
+        ):
+            raise RuntimeError(f"Unexpected external stylesheet invalidation: {stages}")
+        for key in ("shared_leaves", "frontend_us", "styles_us", "reused_projections"):
+            result[key] = median(stage[key] for stage in stages)
         names = ["reused_matches", "cascades", "computed", "comparison_key_copies"]
         result.update(zip(names, map(median, zip(*(row[:4] for row in details))), strict=True))
         result["full_paint_parses"] = max(parses)

@@ -852,13 +852,17 @@ fn watch(
         // handled even if the final bytes equal this first scan (edit/revert).
         let start = Instant::now();
         let _ = tracked.scan(false);
+        // The host writes presentation markers to the same pipe. Serialize
+        // the entire audit line before writing so JSON tokens cannot interleave.
+        let write_audit = |data: serde_json::Value| {
+            let _ = std::io::stderr().write_all(format!("ruvue-compile {data}\n").as_bytes());
+        };
         if changed.try_recv().is_ok() {
             invalidated = true;
             tracked.rescan = true;
         } else if audit {
-            eprintln!(
-                "ruvue-compile {}",
-                json!({"revision":0,"accepted":true,"sent":false,"startup":true,"bytes":0,"scan_us":start.elapsed().as_micros(),"compile_us":0})
+            write_audit(
+                json!({"revision":0,"accepted":true,"sent":false,"startup":true,"bytes":0,"scan_us":start.elapsed().as_micros(),"compile_us":0}),
             );
         }
         input.write_all(initial)?;
@@ -888,9 +892,8 @@ fn watch(
             invalidated = true;
             let failed = |stage: &str| {
                 if audit {
-                    eprintln!(
-                        "ruvue-compile {}",
-                        json!({"changes":changes,"accepted":false,"failed":stage,"elapsed_us":start.elapsed().as_micros()})
+                    write_audit(
+                        json!({"changes":changes,"accepted":false,"failed":stage,"elapsed_us":start.elapsed().as_micros()}),
                     );
                 }
             };
@@ -1052,13 +1055,12 @@ fn watch(
                 }
             }
             if audit {
-                eprintln!(
-                    "ruvue-compile {}",
+                write_audit(
                     json!({"changes":changes,"revision":revision,"accepted":success,"sent":changed_view,
                     "paint_attempt":paint_delta,"paint_delta":paint_delta && local && success,"bytes":bytes,"local":local && !paint_delta,"snapshot":snapshot.is_some(),"full_bytes":size,"scan_us":scanned.as_micros(),"compile_us":(compiled-scanned).as_micros(),
                     "lower":next.timings,"host_us":(prepared-compiled).as_micros(),"view_us":(built-prepared).as_micros(),
                     "encode_us":(encoded-compared).as_micros(),"compare_us":(compared-built).as_micros(),
-                    "ack_us":if changed_view{(start.elapsed()-encoded).as_micros()}else{0}})
+                    "ack_us":if changed_view{(start.elapsed()-encoded).as_micros()}else{0}}),
                 );
             }
             if success {

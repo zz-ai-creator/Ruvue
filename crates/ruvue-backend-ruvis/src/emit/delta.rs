@@ -73,7 +73,7 @@ impl Structure {
 pub struct WatchState {
     resources: Vec<String>,
     structure: Arc<Structure>,
-    links: Vec<Link>,
+    links: Arc<Vec<Link>>,
     paints: Vec<Arc<str>>,
     size: usize,
 }
@@ -208,7 +208,7 @@ impl WatchFrame {
             .iter()
             .flat_map(|(n, row)| std::iter::repeat_n(row.as_ref(), *n));
         let nodes = rows
-            .zip(&self.program.links)
+            .zip(self.program.links.iter())
             .map(|(row, link)| Program::node_record(row, link))
             .collect::<Result<Vec<_>, _>>()
             .ok()?;
@@ -308,7 +308,7 @@ impl WatchFrame {
         let mut size = old.size;
         let mut edits = Vec::new();
         let mut wrappers = Vec::new();
-        for (i, (a, b)) in old.links.iter().zip(&self.program.links).enumerate() {
+        for (i, (a, b)) in old.links.iter().zip(self.program.links.iter()).enumerate() {
             if a.runs == b.runs && a.run_ids == b.run_ids {
                 size = adjust_offsets(size, std::slice::from_ref(a), std::slice::from_ref(b))?;
                 continue;
@@ -429,7 +429,7 @@ impl WatchFrame {
             .ui
             .nodes
             .iter()
-            .zip(&self.program.links)
+            .zip(self.program.links.iter())
             .all(|(node, link)| {
                 matches!(node.primitive.as_str(), "$document" | "div" | "text")
                     && *link
@@ -525,7 +525,7 @@ impl WatchFrame {
         if !Arc::ptr_eq(&old.structure, &self.structure) && *old.structure != *self.structure {
             return self.text_changes(old);
         }
-        if old.links != self.program.links {
+        if !Arc::ptr_eq(&old.links, &self.program.links) && old.links != self.program.links {
             return self.inline_changes(old);
         }
         let mut size = old.size;
@@ -871,6 +871,7 @@ mod tests {
                 assert!(Arc::ptr_eq(&prior.structure, &frame.structure));
                 if i >= 2 {
                     if !workload.is_empty() {
+                        println!("RA9 {}", serde_json::to_string(&next.timings).unwrap());
                         println!("FULL_PARSES {}", FULL_PARSES.with(|c| c.get()));
                         println!(
                             "STYLE {} {} {} {} {} {}",
@@ -907,6 +908,75 @@ mod tests {
             prior = next;
         }
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn external_layout_replay_matches_clean_and_survives_rejection() {
+        use std::fs;
+        let dir = std::env::temp_dir().join(format!("watch-replay-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("App.rv");
+        let css = dir.join("layout.css");
+        let source = r#"<template><div class="a"></div><div class="b"></div><div class="a"></div><div class="b"><div class="a"></div></div></template>
+<script lang="rust">type State=i32;</script>
+<style src="./layout.css"></style>"#;
+        fs::write(&path, source).unwrap();
+        let mut prior = WatchRevision::default();
+        let mut accepted = None;
+        for (index, (width, gap, expected)) in [
+            (5, 2, false),
+            (16, 2, true),
+            (16, 2, true),
+            (5, 2, true),
+            (5, 3, false),
+            (7, 3, true),
+            (8, 3, false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if index == 2 {
+                fs::remove_file(&css).unwrap();
+                assert!(prior.compile(&path, None, Default::default()).is_err());
+            }
+            if index == 6 {
+                fs::write(&path, source.replace("class=\"a\"", "class=\"b\"")).unwrap();
+            }
+            fs::write(&css,format!(".a{{--gap:{gap}px;min-width:{width}px;padding:{width}px var(--gap)}}.b{{height:7px}}")).unwrap();
+            let (p, mut next) = prior.compile(&path, None, Default::default()).unwrap();
+            assert_eq!(next.timings.reused_frontend, expected, "{index}");
+            assert_eq!(next.timings.reused_tree_index, expected);
+            assert_eq!(next.timings.shared_leaves, usize::from(expected));
+            let frame = p.watch_frame("software", &mut next).unwrap();
+            let cold = crate::compile_watch(&path, None).unwrap();
+            assert_eq!(
+                frame
+                    .program()
+                    .development_ir("software", "desktop")
+                    .unwrap(),
+                cold.development_ir("software", "desktop").unwrap()
+            );
+            assert_eq!(frame.program().sources, cold.sources);
+            let full = cold.development_ir("software", "desktop").unwrap();
+            let size = serde_json::to_vec(&full).unwrap().len();
+            assert!(
+                frame.paints.iter().map(|p| p.as_ref()).eq(full["styles"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.to_string()))
+            );
+            if expected {
+                let (payload, measured) = frame.changes(accepted.as_ref().unwrap()).unwrap();
+                assert_eq!(measured, size);
+                assert_eq!(payload.first(), Some(&b'!'));
+            }
+            if index != 1 {
+                accepted = Some(frame.accept(size));
+                prior = next;
+            }
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -38,6 +38,9 @@ fn invalid_image_content(node: &UiNode, hidden: bool) -> bool {
 mod choices;
 #[path = "components.rs"]
 mod components;
+#[path = "frontend.rs"]
+mod frontend;
+pub(super) use frontend::Frontend;
 #[path = "form.rs"]
 mod form;
 #[path = "images.rs"]
@@ -2530,7 +2533,7 @@ pub struct Program {
     pub native: ruvue_compiler::native::Imports,
     pub contracts: BTreeMap<PathBuf, ruvue_compiler::ComponentApi>,
     pub ui: StaticUi,
-    links: Vec<Link>,
+    links: Arc<Vec<Link>>,
 }
 
 pub fn compile_program(path: &Path) -> Result<Program, Diagnostic> {
@@ -2607,6 +2610,11 @@ impl WatchRevision {
         resolver: Option<Resolver>,
         features: RendererFeatures,
     ) -> Result<(Program, Self), Diagnostic> {
+        if let Some(front) = &self.frontend
+            && let Some(pair) = front.replay(self, path, resolver.as_ref(), features)
+        {
+            return Ok(pair);
+        }
         let mut pass = revision::Pass::new(self);
         let program = compile_inner(
             path,
@@ -2698,7 +2706,7 @@ fn compile_inner(
         }
     }
     c.styles.retain(|r| r.font_face.is_none());
-    let style_sources = components::prepare_styles(&mut c, src.len() + 1);
+    let style_sources = components::prepare_styles(&mut c.styles, src.len() + 1);
     let detected: Vec<String> = c
         .root
         .descendants()
@@ -3124,7 +3132,7 @@ fn compile_inner(
             }
         }
     }
-    let layout_warnings = flex_uses
+    let layout_warnings: Vec<_> = flex_uses
         .into_iter()
         .filter(|&(_, used)| !used)
         .map(|(at, _)| {
@@ -3189,21 +3197,49 @@ fn compile_inner(
             "State bindings and event handlers require a Rust root".into(),
         ));
     }
-    let native = c.setup.native;
+    let native = std::mem::take(&mut c.setup.native);
+    let links = Arc::new(pass.links);
+    let behavior = c.rust.take();
+    let contracts = std::mem::take(&mut c.imported_apis);
     if let Some(r) = revision {
         r.next.timings.frontend_us = (lowering - start).as_micros();
         r.next.timings.styles_us = (finish - lowering).as_micros();
+        if !r.next.timings.budget_exceeded
+            && !r.next.timings.css_warnings
+            && layout_warnings.is_empty()
+            && native.is_empty()
+            && contracts.is_empty()
+            && switches.is_empty()
+            && behavior.is_some()
+            && sources.len() > 1
+            && sources[1..] == c.setup.files
+            && c.setup
+                .files
+                .iter()
+                .all(|f| ruvue_compiler::ResourceKind::Style.accepts(f))
+            && Frontend::eligible(&c, &ui, src.len())
+        {
+            r.next.frontend = Some(Arc::new(Frontend {
+                src,
+                path: path.into(),
+                component: c,
+                features,
+                links: links.clone(),
+                behavior: behavior.clone(),
+                bridge: bridge_data.clone(),
+            }));
+        }
         r.next.timings.finish_us = finish.elapsed().as_micros();
     }
     Ok(Program {
         layout_warnings,
         rust: out,
-        behavior: c.rust,
+        behavior,
         ui,
         sources,
         native,
-        contracts: c.imported_apis,
-        links: pass.links,
+        contracts,
+        links,
         bridge_data,
         deferred,
     })

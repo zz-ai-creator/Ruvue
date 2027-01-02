@@ -5,9 +5,10 @@ use std::collections::BTreeSet;
 
 #[derive(Default)]
 pub struct WatchRevision {
-    analysis_key: Vec<u8>,
+    pub(super) frontend: Option<Arc<live::Frontend>>,
+    analysis_key: Arc<Vec<u8>>,
     // Slices of one preorder key, in StaticUi::push order (no copied subtrees).
-    subtrees: Vec<std::ops::Range<usize>>,
+    subtrees: Arc<Vec<std::ops::Range<usize>>>,
     analysis: BTreeMap<usize, Analysis>,
     rules: Vec<StyleRule>,
     environment: Option<Environment>,
@@ -18,6 +19,9 @@ pub struct WatchRevision {
 
 #[derive(Default, Debug, Serialize)]
 pub struct WatchTimings {
+    pub reused_frontend: bool,
+    pub reused_tree_index: bool,
+    pub shared_leaves: usize,
     pub frontend_us: u128,
     pub styles_us: u128,
     pub finish_us: u128,
@@ -403,6 +407,7 @@ impl WatchRevision {
 }
 
 pub(super) struct Pass<'a> {
+    pub(super) leaves: BTreeMap<(usize, usize, Option<usize>), BTreeMap<String, usize>>,
     pub previous: &'a WatchRevision,
     pub next: WatchRevision,
     analysis_bytes: usize,
@@ -423,6 +428,7 @@ pub(super) struct Pass<'a> {
 impl<'a> Pass<'a> {
     pub fn new(previous: &'a WatchRevision) -> Self {
         Self {
+            leaves: Default::default(),
             previous,
             next: WatchRevision {
                 structure: previous.structure.clone(),
@@ -512,8 +518,8 @@ impl<'a> Pass<'a> {
     fn disable(&mut self) {
         self.next.timings.budget_exceeded = true;
         self.next.analysis.clear();
-        self.next.analysis_key = Vec::new();
-        self.next.subtrees = Vec::new();
+        self.next.analysis_key = Default::default();
+        self.next.subtrees = Default::default();
         self.next.rows.clear();
         self.stable.clear();
         self.layout_only.clear();
@@ -650,8 +656,8 @@ impl<'a> Pass<'a> {
         // Cascade rows have priority over optional analysis metadata.
         if self.analysis_bytes > left {
             self.next.analysis.clear();
-            self.next.analysis_key = Vec::new();
-            self.next.subtrees = Vec::new();
+            self.next.analysis_key = Default::default();
+            self.next.subtrees = Default::default();
             self.analysis_bytes = 0;
         }
         // Descendants read both static states and live variants. Group flags
@@ -710,8 +716,8 @@ impl<'a> Pass<'a> {
         self.next.timings.css_warnings = ruvue_compiler::css_diagnostics::has_warnings();
         if !self.enabled() || self.next.timings.css_warnings {
             self.next.analysis.clear();
-            self.next.analysis_key = Vec::new();
-            self.next.subtrees = Vec::new();
+            self.next.analysis_key = Default::default();
+            self.next.subtrees = Default::default();
             // Keep immutable rows for sharing within this frame only.
             // Invalidate the environment immediately and release at finish_frame.
             if !self.enabled() {
@@ -775,7 +781,7 @@ fn value_only(name: &str, old: &str, new: &str) -> bool {
     scalar(old) && scalar(new) && old.ends_with("px") == new.ends_with("px")
 }
 
-fn same_dependencies(a: &StyleRule, b: &StyleRule) -> bool {
+pub(super) fn same_dependencies(a: &StyleRule, b: &StyleRule) -> bool {
     compare_rule(a, b, true, None)
 }
 impl<'a> Pass<'a> {
@@ -821,15 +827,24 @@ impl<'a> Pass<'a> {
             }
             Ok(())
         }
-        let mut key = Key(Vec::new(), self.remaining);
-        let mut rows = Vec::new();
-        if serde_json::to_writer(&mut key, &(relations, possible))
-            .and_then(|_| visit(root, &mut key, &mut rows, true))
-            .is_err()
+        let (key, rows) = if self.next.timings.reused_frontend && !self.previous.subtrees.is_empty()
         {
-            return;
-        }
-        let key = key.0;
+            self.next.timings.reused_tree_index = true;
+            (
+                self.previous.analysis_key.clone(),
+                self.previous.subtrees.clone(),
+            )
+        } else {
+            let mut key = Key(Vec::new(), self.remaining);
+            let mut rows = Vec::new();
+            if serde_json::to_writer(&mut key, &(relations, possible))
+                .and_then(|_| visit(root, &mut key, &mut rows, true))
+                .is_err()
+            {
+                return;
+            }
+            (Arc::new(key.0), Arc::new(rows))
+        };
         let cost = key.capacity() + rows.capacity() * size_of::<std::ops::Range<usize>>();
         if cost > self.remaining {
             return;
