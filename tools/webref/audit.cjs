@@ -1,0 +1,159 @@
+'use strict';
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const {createHash} = require('node:crypto');
+const {execFileSync} = require('node:child_process');
+process.chdir(__dirname);
+const read = path => JSON.parse(fs.readFileSync(path));
+const hash = data => createHash('sha256').update(JSON.stringify(data)).digest('hex');
+const sorted = xs => [...new Set(xs)].sort();
+function group(rows, key) {
+  return Object.groupBy(rows, row => row[key]);
+}
+
+async function index() {
+  const lock = read('package-lock.json').packages;
+  const sources = {};
+  for (const [path, pkg] of Object.entries(lock)) {
+    if (!path) continue;
+    assert.equal(read(path + '/package.json').version, pkg.version);
+    assert.match(pkg.integrity, /^sha512-/);
+    sources[path.slice('node_modules/'.length)] = [pkg.version, pkg.integrity];
+  }
+  const ast = await require('@webref/idl').parseAll();
+  const definitions = Object.keys(ast).sort().flatMap(spec =>
+    ast[spec].map(node => ({spec, ...node.toJSON()})));
+  const idl = group(definitions.filter(d => d.name), 'name');
+  const includes = group(definitions.filter(d => d.type === 'includes'), 'target');
+  const elements = await require('@webref/elements').listAll();
+  const tags = group(Object.keys(elements).sort().flatMap(spec =>
+    elements[spec].elements.map(e => ({spec, ...e}))), 'name');
+  const events = group(await require('@webref/events').listAll(), 'type');
+  const css = await require('@webref/css').listAll();
+  const unresolved = new Set();
+  function ref(kind, name) {
+    if (name && !idl[name]) unresolved.add(kind + '/' + name);
+  }
+  for (const d of definitions) {
+    ref('base', d.inheritance);
+    if (d.type === 'includes') {
+      ref('target', d.target);
+      ref('mixin', d.includes);
+    }
+  }
+  for (const e of Object.values(tags).flat()) ref('tag', e.interface);
+  for (const e of Object.values(events).flat()) {
+    ref('event', e.interface);
+    for (const t of e.targets ?? []) ref('eventTarget', t.target);
+  }
+  return {sources, idl, includes, tags, events, css, unresolved: sorted(unresolved)};
+}
+
+function lookup(db, name) {
+  if (!/^[\w-]+(?:\.[\w-]+)?$/.test(name)) return [];
+  const [owner, member] = name.split('.');
+  const seen = new Set();
+  const hits = [];
+  function visit(type) {
+    if (!type || seen.has(type)) return;
+    seen.add(type);
+    for (const d of db.idl[type] ?? []) {
+      if (!member && !d.partial && d.type === 'interface') hits.push([type,d.spec,d.type]);
+      if (!member) continue;
+      for (const m of d.members ?? []) {
+        if (m.name === member) hits.push([type,d.spec,m.type]);
+        // Web IDL generates these operations for setlike declarations.
+        if (m.type === 'setlike' && (member === 'has' ||
+            (!m.readonly && ['add','delete'].includes(member)))) hits.push([type,d.spec,'setlike']);
+      }
+      visit(d.inheritance);
+    }
+    if (member) for (const link of db.includes[type] ?? []) visit(link.includes);
+  }
+  visit(owner);
+  return hits;
+}
+
+function audit(db) {
+  const cap = read('../../docs/reference/capabilities.json');
+  const matrix = read('../../docs/architecture/style-matrix.json');
+  const current = JSON.parse(execFileSync('python', ['-B','-c',
+    'import sys,json;sys.path.insert(0,"..");import style_matrix_audit as m;print(json.dumps(m.build()))']));
+  assert.deepEqual(matrix,current,'refresh style-matrix.json');
+  const properties = group(db.css.properties,'name');
+  const groups = {};
+  function compare(kind, items, resolve) {
+    const entries = sorted(items);
+    const missing = entries.filter(x => !resolve(x)?.length);
+    groups[kind] = {total:entries.length, matched:entries.length-missing.length, missing};
+  }
+  const rows = kind => matrix.rows.filter(x => x.kind === kind);
+  const names = kind => rows(kind).map(x => x.name);
+  const allowed = cap.liteContract.allowedMembers;
+  const web = allowed.filter(x=>x.startsWith('web.')).map(x=>x.slice(4));
+  const html = tag => db.tags[tag]?.filter(t => t.spec === 'html');
+  compare('html',cap.elements,html);
+  compare('svgCandidates',groups.html.missing,x=>db.tags[x]?.filter(t=>t.spec==='SVG2'));
+  compare('css',names('css'),x=>properties[x]);
+  const cssEvidence = {};
+  for (const key of ['static','reactive','animation','web','hmr']) {
+    cssEvidence[key] = Object.fromEntries(Object.entries(group(rows('css'),key))
+      .map(([status, props]) => [status,props.length]));
+  }
+  const members = {};
+  for (const [kind, items] of Object.entries({web,DOM:names('DOM'),CSSOM:names('CSSOM'),TypedOM:names('TypedOM')}))
+  {
+    compare(kind,items,x => members[x] = lookup(db,x));
+    groups[kind].source = kind === 'web' ? 'liteContract.allowedMembers' : 'style-matrix candidates';
+    groups[kind].listed = items.filter(x=>web.includes(x)).length;
+  }
+  const ownerCandidates = {};
+  for (const missing of groups.web.missing) {
+    const member = missing.split('.')[1];
+    ownerCandidates[missing] = Object.keys(db.idl).filter(k =>
+      member && db.idl[k].some(d => d.members?.some(m=>m.name===member)));
+  }
+  const events = cap.eventContract.events;
+  compare('event',events.map(e=>e.name),x=>db.events[x]);
+  const allTargetInterfaceDifferences = [];
+  for (const {name,interface: local} of events) {
+    const upstream = sorted((db.events[name] ?? []).map(e=>e.interface).filter(Boolean));
+    if (upstream.join('|') !== sorted(local.split('|')).join('|'))
+      allTargetInterfaceDifferences.push({
+        name, localOnly:local.split('|').filter(i=>!upstream.includes(i)),
+        upstreamOnly:upstream.filter(i=>!local.split('|').includes(i)),
+        definitions:(db.events[name] ?? []).map(e=>({interface:e.interface,targets:e.targets,href:e.href}))
+      });
+  }
+  const attributes = {};
+  const directives = {};
+  const bindings = [];
+  for (const {name,tag} of rows('element')) {
+    if (name.startsWith('@')) bindings.push(name.slice(1).split('.')[0]);
+    else if (name.startsWith("v-")) (directives[name] ??= []).push(tag);
+    else (attributes[name] ??= []).push(tag);
+  }
+  compare('boundEvent',bindings,x=>db.events[x]);
+  return {scope:'name-only',grantsAccess:false, sources:db.sources,indexHash:hash(db),
+    matrixHash:hash(matrix),capabilitiesHash:hash(cap),unresolved:db.unresolved,
+    referenceKinds:['inheritance','includes.target','includes.mixin','element.interface','event.interface','event.target'],
+    inventory:{idlNames:Object.keys(db.idl).length,cssProperties:Object.keys(properties).length,
+      tagNames:Object.keys(db.tags).length,eventNames:Object.keys(db.events).length},
+    groups,cssEvidence,members,ownerCandidates,allTargetInterfaceDifferences,unverifiedAttributes:attributes,bindingRows:bindings.length,
+    outsideWebRef:{directives,vue:names('vue'),otherMembers:allowed.filter(x=>!x.startsWith('web.'))}};
+}
+
+index().then(db=>{
+  assert.deepEqual(db.unresolved, [], 'unresolved cross-package references');
+  assert.equal(lookup(db,'URL.href.fake').length,0);
+  assert(lookup(db,'Document.fonts').some(([type])=>type==='FontFaceSource'));
+  assert(lookup(db,'HTMLElement.classList').length);
+  assert(lookup(db,'Element.scrollTo').length >= 2);
+  const report = JSON.parse(JSON.stringify(audit(db)));
+  assert.equal(report.groups.boundEvent.missing.includes('submit.prevent'),false);
+  const file = '../../docs/architecture/webref-audit.json';
+  if (process.argv.includes('--check')) assert.deepEqual(read(file),report);
+  else fs.writeFileSync(file,JSON.stringify(report,null,2)+'\n');
+  fs.writeFileSync('index.json',JSON.stringify(db)+'\n');
+  console.log(report.inventory,report.groups,report.ownerCandidates,report.unresolved);
+}).catch(error=>{ console.error(error);process.exitCode=1; });

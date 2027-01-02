@@ -1,0 +1,4067 @@
+{
+  "scope": "name-only",
+  "grantsAccess": false,
+  "sources": {
+    "@webref/css": [
+      "8.8.4",
+      "sha512-LPQjIPnD+ThecXKrFfebxj3nwRyCGo1u/ktvqrXu3UzBnyrYG8+dhdvp2cx43XE/K+n5rkC7zHbpWDm49GQZjw=="
+    ],
+    "@webref/elements": [
+      "2.9.2",
+      "sha512-NjGr2/UMDsHc4yBYTLoXOxmt+hQW1YcsBZTX+w1SrEKA0fHJtapqMoFXWYrE4MhtZOjh7PjwKNgE+7w9qVxA9Q=="
+    ],
+    "@webref/events": [
+      "1.30.1",
+      "sha512-Z2fxf0KXQNY3/m9B122cNbkX7h9DMU4q8AK43SjMqMDC1ARzNE2ba1Veeye5UOqUmR0Q1A/kL2IXWRpfNblKYw=="
+    ],
+    "@webref/idl": [
+      "3.88.3",
+      "sha512-XoOB9wy0Wfhb8Np7NNn/zyrv0a7z/SJTIJM5VX+SauC5R+koj7FLvlxULlRwCp9z0q9hVbWd1FknjovG8Xag0g=="
+    ],
+    "css-tree": [
+      "3.2.1",
+      "sha512-X7sjQzceUhu1u7Y/ylrRZFU2FS6LRiFVp6rKLPg23y3x3c3DOKAwuXGDp+PAGjh6CSnCjYeAul8pcT8bAl+lSA=="
+    ],
+    "mdn-data": [
+      "2.27.1",
+      "sha512-9Yubnt3e8A0OKwxYSXyhLymGW4sCufcLG6VdiDdUGVkPhpqLxlvP5vl1983gQjJl3tqbrM731mjaZaP68AgosQ=="
+    ],
+    "source-map-js": [
+      "1.3.0",
+      "sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q=="
+    ],
+    "webidl2": [
+      "24.5.0",
+      "sha512-fxOigKkIem1iAgQ9t4cFOP+kWEA8y6Be/uh50FpJh0FijoeeT/VMrOyJzNLUgjy0rGMEcHeReKDCqj0g9dIe9A=="
+    ]
+  },
+  "indexHash": "c0832ce9a0ec07953bcfd9dbfe1660ac36759655b16f901cda1df7ff925d2e5d",
+  "matrixHash": "7666645e803a4a76f94a16550eb30c55e131bfb82927905cd919707b1ce95356",
+  "capabilitiesHash": "3bf0d9b21e6a85a46c247452ee6f04c561ee08d5cb78647ad8a9dec98e983c6d",
+  "unresolved": [],
+  "referenceKinds": [
+    "inheritance",
+    "includes.target",
+    "includes.mixin",
+    "element.interface",
+    "event.interface",
+    "event.target"
+  ],
+  "inventory": {
+    "idlNames": 2854,
+    "cssProperties": 842,
+    "tagNames": 239,
+    "eventNames": 325
+  },
+  "groups": {
+    "html": {
+      "total": 75,
+      "matched": 70,
+      "missing": [
+        "drawing",
+        "surface",
+        "svg",
+        "switch",
+        "text"
+      ]
+    },
+    "svgCandidates": {
+      "total": 5,
+      "matched": 3,
+      "missing": [
+        "drawing",
+        "surface"
+      ]
+    },
+    "css": {
+      "total": 502,
+      "matched": 501,
+      "missing": [
+        "--*"
+      ]
+    },
+    "web": {
+      "total": 43,
+      "matched": 42,
+      "missing": [
+        "Element.setSelectionRange"
+      ],
+      "source": "liteContract.allowedMembers",
+      "listed": 43
+    },
+    "DOM": {
+      "total": 14,
+      "matched": 14,
+      "missing": [],
+      "source": "style-matrix candidates",
+      "listed": 0
+    },
+    "CSSOM": {
+      "total": 19,
+      "matched": 18,
+      "missing": [
+        "CSSStyleProperties.*"
+      ],
+      "source": "style-matrix candidates",
+      "listed": 0
+    },
+    "TypedOM": {
+      "total": 30,
+      "matched": 30,
+      "missing": [],
+      "source": "style-matrix candidates",
+      "listed": 0
+    },
+    "event": {
+      "total": 76,
+      "matched": 75,
+      "missing": [
+        "search"
+      ]
+    },
+    "boundEvent": {
+      "total": 19,
+      "matched": 19,
+      "missing": []
+    }
+  },
+  "cssEvidence": {
+    "static": {
+      "?": 1,
+      "accepted": 233,
+      "rejected": 248,
+      "reset-rejected": 15,
+      "accepted,rejected": 2,
+      "accepted,warning": 3
+    },
+    "reactive": {
+      "custom-subset": 1,
+      "?": 478,
+      "key": 23
+    },
+    "animation": {
+      "?": 478,
+      "animations,transitions": 24
+    },
+    "web": {
+      "?": 498,
+      "snapshot": 4
+    },
+    "hmr": {
+      "?": 485,
+      "slot-candidate": 17
+    }
+  },
+  "members": {
+    "Document.fonts": [
+      [
+        "FontFaceSource",
+        "css-font-loading",
+        "attribute"
+      ]
+    ],
+    "Document.getElementById": [
+      [
+        "NonElementParentNode",
+        "dom",
+        "operation"
+      ]
+    ],
+    "Document.querySelector": [
+      [
+        "ParentNode",
+        "dom",
+        "operation"
+      ]
+    ],
+    "Document.querySelectorAll": [
+      [
+        "ParentNode",
+        "dom",
+        "operation"
+      ]
+    ],
+    "Element.closest": [
+      [
+        "Element",
+        "dom",
+        "operation"
+      ]
+    ],
+    "Element.getBoundingClientRect": [
+      [
+        "Element",
+        "cssom-view",
+        "operation"
+      ]
+    ],
+    "Element.matches": [
+      [
+        "Element",
+        "dom",
+        "operation"
+      ]
+    ],
+    "Element.querySelector": [
+      [
+        "ParentNode",
+        "dom",
+        "operation"
+      ]
+    ],
+    "Element.querySelectorAll": [
+      [
+        "ParentNode",
+        "dom",
+        "operation"
+      ]
+    ],
+    "Element.scrollBy": [
+      [
+        "Element",
+        "cssom-view",
+        "operation"
+      ],
+      [
+        "Element",
+        "cssom-view",
+        "operation"
+      ]
+    ],
+    "Element.scrollIntoView": [
+      [
+        "Element",
+        "cssom-view",
+        "operation"
+      ]
+    ],
+    "Element.scrollTo": [
+      [
+        "Element",
+        "cssom-view",
+        "operation"
+      ],
+      [
+        "Element",
+        "cssom-view",
+        "operation"
+      ]
+    ],
+    "Element.setSelectionRange": [],
+    "FontFace": [
+      [
+        "FontFace",
+        "css-font-loading",
+        "interface"
+      ]
+    ],
+    "FontFace.family": [
+      [
+        "FontFace",
+        "css-font-loading",
+        "attribute"
+      ]
+    ],
+    "FontFaceSet.add": [
+      [
+        "FontFaceSet",
+        "css-font-loading",
+        "setlike"
+      ],
+      [
+        "FontFaceSet",
+        "css-font-loading",
+        "operation"
+      ]
+    ],
+    "FontFaceSet.delete": [
+      [
+        "FontFaceSet",
+        "css-font-loading",
+        "setlike"
+      ],
+      [
+        "FontFaceSet",
+        "css-font-loading",
+        "operation"
+      ]
+    ],
+    "FontFaceSet.has": [
+      [
+        "FontFaceSet",
+        "css-font-loading",
+        "setlike"
+      ]
+    ],
+    "URL": [
+      [
+        "URL",
+        "url",
+        "interface"
+      ]
+    ],
+    "URL.canParse": [
+      [
+        "URL",
+        "url",
+        "operation"
+      ]
+    ],
+    "URL.hash": [
+      [
+        "URL",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URL.host": [
+      [
+        "URL",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URL.hostname": [
+      [
+        "URL",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URL.href": [
+      [
+        "URL",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URL.origin": [
+      [
+        "URL",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URL.parse": [
+      [
+        "URL",
+        "url",
+        "operation"
+      ]
+    ],
+    "URL.password": [
+      [
+        "URL",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URL.pathname": [
+      [
+        "URL",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URL.port": [
+      [
+        "URL",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URL.protocol": [
+      [
+        "URL",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URL.search": [
+      [
+        "URL",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URL.searchParams": [
+      [
+        "URL",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URL.toJSON": [
+      [
+        "URL",
+        "url",
+        "operation"
+      ]
+    ],
+    "URL.username": [
+      [
+        "URL",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URLSearchParams": [
+      [
+        "URLSearchParams",
+        "url",
+        "interface"
+      ]
+    ],
+    "URLSearchParams.append": [
+      [
+        "URLSearchParams",
+        "url",
+        "operation"
+      ]
+    ],
+    "URLSearchParams.delete": [
+      [
+        "URLSearchParams",
+        "url",
+        "operation"
+      ]
+    ],
+    "URLSearchParams.get": [
+      [
+        "URLSearchParams",
+        "url",
+        "operation"
+      ]
+    ],
+    "URLSearchParams.getAll": [
+      [
+        "URLSearchParams",
+        "url",
+        "operation"
+      ]
+    ],
+    "URLSearchParams.has": [
+      [
+        "URLSearchParams",
+        "url",
+        "operation"
+      ]
+    ],
+    "URLSearchParams.set": [
+      [
+        "URLSearchParams",
+        "url",
+        "operation"
+      ]
+    ],
+    "URLSearchParams.size": [
+      [
+        "URLSearchParams",
+        "url",
+        "attribute"
+      ]
+    ],
+    "URLSearchParams.sort": [
+      [
+        "URLSearchParams",
+        "url",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.add": [
+      [
+        "DOMTokenList",
+        "dom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.contains": [
+      [
+        "DOMTokenList",
+        "dom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.item": [
+      [
+        "DOMTokenList",
+        "dom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.length": [
+      [
+        "DOMTokenList",
+        "dom",
+        "attribute"
+      ]
+    ],
+    "DOMTokenList.remove": [
+      [
+        "DOMTokenList",
+        "dom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.replace": [
+      [
+        "DOMTokenList",
+        "dom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.supports": [
+      [
+        "DOMTokenList",
+        "dom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.toggle": [
+      [
+        "DOMTokenList",
+        "dom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.value": [
+      [
+        "DOMTokenList",
+        "dom",
+        "attribute"
+      ]
+    ],
+    "Element.classList": [
+      [
+        "Element",
+        "dom",
+        "attribute"
+      ]
+    ],
+    "Element.className": [
+      [
+        "Element",
+        "dom",
+        "attribute"
+      ]
+    ],
+    "Element.getAttribute": [
+      [
+        "Element",
+        "dom",
+        "operation"
+      ]
+    ],
+    "Element.removeAttribute": [
+      [
+        "Element",
+        "dom",
+        "operation"
+      ]
+    ],
+    "Element.setAttribute": [
+      [
+        "Element",
+        "dom",
+        "operation"
+      ]
+    ],
+    "CSSStyleDeclaration.cssText": [
+      [
+        "CSSStyleDeclaration",
+        "cssom",
+        "attribute"
+      ]
+    ],
+    "CSSStyleDeclaration.getPropertyPriority": [
+      [
+        "CSSStyleDeclaration",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "CSSStyleDeclaration.getPropertyValue": [
+      [
+        "CSSStyleDeclaration",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "CSSStyleDeclaration.item": [
+      [
+        "CSSStyleDeclaration",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "CSSStyleDeclaration.length": [
+      [
+        "CSSStyleDeclaration",
+        "cssom",
+        "attribute"
+      ]
+    ],
+    "CSSStyleDeclaration.parentRule": [
+      [
+        "CSSStyleDeclaration",
+        "cssom",
+        "attribute"
+      ]
+    ],
+    "CSSStyleDeclaration.removeProperty": [
+      [
+        "CSSStyleDeclaration",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "CSSStyleDeclaration.setProperty": [
+      [
+        "CSSStyleDeclaration",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "CSSStyleProperties.*": [],
+    "CSSStyleRule.selectorText": [
+      [
+        "CSSStyleRule",
+        "cssom",
+        "attribute"
+      ]
+    ],
+    "CSSStyleRule.style": [
+      [
+        "CSSStyleRule",
+        "cssom",
+        "attribute"
+      ]
+    ],
+    "CSSStyleSheet.cssRules": [
+      [
+        "CSSStyleSheet",
+        "cssom",
+        "attribute"
+      ]
+    ],
+    "CSSStyleSheet.deleteRule": [
+      [
+        "CSSStyleSheet",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "CSSStyleSheet.insertRule": [
+      [
+        "CSSStyleSheet",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "CSSStyleSheet.replace": [
+      [
+        "CSSStyleSheet",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "CSSStyleSheet.replaceSync": [
+      [
+        "CSSStyleSheet",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "HTMLElement.style": [
+      [
+        "ElementCSSInlineStyle",
+        "cssom",
+        "attribute"
+      ]
+    ],
+    "SVGElement.style": [
+      [
+        "ElementCSSInlineStyle",
+        "cssom",
+        "attribute"
+      ]
+    ],
+    "Window.getComputedStyle": [
+      [
+        "Window",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "CSSKeywordValue.value": [
+      [
+        "CSSKeywordValue",
+        "css-typed-om",
+        "attribute"
+      ]
+    ],
+    "CSSNumericValue.add": [
+      [
+        "CSSNumericValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSNumericValue.div": [
+      [
+        "CSSNumericValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSNumericValue.equals": [
+      [
+        "CSSNumericValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSNumericValue.max": [
+      [
+        "CSSNumericValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSNumericValue.min": [
+      [
+        "CSSNumericValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSNumericValue.mul": [
+      [
+        "CSSNumericValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSNumericValue.sub": [
+      [
+        "CSSNumericValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSNumericValue.to": [
+      [
+        "CSSNumericValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSNumericValue.toSum": [
+      [
+        "CSSNumericValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSNumericValue.type": [
+      [
+        "CSSNumericValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSStyleValue.parse": [
+      [
+        "CSSStyleValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSStyleValue.parseAll": [
+      [
+        "CSSStyleValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSTransformValue.is2D": [
+      [
+        "CSSTransformValue",
+        "css-typed-om",
+        "attribute"
+      ]
+    ],
+    "CSSTransformValue.length": [
+      [
+        "CSSTransformValue",
+        "css-typed-om",
+        "attribute"
+      ]
+    ],
+    "CSSTransformValue.toMatrix": [
+      [
+        "CSSTransformValue",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "CSSUnitValue.unit": [
+      [
+        "CSSUnitValue",
+        "css-typed-om",
+        "attribute"
+      ]
+    ],
+    "CSSUnitValue.value": [
+      [
+        "CSSUnitValue",
+        "css-typed-om",
+        "attribute"
+      ]
+    ],
+    "CSSUnparsedValue.length": [
+      [
+        "CSSUnparsedValue",
+        "css-typed-om",
+        "attribute"
+      ]
+    ],
+    "Element.computedStyleMap": [
+      [
+        "Element",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "HTMLElement.attributeStyleMap": [
+      [
+        "ElementCSSInlineStyle",
+        "css-typed-om",
+        "attribute"
+      ]
+    ],
+    "SVGElement.attributeStyleMap": [
+      [
+        "ElementCSSInlineStyle",
+        "css-typed-om",
+        "attribute"
+      ]
+    ],
+    "StylePropertyMap.append": [
+      [
+        "StylePropertyMap",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "StylePropertyMap.clear": [
+      [
+        "StylePropertyMap",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "StylePropertyMap.delete": [
+      [
+        "StylePropertyMap",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "StylePropertyMap.set": [
+      [
+        "StylePropertyMap",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "StylePropertyMapReadOnly.get": [
+      [
+        "StylePropertyMapReadOnly",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "StylePropertyMapReadOnly.getAll": [
+      [
+        "StylePropertyMapReadOnly",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "StylePropertyMapReadOnly.has": [
+      [
+        "StylePropertyMapReadOnly",
+        "css-typed-om",
+        "operation"
+      ]
+    ],
+    "StylePropertyMapReadOnly.size": [
+      [
+        "StylePropertyMapReadOnly",
+        "css-typed-om",
+        "attribute"
+      ]
+    ]
+  },
+  "ownerCandidates": {
+    "Element.setSelectionRange": [
+      "HTMLInputElement",
+      "HTMLTextAreaElement"
+    ]
+  },
+  "allTargetInterfaceDifferences": [
+    {
+      "name": "click",
+      "localOnly": [],
+      "upstreamOnly": [
+        "Event"
+      ],
+      "definitions": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Notification"
+            }
+          ],
+          "href": "https://notifications.spec.whatwg.org/#ref-for-concept-event-fire%E2%91%A0"
+        },
+        {
+          "interface": "PointerEvent",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            },
+            {
+              "target": "MathMLElement",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            },
+            {
+              "target": "Element",
+              "bubbles": false
+            }
+          ],
+          "href": "https://w3c.github.io/pointerevents/#dfn-click"
+        }
+      ]
+    },
+    {
+      "name": "focus",
+      "localOnly": [],
+      "upstreamOnly": [
+        "Event"
+      ],
+      "definitions": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window"
+            },
+            {
+              "target": "HTMLElement",
+              "bubbles": false
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-focus"
+        },
+        {
+          "interface": "FocusEvent",
+          "targets": [
+            {
+              "target": "Window"
+            },
+            {
+              "target": "Element",
+              "bubbles": false
+            }
+          ],
+          "href": "https://w3c.github.io/uievents/#focus"
+        }
+      ]
+    },
+    {
+      "name": "blur",
+      "localOnly": [],
+      "upstreamOnly": [
+        "Event"
+      ],
+      "definitions": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window"
+            },
+            {
+              "target": "HTMLElement",
+              "bubbles": false
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-blur"
+        },
+        {
+          "interface": "FocusEvent",
+          "targets": [
+            {
+              "target": "Window"
+            },
+            {
+              "target": "Element",
+              "bubbles": false
+            }
+          ],
+          "href": "https://w3c.github.io/uievents/#blur"
+        }
+      ]
+    },
+    {
+      "name": "input",
+      "localOnly": [
+        "Event"
+      ],
+      "upstreamOnly": [],
+      "definitions": [
+        {
+          "interface": "InputEvent",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            }
+          ],
+          "href": "https://w3c.github.io/uievents/#input"
+        }
+      ]
+    },
+    {
+      "name": "change",
+      "localOnly": [],
+      "upstreamOnly": [
+        "CookieChangeEvent",
+        "MediaQueryListEvent"
+      ],
+      "definitions": [
+        {
+          "interface": "CookieChangeEvent",
+          "targets": [
+            {
+              "target": "CookieStore"
+            }
+          ]
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "PreferenceObject"
+            }
+          ],
+          "href": "https://drafts.csswg.org/mediaqueries-5/#ref-for-concept-event-fire"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLInputElement",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            },
+            {
+              "target": "HTMLSelectElement",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-change"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "AudioTrackList"
+            },
+            {
+              "target": "TextTrackList"
+            },
+            {
+              "target": "VideoTrackList"
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/media.html#event-media-change"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "DevicePosture"
+            }
+          ],
+          "href": "https://w3c.github.io/device-posture/#dfn-change"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "PermissionStatus"
+            }
+          ],
+          "href": "https://w3c.github.io/permissions/#onchange-attribute"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "PresentationAvailability"
+            }
+          ],
+          "href": "https://w3c.github.io/presentation-api/#dfn-change"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "ScreenOrientation"
+            }
+          ],
+          "href": "https://w3c.github.io/screen-orientation/#dfn-change"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Screen"
+            }
+          ],
+          "href": "https://w3c.github.io/window-management/#eventdef-screen-change"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "ScreenDetailed"
+            }
+          ],
+          "href": "https://w3c.github.io/window-management/#eventdef-screendetailed-change"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "IdleDetector"
+            }
+          ],
+          "href": "https://wicg.github.io/idle-detection/#ref-for-concept-event-fire"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "NetworkInformation"
+            }
+          ],
+          "href": "https://wicg.github.io/netinfo/#handling-changes-to-the-underlying-connection"
+        },
+        {
+          "interface": "MediaQueryListEvent",
+          "targets": [
+            {
+              "target": "MediaQueryList"
+            }
+          ],
+          "href": "https://drafts.csswg.org/cssom-view-1/#eventdef-mediaquerylist-change"
+        }
+      ]
+    },
+    {
+      "name": "select",
+      "localOnly": [],
+      "upstreamOnly": [
+        "XRInputSourceEvent"
+      ],
+      "definitions": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLInputElement",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            },
+            {
+              "target": "HTMLTextAreaElement",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-select"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Element",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            }
+          ],
+          "href": "https://w3c.github.io/uievents/#select"
+        },
+        {
+          "interface": "XRInputSourceEvent",
+          "targets": [
+            {
+              "target": "XRSession"
+            }
+          ],
+          "href": "https://immersive-web.github.io/webxr/#eventdef-xrsession-select"
+        }
+      ]
+    },
+    {
+      "name": "reset",
+      "localOnly": [],
+      "upstreamOnly": [
+        "XRReferenceSpaceEvent"
+      ],
+      "definitions": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLFormElement",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-reset"
+        },
+        {
+          "interface": "XRReferenceSpaceEvent",
+          "targets": [
+            {
+              "target": "XRReferenceSpace"
+            }
+          ],
+          "href": "https://immersive-web.github.io/webxr/#eventdef-xrreferencespace-reset"
+        }
+      ]
+    },
+    {
+      "name": "cancel",
+      "localOnly": [],
+      "upstreamOnly": [
+        "AnimationPlaybackEvent",
+        "DOMException"
+      ],
+      "definitions": [
+        {
+          "interface": "AnimationPlaybackEvent",
+          "targets": [
+            {
+              "target": "Animation"
+            }
+          ]
+        },
+        {
+          "interface": "DOMException",
+          "targets": [
+            {
+              "target": "HTMLUserMediaElement",
+              "bubbles": false
+            }
+          ]
+        },
+        {
+          "interface": "DOMException",
+          "targets": [
+            {
+              "target": "HTMLMicrophoneElement",
+              "bubbles": false
+            }
+          ]
+        },
+        {
+          "interface": "DOMException",
+          "targets": [
+            {
+              "target": "HTMLCameraElement",
+              "bubbles": false
+            }
+          ]
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLInputElement",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-cancel"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "CloseWatcher"
+            },
+            {
+              "target": "HTMLDialogElement",
+              "bubbles": false
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-cancel"
+        }
+      ]
+    },
+    {
+      "name": "close",
+      "localOnly": [],
+      "upstreamOnly": [
+        "CloseEvent",
+        "PresentationConnectionCloseEvent"
+      ],
+      "definitions": [
+        {
+          "interface": "CloseEvent",
+          "targets": [
+            {
+              "target": "WebSocket"
+            }
+          ],
+          "href": "https://websockets.spec.whatwg.org/#eventdef-websocket-close"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "CloseWatcher"
+            },
+            {
+              "target": "MessagePort"
+            },
+            {
+              "target": "HTMLDialogElement",
+              "bubbles": false
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-close"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Notification"
+            }
+          ],
+          "href": "https://notifications.spec.whatwg.org/#ref-for-concept-event-fire%E2%91%A1"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "IDBDatabase"
+            }
+          ],
+          "href": "https://w3c.github.io/IndexedDB/#eventdef-idbdatabase-close"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "RTCDataChannel"
+            }
+          ],
+          "href": "https://w3c.github.io/webrtc-pc/#event-datachannel-close"
+        },
+        {
+          "interface": "PresentationConnectionCloseEvent",
+          "targets": [
+            {
+              "target": "PresentationConnection"
+            }
+          ],
+          "href": "https://w3c.github.io/presentation-api/#ref-for-index-term-fire-an-event-8"
+        }
+      ]
+    },
+    {
+      "name": "load",
+      "localOnly": [],
+      "upstreamOnly": [
+        "ProgressEvent"
+      ],
+      "definitions": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window"
+            },
+            {
+              "target": "HTMLElement",
+              "bubbles": false
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-load"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLTrackElement",
+              "bubbles": false
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/media.html#event-track-load"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window"
+            },
+            {
+              "target": "Document",
+              "bubbles": false
+            },
+            {
+              "target": "Element",
+              "bubbles": false
+            }
+          ],
+          "href": "https://w3c.github.io/uievents/#load"
+        },
+        {
+          "interface": "ProgressEvent",
+          "targets": [
+            {
+              "target": "FileReader"
+            }
+          ],
+          "href": "https://w3c.github.io/FileAPI/#dfn-load-event"
+        },
+        {
+          "interface": "ProgressEvent",
+          "targets": [
+            {
+              "target": "XMLHttpRequest"
+            },
+            {
+              "target": "XMLHttpRequestUpload"
+            }
+          ],
+          "href": "https://xhr.spec.whatwg.org/#event-xhr-load"
+        }
+      ]
+    },
+    {
+      "name": "error",
+      "localOnly": [],
+      "upstreamOnly": [
+        "DOMException",
+        "ErrorEvent",
+        "ProgressEvent",
+        "RTCErrorEvent",
+        "SFrameTransformErrorEvent",
+        "SensorErrorEvent",
+        "SpeechRecognitionErrorEvent",
+        "SpeechSynthesisErrorEvent"
+      ],
+      "definitions": [
+        {
+          "interface": "DOMException",
+          "targets": [
+            {
+              "target": "HTMLUserMediaElement",
+              "bubbles": false
+            }
+          ]
+        },
+        {
+          "interface": "DOMException",
+          "targets": [
+            {
+              "target": "HTMLMicrophoneElement",
+              "bubbles": false
+            }
+          ]
+        },
+        {
+          "interface": "DOMException",
+          "targets": [
+            {
+              "target": "HTMLCameraElement",
+              "bubbles": false
+            }
+          ]
+        },
+        {
+          "interface": "ErrorEvent",
+          "targets": [
+            {
+              "target": "MediaRecorder"
+            }
+          ],
+          "href": "https://w3c.github.io/mediacapture-record/#eventdef-mediarecorder-error"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window"
+            },
+            {
+              "target": "WorkerGlobalScope"
+            },
+            {
+              "target": "EventSource"
+            },
+            {
+              "target": "Worker"
+            },
+            {
+              "target": "SharedWorker"
+            },
+            {
+              "target": "Worker"
+            },
+            {
+              "target": "SharedWorker"
+            },
+            {
+              "target": "ServiceWorker"
+            },
+            {
+              "target": "HTMLElement",
+              "bubbles": false
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/indices.html#event-error"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLMediaElement",
+              "bubbles": false
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/media.html#event-media-error"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLSourceElement",
+              "bubbles": false
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/media.html#event-source-error"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLTrackElement",
+              "bubbles": false
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/media.html#event-track-error"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLModelElement",
+              "bubbles": false
+            }
+          ],
+          "href": "https://immersive-web.github.io/model-element/#ref-for-concept-event-fire"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Notification"
+            }
+          ],
+          "href": "https://notifications.spec.whatwg.org/#ref-for-concept-event-fire%E2%91%A2"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "IDBRequest",
+              "bubbles": true,
+              "bubblingPath": [
+                "IDBTransaction",
+                "IDBDatabase"
+              ]
+            }
+          ],
+          "href": "https://w3c.github.io/IndexedDB/#eventdef-idbrequest-error"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "SourceBuffer"
+            }
+          ],
+          "href": "https://w3c.github.io/media-source/#dfn-error"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window"
+            },
+            {
+              "target": "Element",
+              "bubbles": false
+            }
+          ],
+          "href": "https://w3c.github.io/uievents/#error"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "AudioContext"
+            }
+          ],
+          "href": "https://webaudio.github.io/web-audio-api/#eventdef-audiocontext-error"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "WebSocket"
+            }
+          ],
+          "href": "https://websockets.spec.whatwg.org/#eventdef-websocket-error"
+        },
+        {
+          "interface": "ProgressEvent",
+          "targets": [
+            {
+              "target": "FileReader"
+            }
+          ],
+          "href": "https://w3c.github.io/FileAPI/#dfn-error-event"
+        },
+        {
+          "interface": "ProgressEvent",
+          "targets": [
+            {
+              "target": "XMLHttpRequest"
+            },
+            {
+              "target": "XMLHttpRequestUpload"
+            }
+          ],
+          "href": "https://xhr.spec.whatwg.org/#event-xhr-error"
+        },
+        {
+          "interface": "RTCErrorEvent",
+          "targets": [
+            {
+              "target": "RTCDtlsTransport"
+            }
+          ],
+          "href": "https://w3c.github.io/webrtc-pc/#dfn-error"
+        },
+        {
+          "interface": "RTCErrorEvent",
+          "targets": [
+            {
+              "target": "RTCDataChannel"
+            }
+          ],
+          "href": "https://w3c.github.io/webrtc-pc/#event-datachannel-error"
+        },
+        {
+          "interface": "SensorErrorEvent",
+          "targets": [
+            {
+              "target": "Sensor"
+            }
+          ],
+          "href": "https://w3c.github.io/sensors/#ref-for-concept-event-fire%E2%91%A2"
+        },
+        {
+          "interface": "SFrameTransformErrorEvent",
+          "targets": [
+            {
+              "target": "RTCRtpSFrameDecryptor"
+            },
+            {
+              "target": "SFrameDecryptorStream"
+            }
+          ],
+          "href": "https://w3c.github.io/webrtc-encoded-transform/#dom-sframedecryptormanager-onerror"
+        },
+        {
+          "interface": "SpeechRecognitionErrorEvent",
+          "targets": [
+            {
+              "target": "SpeechRecognition"
+            }
+          ],
+          "href": "https://webaudio.github.io/web-speech-api/#eventdef-speechrecognition-error"
+        },
+        {
+          "interface": "SpeechSynthesisErrorEvent",
+          "targets": [
+            {
+              "target": "SpeechSynthesisUtterance"
+            }
+          ],
+          "href": "https://webaudio.github.io/web-speech-api/#eventdef-speechsynthesisutterance-error"
+        }
+      ]
+    },
+    {
+      "name": "abort",
+      "localOnly": [],
+      "upstreamOnly": [
+        "ProgressEvent"
+      ],
+      "definitions": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "AbortSignal"
+            }
+          ],
+          "href": "https://dom.spec.whatwg.org/#eventdef-abortsignal-abort"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLMediaElement",
+              "bubbles": false
+            }
+          ],
+          "href": "https://html.spec.whatwg.org/multipage/media.html#event-media-abort"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "IDBTransaction",
+              "bubbles": true,
+              "bubblingPath": [
+                "IDBDatabase"
+              ]
+            }
+          ],
+          "href": "https://w3c.github.io/IndexedDB/#eventdef-idbtransaction-abort"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "SourceBuffer"
+            }
+          ],
+          "href": "https://w3c.github.io/media-source/#dfn-abort"
+        },
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "Window"
+            },
+            {
+              "target": "Element",
+              "bubbles": false
+            }
+          ],
+          "href": "https://w3c.github.io/uievents/#abort"
+        },
+        {
+          "interface": "ProgressEvent",
+          "targets": [
+            {
+              "target": "FileReader"
+            }
+          ],
+          "href": "https://w3c.github.io/FileAPI/#dfn-abort-event"
+        },
+        {
+          "interface": "ProgressEvent",
+          "targets": [
+            {
+              "target": "XMLHttpRequest"
+            },
+            {
+              "target": "XMLHttpRequestUpload"
+            }
+          ],
+          "href": "https://xhr.spec.whatwg.org/#event-xhr-abort"
+        }
+      ]
+    },
+    {
+      "name": "search",
+      "localOnly": [
+        "Event"
+      ],
+      "upstreamOnly": [],
+      "definitions": []
+    },
+    {
+      "name": "selectstart",
+      "localOnly": [],
+      "upstreamOnly": [
+        "XRInputSourceEvent"
+      ],
+      "definitions": [
+        {
+          "interface": "Event",
+          "targets": [
+            {
+              "target": "HTMLElement",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            },
+            {
+              "target": "MathMLElement",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            },
+            {
+              "target": "SVGElement",
+              "bubbles": true,
+              "bubblingPath": [
+                "Node",
+                "Document",
+                "Window"
+              ]
+            }
+          ],
+          "href": "https://w3c.github.io/selection-api/#selectstart-event"
+        },
+        {
+          "interface": "XRInputSourceEvent",
+          "targets": [
+            {
+              "target": "XRSession"
+            }
+          ],
+          "href": "https://immersive-web.github.io/webxr/#eventdef-xrsession-selectstart"
+        }
+      ]
+    }
+  ],
+  "unverifiedAttributes": {
+    "aria-busy": [
+      "a",
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "canvas",
+      "dd",
+      "details",
+      "dialog",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "img",
+      "input",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "p",
+      "progress",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-current": [
+      "a",
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "input",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "progress",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "table",
+      "tbody",
+      "td",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-description": [
+      "a",
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "canvas",
+      "dd",
+      "details",
+      "dialog",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "img",
+      "input",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "p",
+      "progress",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-hidden": [
+      "a",
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "canvas",
+      "dd",
+      "details",
+      "dialog",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "img",
+      "input",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "p",
+      "progress",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-label": [
+      "a",
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "input",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "p",
+      "progress",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "class": [
+      "a",
+      "abbr",
+      "address",
+      "article",
+      "aside",
+      "b",
+      "blockquote",
+      "button",
+      "canvas",
+      "cite",
+      "code",
+      "data",
+      "dd",
+      "details",
+      "dfn",
+      "dialog",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "em",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "i",
+      "img",
+      "input",
+      "ins",
+      "kbd",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "mark",
+      "nav",
+      "ol",
+      "option",
+      "output",
+      "p",
+      "progress",
+      "samp",
+      "search",
+      "section",
+      "select",
+      "small",
+      "span",
+      "strong",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "time",
+      "tr",
+      "u",
+      "ul",
+      "var"
+    ],
+    "className": [
+      "a",
+      "abbr",
+      "address",
+      "article",
+      "aside",
+      "b",
+      "blockquote",
+      "button",
+      "canvas",
+      "cite",
+      "code",
+      "data",
+      "dd",
+      "details",
+      "dfn",
+      "dialog",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "em",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "i",
+      "img",
+      "input",
+      "ins",
+      "kbd",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "mark",
+      "nav",
+      "ol",
+      "output",
+      "p",
+      "progress",
+      "samp",
+      "search",
+      "section",
+      "select",
+      "small",
+      "span",
+      "strong",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "time",
+      "tr",
+      "u",
+      "ul",
+      "var"
+    ],
+    "data-*": [
+      "a",
+      "abbr",
+      "address",
+      "article",
+      "aside",
+      "b",
+      "blockquote",
+      "button",
+      "canvas",
+      "cite",
+      "code",
+      "data",
+      "dd",
+      "details",
+      "dfn",
+      "dialog",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "em",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "i",
+      "img",
+      "input",
+      "ins",
+      "kbd",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "mark",
+      "nav",
+      "ol",
+      "output",
+      "p",
+      "progress",
+      "samp",
+      "search",
+      "section",
+      "select",
+      "small",
+      "span",
+      "strong",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "time",
+      "tr",
+      "u",
+      "ul",
+      "var"
+    ],
+    "dir": [
+      "a",
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "canvas",
+      "dd",
+      "details",
+      "dialog",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "img",
+      "input",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "p",
+      "progress",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "draggable": [
+      "a",
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "canvas",
+      "dd",
+      "details",
+      "dialog",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "img",
+      "input",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "p",
+      "progress",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "hidden": [
+      "a",
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "canvas",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "img",
+      "input",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "p",
+      "progress",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "href": [
+      "a"
+    ],
+    "id": [
+      "a",
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "canvas",
+      "dd",
+      "details",
+      "dialog",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "img",
+      "input",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "option",
+      "output",
+      "p",
+      "progress",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "lang": [
+      "a",
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "canvas",
+      "dd",
+      "details",
+      "dialog",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "img",
+      "input",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "p",
+      "progress",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "style": [
+      "a",
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "canvas",
+      "dd",
+      "details",
+      "dialog",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "img",
+      "input",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "p",
+      "progress",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "tabindex": [
+      "a",
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "input",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "summary",
+      "table",
+      "tbody",
+      "td",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "title": [
+      "a",
+      "abbr",
+      "address",
+      "article",
+      "aside",
+      "b",
+      "blockquote",
+      "button",
+      "canvas",
+      "cite",
+      "code",
+      "data",
+      "dd",
+      "details",
+      "dfn",
+      "dialog",
+      "div",
+      "dl",
+      "drawing",
+      "dt",
+      "em",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "header",
+      "hgroup",
+      "hr",
+      "i",
+      "img",
+      "input",
+      "ins",
+      "kbd",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "mark",
+      "nav",
+      "ol",
+      "output",
+      "p",
+      "progress",
+      "samp",
+      "search",
+      "section",
+      "select",
+      "small",
+      "span",
+      "strong",
+      "summary",
+      "surface",
+      "svg",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "textarea",
+      "th",
+      "thead",
+      "time",
+      "tr",
+      "u",
+      "ul",
+      "var"
+    ],
+    "accessible-label": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "input",
+      "label",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "summary",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-activedescendant": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-checked": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-controls": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "summary",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-describedby": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "input",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "summary",
+      "table",
+      "tbody",
+      "td",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-disabled": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "summary",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-expanded": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-haspopup": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "summary",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-invalid": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "input",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-labelledby": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "form",
+      "header",
+      "hgroup",
+      "input",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "progress",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "table",
+      "tbody",
+      "td",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-modal": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-multiselectable": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-orientation": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-owns": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "summary",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-pressed": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "summary",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-required": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "input",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-selected": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-valuemax": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-valuemin": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-valuenow": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "aria-valuetext": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "autofocus": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "dialog",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "input",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "select",
+      "table",
+      "tbody",
+      "td",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "disabled": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "input",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "option",
+      "output",
+      "search",
+      "section",
+      "select",
+      "summary",
+      "switch",
+      "table",
+      "tbody",
+      "td",
+      "textarea",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "dismiss-focus": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "popover": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "button",
+      "dd",
+      "details",
+      "dialog",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "summary",
+      "table",
+      "tbody",
+      "td",
+      "text",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "role": [
+      "address",
+      "article",
+      "aside",
+      "blockquote",
+      "dd",
+      "details",
+      "div",
+      "dl",
+      "dt",
+      "fieldset",
+      "figcaption",
+      "figure",
+      "footer",
+      "header",
+      "hgroup",
+      "legend",
+      "li",
+      "main",
+      "nav",
+      "ol",
+      "output",
+      "search",
+      "section",
+      "table",
+      "tbody",
+      "td",
+      "th",
+      "thead",
+      "tr",
+      "ul"
+    ],
+    "cite": [
+      "blockquote",
+      "ins"
+    ],
+    "popovertarget": [
+      "button",
+      "summary"
+    ],
+    "popovertargetaction": [
+      "button",
+      "summary"
+    ],
+    "type": [
+      "button",
+      "input",
+      "summary"
+    ],
+    "source": [
+      "canvas",
+      "drawing",
+      "surface"
+    ],
+    "value": [
+      "data",
+      "input",
+      "option",
+      "progress",
+      "textarea"
+    ],
+    "open": [
+      "details"
+    ],
+    "cross-offset": [
+      "dialog"
+    ],
+    "gap": [
+      "dialog"
+    ],
+    "height": [
+      "dialog",
+      "img",
+      "surface"
+    ],
+    "pixel-snap": [
+      "dialog"
+    ],
+    "placement": [
+      "dialog"
+    ],
+    "restore-focus": [
+      "dialog"
+    ],
+    "tab-order": [
+      "dialog"
+    ],
+    "tab-origin": [
+      "dialog"
+    ],
+    "trap-focus": [
+      "dialog"
+    ],
+    "width": [
+      "dialog",
+      "img",
+      "surface"
+    ],
+    "aria-level": [
+      "div",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6"
+    ],
+    "aria-sort": [
+      "div",
+      "th"
+    ],
+    "scrollbars": [
+      "div"
+    ],
+    "windowing": [
+      "div"
+    ],
+    "alt": [
+      "img"
+    ],
+    "src": [
+      "img"
+    ],
+    "checked": [
+      "input"
+    ],
+    "indeterminate": [
+      "input"
+    ],
+    "name": [
+      "input",
+      "select",
+      "textarea"
+    ],
+    "placeholder": [
+      "input",
+      "textarea"
+    ],
+    "readonly": [
+      "input",
+      "textarea"
+    ],
+    "required": [
+      "input",
+      "select",
+      "textarea"
+    ],
+    "size": [
+      "input"
+    ],
+    "datetime": [
+      "ins",
+      "time"
+    ],
+    "for": [
+      "label"
+    ],
+    "htmlFor": [
+      "label"
+    ],
+    "selected": [
+      "option"
+    ],
+    "max": [
+      "progress"
+    ],
+    "viewBox": [
+      "svg"
+    ],
+    "text": [
+      "text"
+    ],
+    "cols": [
+      "textarea"
+    ],
+    "rows": [
+      "textarea"
+    ],
+    "scope": [
+      "th"
+    ]
+  },
+  "bindingRows": 301,
+  "outsideWebRef": {
+    "directives": {
+      "v-show": [
+        "a",
+        "address",
+        "article",
+        "aside",
+        "blockquote",
+        "button",
+        "canvas",
+        "dd",
+        "details",
+        "dialog",
+        "div",
+        "dl",
+        "drawing",
+        "dt",
+        "fieldset",
+        "figcaption",
+        "figure",
+        "footer",
+        "form",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "header",
+        "hgroup",
+        "hr",
+        "img",
+        "input",
+        "label",
+        "legend",
+        "li",
+        "main",
+        "nav",
+        "ol",
+        "output",
+        "p",
+        "progress",
+        "search",
+        "section",
+        "select",
+        "summary",
+        "surface",
+        "svg",
+        "switch",
+        "table",
+        "tbody",
+        "td",
+        "text",
+        "textarea",
+        "th",
+        "thead",
+        "tr",
+        "ul"
+      ],
+      "v-model": [
+        "dialog",
+        "input",
+        "select",
+        "switch",
+        "textarea"
+      ]
+    },
+    "vue": [
+      "v-bind",
+      "v-cloak",
+      "v-else",
+      "v-else-if",
+      "v-for",
+      "v-html",
+      "v-if",
+      "v-memo",
+      "v-model",
+      "v-on",
+      "v-once",
+      "v-pre",
+      "v-show",
+      "v-slot",
+      "v-text",
+      "props",
+      "attribute-fallthrough",
+      "class",
+      "style",
+      "interpolation"
+    ],
+    "otherMembers": [
+      "electron.app.isReady",
+      "electron.app.on",
+      "electron.app.once",
+      "electron.app.off",
+      "electron.BrowserWindow.on",
+      "electron.BrowserWindow.once",
+      "electron.BrowserWindow.off",
+      "electron.Event.preventDefault",
+      "electron.Event.defaultPrevented",
+      "electron.app.quit",
+      "electron.app.whenReady",
+      "electron.BrowserWindow.constructor",
+      "electron.BrowserWindow.getAllWindows",
+      "electron.BrowserWindow.fromId",
+      "electron.BrowserWindow.id",
+      "electron.BrowserWindow.show",
+      "electron.BrowserWindow.hide",
+      "electron.BrowserWindow.focus",
+      "electron.BrowserWindow.minimize",
+      "electron.BrowserWindow.restore",
+      "electron.BrowserWindow.maximize",
+      "electron.BrowserWindow.unmaximize",
+      "electron.BrowserWindow.setResizable",
+      "electron.BrowserWindow.isVisible",
+      "electron.BrowserWindow.isFocused",
+      "electron.BrowserWindow.isMinimized",
+      "electron.BrowserWindow.isMaximized",
+      "electron.BrowserWindow.isFullScreen",
+      "electron.BrowserWindow.getParentWindow",
+      "electron.BrowserWindow.getChildWindows",
+      "electron.BrowserWindow.getBounds",
+      "electron.BrowserWindow.getContentBounds",
+      "electron.BrowserWindow.setBounds",
+      "electron.BrowserWindow.getSize",
+      "electron.BrowserWindow.setSize",
+      "electron.BrowserWindow.getPosition",
+      "electron.BrowserWindow.setPosition",
+      "electron.screen.getPrimaryDisplay",
+      "electron.screen.getAllDisplays",
+      "electron.screen.getDisplayNearestPoint",
+      "electron.screen.getDisplayMatching",
+      "electron.screen.getCursorScreenPoint",
+      "electron.Display.id",
+      "electron.Display.bounds",
+      "electron.Display.workArea",
+      "electron.Display.scaleFactor",
+      "electron.Menu.buildFromTemplate",
+      "electron.Menu.popup",
+      "electron.Tray.constructor",
+      "electron.Tray.setToolTip",
+      "electron.Tray.setContextMenu",
+      "electron.Tray.destroy",
+      "electron.Tray.isDestroyed",
+      "electron.nativeTheme.shouldUseDarkColors",
+      "electron.BrowserWindow.close",
+      "electron.BrowserWindow.destroy",
+      "electron.BrowserWindow.isDestroyed",
+      "electron.BrowserWindow.getContentSize",
+      "electron.BrowserWindow.setContentSize",
+      "electron.BrowserWindow.getTitle",
+      "electron.BrowserWindow.isResizable",
+      "electron.BrowserWindow.setMinimumSize",
+      "electron.BrowserWindow.setMaximumSize",
+      "electron.BrowserWindow.center",
+      "electron.BrowserWindow.setAlwaysOnTop",
+      "electron.BrowserWindow.isAlwaysOnTop",
+      "electron.BrowserWindow.setSkipTaskbar",
+      "electron.BrowserWindow.setIcon",
+      "electron.BrowserWindow.setTitle",
+      "electron.BrowserWindow.setFullScreen"
+    ]
+  }
+}
