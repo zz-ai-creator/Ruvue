@@ -118,11 +118,15 @@ fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
 // Inline runs have independent selector trees. Include skipped compiler fields
 // explicitly and delimit subtrees by arity. Never use this key for sibling sharing.
 pub(super) fn inline_key(node: &UiNode, out: &mut Vec<u8>) {
-    node_key(node, out).expect("inline inputs");
+    node_key(node, out, false).expect("inline inputs");
     inline_children_key(node, out);
 }
 
-fn node_key(node: &UiNode, out: &mut impl std::io::Write) -> serde_json::Result<()> {
+fn node_key(
+    node: &UiNode,
+    out: &mut impl std::io::Write,
+    matching: bool,
+) -> serde_json::Result<()> {
     let UiNode {
         scopes,
         component_sites,
@@ -153,10 +157,23 @@ fn node_key(node: &UiNode, out: &mut impl std::io::Write) -> serde_json::Result<
                 .iter()
                 .map(|a| (&a.name, &a.role, &a.value, &a.spelling))
                 .collect::<Vec<_>>(),
-            content,
+            // Selectors observe text presence, not its spelling. The cascade
+            // and inline keys still carry the original text.
+            content.as_ref().map(|c| match c {
+                Content::Literal(v) if matching => {
+                    (None, Some((v.is_empty(), v.trim().is_empty())))
+                }
+                _ => (Some(c), None),
+            }),
             conditional,
             root,
-            raw_text,
+            raw_text.as_deref().map(|v| {
+                if matching && !matches!(source_tag.as_str(), "$before" | "$after") {
+                    if v.is_empty() { "" } else { "*" }
+                } else {
+                    v
+                }
+            }),
             origin.as_ref().map(|p| p.as_os_str().as_encoded_bytes()),
             children.len(),
             inline_children.len(),
@@ -271,6 +288,38 @@ fn literal_minimum(
     Some(tables)
 }
 
+// A successful literal_minimum patch changes only a fixed layout value
+// and its non-serialized computed length. Preserve canonical wire ordering.
+fn patch_paints(
+    rows: &[Arc<str>],
+    old: &[crate::style::Style],
+    new: &[crate::style::Style],
+) -> Option<Arc<[Arc<str>]>> {
+    if rows.len() != new.len() || old.len() != new.len() {
+        return None;
+    }
+    let mut result = Vec::with_capacity(rows.len());
+    for ((a, b), row) in old.iter().zip(new).zip(rows) {
+        let mut updated = None;
+        for k in ["min_size.width", "min_size.height"] {
+            if a.layout.get(k) == b.layout.get(k) {
+                continue;
+            }
+            let before = a.layout.get(k)?;
+            let after = b.layout.get(k)?;
+            let from = format!(r#""{k}":"{before}""#);
+            let to = format!(r#""{k}":"{after}""#);
+            let (left, right) = row.split_once(&from)?;
+            if right.contains(&from) || updated.is_some() {
+                return None;
+            }
+            updated = Some(Arc::<str>::from(format!("{left}{to}{right}")));
+        }
+        result.push(updated.unwrap_or_else(|| row.clone()));
+    }
+    Some(result.into())
+}
+
 struct Row {
     inputs: Vec<u8>,
     rules: Vec<usize>,
@@ -332,6 +381,8 @@ pub(super) struct Pass<'a> {
     reuse_analysis: bool,
     same: Vec<bool>,
     shifted: BTreeSet<usize>,
+    minimum_rules: BTreeSet<usize>,
+    patched: BTreeSet<usize>,
     layout_only: BTreeSet<usize>,
     stable: BTreeSet<usize>,
     pub(super) remaining: usize,
@@ -349,6 +400,8 @@ impl<'a> Pass<'a> {
             reuse_analysis: false,
             same: vec![],
             shifted: BTreeSet::new(),
+            minimum_rules: BTreeSet::new(),
+            patched: BTreeSet::new(),
             layout_only: BTreeSet::new(),
             stable: BTreeSet::new(),
             remaining: 8 * 1024 * 1024,
@@ -405,7 +458,7 @@ impl<'a> Pass<'a> {
         &mut self,
         id: usize,
         parent: Option<usize>,
-        ignores_geometry: bool,
+        (ignores_geometry, ignores_minimum): (bool, bool),
         inputs: &[u8],
         rules: &[usize],
         literal_rules: Option<&[&StyleRule]>,
@@ -435,7 +488,9 @@ impl<'a> Pass<'a> {
                 "source"
             }
             _ if parent.is_some_and(|p| {
-                !(self.stable.contains(&p) || ignores_geometry && self.layout_only.contains(&p))
+                !(self.stable.contains(&p)
+                    || ignores_geometry && self.layout_only.contains(&p)
+                    || ignores_minimum && self.patched.contains(&p))
             }) =>
             {
                 "parent"
@@ -445,6 +500,7 @@ impl<'a> Pass<'a> {
                     && let Some(tables) =
                         literal_minimum(row, &self.previous.rules, rules, current, &self.same)
                 {
+                    self.patched.insert(id);
                     self.next.timings.patched_variants += tables.live.len();
                     return Some((tables, false));
                 }
@@ -503,6 +559,9 @@ impl<'a> Pass<'a> {
         }
         if hit || converged {
             self.stable.insert(id);
+        } else if self.patched.contains(&id) {
+            // The substitution writes only layout minima and computed lengths.
+            self.layout_only.insert(id);
         } else if let Some(old) = self.previous.rows.get(&id)
             && old.tables.lookup == tables.lookup
             && old.tables.styles.len() == tables.styles.len()
@@ -517,6 +576,14 @@ impl<'a> Pass<'a> {
         {
             self.layout_only.insert(id);
         }
+        let patched_paints = if self.patched.contains(&id) {
+            let old = &self.previous.rows[&id];
+            old.encoded
+                .as_ref()
+                .and_then(|rows| patch_paints(rows, &old.tables.live, &tables.live))
+        } else {
+            None
+        };
         self.next.rows.insert(
             id,
             Row {
@@ -526,7 +593,7 @@ impl<'a> Pass<'a> {
                 encoded: if hit {
                     self.previous.rows.get(&id).and_then(|r| r.encoded.clone())
                 } else {
-                    None
+                    patched_paints
                 },
             },
         );
@@ -558,7 +625,12 @@ pub(super) struct Analysis {
 // rule comparison for every other field, including selector order and scope.
 fn same_dependencies(a: &StyleRule, b: &StyleRule) -> bool {
     let mut normalized = a.clone();
+    // Source offsets can move on a literal edit. Only the selector analysis
+    // ignores them; cascade reuse still checks every source location.
+    normalized.byte = b.byte;
+    normalized.declaration_base = b.declaration_base;
     for (x, y) in normalized.values.iter_mut().zip(&b.values) {
+        x.byte = y.byte;
         if x.source == y.source {
             continue;
         }
@@ -598,7 +670,7 @@ impl<'a> Pass<'a> {
             }
         }
         fn visit(n: &UiNode, key: &mut Key) -> serde_json::Result<()> {
-            node_key(n, key)?;
+            node_key(n, key, true)?;
             for c in n.inline_children.iter().chain(&n.children) {
                 visit(c, key)?;
             }
@@ -624,6 +696,20 @@ impl<'a> Pass<'a> {
                 .zip(&self.previous.rules)
                 .enumerate()
                 .all(|(i, (a, b))| self.same[i] || same_dependencies(a, b));
+        if self.reuse_analysis {
+            for (i, (new, old)) in rules.iter().zip(&self.previous.rules).enumerate() {
+                if !self.same[i]
+                    && new.values.iter().zip(&old.values).all(|(a, b)| {
+                        a.source == b.source
+                            || matches!(a.name.as_str(), "min-width" | "min-height")
+                                && a.source.ends_with("px")
+                                && b.source.ends_with("px")
+                    })
+                {
+                    self.minimum_rules.insert(i);
+                }
+            }
+        }
         self.next.analysis_key = key;
     }
 
@@ -641,11 +727,18 @@ impl<'a> Pass<'a> {
         row: &Analysis,
         parent: Option<usize>,
     ) -> Option<crate::style::ParentInputs> {
-        // parent_fields also reads local declarations. A layout-only change
-        // on the parent is insufficient proof of identical projection keys.
+        // The projection reads full parent geometry only for explicit layout
+        // inheritance. Local literal minima do not affect parent_fields.
         if row.parent != parent
-            || parent.is_some_and(|p| !self.stable.contains(&p))
-            || row.selected.iter().any(|&i| !self.same[i])
+            || parent.is_some_and(|p| {
+                !(self.stable.contains(&p)
+                    || row.projection.ignores_geometry && self.layout_only.contains(&p)
+                    || row.projection.ignores_minimum && self.patched.contains(&p))
+            })
+            || row
+                .selected
+                .iter()
+                .any(|&i| !self.same[i] && !self.minimum_rules.contains(&i))
         {
             return None;
         }

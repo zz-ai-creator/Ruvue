@@ -215,12 +215,15 @@ impl WindowState {
                 };
                 watch.take_probe(scene);
                 self.apply_wire(scene,wire,input.len(),start)
-            } else if let Some(delta) = input.strip_prefix(['~','+','^']) {
+            } else if let Some(delta) = input.strip_prefix(['~','+','^','=']) {
                 if watch.snapshot_required {
                     println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);
                     return Ok(());
                 }
-                let applied=if input.starts_with('+'){
+                let applied=if input.starts_with('='){
+                    watch.take_probe(scene);
+                    self.apply_literals(scene,delta)
+                }else if input.starts_with('+'){
                     watch.take_probe(scene);
                     self.apply_run(scene,delta)
                 }else{
@@ -262,7 +265,7 @@ impl WindowState {
                 // Repeated leaves share Arc nodes. Before a subsequent deep copy
                 // require a fully budgeted snapshot, including every new leaf.
                 watch.paint_bound=rvui::LIMIT;
-            } else if input.starts_with('%') {
+            } else if input.starts_with(['%','=']) {
                 watch.paint_bound += input.len();
             } else if !input.starts_with(['!','~','+','^']) {
                 watch.paint_bound = input.len();
@@ -297,6 +300,50 @@ impl WindowState {
             .render()
             .map_err(|e| WorkerError::Script(format!("Candidate render: {e:?}")))?;
         Ok(probe)
+    }
+    // Pure literal replacement keeps the accepted plan, bindings and paints.
+    // Trial the same slots and overlays before publishing the new string table.
+    fn apply_literals(&mut self,scene:&mut Scene,body:&str)->Result<bool,String>{
+        if body.len()>1<<20 || self.live.window_parent.is_some() || self.live.window_id.is_some()
+            || !self.bridge.slots.borrow().dirty.is_empty()
+            || body.len()+1>rvui::LIMIT.saturating_sub(self.watch.as_ref().unwrap().paint_bound){return Ok(false)}
+        let Ok(edits)=serde_json::from_str::<Vec<(usize,usize,String)>>(body) else{return Ok(false)};
+        let old=document();
+        if edits.is_empty() || !old.arrays.is_empty(){return Ok(false)}
+        let mut nodes=(*old.nodes).clone();
+        let mut last=None;
+        for (i,j,text) in edits {
+            if last>=Some((i,j)){return Ok(false)}
+            let Some(node)=nodes.get_mut(i) else{return Ok(false)};
+            let Some((0,value))=Arc::make_mut(node).bindings.runs.get_mut(j) else{return Ok(false)};
+            if *value==text{return Ok(false)}
+            *value=text;
+            last=Some((i,j));
+        }
+        let doc=Arc::new(Document{nodes:Arc::new(nodes),..(*old).clone()});
+        let next=std::panic::catch_unwind(||candidate(doc.clone(),Live::new))
+            .map_err(|_|"Invalid literal binding or symbol budget exceeded".to_owned())?;
+        let mut trial=Live::with_specs(next.specs.clone());
+        trial.style_edits=std::mem::take(&mut self.live.style_edits);
+        let valid=candidate(doc.clone(),||{
+            let mut model=Model{graphics:self.bridge.tasks.graphics().clone(),..Default::default()};
+            Bridge::project(&mut model,&mut Default::default(),&self.bridge.slots.borrow(),(0..doc.kinds.len()).collect())?;
+            Self::validate_view(&self.bridge.effects.borrow(),scene,&mut trial,&model).map(drop)
+        });
+        self.live.style_edits=std::mem::take(&mut trial.style_edits);
+        valid.map_err(|e|e.to_string())?;
+        *DOCUMENT.get().unwrap().write().unwrap()=doc;
+        self.live.specs=next.specs;
+        self.live.invalidate_templates();
+        self.sync(scene);
+        if std::env::var_os("RUVUE_WATCH_AUDIT").is_some(){
+            let i=last.unwrap().0;
+            for (k,m) in self.live.mounted.iter(){
+                if k.0==i{eprintln!("watch run_hash={:016x}",watch_wire::checksum(m.sections.concat().as_bytes()));}
+            }
+        }
+        if let Some(reason)=&self.failure{return Err(reason.clone())}
+        Ok(true)
     }
     fn apply_text_edits(&mut self,scene:&mut Scene,body:&str,plain:bool)->Result<bool,String>{
         use ruvue_runtime::view::{Expr,Scalar};
@@ -743,11 +790,14 @@ impl Live {
         self.specs = next.specs;
         // @selection_config_changed
         self.reduce_motion = next.reduce_motion;
+        self.invalidate_templates();
+        Ok(())
+    }
+    fn invalidate_templates(&mut self){
         self.flat = None;
         self.fixed = None;
         self.interaction = None;
         // Force a full rematch even when old and new variant indices agree.
         self.viewport = [0.; 2];
-        Ok(())
     }
 }

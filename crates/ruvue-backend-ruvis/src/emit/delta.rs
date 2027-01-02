@@ -289,6 +289,52 @@ impl WatchFrame {
             size,
         }
     }
+    // Projected slot text lives in run bindings, not the worker plan.
+    // Reject changes to run identity, expressions, or any other binding.
+    fn literal_changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
+        if self.structure != old.structure || self.paints != old.paints {
+            return None;
+        }
+        let mut size = old.size;
+        let mut edits = Vec::new();
+        for (i, (a, b)) in old.links.iter().zip(&self.program.links).enumerate() {
+            if a.runs == b.runs {
+                size = adjust_offsets(size, std::slice::from_ref(a), std::slice::from_ref(b))?;
+                continue;
+            }
+            if a.runs.len() != b.runs.len()
+                || a.image != b.image
+                || a.background_image != b.background_image
+            {
+                return None;
+            }
+            let mut left = serde_json::to_value(a).ok()?;
+            let right = serde_json::to_value(b).ok()?;
+            left["runs"] = right["runs"].clone();
+            left["byte"] = b.byte.into();
+            if !same_header(&left, &right) {
+                return None;
+            }
+            size = size
+                .checked_sub(serde_json::to_vec(a).ok()?.len())?
+                .checked_add(serde_json::to_vec(b).ok()?.len())?;
+            for (j, (x, y)) in a.runs.iter().zip(&b.runs).enumerate() {
+                if x != y {
+                    if x.0 != 0 || y.0 != 0 {
+                        return None;
+                    }
+                    edits.push((i, j, &y.1))
+                }
+            }
+        }
+        if edits.is_empty() {
+            return None;
+        }
+        let mut bytes = vec![b'='];
+        serde_json::to_writer(&mut bytes, &edits).ok()?;
+        (bytes.len() < size && bytes.len() <= 1 << 20).then_some((bytes, size))
+    }
+
     // Only replace string leaves of existing interpolation expressions.
     fn text_changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
         if self.structure.runs != old.structure.runs || self.paints != old.paints {
@@ -443,7 +489,7 @@ impl WatchFrame {
             return self.text_changes(old);
         }
         if old.links != self.program.links {
-            return None;
+            return self.literal_changes(old);
         }
         let mut size = old.size;
         let mut edits = Vec::new();
@@ -692,6 +738,90 @@ mod tests {
             prior = next;
         }
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn watch_minimum_dependencies_match_clean_paints() {
+        use std::fs;
+        let dir = std::env::temp_dir().join(format!("watch-min-deps-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("App.rv");
+        for rule in [
+            "min-width:inherit",
+            "min-width:var(--missing, inherit)",
+            "padding:inherit",
+        ] {
+            let mut prior = WatchRevision::default();
+            for w in [30, 32, 30] {
+                fs::write(&path,format!(r#"<template><window><div class="parent"><span class="child">Text</span></div></window></template>
+<script lang="rust">type State=i32;</script>
+<style>.parent{{min-width:{w}px;padding:4px}}.child{{{rule}}}</style>"#)).unwrap();
+                let (p, mut next) = prior.compile(&path, None, Default::default()).unwrap();
+                let frame = p.watch_frame("software", &mut next).unwrap();
+                let clean = crate::compile_watch(&path, None)
+                    .unwrap()
+                    .development_ir("software", "desktop")
+                    .unwrap();
+                assert_eq!(
+                    frame
+                        .program()
+                        .development_ir("software", "desktop")
+                        .unwrap(),
+                    clean
+                );
+                assert!(
+                    frame.paints.iter().map(|p| p.as_ref()).eq(clean["styles"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|v| v.to_string()))
+                );
+                prior = next;
+            }
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn watch_inline_literal_size_and_mixed_binding_fallback() {
+        use std::fs;
+        let dir = std::env::temp_dir().join(format!("watch-runs-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("App.rv");
+        let mut prior = WatchRevision::default();
+        let mut state = None;
+        for (word, id, expected) in [
+            ("A", "same", false),
+            ("Alpha", "same", true),
+            ("中文", "same", true),
+            ("B", "other", false),
+        ] {
+            fs::write(&path,format!(r#"<template><window><div>Before <span>{word}</span> after</div><button id="{id}">OK</button></window></template>
+<script lang="rust">type State=i32;</script>"#)).unwrap();
+            let (p, mut next) = prior.compile(&path, None, Default::default()).unwrap();
+            let frame = p.watch_frame("software", &mut next).unwrap();
+            let size = serde_json::to_vec(
+                &frame
+                    .program()
+                    .development_ir("software", "desktop")
+                    .unwrap(),
+            )
+            .unwrap()
+            .len();
+            let delta = state.as_ref().and_then(|s| frame.changes(s));
+            assert_eq!(
+                delta
+                    .as_ref()
+                    .is_some_and(|(bytes, _)| bytes.starts_with(b"=")),
+                expected
+            );
+            if let Some((_, n)) = delta {
+                assert_eq!(size, n)
+            }
+            state = Some(frame.accept(size));
+            prior = next;
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

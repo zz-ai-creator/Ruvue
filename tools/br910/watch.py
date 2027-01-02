@@ -37,6 +37,9 @@ def read_events(stream, events):
             hit = re.fullmatch(rb"ruvue-present (\d+) (\d+) (\d+)", line.strip())
             if hit:
                 events.put(("present", tuple(map(int, hit.groups()))))
+            elif line.startswith(b"watch run_hash="):
+                events.put(("mounted", line.strip().split(b"=")[1]))
+                sys.stderr.buffer.write(line)
             elif line.startswith(b"ruvue-compile "):
                 events.put(("compile", (time.time_ns(), json.loads(line.split(b" ", 1)[1]))))
             else:
@@ -108,11 +111,13 @@ def measure(root):
                         raise RuntimeError("Concurrent edit or unpaired event")
                     start = time.time_ns()
                     path.write_bytes(data)
-                    info = end = None
+                    info = end = mounted = None
                     while info is None or (info.get("sent") and end is None):
                         kind, event = events.get(timeout=45)
                         if kind == "present" and event[:2] == (first[0], revision + 1):
                             end = event[2]
+                        elif kind == "mounted" and key == "page-text" and mounted is None:
+                            mounted = event
                         elif kind == "compile" and info is None:
                             received, info = event
                         else:
@@ -127,6 +132,11 @@ def measure(root):
                         revision += 1
                         if not end or not info["accepted"] or info["revision"] != revision:
                             raise RuntimeError("Missing corresponding presented frame")
+                    if key == "page-text":
+                        # FNV-1a of the mounted inline sections, Alpha then A1.
+                        want = b"4fda04cbc245e18b" if action == "edit" else b"09089307b5a13d87"
+                        if mounted != want or not info["local"]:
+                            raise RuntimeError("Inline text was not updated in place")
                     report(key=key, action=action, info=info,
                            present_ms=(end - start) / 1e6 if end else None,
                            receipt_ms=(received - start) / 1e6)

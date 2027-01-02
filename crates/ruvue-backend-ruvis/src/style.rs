@@ -1006,6 +1006,7 @@ fn inherited_ids(
 #[derive(Default, Clone)]
 pub(super) struct ParentInputs {
     pub ignores_geometry: bool,
+    pub ignores_minimum: bool,
     pub ids: Vec<usize>,
     pub paths: Option<std::collections::BTreeSet<String>>,
     // After selector matching, parent paths are replaced on every cache hit.
@@ -1271,6 +1272,17 @@ pub(super) fn project_parents(
         .collect();
     ParentInputs {
         ignores_geometry: !reads_layout,
+        // Other inherited dimensions (e.g. padding via a custom property)
+        // cannot observe a fixed minimum. Keep aliases and shorthands conservative.
+        ignores_minimum: !reads_layout
+            || !rules.iter().any(|r| {
+                r.values.iter().any(|d| {
+                    matches!(
+                        d.name.as_str(),
+                        "min-width" | "min-height" | "min-block-size" | "min-inline-size" | "all"
+                    ) && (d.source.contains('(') || d.source.trim().eq_ignore_ascii_case("inherit"))
+                }) && matches_node(r)
+            }),
         ids,
         paths: project.then_some(paths),
         passive,

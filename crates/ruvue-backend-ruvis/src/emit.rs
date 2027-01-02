@@ -1123,6 +1123,7 @@ impl StaticUi {
         }
         let crate::style::ParentInputs {
             ignores_geometry,
+            ignores_minimum,
             ids: mut inherited_ids,
             paths,
             values,
@@ -1203,7 +1204,7 @@ impl StaticUi {
             r.find(
                 id,
                 parent.map(|p| self.nodes[p].style_owner),
-                ignores_geometry,
+                (ignores_geometry, ignores_minimum),
                 &inputs,
                 &selected_rules,
                 (!node.root
