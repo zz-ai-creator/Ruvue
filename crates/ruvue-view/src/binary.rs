@@ -34,7 +34,9 @@ pub const MAGIC: &[u8; 4] = b"RVUI";
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(Default))]
-pub struct View<B = Bindings> {
+// The binary codec owns Paint values. A watch host can deserialize the
+// same wire rows into Arc<Paint> and share retained rows across transactions.
+pub struct View<B = Bindings, P = Paint> {
     pub version: u32,
     pub contract: u16,
     pub engine: String,
@@ -55,7 +57,7 @@ pub struct View<B = Bindings> {
     pub strings: Vec<String>,
     pub bridge: Option<Bridge>,
     pub nodes: Vec<Node<B>>,
-    pub styles: Vec<Paint>,
+    pub styles: Vec<P>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -728,7 +730,7 @@ impl FontFile {
     }
 }
 
-impl<B: AsRef<Bindings>> View<B> {
+impl<B: AsRef<Bindings>, P: std::borrow::Borrow<Paint>> View<B, P> {
     fn valid_font_row(&self, i: usize) -> bool {
         let node = &self.nodes[i];
         let b = node.bindings.as_ref();
@@ -798,6 +800,7 @@ impl<B: AsRef<Bindings>> View<B> {
             return Err(error("invalid root"));
         }
         for style in &self.styles {
+            let style = style.borrow();
             use scalar::{CSS_MEASURES, CssScalar, CssStep};
             if style.measures.len() > CSS_MEASURES.len() {
                 return Err(error("too many CSS measure targets"));
@@ -837,6 +840,7 @@ impl<B: AsRef<Bindings>> View<B> {
             }
         }
         for paint in &self.styles {
+            let paint = paint.borrow();
             if paint.overscroll.iter().any(|&v| v > 2) {
                 return Err("Invalid scroll policy".into());
             }
@@ -1009,7 +1013,7 @@ impl<B: AsRef<Bindings>> View<B> {
                 return Err(error("invalid style table"));
             }
             for &style in &node.styles {
-                for (_, code) in &self.styles[style].measures {
+                for (_, code) in &self.styles[style].borrow().measures {
                     for op in code {
                         if let scalar::CssStep::Read(depth, slot) = *op {
                             let mut source = node;

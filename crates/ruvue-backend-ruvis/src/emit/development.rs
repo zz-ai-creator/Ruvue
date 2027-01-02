@@ -149,6 +149,9 @@ impl Program {
         mut visit: impl FnMut(NodeFields<'_>, &Link) -> Result<(), String>,
     ) -> Result<Vec<Json>, String> {
         let ui = &self.ui;
+        // Pointers are only used inside this immutable walk. Distinct owners
+        // may have shared live tables even when their bindings differ.
+        let mut shared_paints = BTreeMap::new();
         let mut dictionary = BTreeMap::new();
         // Reuse the dictionary index before constructing another JSON tree.
         // Bound extra keys per document, independently of the wire budget.
@@ -172,6 +175,7 @@ impl Program {
             let cached = watch
                 .as_mut()
                 .and_then(|(revision, _)| revision.take_encoded(node))
+                .or_else(|| shared_paints.get(&Arc::as_ptr(&node.live_styles)).cloned())
                 .filter(|_| reusable);
             if let Some(rows) = cached.as_ref()
                 && let Some((revision, paints)) = watch.as_mut()
@@ -264,6 +268,11 @@ impl Program {
             }
             if reusable && let Some((revision, paints)) = watch.as_mut() {
                 revision.remember(node, cached, &styles, paints);
+                if Arc::strong_count(&node.live_styles) > 2
+                    && let Some(rows) = revision.encoded(node.id)
+                {
+                    shared_paints.insert(Arc::as_ptr(&node.live_styles), rows);
+                }
             }
             let switch = ui.controls.iter().find_map(|(&index, &id)| {
                 (node.id == id).then(|| (index, Cow::Borrowed(ui.switches[index].as_str())))
@@ -696,6 +705,8 @@ impl Program {
                 // Template closures retain only the immutable paint pool.
                 // This lets a binding-only revision exclusively update Document.
                 host=host
+                    .replace("type ViewPaint=rvui::Paint;", "type ViewPaint=std::sync::Arc<rvui::Paint>;")
+                    .replace("type Wire=rvui::View;", "type Wire=rvui::View<rvui::Bindings,ViewPaint>;")
                     .replace("struct Document {","#[derive(Clone)] struct Document {")
                     .replace("nodes: Vec<rvui::Node>,","nodes: std::sync::Arc<Vec<std::sync::Arc<rvui::Node>>>,")
                     .replace("nodes:data.nodes,","nodes:std::sync::Arc::new(data.nodes.into_iter().map(std::sync::Arc::new).collect()),")

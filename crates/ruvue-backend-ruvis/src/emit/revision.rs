@@ -23,6 +23,9 @@ pub struct WatchTimings {
     pub finish_us: u128,
     pub reused: usize,
     pub reused_matches: usize,
+    pub moved_matches: usize,
+    pub moved_tables: usize,
+    pub shared_inline: usize,
     pub reused_projections: usize,
     pub reused_paints: usize,
     pub computed: usize,
@@ -118,7 +121,8 @@ fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
 }
 
 // Inline runs have independent selector trees. Include skipped compiler fields
-// explicitly and delimit subtrees by arity. Never use this key for sibling sharing.
+// explicitly and delimit subtrees by arity. Sharing also requires the complete
+// parent, rule and variant inputs checked in Pass::find.
 pub(super) fn inline_key(node: &UiNode, out: &mut Vec<u8>) {
     node_key(node, out, false).expect("inline inputs");
     inline_children_key(node, out);
@@ -342,6 +346,9 @@ impl WatchRevision {
         }
     }
 
+    pub(super) fn encoded(&self, id: usize) -> Option<Arc<[Arc<str>]>> {
+        self.rows.get(&id)?.encoded.clone()
+    }
     pub(super) fn take_encoded(&mut self, node: &StaticNode) -> Option<Arc<[Arc<str>]>> {
         let row = self.rows.get_mut(&node.id)?;
         let encoded = row.encoded.take();
@@ -381,6 +388,9 @@ pub(super) struct Pass<'a> {
     pub next: WatchRevision,
     analysis_bytes: usize,
     identical_tree: bool,
+    moved: Option<BTreeMap<&'a [u8], usize>>,
+    inline: BTreeMap<u64, usize>,
+    tokens: Option<crate::style::TokenPlan>,
     reuse_analysis: bool,
     same: Vec<bool>,
     shifted: BTreeSet<usize>,
@@ -401,6 +411,9 @@ impl<'a> Pass<'a> {
             },
             analysis_bytes: 0,
             identical_tree: false,
+            moved: None,
+            inline: BTreeMap::new(),
+            tokens: None,
             reuse_analysis: false,
             same: vec![],
             shifted: BTreeSet::new(),
@@ -463,11 +476,27 @@ impl<'a> Pass<'a> {
         &mut self,
         id: usize,
         parent: Option<usize>,
-        (ignores_geometry, ignores_minimum): (bool, bool),
+        (ignores_geometry, ignores_minimum, inline): (bool, bool, bool),
         inputs: &[u8],
         rules: &[usize],
         literal_rules: Option<&[&StyleRule]>,
     ) -> Option<(Tables, bool)> {
+        // Equal cascade inputs can share immutable tables, never runtime identity.
+        // Check the full bytes after hashing. Record as a candidate, not a hit:
+        // stability and encoded paints are positional and still need proof.
+        if self.enabled() && !inputs.is_empty() && inline {
+            use std::hash::Hasher;
+            let mut hash = std::hash::DefaultHasher::new();
+            hash.write(inputs);
+            let source = *self.inline.entry(hash.finish()).or_insert(id);
+            if let Some(row) = self.next.rows.get(&source)
+                && row.inputs == inputs
+                && row.rules == rules
+            {
+                self.next.timings.shared_inline += 1;
+                return Some((row.tables.clone(), false));
+            }
+        }
         let miss = match self.previous.rows.get(&id) {
             _ if !self.enabled() => "budget",
             _ if inputs.is_empty() => "uncached",
@@ -513,6 +542,21 @@ impl<'a> Pass<'a> {
             }
             Some(row) => return Some((row.tables.clone(), true)),
         };
+        if matches!(miss, "new" | "inputs")
+            && !inputs.is_empty()
+            && self.enabled()
+            && self.reuse_analysis
+            && self.shifted.is_empty()
+            && parent.is_none_or(|p| self.stable.contains(&p))
+            && rules.iter().all(|&i| self.same[i])
+            && let Some(source) = self.previous_index(id)
+            && let Some(row) = self.previous.rows.get(&source)
+            && row.inputs == inputs
+            && row.rules == rules
+        {
+            self.next.timings.moved_tables += 1;
+            return Some((row.tables.clone(), false));
+        }
         *self.next.timings.misses.entry(miss).or_default() += 1;
         None
     }
@@ -747,18 +791,46 @@ impl<'a> Pass<'a> {
         self.next.analysis_key = key;
     }
 
+    pub fn reads(&mut self, node: &UiNode, rules: &[StyleRule]) -> Option<Vec<String>> {
+        self.tokens
+            .get_or_insert_with(|| crate::style::TokenPlan::new(rules))
+            .reads(node)
+    }
+
+    fn previous_index(&mut self, id: usize) -> Option<usize> {
+        let new = self.next.subtrees.get(id)?;
+        let key = &self.next.analysis_key[new.clone()];
+        if self.identical_tree
+            || self
+                .previous
+                .subtrees
+                .get(id)
+                .is_some_and(|r| self.previous.analysis_key[r.clone()] == *key)
+        {
+            return Some(id);
+        }
+        // Borrow slices from the existing revision. Lookup never promotes a
+        // DOM identity and never moves a prior row into the new revision.
+        let previous = self.previous;
+        self.moved
+            .get_or_insert_with(|| {
+                previous
+                    .analysis
+                    .keys()
+                    .map(|&i| (&previous.analysis_key[previous.subtrees[i].clone()], i))
+                    .collect()
+            })
+            .get(key)
+            .copied()
+    }
+
     pub fn analysis(&mut self, id: usize) -> Option<&'a Analysis> {
         if !self.reuse_analysis || !self.enabled() {
             return None;
         }
-        let row = self.previous.analysis.get(&id)?;
-        let old = self.previous.subtrees.get(id)?;
-        let new = self.next.subtrees.get(id)?;
-        if !self.identical_tree
-            && self.previous.analysis_key[old.clone()] != self.next.analysis_key[new.clone()]
-        {
-            return None;
-        }
+        let source = self.previous_index(id)?;
+        let row = self.previous.analysis.get(&source)?;
+        self.next.timings.moved_matches += usize::from(source != id);
         self.next.timings.reused_matches += 1;
         Some(row)
     }

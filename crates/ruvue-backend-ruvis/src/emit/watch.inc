@@ -207,7 +207,7 @@ impl WindowState {
                     let mut keep=keep.into_iter().peekable();
                     let mut changed=wire.styles.into_iter();
                     wire.styles=(0..count).map(|i| {
-                        if keep.next_if_eq(&i).is_some() {current.styles[i].clone()}
+                        if keep.next_if_eq(&i).is_some() {Arc::clone(&current.styles[i])}
                         else {changed.next().unwrap()}
                     }).collect();
                     Some(wire)
@@ -220,14 +220,14 @@ impl WindowState {
                 };
                 watch.take_probe(scene);
                 self.apply_wire(scene,wire,input.len(),start)
-            } else if let Some(delta) = input.strip_prefix(['~','+','^','=']) {
+            } else if let Some(delta) = input.strip_prefix(['~','+','^','=',':']) {
                 if watch.snapshot_required {
                     println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);
                     return Ok(());
                 }
-                let applied=if input.starts_with('='){
+                let applied=if input.starts_with(['=',':']){
                     watch.take_probe(scene);
-                    self.apply_literals(scene,delta)
+                    self.apply_inline(scene,delta,input.starts_with(':'))
                 }else if input.starts_with('+'){
                     watch.take_probe(scene);
                     self.apply_run(scene,delta)
@@ -270,8 +270,8 @@ impl WindowState {
                 // Repeated leaves share Arc nodes. Before a subsequent deep copy
                 // require a fully budgeted snapshot, including every new leaf.
                 watch.paint_bound=rvui::LIMIT;
-            } else if input.starts_with(['%','=']) {
-                watch.paint_bound += input.len();
+            } else if input.starts_with(['%','=',':']) {
+                watch.paint_bound += Self::inline_charge(input.len(),input.starts_with(':'));
             } else if !input.starts_with(['!','~','+','^']) {
                 watch.paint_bound = input.len();
             }
@@ -308,15 +308,36 @@ impl WindowState {
     }
     // Pure literal replacement keeps the accepted plan, bindings and paints.
     // Trial the same slots and overlays before publishing the new string table.
-    fn apply_literals(&mut self,scene:&mut Scene,body:&str)->Result<bool,String>{
+    // Compact span edits expand to run metadata in the mounted document.
+    fn inline_charge(bytes:usize, wrappers:bool)->usize {
+        if wrappers { bytes.saturating_mul(8) } else { bytes }
+    }
+
+    fn apply_inline(&mut self,scene:&mut Scene,body:&str,wrappers:bool)->Result<bool,String>{
         if body.len()>1<<20 || self.live.window_parent.is_some() || self.live.window_id.is_some()
             || !self.bridge.slots.borrow().dirty.is_empty()
-            || body.len()+1>rvui::LIMIT.saturating_sub(self.watch.as_ref().unwrap().paint_bound){return Ok(false)}
-        let Ok(edits)=serde_json::from_str::<Vec<(usize,usize,String)>>(body) else{return Ok(false)};
+            || Self::inline_charge(body.len()+1,wrappers)>rvui::LIMIT.saturating_sub(self.watch.as_ref().unwrap().paint_bound){return Ok(false)}
         let old=document();
-        if edits.is_empty() || !old.arrays.is_empty(){return Ok(false)}
+        if !old.arrays.is_empty(){return Ok(false)}
         let mut nodes=(*old.nodes).clone();
         let mut last=None;
+        if wrappers {
+            let Ok(edits)=serde_json::from_str::<Vec<(usize,bool)>>(body) else{return Ok(false)};
+            for (i,wrap) in edits {
+                if last>=Some((i,0)){return Ok(false)}
+                let Some(node)=nodes.get_mut(i) else{return Ok(false)};
+                let b=&mut Arc::make_mut(node).bindings;
+                let len=b.runs.len();
+                if len==0{return Ok(false)}
+                if wrap && b.run_ids.is_empty(){
+                    b.run_ids.push((0,len as u32,false,String::new(),0,String::new()));
+                }else if !wrap && matches!(b.run_ids.as_slice(),[(0,n,false,name,0,class)] if *n as usize==len && name.is_empty() && class.is_empty()){
+                    b.run_ids.clear();
+                }else{return Ok(false)}
+                last=Some((i,0));
+            }
+        }else{
+        let Ok(edits)=serde_json::from_str::<Vec<(usize,usize,String)>>(body) else{return Ok(false)};
         for (i,j,text) in edits {
             if last>=Some((i,j)){return Ok(false)}
             let Some(node)=nodes.get_mut(i) else{return Ok(false)};
@@ -325,6 +346,8 @@ impl WindowState {
             *value=text;
             last=Some((i,j));
         }
+        }
+        let Some((last_node,_))=last else{return Ok(false)};
         let doc=Arc::new(Document{nodes:Arc::new(nodes),..(*old).clone()});
         // Only run bindings changed. Rebind against the accepted immutable
         // blocks; the trial and published templates share the same table.
@@ -346,9 +369,10 @@ impl WindowState {
         self.live.invalidate_templates();
         self.sync(scene);
         if std::env::var_os("RUVUE_WATCH_AUDIT").is_some(){
-            let i=last.unwrap().0;
+            let i=last_node;
             for (k,m) in self.live.mounted.iter(){
-                if k.0==i{eprintln!("watch run_hash={:016x}",watch_wire::checksum(m.sections.concat().as_bytes()));}
+                if k.0==i && wrappers {eprintln!("watch span_count={}",m.spans.len());}
+                else if k.0==i{eprintln!("watch run_hash={:016x}",watch_wire::checksum(m.sections.concat().as_bytes()));}
             }
         }
         if let Some(reason)=&self.failure{return Err(reason.clone())}

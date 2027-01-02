@@ -1081,7 +1081,11 @@ impl StaticUi {
         } else if disclosure {
             None
         } else {
-            crate::style::subtree_tokens(node, rules)
+            if let Some(session) = revision.as_deref_mut() {
+                session.reads(node, rules)
+            } else {
+                crate::style::subtree_tokens(node, rules)
+            }
         };
         let parent_owner = parent.map(|i| self.nodes[i].style_owner);
         let projected =
@@ -1205,7 +1209,11 @@ impl StaticUi {
             r.find(
                 id,
                 parent.map(|p| self.nodes[p].style_owner),
-                (ignores_geometry, ignores_minimum),
+                (
+                    ignores_geometry,
+                    ignores_minimum,
+                    !node.inline_children.is_empty(),
+                ),
                 &inputs,
                 &selected_rules,
                 (!node.root

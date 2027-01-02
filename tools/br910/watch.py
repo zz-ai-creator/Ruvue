@@ -37,6 +37,9 @@ def read_events(stream, events):
             hit = re.fullmatch(rb"ruvue-present (\d+) (\d+) (\d+)", line.strip())
             if hit:
                 events.put(("present", tuple(map(int, hit.groups()))))
+            elif line.startswith(b"watch span_count="):
+                events.put(("spans", int(line.strip().split(b"=")[1])))
+                sys.stderr.buffer.write(line)
             elif line.startswith(b"watch run_hash="):
                 events.put(("mounted", line.strip().split(b"=")[1]))
                 sys.stderr.buffer.write(line)
@@ -111,13 +114,15 @@ def measure(root):
                         raise RuntimeError("Concurrent edit or unpaired event")
                     start = time.time_ns()
                     path.write_bytes(data)
-                    info = end = mounted = None
+                    info = end = mounted = spans = None
                     while info is None or (info.get("sent") and end is None):
                         kind, event = events.get(timeout=45)
                         if kind == "present" and event[:2] == (first[0], revision + 1):
                             end = event[2]
                         elif kind == "mounted" and key == "page-text" and mounted is None:
                             mounted = event
+                        elif kind == "spans" and key == "component-tree" and spans is None:
+                            spans = event
                         elif kind == "compile" and info is None:
                             received, info = event
                         else:
@@ -137,6 +142,8 @@ def measure(root):
                         want = b"4fda04cbc245e18b" if action == "edit" else b"09089307b5a13d87"
                         if mounted != want or not info["local"]:
                             raise RuntimeError("Inline text was not updated in place")
+                    if key == "component-tree" and (spans != int(action == "edit") or not info["local"]):
+                        raise RuntimeError(f"unexpected mounted span count {spans} on {action}")
                     report(key=key, action=action, info=info,
                            present_ms=(end - start) / 1e6 if end else None,
                            receipt_ms=(received - start) / 1e6)

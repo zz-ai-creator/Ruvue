@@ -962,6 +962,83 @@ pub(super) fn can_continue(node: &UiNode, compound: &str, scope: Option<usize>) 
             .any(|child| can_continue(child, compound, scope))
 }
 
+// Parse token references once per rule set. Rules sharing a terminal
+// compound have exactly the same subtree reachability test.
+// One pass over a changed branch, unioning its children's dependencies.
+// Keys are addresses within the immutable lowering input; never dereferenced
+// or retained across passes. Consume entries in preorder and cap scratch space.
+#[derive(Default)]
+pub(super) struct TokenPlan {
+    rules: Option<BTreeMap<String, Option<Vec<String>>>>,
+    rows: BTreeMap<*const UiNode, Option<Vec<String>>>,
+    remaining: usize,
+}
+impl TokenPlan {
+    pub fn new(rules: &[StyleRule]) -> Self {
+        let mut by_subject = BTreeMap::new();
+        for rule in rules {
+            let Some(last) = rule.class.split_whitespace().next_back() else {
+                return Self::default();
+            };
+            if !rule.values.iter().any(|d| d.source.contains('(')) {
+                continue;
+            }
+            let group = by_subject
+                .entry(last.to_string())
+                .or_insert_with(|| Some(Vec::new()));
+            if let Some(reads) = group
+                && !rule
+                    .values
+                    .iter()
+                    .all(|d| values::token_reads(&d.source, reads))
+            {
+                *group = None;
+            }
+        }
+        by_subject.retain(|_, v| v.as_ref().is_none_or(|r| !r.is_empty()));
+        Self {
+            rules: Some(by_subject),
+            remaining: 1 << 20,
+            ..Self::default()
+        }
+    }
+    pub fn reads(&mut self, node: &UiNode) -> Option<Vec<String>> {
+        if let Some(reads) = self.rows.remove(&std::ptr::from_ref(node)) {
+            return reads;
+        }
+        self.collect(node, true)
+    }
+    fn collect(&mut self, node: &UiNode, mounted: bool) -> Option<Vec<String>> {
+        let mut reads = std::collections::BTreeSet::new();
+        for (last, names) in self.rules.as_ref()? {
+            if can_match_here(node, last, None) {
+                reads.extend(names.as_ref()?.iter().cloned());
+            }
+        }
+        for (c, child) in node.inline_children.iter().map(|c| (c, false)).chain(
+            node.children
+                .iter()
+                .map(|c| (c, mounted && c.content.is_none())),
+        ) {
+            let names = self.collect(c, child);
+            if child {
+                let cost = 128
+                    + names
+                        .iter()
+                        .flatten()
+                        .map(|s| s.len() + size_of::<String>())
+                        .sum::<usize>();
+                if let Some(left) = self.remaining.checked_sub(cost) {
+                    self.remaining = left;
+                    self.rows.insert(std::ptr::from_ref(c), names.clone());
+                }
+            }
+            reads.extend(names?);
+        }
+        Some(reads.into_iter().collect())
+    }
+}
+
 pub(super) fn subtree_tokens(node: &UiNode, rules: &[StyleRule]) -> Option<Vec<String>> {
     // Custom properties are computed where declared. Only references in
     // reachable declarations (including fallbacks) can distinguish parents.

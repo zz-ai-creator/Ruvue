@@ -12,7 +12,7 @@ publish.workspace = true
 ruvue-web = { version = "=0.2.2", path = "../ruvue-web" }
 crc32fast = "1"
 svgtypes = "0.16"
-serde = {version="1", features=["derive"]}
+serde = {version="1", features=["derive","rc"]}
 
 [lints]
 workspace = true

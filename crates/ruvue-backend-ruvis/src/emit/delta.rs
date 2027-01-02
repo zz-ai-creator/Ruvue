@@ -298,15 +298,17 @@ impl WatchFrame {
         }
     }
     // Projected slot text lives in run bindings, not the worker plan.
-    // Reject changes to run identity, expressions, or any other binding.
-    fn literal_changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
+    // Permit a single unnamed, unstyled wrapper over the complete run list
+    // only after the resulting plan, selectors and paint dictionary agree.
+    fn inline_changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
         if self.structure != old.structure || self.paints != old.paints {
             return None;
         }
         let mut size = old.size;
         let mut edits = Vec::new();
+        let mut wrappers = Vec::new();
         for (i, (a, b)) in old.links.iter().zip(&self.program.links).enumerate() {
-            if a.runs == b.runs {
+            if a.runs == b.runs && a.run_ids == b.run_ids {
                 size = adjust_offsets(size, std::slice::from_ref(a), std::slice::from_ref(b))?;
                 continue;
             }
@@ -318,6 +320,17 @@ impl WatchFrame {
             }
             let mut left = serde_json::to_value(a).ok()?;
             let right = serde_json::to_value(b).ok()?;
+            if a.run_ids != b.run_ids {
+                let plain = |link: &Link| matches!(link.run_ids.as_slice(),[(0,len,false,name,0,class)] if *len as usize==link.runs.len() && name.is_empty() && class.is_empty());
+                if a.runs != b.runs
+                    || a.runs.is_empty()
+                    || !(a.run_ids.is_empty() && plain(b) || b.run_ids.is_empty() && plain(a))
+                {
+                    return None;
+                }
+                wrappers.push((i, !b.run_ids.is_empty()));
+                left["run_ids"] = right["run_ids"].clone();
+            }
             left["runs"] = right["runs"].clone();
             left["byte"] = b.byte.into();
             if !same_header(&left, &right) {
@@ -334,6 +347,14 @@ impl WatchFrame {
                     edits.push((i, j, &y.1))
                 }
             }
+        }
+        if !wrappers.is_empty() {
+            if !edits.is_empty() {
+                return None;
+            }
+            let mut bytes = vec![b':'];
+            serde_json::to_writer(&mut bytes, &wrappers).ok()?;
+            return (bytes.len() < size && bytes.len() <= 1 << 20).then_some((bytes, size));
         }
         if edits.is_empty() {
             return None;
@@ -497,7 +518,7 @@ impl WatchFrame {
             return self.text_changes(old);
         }
         if old.links != self.program.links {
-            return self.literal_changes(old);
+            return self.inline_changes(old);
         }
         let mut size = old.size;
         let mut edits = Vec::new();
@@ -827,6 +848,77 @@ mod tests {
                 assert_eq!(size, n)
             }
             state = Some(frame.accept(size));
+            prior = next;
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn watch_moved_rows_and_inline_sharing_match_fresh_lowering() {
+        use std::fs;
+        let dir = std::env::temp_dir().join(format!("watch-moved-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("App.rv");
+        let mut prior = WatchRevision::default();
+        let mut state = None;
+        for (round, (first, second, wrap)) in [
+            ("a", "b", ""),
+            ("b", "a", ""),
+            ("b", "a", "plain"),
+            ("b", "a", ""),
+            ("b", "a", "named"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let caption = |s: &str| match wrap {
+                "plain" => format!("<span>{s}</span>"),
+                "named" => format!("<span class=\"hot\">{s}</span>"),
+                _ => s.to_owned(),
+            };
+            let left = caption("Alpha");
+            let right = caption("Beta");
+            fs::write(&path,format!(r#"<template><window><div class="outer"><div class="{first}"/><div class="{second}"/><span class="caption">{left}</span><span class="caption">{right}</span></div></window></template>
+<script lang="rust">type State=i32;</script>
+<style>.outer{{--ink:#123456}}.a{{color:var(--ink)}}.b{{color:#223344}}.hot{{color:#334455}}.caption:hover{{color:#ff0000}}</style>"#)).unwrap();
+            let (program, mut next) = prior.compile(&path, None, Default::default()).unwrap();
+            if round == 1 {
+                assert!(next.timings.moved_matches >= 2, "{:?}", next.timings);
+                assert!(next.timings.moved_tables >= 2, "{:?}", next.timings);
+            }
+            if round == 2 {
+                assert!(next.timings.shared_inline > 0);
+            }
+            let frame = program.watch_frame("software", &mut next).unwrap();
+            let clean = crate::compile_watch(&path, None)
+                .unwrap()
+                .development_ir("software", "desktop")
+                .unwrap();
+            assert_eq!(
+                frame
+                    .program()
+                    .development_ir("software", "desktop")
+                    .unwrap(),
+                clean
+            );
+            assert!(
+                frame.paints.iter().map(|p| p.as_ref()).eq(clean["styles"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.to_string()))
+            );
+            let bytes = serde_json::to_vec(&clean).unwrap().len();
+            let delta = state.as_ref().and_then(|old| frame.changes(old));
+            assert_eq!(
+                delta.as_ref().is_some_and(|(v, _)| v.starts_with(b":")),
+                matches!(round, 2 | 3),
+                "round {round}"
+            );
+            if let Some((_, n)) = delta {
+                assert_eq!(n, bytes);
+            }
+            state = Some(frame.accept(bytes));
             prior = next;
         }
         fs::remove_dir_all(dir).unwrap();
