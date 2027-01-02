@@ -1084,7 +1084,12 @@ fn watch(
                     }
                 }
                 startup_pending = false;
-                styles = next;
+                // A warning pass cannot seed the cascade cache without hiding
+                // diagnostics. Keep the last clean input-keyed analysis, but
+                // always advance the host delta base after ACK.
+                if changes.reset || next.timings.budget_exceeded || !next.timings.css_warnings {
+                    styles = next;
+                }
                 accepted = new_state;
             }
         }

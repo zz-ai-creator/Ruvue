@@ -26,7 +26,8 @@ def cases(root):
     yield "page-css", app, b"gap: 12px;", b"gap: 14px;"
     yield "component-css", kit / "button.css", b"min-width: 96px;", b"min-width: 99px;"
     yield "page-text", app, b">A1</RButton>", b">Alpha</RButton>"
-    yield "component-tree", button, b"<slot/></span>", b"<span><slot/></span></span>"
+    wrapper = b"<span class='caption'>" if os.getenv("BR_WATCH_CLASS") else b"<span>"
+    yield "component-tree", button, b"<slot/></span>", wrapper + b"<slot/></span></span>"
     field = b"    aria_label: Option<String>,"
     yield "prop", button, field, field + b"\n    audit_hint: Option<String>,"
 
@@ -38,7 +39,7 @@ def read_events(stream, events):
             if hit:
                 events.put(("present", tuple(map(int, hit.groups()))))
             elif line.startswith(b"watch span_count="):
-                events.put(("spans", int(line.strip().split(b"=")[1])))
+                events.put(("spans", tuple(map(int, line.strip().split(b"=")[1].split()))))
                 sys.stderr.buffer.write(line)
             elif line.startswith(b"watch run_hash="):
                 events.put(("mounted", line.strip().split(b"=")[1]))
@@ -142,8 +143,14 @@ def measure(root):
                         want = b"4fda04cbc245e18b" if action == "edit" else b"09089307b5a13d87"
                         if mounted != want or not info["local"]:
                             raise RuntimeError("Inline text was not updated in place")
-                    if key == "component-tree" and (spans != int(action == "edit") or not info["local"]):
+                    # FNV-1a of the committed span class for this revision.
+                    class_hash = 0x5daa28eb864c02a5 if os.getenv("BR_WATCH_CLASS") and action == "edit" else 0xcbf29ce484222325
+                    if key == "component-tree" and (spans != (int(action == "edit"), class_hash) or not info["local"]):
                         raise RuntimeError(f"unexpected mounted span count {spans} on {action}")
+                    if key == "component-tree" and os.getenv("BR_WATCH_CLASS"):
+                        lower = info["lower"]
+                        if not lower["reused_matches"] or lower["css_warnings"] != (action == "edit"):
+                            raise RuntimeError("Lost clean analysis or suppressed inline diagnostics")
                     report(key=key, action=action, info=info,
                            present_ms=(end - start) / 1e6 if end else None,
                            receipt_ms=(received - start) / 1e6)

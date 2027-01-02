@@ -322,16 +322,17 @@ impl WindowState {
         let mut nodes=(*old.nodes).clone();
         let mut last=None;
         if wrappers {
-            let Ok(edits)=serde_json::from_str::<Vec<(usize,bool)>>(body) else{return Ok(false)};
+            let Ok(edits)=serde_json::from_str::<Vec<(usize,Option<String>)>>(body) else{return Ok(false)};
             for (i,wrap) in edits {
                 if last>=Some((i,0)){return Ok(false)}
                 let Some(node)=nodes.get_mut(i) else{return Ok(false)};
                 let b=&mut Arc::make_mut(node).bindings;
                 let len=b.runs.len();
                 if len==0{return Ok(false)}
-                if wrap && b.run_ids.is_empty(){
-                    b.run_ids.push((0,len as u32,false,String::new(),0,String::new()));
-                }else if !wrap && matches!(b.run_ids.as_slice(),[(0,n,false,name,0,class)] if *n as usize==len && name.is_empty() && class.is_empty()){
+                if let Some(classes)=wrap{
+                    if !b.run_ids.is_empty(){return Ok(false)}
+                    b.run_ids.push((0,len as u32,false,String::new(),0,classes));
+                }else if matches!(b.run_ids.as_slice(),[(0,n,false,name,0,_)] if *n as usize==len && name.is_empty()){
                     b.run_ids.clear();
                 }else{return Ok(false)}
                 last=Some((i,0));
@@ -371,7 +372,9 @@ impl WindowState {
         if std::env::var_os("RUVUE_WATCH_AUDIT").is_some(){
             let i=last_node;
             for (k,m) in self.live.mounted.iter(){
-                if k.0==i && wrappers {eprintln!("watch span_count={}",m.spans.len());}
+                if k.0==i && wrappers {
+                    eprintln!("watch span_count={} {}",m.spans.len(),watch_wire::checksum(self.live.specs[i].run_ids.first().map_or("",|r|r.5.as_ref()).as_bytes()));
+                }
                 else if k.0==i{eprintln!("watch run_hash={:016x}",watch_wire::checksum(m.sections.concat().as_bytes()));}
             }
         }

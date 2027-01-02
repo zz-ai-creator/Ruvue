@@ -107,6 +107,7 @@ impl Program {
             candidate.push(row, &prior);
             Ok(())
         })?;
+        revision.finish_frame();
         let structure = if candidate == *prior {
             prior
         } else {
@@ -321,14 +322,16 @@ impl WatchFrame {
             let mut left = serde_json::to_value(a).ok()?;
             let right = serde_json::to_value(b).ok()?;
             if a.run_ids != b.run_ids {
-                let plain = |link: &Link| matches!(link.run_ids.as_slice(),[(0,len,false,name,0,class)] if *len as usize==link.runs.len() && name.is_empty() && class.is_empty());
+                // Static classes are span metadata. Keep the full paint and
+                // run comparisons above and below, including state variants.
+                let wrapper = |link: &Link| matches!(link.run_ids.as_slice(),[(0,len,false,name,0,_)] if *len as usize==link.runs.len() && name.is_empty());
                 if a.runs != b.runs
                     || a.runs.is_empty()
-                    || !(a.run_ids.is_empty() && plain(b) || b.run_ids.is_empty() && plain(a))
+                    || !(a.run_ids.is_empty() && wrapper(b) || b.run_ids.is_empty() && wrapper(a))
                 {
                     return None;
                 }
-                wrappers.push((i, !b.run_ids.is_empty()));
+                wrappers.push((i, b.run_ids.first().map(|row| row.5.as_str())));
                 left["run_ids"] = right["run_ids"].clone();
             }
             left["runs"] = right["runs"].clone();
@@ -861,18 +864,26 @@ mod tests {
         let path = dir.join("App.rv");
         let mut prior = WatchRevision::default();
         let mut state = None;
+        fs::write(dir.join("warn.css"), ".warn{min-width:10px}").unwrap();
         for (round, (first, second, wrap)) in [
             ("a", "b", ""),
             ("b", "a", ""),
             ("b", "a", "plain"),
             ("b", "a", ""),
+            ("b", "a", "inert"),
+            ("b", "a", ""),
             ("b", "a", "named"),
+            ("b", "a", "warn"),
+            ("b", "a", "warn"),
+            ("b", "a", ""),
         ]
         .into_iter()
         .enumerate()
         {
             let caption = |s: &str| match wrap {
                 "plain" => format!("<span>{s}</span>"),
+                "inert" => format!("<span class=\"quiet muted\">{s}</span>"),
+                "warn" => format!("<span class=\"warn\">{s}</span>"),
                 "named" => format!("<span class=\"hot\">{s}</span>"),
                 _ => s.to_owned(),
             };
@@ -880,8 +891,9 @@ mod tests {
             let right = caption("Beta");
             fs::write(&path,format!(r#"<template><window><div class="outer"><div class="{first}"/><div class="{second}"/><span class="caption">{left}</span><span class="caption">{right}</span></div></window></template>
 <script lang="rust">type State=i32;</script>
-<style>.outer{{--ink:#123456}}.a{{color:var(--ink)}}.b{{color:#223344}}.hot{{color:#334455}}.caption:hover{{color:#ff0000}}</style>"#)).unwrap();
+<style>.outer{{--ink:#123456}}.a{{color:var(--ink)}}.b{{color:#223344}}.hot{{color:#334455}}.caption:hover{{color:#ff0000}}</style><style src="./warn.css"></style>"#)).unwrap();
             let (program, mut next) = prior.compile(&path, None, Default::default()).unwrap();
+            assert_eq!(next.timings.css_warnings, wrap == "warn");
             if round == 1 {
                 assert!(next.timings.moved_matches >= 2, "{:?}", next.timings);
                 assert!(next.timings.moved_tables >= 2, "{:?}", next.timings);
@@ -912,7 +924,7 @@ mod tests {
             let delta = state.as_ref().and_then(|old| frame.changes(old));
             assert_eq!(
                 delta.as_ref().is_some_and(|(v, _)| v.starts_with(b":")),
-                matches!(round, 2 | 3),
+                matches!(round, 2..=5 | 9),
                 "round {round}"
             );
             if let Some((_, n)) = delta {

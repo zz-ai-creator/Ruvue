@@ -36,6 +36,7 @@ pub struct WatchTimings {
     pub misses: BTreeMap<&'static str, usize>,
     pub converged: usize,
     pub budget_exceeded: bool,
+    pub css_warnings: bool,
 }
 
 #[derive(PartialEq)]
@@ -358,6 +359,12 @@ impl WatchRevision {
         }
         encoded
     }
+    pub(super) fn finish_frame(&mut self) {
+        if self.timings.css_warnings {
+            self.rows.clear();
+        }
+    }
+
     pub(super) fn remember(
         &mut self,
         node: &StaticNode,
@@ -649,11 +656,16 @@ impl<'a> Pass<'a> {
         );
     }
     pub fn finish(&mut self, rules: Vec<StyleRule>) {
-        if !self.enabled() || ruvue_compiler::css_diagnostics::has_warnings() {
+        self.next.timings.css_warnings = ruvue_compiler::css_diagnostics::has_warnings();
+        if !self.enabled() || self.next.timings.css_warnings {
             self.next.analysis.clear();
             self.next.analysis_key = Vec::new();
             self.next.subtrees = Vec::new();
-            self.next.rows.clear();
+            // Keep immutable rows for sharing within this frame only.
+            // Invalidate the environment immediately and release at finish_frame.
+            if !self.enabled() {
+                self.next.rows.clear();
+            }
             self.next.environment = None;
         } else {
             self.next.rules = rules;
