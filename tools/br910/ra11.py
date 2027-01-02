@@ -127,7 +127,7 @@ VERIFY = r"""
     assert!(scene.pixels()==local.as_slice());
 """
 
-def main(source, out, scale=False):
+def main(source, out, scale=False, instrument=None):
     assert (source / "mode").read_text() == "keyed"
     shutil.copytree(source, out)
     file = out / "main.rs"
@@ -164,6 +164,8 @@ impl Bridge {
     s = s[:begin] + part + s[end:]
     for call in ["scene.set_opacity(h, fx.opacity)", "scene.set_opacity(node.handle,target)"]:
         s = s.replace(call, "{meter::OPACITY.fetch_add(1,std::sync::atomic::Ordering::Relaxed);" + call + "}")
+    if instrument:
+        s=instrument(s)
     file.write_text(s, encoding="utf8")
     subprocess.run(["cargo","test","--locked","--target-dir",Path(os.environ["RUVUE_CACHE_DIR"])/"ruvis/cargo",
                     "revision_transaction","--","--nocapture"],cwd=out,check=True)
