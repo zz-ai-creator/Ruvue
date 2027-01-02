@@ -1,0 +1,392 @@
+{
+  "baseline": "95b94b1c",
+  "candidate": "RA15",
+  "host": "Windows keyed generated Rust test (35 mounts)",
+  "rounds": 6,
+  "warmup": 20,
+  "iterations": 200,
+  "metrics": {
+    "peak": "peak working set bytes through probe",
+    "planned": "cumulative planned nodes",
+    "copies": "cumulative HMR current Style clones",
+    "avg_bytes": "allocator requested bytes per iteration"
+  },
+  "runs": {
+    "ra11": [
+      {
+        "gap": {
+          "p50_ns": 1297500,
+          "p95_ns": 1399200,
+          "avg_bytes": 58050,
+          "copies": 800,
+          "planned": 0
+        },
+        "peak": 28237824,
+        "opacity": {
+          "p50_ns": 552900,
+          "p95_ns": 600900,
+          "avg_bytes": 28436,
+          "copies": 0,
+          "planned": 7000
+        },
+        "binding": {
+          "p50_ns": 480400,
+          "p95_ns": 502600,
+          "avg_bytes": 32827,
+          "copies": 0,
+          "planned": 5800
+        },
+        "class": {
+          "p50_ns": 560700,
+          "p95_ns": 623400,
+          "avg_bytes": 28108,
+          "copies": 0,
+          "planned": 7000
+        }
+      },
+      {
+        "gap": {
+          "p50_ns": 1256400,
+          "p95_ns": 1305100,
+          "avg_bytes": 58050,
+          "copies": 800,
+          "planned": 0
+        },
+        "peak": 28311552,
+        "opacity": {
+          "p50_ns": 554900,
+          "p95_ns": 593500,
+          "avg_bytes": 28436,
+          "copies": 0,
+          "planned": 7000
+        },
+        "binding": {
+          "p50_ns": 479000,
+          "p95_ns": 505100,
+          "avg_bytes": 32827,
+          "copies": 0,
+          "planned": 5800
+        },
+        "class": {
+          "p50_ns": 549700,
+          "p95_ns": 577100,
+          "avg_bytes": 28108,
+          "copies": 0,
+          "planned": 7000
+        }
+      },
+      {
+        "gap": {
+          "p50_ns": 1256100,
+          "p95_ns": 1301300,
+          "avg_bytes": 58050,
+          "copies": 800,
+          "planned": 0
+        },
+        "peak": 28196864,
+        "opacity": {
+          "p50_ns": 553900,
+          "p95_ns": 585900,
+          "avg_bytes": 28436,
+          "copies": 0,
+          "planned": 7000
+        },
+        "binding": {
+          "p50_ns": 490500,
+          "p95_ns": 547300,
+          "avg_bytes": 32827,
+          "copies": 0,
+          "planned": 5800
+        },
+        "class": {
+          "p50_ns": 554200,
+          "p95_ns": 579200,
+          "avg_bytes": 28108,
+          "copies": 0,
+          "planned": 7000
+        }
+      },
+      {
+        "gap": {
+          "p50_ns": 1295900,
+          "p95_ns": 1373000,
+          "avg_bytes": 58050,
+          "copies": 800,
+          "planned": 0
+        },
+        "peak": 28184576,
+        "opacity": {
+          "p50_ns": 557000,
+          "p95_ns": 585100,
+          "avg_bytes": 28436,
+          "copies": 0,
+          "planned": 7000
+        },
+        "binding": {
+          "p50_ns": 484700,
+          "p95_ns": 521100,
+          "avg_bytes": 32827,
+          "copies": 0,
+          "planned": 5800
+        },
+        "class": {
+          "p50_ns": 558500,
+          "p95_ns": 594600,
+          "avg_bytes": 28108,
+          "copies": 0,
+          "planned": 7000
+        }
+      },
+      {
+        "gap": {
+          "p50_ns": 1315100,
+          "p95_ns": 2056000,
+          "avg_bytes": 58050,
+          "copies": 800,
+          "planned": 0
+        },
+        "peak": 28196864,
+        "opacity": {
+          "p50_ns": 661300,
+          "p95_ns": 914400,
+          "avg_bytes": 28436,
+          "copies": 0,
+          "planned": 7000
+        },
+        "binding": {
+          "p50_ns": 591200,
+          "p95_ns": 999900,
+          "avg_bytes": 32827,
+          "copies": 0,
+          "planned": 5800
+        },
+        "class": {
+          "p50_ns": 1137400,
+          "p95_ns": 2089600,
+          "avg_bytes": 28108,
+          "copies": 0,
+          "planned": 7000
+        }
+      },
+      {
+        "gap": {
+          "p50_ns": 1321100,
+          "p95_ns": 1389200,
+          "avg_bytes": 58050,
+          "copies": 800,
+          "planned": 0
+        },
+        "peak": 28213248,
+        "opacity": {
+          "p50_ns": 585700,
+          "p95_ns": 630700,
+          "avg_bytes": 28436,
+          "copies": 0,
+          "planned": 7000
+        },
+        "binding": {
+          "p50_ns": 501900,
+          "p95_ns": 537900,
+          "avg_bytes": 32827,
+          "copies": 0,
+          "planned": 5800
+        },
+        "class": {
+          "p50_ns": 566000,
+          "p95_ns": 601600,
+          "avg_bytes": 28108,
+          "copies": 0,
+          "planned": 7000
+        }
+      }
+    ],
+    "ra15": [
+      {
+        "gap": {
+          "p50_ns": 1284200,
+          "p95_ns": 1335100,
+          "avg_bytes": 58050,
+          "copies": 400,
+          "planned": 0
+        },
+        "peak": 28110848,
+        "opacity": {
+          "p50_ns": 4100,
+          "p95_ns": 4700,
+          "avg_bytes": 5,
+          "copies": 0,
+          "planned": 0
+        },
+        "binding": {
+          "p50_ns": 477100,
+          "p95_ns": 513100,
+          "avg_bytes": 32827,
+          "copies": 0,
+          "planned": 5800
+        },
+        "class": {
+          "p50_ns": 551400,
+          "p95_ns": 577900,
+          "avg_bytes": 28108,
+          "copies": 0,
+          "planned": 7000
+        }
+      },
+      {
+        "gap": {
+          "p50_ns": 1298800,
+          "p95_ns": 1357200,
+          "avg_bytes": 58050,
+          "copies": 400,
+          "planned": 0
+        },
+        "peak": 28147712,
+        "opacity": {
+          "p50_ns": 4700,
+          "p95_ns": 5000,
+          "avg_bytes": 5,
+          "copies": 0,
+          "planned": 0
+        },
+        "binding": {
+          "p50_ns": 486200,
+          "p95_ns": 519600,
+          "avg_bytes": 32827,
+          "copies": 0,
+          "planned": 5800
+        },
+        "class": {
+          "p50_ns": 566800,
+          "p95_ns": 604100,
+          "avg_bytes": 28108,
+          "copies": 0,
+          "planned": 7000
+        }
+      },
+      {
+        "gap": {
+          "p50_ns": 1273600,
+          "p95_ns": 1309900,
+          "avg_bytes": 58050,
+          "copies": 400,
+          "planned": 0
+        },
+        "peak": 28246016,
+        "opacity": {
+          "p50_ns": 4500,
+          "p95_ns": 4800,
+          "avg_bytes": 5,
+          "copies": 0,
+          "planned": 0
+        },
+        "binding": {
+          "p50_ns": 476000,
+          "p95_ns": 506000,
+          "avg_bytes": 32827,
+          "copies": 0,
+          "planned": 5800
+        },
+        "class": {
+          "p50_ns": 555100,
+          "p95_ns": 604000,
+          "avg_bytes": 28108,
+          "copies": 0,
+          "planned": 7000
+        }
+      },
+      {
+        "gap": {
+          "p50_ns": 1280000,
+          "p95_ns": 1373900,
+          "avg_bytes": 58050,
+          "copies": 400,
+          "planned": 0
+        },
+        "peak": 28123136,
+        "opacity": {
+          "p50_ns": 4600,
+          "p95_ns": 5400,
+          "avg_bytes": 5,
+          "copies": 0,
+          "planned": 0
+        },
+        "binding": {
+          "p50_ns": 489100,
+          "p95_ns": 541700,
+          "avg_bytes": 32827,
+          "copies": 0,
+          "planned": 5800
+        },
+        "class": {
+          "p50_ns": 566700,
+          "p95_ns": 589200,
+          "avg_bytes": 28108,
+          "copies": 0,
+          "planned": 7000
+        }
+      },
+      {
+        "gap": {
+          "p50_ns": 1415300,
+          "p95_ns": 1558000,
+          "avg_bytes": 58050,
+          "copies": 400,
+          "planned": 0
+        },
+        "peak": 28102656,
+        "opacity": {
+          "p50_ns": 4600,
+          "p95_ns": 5000,
+          "avg_bytes": 5,
+          "copies": 0,
+          "planned": 0
+        },
+        "binding": {
+          "p50_ns": 515100,
+          "p95_ns": 547600,
+          "avg_bytes": 32827,
+          "copies": 0,
+          "planned": 5800
+        },
+        "class": {
+          "p50_ns": 591500,
+          "p95_ns": 632100,
+          "avg_bytes": 28108,
+          "copies": 0,
+          "planned": 7000
+        }
+      },
+      {
+        "gap": {
+          "p50_ns": 1287200,
+          "p95_ns": 1367800,
+          "avg_bytes": 58050,
+          "copies": 400,
+          "planned": 0
+        },
+        "peak": 28131328,
+        "opacity": {
+          "p50_ns": 4400,
+          "p95_ns": 4700,
+          "avg_bytes": 5,
+          "copies": 0,
+          "planned": 0
+        },
+        "binding": {
+          "p50_ns": 532700,
+          "p95_ns": 565400,
+          "avg_bytes": 32827,
+          "copies": 0,
+          "planned": 5800
+        },
+        "class": {
+          "p50_ns": 646000,
+          "p95_ns": 1011500,
+          "avg_bytes": 28108,
+          "copies": 0,
+          "planned": 7000
+        }
+      }
+    ]
+  }
+}

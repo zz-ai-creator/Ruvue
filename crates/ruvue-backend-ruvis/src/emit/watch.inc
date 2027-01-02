@@ -292,24 +292,6 @@ impl WindowState {
         );
         result
     }
-    fn validate_view(effects:&WebEffects,scene:&mut Scene,trial:&mut Live,model:&Model)->WorkerResult<Scene>{
-        let [w, h] = scene.physical_size();
-        let scale = scene.scale_factor();
-        let mut probe = Scene::new(w, h, scale)
-            .map_err(|e| WorkerError::Script(format!("Candidate scene: {e:?}")))?;
-        probe.set_appearance(scene.appearance());
-        for (face,tf) in &effects.fonts {
-            probe.register_font(face.family(),tf).map_err(|e|WorkerError::Script(format!("Candidate font: {e:?}")))?;
-        }
-        trial.images.validate_only=true;
-        trial
-            .sync(&mut probe, model)
-            .map_err(WorkerError::Script)?;
-        probe
-            .render()
-            .map_err(|e| WorkerError::Script(format!("Candidate render: {e:?}")))?;
-        Ok(probe)
-    }
     // Pure literal replacement keeps the accepted plan, bindings and paints.
     // Trial the same slots and overlays before publishing the new string table.
     // Compact span edits expand to run metadata in the mounted document.
@@ -380,7 +362,7 @@ impl WindowState {
         let valid=candidate(doc.clone(),||{
             let mut model=Model{graphics:self.bridge.tasks.graphics().clone(),..Default::default()};
             Bridge::project(&mut model,&mut Default::default(),&self.bridge.slots.borrow(),(0..doc.kinds.len()).collect())?;
-            Self::validate_view(&self.bridge.effects.borrow(),scene,&mut trial,&model).map(drop)
+            Bridge::validate_view(&self.bridge.effects.borrow(),scene,&mut trial,&model,None).map(drop)
         });
         self.live.style_edits=std::mem::take(&mut trial.style_edits);
         valid.map_err(|e|e.to_string())?;
@@ -452,7 +434,7 @@ impl WindowState {
                 }
                 let mut trial=Live::with_specs(self.live.specs.clone());
                 trial.style_edits=std::mem::take(&mut self.live.style_edits);
-                let checked=Self::validate_view(&self.bridge.effects.borrow(),scene,&mut trial,&model);
+                let checked=Bridge::validate_view(&self.bridge.effects.borrow(),scene,&mut trial,&model,None);
                 self.live.style_edits=std::mem::take(&mut trial.style_edits);
                 let fresh=checked?;
                 if hit {
@@ -604,7 +586,7 @@ impl WindowState {
                         &slots,
                         (0..doc.kinds.len()).collect(),
                     )?;
-                    Self::validate_view(&self.bridge.effects.borrow(),scene,&mut Live::with_specs(next.specs.clone()),&model).map(drop)
+                    Bridge::validate_view(&self.bridge.effects.borrow(),scene,&mut Live::with_specs(next.specs.clone()),&model,None).map(drop)
                 })
             })
             .inspect_err(|e| {

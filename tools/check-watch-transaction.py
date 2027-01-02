@@ -42,6 +42,27 @@ fn revision_transaction(){
     assert_eq!(scene.editor(h).unwrap().text(),"abc");
     scene.edit(Edit::Left(true));
     assert_eq!(scene.editor(h).unwrap().selected(),"c");
+    if include_str!("mode")=="window" {
+        let window=state.live.row_window.unwrap();
+        assert_eq!((window.first,window.end),(0,1));
+        let handle=state.live.mounted[&Key(window.parent,None)].handle;
+        assert!(scene.scroll_to(handle,80.).unwrap());
+        state.live.sync(&mut scene,&state.bridge.model).unwrap();
+        let w=state.live.row_window.unwrap();
+        assert_eq!((w.first,w.end),(1,2));
+        let spec=&state.live.specs[w.root];
+        let list=spec.list.unwrap();
+        let field=spec.inline.iter().find(|(name,_)|*name=="opacity").unwrap().1.strip_prefix('.').unwrap();
+        for bad in [0,1] {
+            let mut rows=state.bridge.model.lists[list].iter().cloned().collect::<Vec<_>>();
+            *rows[bad].get_mut(field).unwrap()="invalid".into();
+            let original=state.bridge.model.lists.insert(list.into(),rows.into()).unwrap();
+            assert_eq!(state.bridge.validate_declarations(&mut state.live,&mut scene),bad==0);
+            state.bridge.model.lists.insert(list.into(),original);
+            assert_eq!(state.live.window_offset(&scene,w.parent),80.);
+        }
+        return;
+    }
     if include_str!("mode")=="keyed" {
         // Keep real v-for instances, a focused editor and repeated pure leaves
         // in one document. A suffix splice must leave the complete Key intact.
@@ -109,6 +130,37 @@ fn revision_transaction(){
             assert_eq!(owned,1);
         };
         padding(&scene,10.,14.);
+        // An invalid late binding must fail off-scene. Lend the accepted
+        // overlays to the trial without consuming the model's pending queue.
+        let ids=state.live.mounted.iter().map(|(k,m)|(k.clone(),m.handle,m.instance)).collect::<Vec<_>>();
+        scene.render().unwrap();
+        let accepted=scene.pixels().to_vec();
+        let model=&mut state.bridge.model;
+        let key=state.live.mounted.iter().find(|(_,m)|m.handle==rows[0].0).unwrap().0;
+        let spec=&state.live.specs[key.0];
+        let list=spec.list.unwrap();
+        let field=spec.inline.iter().find(|(name,_)|*name=="opacity").unwrap().1.strip_prefix('.').unwrap();
+        let mut invalid=model.lists[list].iter().cloned().collect::<Vec<_>>();
+        let row=invalid.last_mut().unwrap();
+        assert_eq!(row[field],"0.75");
+        *row.get_mut(field).unwrap()="invalid".into();
+        let original=model.lists.insert(list.into(),invalid.into()).unwrap();
+        model.changes.borrow_mut().indices.entry(list.into()).or_default().insert(1);
+        assert!(!state.bridge.validate_declarations(&mut state.live,&mut scene));
+        assert!(state.bridge.model.changes.borrow().indices[list].contains(&1));
+        assert!(state.live.sync(&mut scene,&state.bridge.model).is_err());
+        assert!(state.bridge.model.changes.borrow().indices[list].contains(&1));
+        for (key,handle,id) in ids {
+            let m=&state.live.mounted[&key];
+            assert_eq!((m.handle,m.instance),(handle,id));
+        }
+        assert_eq!(scene.focused(),Some(h));
+        assert_eq!(scene.editor(h).unwrap().selected(),"c");
+        scene.render().unwrap();
+        assert_eq!(scene.pixels(),accepted.as_slice());
+        state.bridge.model.lists.insert(list.into(),original);
+        state.live.sync(&mut scene,&state.bridge.model).unwrap();
+        assert!(state.bridge.model.changes.borrow().indices.is_empty());
         // Even the unbound left edge fits with the active right binding.
         // Clearing both would expose an unsafe size.
         let hidden=serde_json::json!([{"slots":[slot],"edges":{
@@ -284,7 +336,7 @@ def run_case(cli, out, mode):
     shutil.copytree(root / "examples/rust-tasks", out / "fixture", ignore=shutil.ignore_patterns("target"))
     entry = out / "fixture/App.rv"
     component = out / "fixture/Entry.rv"
-    if mode == "keyed":
+    if mode in ("keyed", "window"):
         source = entry.read_text(encoding="utf8").replace(
             "tasks: vec![]", 'tasks: vec![Task { id: 1, title: "First".into(), done: false }]')
         source = source.replace("</template>", '<div/><div/><div/><input aria-label="Suffix" v-model="draft"/></template>')
@@ -295,6 +347,10 @@ def run_case(cli, out, mode):
         source = source.replace("Task { id: 1,", 'Task { inset: "15px".into(), id: 1,')
         source = source.replace("Task { id: 2,", 'Task { inset: String::new(), id: 2,')
         source = source.replace("self.tasks.push(Task {", "self.tasks.push(Task { inset: String::new(),")
+        if mode == "window":
+            source = source.replace('<div class="row"','<div id="results" class="viewport"><div class="row"').replace(
+                "      </div>\n    </div>", "      </div></div>\n    </div>").replace(
+                ".row {", ".viewport {display:flex;flex-direction:column;overflow-y:auto;height:80px;flex-shrink:0}\n.row { height:80px; flex-shrink:0;")
         entry.write_text(source, encoding="utf8")
     def flatten_entry():
         body = component.read_text(encoding="utf8")
@@ -326,12 +382,15 @@ def run_case(cli, out, mode):
     with (out / "main.rs").open("a", encoding="utf8") as generated:
         generated.write(TEST)
     cache = Path(os.environ["RUVUE_CACHE_DIR"])
+    env = os.environ.copy()
+    if mode == "window":
+        env["RUVUE_EXPERIMENTAL_WINDOW"] = "results"
     subprocess.run(["cargo", "test", "--locked", "--target-dir", cache / "ruvis/cargo",
-                    "revision_transaction", "--", "--nocapture"], cwd=out, check=True)
+                    "revision_transaction", "--", "--nocapture"], cwd=out, check=True, env=env)
 
 
 def main(cli, out):
-    for mode in ("keyed", "ordinary", "contents", "reparent"):
+    for mode in ("window", "keyed", "ordinary", "contents", "reparent"):
         print(mode, flush=True)
         run_case(cli, out / mode, mode)
 

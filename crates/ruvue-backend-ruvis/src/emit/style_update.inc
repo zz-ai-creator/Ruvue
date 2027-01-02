@@ -239,16 +239,20 @@ impl Live {
             };
             if !edit.edges.is_empty() {
                 let current=layout;
-                let mut sheet=current.clone();
-                // Only padding bindings can mask an edge on this path. Recover
-                // the original sheet, including sides untouched by this edit.
+                // Build the unmasked sheet once. Reuse it when every other
+                // field agrees, including previously committed layout edits.
                 let bound=m.inline.iter().any(|item|item.name()!=Some("opacity"));
-                if bound {
-                    sheet.padding=(self.specs[key.0].style)(m.variant,scene.logical_size()).0.padding;
+                let mut sheet=if bound {
+                    let mut base=(self.specs[key.0].style)(m.variant,scene.logical_size()).0;
                     if let Some(prior)=self.style_edits.get(&paint_slot(&doc,key.0,m.variant)) {
-                        prior.apply_layout(&mut sheet,&[]);
+                        prior.apply_layout(&mut base,&[]);
                     }
-                }
+                    let padding=base.padding;
+                    base.padding=current.padding;
+                    if &base!=current {base=current.clone();}
+                    base.padding=padding;
+                    base
+                }else{current.clone()};
                 edit.apply_layout(&mut sheet,&[]);
                 let effective=if bound {
                     let mut active=current.clone();
@@ -325,8 +329,8 @@ impl Live {
         let fits=old_edges.is_empty() || self.layout_fits(scene,pixel_limit);
         // No presentation or model callback between these synchronous batches.
         // A transient loss of focus must take the same rollback path.
-        if !fits || !reapply.is_empty() && (scene.focused()!=focused
-            || scene.apply(reapply).is_err() || !self.layout_fits(scene,pixel_limit)) {
+        if !fits || scene.focused()!=focused || !reapply.is_empty() && (
+            scene.apply(reapply).is_err() || !self.layout_fits(scene,pixel_limit) || scene.focused()!=focused) {
             for (handle, margin, padding, gap, min_size) in old_edges {
                 let mut layout = scene.properties(handle).expect("synchronous layout undo").1.clone();
                 layout.margin = margin;
@@ -341,13 +345,7 @@ impl Live {
             let _ = scene.resolved_width(scene.root());
             // Resolving an oversized candidate can move focus away from a
             // clipped editor. Restore it after its original geometry is valid.
-            if scene.focused() != focused {
-                if let Some(handle) = focused {
-                    let _ = scene.focus_preserving_modality(handle);
-                } else if let Some(handle) = scene.focused() {
-                    let _ = scene.blur_if_focused(handle);
-                }
-            }
+            restore_focus(scene,focused);
             return false;
         }
         for (key, rgb) in inks {

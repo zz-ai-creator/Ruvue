@@ -337,7 +337,7 @@ impl Live {
         let mut blocked_until = 0;
         for (first,last) in ranges {
             for i in first.max(end)..last {
-                if direct && i>=blocked_until && index.scope.get(i).copied().flatten().is_none()
+                if direct && !self.declarations.contains_key(&self.order[i]) && i>=blocked_until && index.scope.get(i).copied().flatten().is_none()
                     && index.paint.slots[i].is_some() {
                     paint_nodes.push(i);
                 } else {
@@ -396,10 +396,8 @@ struct PaintSlot {
 }
 
 impl FixedPaint {
-    fn record(&mut self, t: &Template, viewport: [f32; 2],
-        styles: &mut HashMap<(*const (), bool, bool, Option<&'static str>), Option<std::num::NonZeroUsize>>,
-    ) -> Option<std::num::NonZeroUsize> {
-        if t.local_colors.is_empty() || t.system || t.viewport_sensitive || t.motion_sensitive
+    fn eligible(t:&Template)->bool {
+        !(t.local_colors.is_empty() || t.system || t.viewport_sensitive || t.motion_sensitive
             || t.mask != 0 || !t.relations.is_empty() || !t.inline.is_empty()
             || !t.runs.is_empty() || !t.run_ids.is_empty() || t.text_case.iter().any(|&m| m != 0)
             || t.role.is_some() || t.event.is_some() || !t.standard.is_empty()
@@ -407,16 +405,20 @@ impl FixedPaint {
             || !matches!(t.source_tag, "div" | "span" | "p" | "text")
             || t.class_fields.len() > 1 || t.class_fields.first().is_some_and(|p| p.contains('|'))
             || (t.text.is_none() && t.class_fields.is_empty() && t.local_colors.len() == 1)
-        {
-            return None;
-        }
+        )
+    }
+
+    fn record(&mut self, t: &Template, viewport: [f32; 2],
+        styles: &mut HashMap<(*const (), bool, bool, Option<&'static str>), Option<std::num::NonZeroUsize>>,
+    ) -> Option<std::num::NonZeroUsize> {
+        if !Self::eligible(t){return None;}
         // Verify the field as well as the style block before sharing the
         // selector proof. Text paths and parents are occurrence-specific.
         let class=t.class_fields.first().copied();
         let key=(std::ptr::from_ref(&*t.block).cast::<()>(), t.text.is_some(), t.literal_text.is_some(),class);
         *styles.entry(key).or_insert_with(|| {
             let offset=self.inks.len();
-            let Some(kind)=self.verify_style(t, viewport) else {
+            let Some(kind)=Self::verify_style(t, viewport,false,|ink|self.inks.push(ink)) else {
                 self.inks.truncate(offset);
                 return None;
             };
@@ -427,17 +429,17 @@ impl FixedPaint {
         })
     }
 
-    fn verify_style(&mut self, t: &Template, viewport: [f32; 2]) -> Option<PaintKind> {
+    fn verify_style(t: &Template, viewport: [f32; 2], leaf:bool,mut record:impl FnMut(ui::Ink)) -> Option<PaintKind> {
         let mut base = None;
         for v in 0..t.local_colors.len() {
-            if !plain_paint_variant(t,v) { return None; }
+            if !(if leaf {plain_ink_variant(t,v)}else{plain_paint_variant(t,v)}) {return None;}
             let (layout, mut visual, extra) = (t.style)(v, viewport);
             let ink = match &mut visual {
                 Visual::Panel(ink, _) if t.text.is_none() => ink,
                 Visual::Text(_, _, _, ink) => ink,
                 _ => return None,
             };
-            self.inks.push(std::mem::replace(ink, ui::Ink::Accent));
+            record(std::mem::replace(ink,ui::Ink::Accent));
             let props = (layout, visual, extra);
             if let Some(first) = &base {
                 if first != &props { return None; }

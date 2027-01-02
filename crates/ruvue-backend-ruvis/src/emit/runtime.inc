@@ -77,6 +77,12 @@ fn inline_transform(mut s:&str)->Option<Vec<CssOp>> {
 }
 // Both template bindings and validated development overlays commit resolved
 // layout values. Keep the renderer in charge of measurement and damage.
+fn restore_focus(scene:&mut Scene,focused:Option<Handle>){
+    if scene.focused()!=focused {
+        if let Some(handle)=focused {let _=scene.focus_preserving_modality(handle);}
+        else if let Some(handle)=scene.focused(){let _=scene.blur_if_focused(handle);}
+    }
+}
 fn queue_layout(changes:&mut Vec<Change>,handle:Handle,layout:Style,current:Option<&Style>)->bool {
     if current==Some(&layout){return false;}
     changes.push(Change::Layout(handle,Box::new(layout)));
@@ -99,6 +105,9 @@ enum UsedScalar {
     Number(f32),
 }
 impl UsedScalar {
+    fn dimension(n:f32,percent:bool)->Self {
+        if percent { Self::Fraction(n) } else { Self::Px(n) }
+    }
     fn length(self)->[f32;2] {
         match self {
             Self::Px(n)=>[n,0.],
@@ -137,8 +146,8 @@ impl Inline {
         };
         let clamp=|n:f32| if signed {n} else {n.max(0.)};
         let resolved=match value {
-            CssScalar::Percent(n)=>UsedScalar::Fraction(clamp(n/100.)),
-            CssScalar::Px(n)=>UsedScalar::Px(clamp(n)),
+            CssScalar::Percent(n)=>UsedScalar::dimension(clamp(n/100.),true),
+            CssScalar::Px(n)=>UsedScalar::dimension(clamp(n),false),
             CssScalar::Number(0.)=>UsedScalar::Px(0.),
             _ if matches!(key,"width"|"height"|"min-width"|"min-height"|"max-width"|"max-height"|"flex-basis"|"left"|"right"|"top"|"bottom")=>return Ok(Self::AutoSize(key)),
             _=>UsedScalar::Px(0.),
@@ -207,8 +216,7 @@ impl Inline {
         let (n,percent)=property.scalar(v).ok_or_else(||format!("Invalid inline {key}: {value}"))?;
         let resolved=match property.kind {
             inline_properties::ValueKind::Ratio|inline_properties::ValueKind::Opacity=>UsedScalar::Number(n),
-            _ if percent=>UsedScalar::Fraction(n),
-            _=>UsedScalar::Px(n),
+            _=>UsedScalar::dimension(n,percent),
         };
         Ok(Some(Self::Measure(key,resolved)))
     }
@@ -231,6 +239,9 @@ impl Inline {
             Self::Hidden=>"display",
             Self::Variable(..)=>return None,
         })
+    }
+    fn opacity_only(items:&[Self])->bool {
+        matches!(items,[]|[Self::Measure("opacity",UsedScalar::Number(_))])
     }
     fn opacity(items:&[Self])->Option<f32>{
         items.iter().rev().find_map(|item|match item {
@@ -619,6 +630,9 @@ impl std::ops::DerefMut for NodeSemantics {
     fn deref_mut(&mut self) -> &mut Semantics { std::rc::Rc::make_mut(&mut self.0) }
 }
 fn plain_paint_variant(t:&Template,v:usize)->bool {
+    t.local_colors[v]==t.local_colors[0] && plain_ink_variant(t,v)
+}
+fn plain_ink_variant(t:&Template,v:usize)->bool {
             let fx = (t.effects)(v);
             !(fx.plan.is_some() || fx.layers.is_some() || fx.gradient.is_some()
                 || fx.mask.is_some() || fx.overlay.is_some() || fx.text_fill.is_some()
@@ -632,7 +646,7 @@ fn plain_paint_variant(t:&Template,v:usize)->bool {
                 || t.inline_direction[v] != t.inline_direction[0] || t.inline_bidi[v] != t.inline_bidi[0]
                 || t.inline_middle[v] != t.inline_middle[0]
                 || t.inline_text[v] != t.inline_text[0]
-                || t.local_colors[v] != t.local_colors[0] || t.ua_inset[v] != t.ua_inset[0]
+                || t.ua_inset[v] != t.ua_inset[0]
                 || t.box_media[v] != t.box_media[0] || t.resize[v] != t.resize[0]
                 || t.input_columns[v].is_some() || t.outlines[v] != t.outlines[0]
                 || t.inset_outlines[v] != t.inset_outlines[0] || t.outer_outlines[v] != t.outer_outlines[0]
@@ -1003,6 +1017,14 @@ struct MountedContent {
     placeholder: Option<String>,
     label: Option<String>,
 }
+impl Mounted {
+    // Only empty content can be shared by distinct instances. Detach the
+    // empty sentinel without cloning text, spans or editor bindings.
+    fn inline_mut(&mut self,empty:&std::rc::Rc<MountedContent>)->&mut Vec<Inline>{
+        if std::rc::Rc::ptr_eq(&self.content,empty){self.content=Default::default();}
+        &mut std::rc::Rc::get_mut(&mut self.content).expect("exclusive instance content").inline
+    }
+}
 impl std::ops::Deref for MountedDetails {
     type Target = MountedContent;
     fn deref(&self) -> &MountedContent { &self.content }
@@ -1205,6 +1227,17 @@ struct WebDeclarations {
     // (template bits at write, local class bit). A changed binding takes ownership back.
     class: Option<(usize,usize)>,
     opacity: Option<(f32,bool)>,
+}
+impl WebDeclarations {
+    fn opacity_value(self,t:&Template,variant:usize)->Option<f32>{
+        self.opacity.and_then(|(value,important)|
+            (important || !t.important[variant].contains(&"opacity")).then_some(value))
+    }
+    fn project_opacity(self,t:&Template,variant:usize,items:&mut Vec<Inline>){
+        if let Some(value)=self.opacity_value(t,variant){
+            items.push(Inline::Measure("opacity",UsedScalar::Number(value)));
+        }
+    }
 }
 struct Live {
     declarations: BTreeMap<Key,WebDeclarations>,
@@ -1571,6 +1604,28 @@ impl Live {
         }
     }
 
+    fn commit_declarations(&mut self,key:Key,next:WebDeclarations){
+        if next==WebDeclarations::default(){self.declarations.remove(&key);}
+        else{self.declarations.insert(key,next);}
+    }
+    // Publish only after the single native write succeeds. A clock or a
+    // transition requires the regular cascade, including its sampled base.
+    fn apply_opacity(&self,scene:&mut Scene,key:&Key,node:&Mounted,value:Option<f32>)->Result<bool,String>{
+        let t=&self.specs[key.0];
+        if !std::rc::Rc::ptr_eq(&node.content,&self.empty_content)
+            && (std::rc::Rc::strong_count(&node.details)!=1 || std::rc::Rc::strong_count(&node.content)!=1
+                || std::rc::Rc::weak_count(&node.content)!=0) {return Ok(false)}
+        if self.force_full || node.hidden || t.contents || node.handle==scene.root()
+            || self.motion.contains_key(&(node.handle,0)) || self.css_clocks.contains_key(&node.handle)
+            || self.animations.contains_key(&(node.handle,0)) {return Ok(false)}
+        let fx=(t.effects)(node.variant);
+        if fx.plan.is_some() || fx.opacity_ns!=0 {return Ok(false)}
+        let target=value.unwrap_or(fx.opacity);
+        if target!=Inline::opacity(&node.inline).unwrap_or(fx.opacity){
+            scene.set_opacity(node.handle,target).map_err(|e|format!("Opacity: {e:?}"))?;
+        }
+        Ok(true)
+    }
     fn by_instance(&self,id:u64)->Option<(&Key,&Mounted)>{
         Self::lookup_instance(&self.positions,&self.order,&self.mounted,id)
     }
@@ -2589,22 +2644,22 @@ impl Live {
     }
 
     fn sync_sampled(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>) -> Result<(), String> {
-        css_batch(scene, |scene| self.sync_batch(scene, model, sampled))
+        css_batch(scene, |scene| self.sync_batch(scene, model, sampled,None))
     }
 
-    fn sync_batch(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>) -> Result<(), String> {
+    fn sync_batch(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>,source:Option<(&Live,&Scene)>) -> Result<(), String> {
         // @retained_hover_start
         // @scroll_navigation_start
         self.dismiss_popovers(scene);
         // @blur_closed_popover
         // @dom_route_start
         let focus = scene.focused();
-        self.sync_view(scene, model, sampled.filter(|input| input.focus == focus))?;
+        self.sync_view(scene, model, sampled.filter(|input| input.focus == focus),source)?;
         self.popover_autofocus(scene)?;
         // Mounting or dismissing an overlay can transfer focus after style selection.
         // Resolve the affected selectors once before presenting the same frame.
         if focus != scene.focused() && self.needs_refresh(scene, model) {
-            self.sync_view(scene, model, None)?;
+            self.sync_view(scene, model, None,source)?;
         }
         if !self.reset_choices.borrow().is_empty() {
             let mut resets=self.reset_choices.borrow_mut();
@@ -2897,25 +2952,41 @@ impl Live {
         }
         Ok(())
     }
-    fn sync_view(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>) -> Result<(), String> {
+    fn sync_view(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>,source:Option<(&Live,&Scene)>) -> Result<(), String> {
         if model.switches >= (1usize << SWITCH_COUNT) {
             return Err("Unknown switch state".into());
         }
         let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
         let mut changes = model.changes.take();
         let previous_window=self.row_window;
-        self.row_window=if let Some(parent)=self.window_parent {
+        let result=self.sync_changes(scene,model,sampled,timer,&mut changes,source);
+        if result.is_err(){
+            self.row_window=previous_window;
+            // Hand the original work back without cloning row or field sets.
+            model.changes.replace(changes);
+        }
+        result
+    }
+
+    fn sync_changes(&mut self,scene:&mut Scene,model:&Model,sampled:Option<Interaction>,
+        timer:Option<std::time::Instant>,changes:&mut RowChanges,source:Option<(&Live,&Scene)>)->Result<(),String>{
+        let previous_window=self.row_window;
+        // A fresh declaration trial has no scroll or input handles. Resolve
+        // the same interval from the real viewport, including pending scrolls.
+        self.row_window=if let Some((live,active))=source && let Some(w)=live.row_window {
+            Some(live.fixed_window(active,model,w.parent)?)
+        } else if let Some(parent)=self.window_parent {
             Some(self.fixed_window(scene,model,parent)?)
         } else if let Some(id)=self.window_id.as_deref(){
             let parent=self.specs.iter().position(|t|t.element_id==Some((false,id))).ok_or("Window viewport ID not found")?;
             Some(self.fixed_window(scene,model,parent)?)
         } else { None };
-        let local = self.local_plan(scene,model,&changes,sampled);
-        let mut selection = if self.force_full {Err("forced")}else if local.is_some(){Ok(())}else if self.declaration_edit.is_some(){Err("declaration")}else if !self.html_popovers.borrow().pending.is_empty(){Err("popover")}else if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
+        let local = self.local_plan(scene,model,changes,sampled);
+        let mut selection = if self.force_full {Err("forced")}else if local.is_some(){Ok(())}else if self.declaration_edit.is_some(){Err("declaration")}else if !self.html_popovers.borrow().pending.is_empty(){Err("popover")}else if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, changes)};
         let reads = (selection.is_err() && !self.force_full && self.row_window.is_none()
             && self.fixed_candidate()).then(||std::cell::RefCell::new(BindingReads::default()));
         let mut expired=Vec::new();
-        let mut desired = self.plan(&mut expired,scene,model, selection.is_ok().then_some(&changes),local.as_ref(),reads.as_ref())?;
+        let mut desired = self.plan(&mut expired,scene,model, selection.is_ok().then_some(&*changes),local.as_ref(),reads.as_ref())?;
         // Conditional content under an independent parent cannot affect the order
         // of a repeat. Reconcile that branch without expanding the repeat again.
         let mut branch = false;
@@ -3123,6 +3194,8 @@ impl Live {
                 p.style += start.elapsed();
             }
             plan.states
+        } else if let Some((live,active))=source {
+            Self::style_states(active,&live.mounted)
         } else if self.watched.is_empty() {
             BTreeMap::new()
         } else {
@@ -3256,9 +3329,8 @@ impl Live {
             if !important.is_empty() {
                 d.inline.retain(|item|!important.iter().any(|key|item.covered_by(t,key)));
             }
-            if let Some((value,priority))=self.declarations.get(&d.key).and_then(|v|v.opacity)
-                && (priority || !important.contains(&"opacity")) {
-                d.inline.push(Inline::Measure("opacity",UsedScalar::Number(value)));
+            if let Some(entry)=self.declarations.get(&d.key) {
+                entry.project_opacity(t,variant,&mut d.inline);
             }
             // A logical parent may be boxless. Read this occurrence's slots
             // before comparing with the mounted style, even on a variant hit.
@@ -3342,10 +3414,12 @@ impl Live {
                 && (keep_draft || t.editor.is_none() || scene.editor(p.handle).is_some_and(|e| Some(e.text()) == d.text.as_deref()))
                 && p.sections == d.sections
                 && p.ancestor_hidden == ancestor_hidden
-                && p.inline == d.inline
                 && p.disabled == d.disabled
                 && p.classes == d.classes
                 && t.switch.is_none()
+                && (p.inline == d.inline || (in_place && Inline::opacity_only(&p.inline)
+                    && Inline::opacity_only(&d.inline)
+                    && self.apply_opacity(scene,&d.key,p,Inline::opacity(&d.inline))?))
             {
                 if let (Some(start), Some(p)) = (timer, &mut self.profile) {
                     p.style += start.elapsed();
@@ -3354,7 +3428,12 @@ impl Live {
                     self.listeners.insert(p.handle, d.key.clone());
                 }
                 if !partial { self.order.push(d.key.clone()); }
+                let update_opacity=p.inline!=d.inline;
                 // @graphics_reuse
+                if update_opacity {
+                    let mounted=self.mounted.get_mut(&d.key).expect("in-place opacity");
+                    *mounted.inline_mut(&self.empty_content)=d.inline;
+                }
                 if let Some(node) = detached { self.mounted.insert(d.key, node); }
                 continue;
             }
@@ -4449,7 +4528,7 @@ impl Live {
             }
             self.parked_focus=None; self.parked_selection=None;
         }
-        if !self.declarations.is_empty() {
+        if !self.images.validate_only && !self.declarations.is_empty() {
             for key in expired {if let Some(entry)=self.declarations.get_mut(&key){entry.class=None;}}
             let mounted=&self.mounted;
             self.declarations.retain(|key,entry|mounted.get(key).is_some() && *entry!=WebDeclarations::default());

@@ -55,6 +55,51 @@ fn web_preedit_selection(editor:&ui::Editor)->Option<[usize;2]> {
     Some(cursor.unwrap_or([range[1];2]))
 }
 impl Bridge {
+    fn validate_view(effects:&WebEffects,scene:&mut Scene,trial:&mut Live,model:&Model,source:Option<&Live>)->WorkerResult<Scene>{
+        let [w, h] = scene.physical_size();
+        let scale = scene.scale_factor();
+        let mut probe = Scene::new(w, h, scale)
+            .map_err(|e| WorkerError::Script(format!("Candidate scene: {e:?}")))?;
+        probe.set_appearance(scene.appearance());
+        for (face,tf) in &effects.fonts {
+            probe.register_font(face.family(),tf).map_err(|e|WorkerError::Script(format!("Candidate font: {e:?}")))?;
+        }
+        trial.images.validate_only=true;
+        css_batch(&mut probe,|probe|trial.sync_batch(probe,model,None,source.map(|live|(live,&*scene))))
+            .map_err(WorkerError::Script)?;
+        probe
+            .render()
+            .map_err(|e| WorkerError::Script(format!("Candidate render: {e:?}")))?;
+        Ok(probe)
+    }
+    // With no dependents, the origin of the leaf's own color may differ.
+    // Keep normal reconciliation for inheritance and listener documents.
+    fn isolated_ink(&self,live:&Live,scene:&Scene,key:&Key,node:&Mounted)->bool{
+        let t=&live.specs[key.0];
+        if live.force_full || live.row_window.is_some() || !FixedPaint::eligible(t)
+            || t.text.is_none() || !node.inline.is_empty() || node.hidden
+            || t.measures.iter().any(|v|!v.is_empty()) || live.needs_refresh(scene,&self.model)
+            || live.specs.iter().any(|s|s.parent==Some(key.0)||!s.relations.is_empty())
+            /* @ink_overlays */ {return false}
+        let pending=self.model.changes.borrow();
+        !pending.structural && pending.indices.is_empty() && pending.scalars.is_empty()
+            && pending.fields.is_empty()
+            && matches!(FixedPaint::verify_style(t,scene.logical_size(),true,|_|{}),Some(PaintKind::Text(..)))
+    }
+    // General class/effect changes can fail after detaching mounts. Validate
+    // them on the same isolated path as a template replacement. Lend sparse
+    // overlays; the validation pass never expires accepted declarations.
+    fn validate_declarations(&self,live:&mut Live,scene:&mut Scene)->bool{
+        let mut trial=Live::with_specs(Clone::clone(&live.specs));
+        let pending=self.model.changes.take();
+        std::mem::swap(&mut trial.declarations,&mut live.declarations);
+        // @trial_overlays
+        let valid=Self::validate_view(&self.effects.borrow(),scene,&mut trial,&self.model,Some(live)).is_ok();
+        // @trial_overlays
+        std::mem::swap(&mut trial.declarations,&mut live.declarations);
+        self.model.changes.replace(pending);
+        valid
+    }
     // @editor_assign_api
     fn service_web(&self,live:&mut Live,scene:&mut Scene)->bool{
         self.effects.borrow_mut().animations.retain(|_,a|{
@@ -255,12 +300,41 @@ impl Bridge {
                 };
                 if next!=prior{
                     let key=key.clone();
+                    if next.class==prior.class && Inline::opacity_only(&node.inline)
+                        && Inline::opacity(&node.inline)==prior.opacity_value(t,node.variant)
+                        && t.measures[node.variant].is_empty()
+                    {
+                        match live.apply_opacity(scene,&key,node,next.opacity_value(t,node.variant)){
+                            Ok(true)=>{
+                                let variant=node.variant;
+                                let mounted=live.mounted.get_mut(&key).expect("current opacity instance");
+                                let items=mounted.inline_mut(&live.empty_content);
+                                items.clear();
+                                next.project_opacity(t,variant,items);
+                                live.commit_declarations(key,next);
+                                self.web_dirty.set(true);
+                                return reply
+                            }
+                            Ok(false)=>{}
+                            Err(_)=>return V::Failure(WebError::NotSupportedError),
+                        }
+                    }
+                    let ink=next.class!=prior.class && self.isolated_ink(live,scene,&key,node);
+                    live.commit_declarations(key.clone(),next);
+                    if !ink && !self.validate_declarations(live,scene){
+                        live.commit_declarations(key,prior);
+                        return V::Failure(WebError::NotSupportedError)
+                    }
+                    let focused=scene.focused();
                     live.declaration_edit=Some(key.0);
-                    live.declarations.insert(key.clone(),next);
                     let result=live.sync(scene,&self.model);
                     live.declaration_edit=None;
                     if result.is_err(){
-                        if prior==WebDeclarations::default(){live.declarations.remove(&key);}else{live.declarations.insert(key,prior);}
+                        // A native fault can still differ from validation. Do
+                        // not retry a failed projection in the web callback.
+                        live.commit_declarations(key,prior);
+                        self.model.changes.borrow_mut().structural=true;
+                        restore_focus(scene,focused);
                         return V::Failure(WebError::NotSupportedError)
                     }
                     self.web_dirty.set(true);
