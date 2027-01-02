@@ -106,6 +106,18 @@ VERIFY = r"""
     let origin=find("source");
     let tile=find("marked");
     let panel=state.live.mounted[&tile].instance;
+    let editor=state.live.mounted[state.live.editors.last().unwrap()].handle;
+    scene.focus_preserving_modality(editor).unwrap();
+    state.live.sync(&mut scene,&state.bridge.model).unwrap();
+    let event_target=state.live.native_events.document.borrow().element(token).unwrap();
+    for enabled in [true,false] {
+        assert!(matches!(state.bridge.probe(&mut state.live,&mut scene,token,
+            WebOp::ToggleClass("done".into(),None)),WebValue::Bool(v) if v==enabled));
+        let doc=state.live.native_events.document.borrow();
+        assert!(matches!(doc.query(token,WebOp::Matches(".done".into())),WebValue::Bool(v) if v==enabled));
+        assert_eq!(doc.element(token),Some(event_target));
+        assert_eq!(scene.focused(),Some(editor));
+    }
     scene.render().unwrap();
     let idle=scene.pixels().to_vec();
     let [x,y,_,_]=scene.layout_bounds(state.live.mounted[&origin].handle).unwrap().unwrap();
@@ -118,6 +130,8 @@ VERIFY = r"""
     assert!(matches!(state.bridge.probe(&mut state.live,&mut scene,panel,
         WebOp::ToggleClass("marked".into(),None)),WebValue::Bool(true)));
     assert!(meter::NODES.load(std::sync::atomic::Ordering::Relaxed)<state.live.mounted.len());
+    assert!(matches!(state.live.native_events.document.borrow().query(panel,
+        WebOp::Matches(".marked".into())),WebValue::Bool(true)));
     scene.render().unwrap();
     let local=scene.pixels().to_vec();
     assert!(local!=hovered);
@@ -125,6 +139,9 @@ VERIFY = r"""
     state.live.sync(&mut scene,&state.bridge.model).unwrap();
     scene.render().unwrap();
     assert!(scene.pixels()==local.as_slice());
+    let doc=state.live.native_events.document.borrow();
+    assert!(matches!(doc.query(panel,WebOp::Matches(".marked".into())),WebValue::Bool(true)));
+    assert_eq!(doc.element(token),Some(event_target));
 """
 
 def main(source, out, scale=False, instrument=None):

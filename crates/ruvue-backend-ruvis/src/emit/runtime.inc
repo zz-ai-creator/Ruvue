@@ -2503,6 +2503,7 @@ impl Live {
         let focus = scene.focused();
         let hover = scene./* @style_hover */hovered_node();
         let pressed = scene./* @style_press */pressed_node();
+        if focus.is_none() && hover.is_none() && pressed.is_none() {return states;}
         for (key, m) in mounted.iter() {
             let h = Some(m.handle);
             let mut flags = usize::from(h == hover) | (usize::from(h == pressed) << 1);

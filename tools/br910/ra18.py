@@ -63,6 +63,7 @@ mod audit {
 }
 """
 FRAME = r"""
+            if let Some(editor)=focused_editor {assert_eq!(scene.focused(),Some(editor));}
             audit::mark("tail");
             if frames {
                 let stats=scene.render().unwrap();
@@ -89,6 +90,13 @@ def instrument(s):
     before('let rows=[(state.live.mounted[&first]', '''
     let frames=std::env::var_os("RA18_RENDER").is_some();
     scene.set_render_timing(true);
+    let focused_editor=if std::env::var_os("RA19_FOCUS").is_some(){
+        let editor=state.live.editors.iter().map(|k|state.live.mounted[k].handle)
+            .find(|&h|scene.focus_preserving_modality(h).is_ok()).expect("visible editor");
+        state.live.sync(&mut scene,&state.bridge.model).unwrap();
+        assert_eq!(scene.focused(),Some(editor));
+        Some(editor)
+    }else{None};
     if frames {scene.render().unwrap();}
     ''')
     before('eprintln!("RA11 mounts=', '''
@@ -100,6 +108,7 @@ def instrument(s):
             });
         }
     ''')
+    before('eprintln!("RA11 mounts=', 'if focused_editor.is_some(){eprintln!("RA19 focus verified");}')
     for case in ('binding','class','mixed','native','idle'):
         before('\n            });' if case in ('native','idle') else '\n        });', FRAME,s.index('meter::run("'+case+'"'))
     pos=s.index('fn sync_batch(')
