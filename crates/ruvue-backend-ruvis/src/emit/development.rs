@@ -162,7 +162,7 @@ impl Program {
         let mut owners = Vec::new();
         let mut tables = BTreeMap::new();
         let mut pool = Vec::new();
-        for (node, link) in ui.nodes.iter().zip(&self.links) {
+        for (node, link) in ui.nodes.iter().zip(self.links.iter()) {
             // Reuse only immutable tables. Literals and script bindings remain
             // instance-local. Images can override dimensions during encoding.
             let owner = node.style_owner;
@@ -719,6 +719,8 @@ impl Program {
                     .replace("let editor_doc=document();","let editor_doc=doc.styles.clone();")
                     .replace("layout_doc.styles[","layout_doc[")
                     .replace("editor_doc.styles[","editor_doc[")
+                    .replace("/* @ink_overlays */","|| !live.style_edits.is_empty() || !live.prior.is_empty()")
+                    .replace("// @trial_overlays", "std::mem::swap(&mut trial.style_edits,&mut live.style_edits);")
                     .replace("// @revision_state","prior:HashMap<Handle,(Effects,bool)>,style_edits:BTreeMap<usize,StyleOverride>,paint_users:PaintUsers,")
                     .replace("// @revision_init","prior:Default::default(),style_edits:Default::default(),paint_users:Default::default(),")
                     .replace("/* @fixed_watch */","&& self.style_edits.is_empty() && self.prior.is_empty()")

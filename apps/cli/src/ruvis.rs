@@ -49,6 +49,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         "capabilities" => {
             let mut data = capabilities();
             data["cssContract"] = crate::css_contract::contract();
+            data["propertyRegistry"] = crate::css_contract::registry(&data);
             return Ok(data);
         }
         "api" => {
@@ -56,7 +57,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 o.tag.as_deref(),
                 o.arguments.as_deref(),
                 o.platform.as_deref(),
-                &capabilities()["nativeHost"]["document"],
+                &capabilities(),
             );
         }
         "list" => {
@@ -774,7 +775,7 @@ fn watch(
 ) -> Result<std::process::ExitStatus> {
     use ruvue_backend_ruvis::WatchRevision;
     use std::time::Instant;
-    use std::{io::Write, process::Stdio, time::Duration};
+    use std::{io::Write, process::Stdio};
     let audit = env::var_os("RUVUE_WATCH_AUDIT").is_some();
     let Subscription {
         _watcher,
@@ -818,13 +819,18 @@ fn watch(
         let prefix = format!("@ruvue-watch {session} ");
         let ended = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let exited = ended.clone();
+        enum Reply {
+            Status(String),
+            Exit,
+            PipeClosed,
+        }
         let (send, acks) = std::sync::mpsc::channel();
         let process = child.clone();
         let exit_tx = send.clone();
         std::thread::spawn(move || {
             let _ = process.wait();
             exited.store(true, std::sync::atomic::Ordering::Release);
-            let _ = exit_tx.send(None);
+            let _ = exit_tx.send(Reply::Exit);
             let _ = eof.try_send(());
         });
         std::thread::spawn(move || {
@@ -834,7 +840,9 @@ fn watch(
             {
                 if let Some(status) = row.strip_prefix(prefix.as_bytes()) {
                     if send
-                        .send(Some(String::from_utf8_lossy(status).trim().to_string()))
+                        .send(Reply::Status(
+                            String::from_utf8_lossy(status).trim().to_string(),
+                        ))
                         .is_err()
                     {
                         break;
@@ -845,19 +853,26 @@ fn watch(
                     let _ = out.write_all(b"\n");
                 }
             }
+            // The process waiter still owns a sender. EOF or a read error
+            // must independently release a pending commit.
+            let _ = send.send(Reply::PipeClosed);
         });
         let mut input = child.take_stdin().unwrap();
         // Seed fingerprints once. Any notification since subscription must be
         // handled even if the final bytes equal this first scan (edit/revert).
         let start = Instant::now();
         let _ = tracked.scan(false);
+        // The host writes presentation markers to the same pipe. Serialize
+        // the entire audit line before writing so JSON tokens cannot interleave.
+        let write_audit = |data: serde_json::Value| {
+            let _ = std::io::stderr().write_all(format!("ruvue-compile {data}\n").as_bytes());
+        };
         if changed.try_recv().is_ok() {
             invalidated = true;
             tracked.rescan = true;
         } else if audit {
-            eprintln!(
-                "ruvue-compile {}",
-                json!({"revision":0,"accepted":true,"sent":false,"startup":true,"bytes":0,"scan_us":start.elapsed().as_micros(),"compile_us":0})
+            write_audit(
+                json!({"revision":0,"accepted":true,"sent":false,"startup":true,"bytes":0,"scan_us":start.elapsed().as_micros(),"compile_us":0}),
             );
         }
         input.write_all(initial)?;
@@ -887,9 +902,8 @@ fn watch(
             invalidated = true;
             let failed = |stage: &str| {
                 if audit {
-                    eprintln!(
-                        "ruvue-compile {}",
-                        json!({"changes":changes,"accepted":false,"failed":stage,"elapsed_us":start.elapsed().as_micros()})
+                    write_audit(
+                        json!({"changes":changes,"accepted":false,"failed":stage,"elapsed_us":start.elapsed().as_micros()}),
                     );
                 }
             };
@@ -1002,62 +1016,54 @@ fn watch(
                         revision + 1,
                         payload,
                     );
-                    let mut transmit = || -> std::io::Result<()> {
-                        bytes += payload.len();
-                        write!(input, "{frame} ")?;
-                        input.write_all(payload)?;
-                        input.write_all(b"\n")?;
-                        input.flush()
-                    };
-                    transmit()?;
-                    let mut sent = std::time::Instant::now();
-                    // One outstanding revision. A save during processing is
-                    // picked up by the next source scan, including a revert.
-                    loop {
-                        match acks
-                            .recv_timeout(Duration::from_secs(3).saturating_sub(sent.elapsed()))
+                    // The child owns the only reader of this reliable pipe. A
+                    // pending frame can wait for composition, a drag or a slow
+                    // trial. Only an explicit snapshot response needs more data.
+                    bytes += payload.len();
+                    write!(input, "{frame} ")?;
+                    input.write_all(payload)?;
+                    input.write_all(b"\n")?;
+                    input.flush()?;
+                    match acks.recv() {
+                        Ok(Reply::Status(reply)) if reply == format!("{frame} ok") => {
+                            revision += 1;
+                            local = patch.is_some();
+                            break 'send;
+                        }
+                        Ok(Reply::Status(reply))
+                            if patch.is_some() && reply == format!("{frame} snapshot") =>
                         {
-                            Ok(Some(reply)) if reply == format!("{frame} ok") => {
-                                revision += 1;
-                                local = patch.is_some();
-                                break 'send;
+                            let data = encode()?;
+                            if data.len() != size {
+                                return Err("Watch document length mismatch".into());
                             }
-                            Ok(Some(reply))
-                                if patch.is_some() && reply == format!("{frame} snapshot") =>
-                            {
-                                let data = encode()?;
-                                if data.len() != size {
-                                    return Err("Watch document length mismatch".into());
-                                }
-                                snapshot = Some(data);
-                                patch = None;
-                                continue 'send;
-                            }
-                            Ok(Some(reply)) if reply == format!("{frame} reject") => {
-                                success = false;
-                                break 'send;
-                            }
-                            Ok(None) => return Ok(child.wait()?),
-                            Ok(Some(reply)) => {
-                                eprintln!("Unexpected view reply {reply}");
-                            }
-                            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                                transmit()?;
-                                sent = std::time::Instant::now();
-                            }
-                            Err(_) => return Ok(child.wait()?),
+                            snapshot = Some(data);
+                            patch = None;
+                            continue 'send;
+                        }
+                        Ok(Reply::Status(reply)) if reply == format!("{frame} reject") => {
+                            success = false;
+                            break 'send;
+                        }
+                        Ok(Reply::Exit) => return Ok(child.wait()?),
+                        Ok(Reply::Status(reply)) => {
+                            return Err(format!("Unexpected view reply {reply}").into());
+                        }
+                        Ok(Reply::PipeClosed) | Err(_) => {
+                            return Err(
+                                "Watch host closed the acknowledgement pipe before commit".into()
+                            );
                         }
                     }
                 }
             }
             if audit {
-                eprintln!(
-                    "ruvue-compile {}",
+                write_audit(
                     json!({"changes":changes,"revision":revision,"accepted":success,"sent":changed_view,
                     "paint_attempt":paint_delta,"paint_delta":paint_delta && local && success,"bytes":bytes,"local":local && !paint_delta,"snapshot":snapshot.is_some(),"full_bytes":size,"scan_us":scanned.as_micros(),"compile_us":(compiled-scanned).as_micros(),
                     "lower":next.timings,"host_us":(prepared-compiled).as_micros(),"view_us":(built-prepared).as_micros(),
                     "encode_us":(encoded-compared).as_micros(),"compare_us":(compared-built).as_micros(),
-                    "ack_us":if changed_view{(start.elapsed()-encoded).as_micros()}else{0}})
+                    "ack_us":if changed_view{(start.elapsed()-encoded).as_micros()}else{0}}),
                 );
             }
             if success {

@@ -779,6 +779,7 @@ const CONTROL_SIZE: f32 = 853. / 64.;
 use ruvue_view::binary::RunPaint;
 pub(crate) mod measures;
 mod values;
+pub(crate) use values::token_reads;
 #[cfg(test)]
 mod variants_tests;
 use values::Length;
@@ -3926,11 +3927,7 @@ impl Style {
                     .chain(second)
                     .chain(expanded_keys.iter().copied())
                 {
-                    let key = if key == "background-color" {
-                        "background"
-                    } else {
-                        key
-                    };
+                    let key = ruvue_css::properties::inline_slot(key);
                     if !style.important.iter().any(|s| s == key) {
                         style.important.push(key.into());
                     }

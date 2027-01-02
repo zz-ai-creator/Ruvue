@@ -37,9 +37,16 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/docs.py target/debug/ruvue.exe --check
       - uses: actions/setup-node@v4
-        if: contains(fromJSON(env.PLAN).jobs, 'contracts') || contains(fromJSON(env.PLAN).jobs, 'editor')
+        if: contains(fromJSON(env.PLAN).jobs, 'contracts') || contains(fromJSON(env.PLAN).jobs, 'editor') || contains(fromJSON(env.PLAN).jobs, 'generated')
         with:
           node-version: '22'
+      - name: Check pinned WebRef sources and generated CLI projection
+        if: contains(fromJSON(env.PLAN).jobs, 'contracts') || contains(fromJSON(env.PLAN).jobs, 'generated')
+        working-directory: tools/webref
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm test
       - name: Check frozen Web API, bilingual references and local links
         if: contains(fromJSON(env.PLAN).jobs, 'contracts')
         run: python tools/web-seal.py --core

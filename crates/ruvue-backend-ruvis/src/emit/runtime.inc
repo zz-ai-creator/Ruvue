@@ -75,15 +75,53 @@ fn inline_transform(mut s:&str)->Option<Vec<CssOp>> {
     }
     Some(ops)
 }
+// Both template bindings and validated development overlays commit resolved
+// layout values. Keep the renderer in charge of measurement and damage.
+fn restore_focus(scene:&mut Scene,focused:Option<Handle>){
+    if scene.focused()!=focused {
+        if let Some(handle)=focused {let _=scene.focus_preserving_modality(handle);}
+        else if let Some(handle)=scene.focused(){let _=scene.blur_if_focused(handle);}
+    }
+}
+fn queue_layout(changes:&mut Vec<Change>,handle:Handle,layout:Style,current:Option<&Style>)->bool {
+    if current==Some(&layout){return false;}
+    changes.push(Change::Layout(handle,Box::new(layout)));
+    true
+}
+
+#[allow(dead_code)]
+mod inline_properties {
+// @inline_properties
+}
 mod relative_gradient {
 // @relative_parser
+}
+// Resolved units at the host boundary. CssScalar::Percent(50) resolves
+// to Fraction(0.5). Keep percentages relative until native layout.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum UsedScalar {
+    Px(f32),
+    Fraction(f32),
+    Number(f32),
+}
+impl UsedScalar {
+    fn dimension(n:f32,percent:bool)->Self {
+        if percent { Self::Fraction(n) } else { Self::Px(n) }
+    }
+    fn length(self)->[f32;2] {
+        match self {
+            Self::Px(n)=>[n,0.],
+            Self::Fraction(n)=>[0.,n],
+            Self::Number(_)=>unreachable!("unitless ratio used as a length"),
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 enum Inline {
     Transform(Vec<CssOp>),
     Durations(Vec<u64>),
     BackgroundImage(Option<String>),
-    Measure(&'static str, f32, bool),
+    Measure(&'static str, UsedScalar),
     Variable(usize, CssScalar),
     Hidden,
     AutoSize(&'static str),
@@ -94,33 +132,37 @@ impl Inline {
     fn computed(name:&str, value:CssScalar)->Result<Self,String>{
         let key=CSS_MEASURES.iter().copied().find(|k|*k==name)
             .ok_or_else(||format!("Invalid CSS measure target {name}"))?;
-        let (signed,auto_reset)=match key {
-            "width"|"height"|"min-width"|"min-height"|"max-width"|"max-height"|"flex-basis"=>(false,true),
-            "top"|"left"|"bottom"|"right"=>(true,true),
-            "margin-left"|"margin-right"|"margin-top"|"margin-bottom"=>(true,false),
-            "padding-left"|"padding-right"|"padding-top"|"padding-bottom"|"row-gap"|"column-gap"=>(false,false),
-            "flex-grow"|"flex-shrink"=>return Ok(Self::Measure(key,match value {
+        use inline_properties::ValueKind;
+        let property=inline_properties::inline_property(key).ok_or("Missing measure property")?;
+        let signed=match property.kind {
+            ValueKind::SignedLength=>true,
+            ValueKind::Length=>false,
+            ValueKind::Ratio=>return Ok(Self::Measure(key,UsedScalar::Number(match value {
                 CssScalar::Number(n)=>n.max(0.),
                 _ if key=="flex-shrink"=>1.,
                 _=>0.,
-            },false)),
+            }))),
             _=>return Err(format!("Invalid CSS measure target {key}")),
         };
-        let (n,percent)=match value{
-            CssScalar::Percent(n)=>(n/100.,true),
-            CssScalar::Px(n)=>(n,false),
-            CssScalar::Number(0.)=>(0.,false),
-            _ if auto_reset=>return Ok(Self::AutoSize(key)),
-            _=>(0.,false),
+        let clamp=|n:f32| if signed {n} else {n.max(0.)};
+        let resolved=match value {
+            CssScalar::Percent(n)=>UsedScalar::dimension(clamp(n/100.),true),
+            CssScalar::Px(n)=>UsedScalar::dimension(clamp(n),false),
+            CssScalar::Number(0.)=>UsedScalar::Px(0.),
+            _ if matches!(key,"width"|"height"|"min-width"|"min-height"|"max-width"|"max-height"|"flex-basis"|"left"|"right"|"top"|"bottom")=>return Ok(Self::AutoSize(key)),
+            _=>UsedScalar::Px(0.),
         };
-        Ok(Self::Measure(key,if signed{n}else{n.max(0.)},percent))
+        Ok(Self::Measure(key,resolved))
     }
 
     fn parse(key: &str, value: &str) -> Result<Option<Self>, String> {
-        // Only the supported property vocabulary is stored in a mounted inline value.
-        const PROPERTIES:&[&str]=&/* @inline_style_keys */;
-        let key=PROPERTIES.iter().copied().chain(["hidden","v-show"]).find(|&k|k==key).ok_or_else(||format!("Unknown inline property {key}"))?;
         let v = value.trim();
+        if matches!(key,"hidden"|"v-show") {
+            let flag=v.parse::<bool>().map_err(|_|format!("Expected a boolean {key} value"))?;
+            return Ok((flag==(key=="hidden")).then_some(Self::Hidden));
+        }
+        let property=inline_properties::inline_property(key).ok_or_else(||format!("Unknown inline property {key}"))?;
+        let key=property.name;
         if key=="animation-duration" {
             if v.is_empty(){return Ok(None)}
             let durations=v.split(',').map(|token|{
@@ -144,16 +186,6 @@ impl Inline {
             if background_url(v).is_none() && relative_gradient::parse(v).is_none(){return Err("Unsupported bound background-image".into())}
             return Ok(Some(Self::BackgroundImage(Some(v.into()))))
         }
-        if key=="hidden" {
-            return match v {"true"=>Ok(Some(Self::Hidden)),"false"=>Ok(None),_=>Err("Expected a boolean hidden value".into())};
-        }
-        if key == "v-show" {
-            return match v {
-                "true" => Ok(None),
-                "false" => Ok(Some(Self::Hidden)),
-                _ => Err("Expected a boolean v-show value".into()),
-            };
-        }
         if !v.is_empty() && matches!(key, "color" | "background") {
             if v == "transparent" {
                 return Ok(Some(Self::Paint(key, 0, true)));
@@ -161,10 +193,10 @@ impl Inline {
             let hex = v
                 .strip_prefix('#')
                 .filter(|h| {
-                    matches!(h.len(), 3 | 6 | 8) && h.bytes().all(|b| b.is_ascii_hexdigit())
+                    matches!(h.len(), 3 | 4 | 6 | 8) && h.bytes().all(|b| b.is_ascii_hexdigit())
                 })
                 .ok_or_else(|| format!("Invalid inline {key}: {v}"))?;
-            let expanded = if hex.len() == 3 {
+            let expanded = if hex.len() <= 4 {
                 hex.chars().flat_map(|c| [c, c]).collect()
             } else {
                 hex.to_owned()
@@ -172,7 +204,7 @@ impl Inline {
             return Ok(Some(Self::Paint(
                 key,
                 u32::from_str_radix(&expanded, 16).unwrap(),
-                hex.len() == 8,
+                expanded.len() == 8,
             )));
         }
         if v.is_empty() {
@@ -181,34 +213,56 @@ impl Inline {
         if (key=="height" && v=="auto") || (matches!(key,"max-height"|"max-width") && v=="none") {
             return Ok(Some(Self::AutoSize(key)));
         }
-        let ratio = matches!(key, "flex-grow" | "flex-shrink");
-        let percent = v.ends_with('%');
-        if key == "border-radius" && percent {
-            return Err("Expected a nonnegative pixel radius".into());
-        }
-        let raw = if ratio {
-            v
-        } else {
-            v.strip_suffix('%')
-                .or_else(|| v.strip_suffix("px"))
-                .unwrap_or(v)
+        let (n,percent)=property.scalar(v).ok_or_else(||format!("Invalid inline {key}: {value}"))?;
+        let resolved=match property.kind {
+            inline_properties::ValueKind::Ratio|inline_properties::ValueKind::Opacity=>UsedScalar::Number(n),
+            _=>UsedScalar::dimension(n,percent),
         };
-        let n = raw
-            .parse::<f32>()
-            .ok()
-            .filter(|x| {
-                x.is_finite()
-                    && (*x >= 0. || matches!(key, "left" | "top" | "right" | "bottom" | "margin"))
-            })
-            .ok_or_else(|| format!("Invalid inline {key}: {value}"))?;
-        Ok(Some(Self::Measure(
-            key,
-            if percent { n / 100. } else { n },
-            percent,
-        )))
+        Ok(Some(Self::Measure(key,resolved)))
     }
-    fn apply(&self, s: &mut Style, visual: &mut Visual, important: &[&str]) {
-        let (k, n, p) = match *self {
+    fn append(self, items:&mut Vec<Self>){
+        if let Self::Measure(name,value)=self {
+            let sides=inline_properties::inline_sides(name);
+            if !sides.is_empty(){
+                items.extend(sides.iter().map(|side|Self::Measure(side,value)));
+                return;
+            }
+        }
+        items.push(self);
+    }
+    fn name(&self)->Option<&'static str>{
+        Some(match self {
+            Self::Measure(key,..)|Self::Paint(key,..)|Self::AutoSize(key)=>*key,
+            Self::Transform(_)=>"transform",
+            Self::Durations(_)=>"animation-duration",
+            Self::BackgroundImage(_)=>"background-image",
+            Self::Hidden=>"display",
+            Self::Variable(..)=>return None,
+        })
+    }
+    fn opacity_only(items:&[Self])->bool {
+        matches!(items,[]|[Self::Measure("opacity",UsedScalar::Number(_))])
+    }
+    fn opacity(items:&[Self])->Option<f32>{
+        items.iter().rev().find_map(|item|match item {
+            Self::Measure("opacity",UsedScalar::Number(n))=>Some(*n),_=>None,
+        })
+    }
+    fn property<'t>(&self,t:&'t Template)->&'t str {
+        match self {
+            Self::Variable(i,_)=>t.inline[*i].0,
+            _=>self.name().unwrap(),
+        }
+    }
+    // Only template declarations are filtered here. Computed variable
+    // programs belong to the sheet and are evaluated before this overlay.
+    fn covered_by(&self,t:&Template,key:&str)->bool {
+        let name=self.property(t);
+        key==name || inline_properties::inline_sides(key).contains(&name)
+            || key=="inset" && matches!(name,"top"|"left"|"bottom"|"right")
+    }
+    fn apply(&self, s: &mut Style, visual: &mut Visual) {
+        let (k, value) = match *self {
             Self::Variable(..)=>return,
             Self::Transform(_)|Self::BackgroundImage(_)|Self::Durations(_)=>return,
             Self::AutoSize(key) => {
@@ -245,11 +299,27 @@ impl Inline {
                 }
                 return;
             }
-            Self::Measure(k, n, p) => (k, n, p),
+            Self::Measure(k, value) => (k, value),
         };
+        Self::apply_measure(s,k,value)
+    }
+    fn apply_measure(s:&mut Style,k:&str,value:UsedScalar) {
+        if let UsedScalar::Number(n)=value {
+            match k {
+                "flex-grow"=>s.flex_grow=n,
+                "flex-shrink"=>s.flex_shrink=n,
+                "opacity"=>{}, // Effects consume the winning value separately.
+                _=>unreachable!(),
+            }
+            return
+        }
         macro_rules! set {
             ($slot:expr) => {
-                $slot = if p { percent(n) } else { length(n) }
+                $slot = match value {
+                    UsedScalar::Fraction(n)=>percent(n),
+                    UsedScalar::Px(n)=>length(n),
+                    UsedScalar::Number(_)=>unreachable!(),
+                }
             };
         }
         match k {
@@ -275,25 +345,7 @@ impl Inline {
             "margin-bottom" => set!(s.margin.bottom),
             "row-gap" => set!(s.gap.height),
             "column-gap" => set!(s.gap.width),
-            "gap" => {
-                if !important.contains(&"column-gap") { set!(s.gap.width) };
-                if !important.contains(&"row-gap") { set!(s.gap.height) }
-            }
-            "padding" => {
-                if !important.contains(&"padding-left") { set!(s.padding.left) };
-                if !important.contains(&"padding-right") { set!(s.padding.right) };
-                if !important.contains(&"padding-top") { set!(s.padding.top) };
-                if !important.contains(&"padding-bottom") { set!(s.padding.bottom) }
-            }
-            "margin" => {
-                if !important.contains(&"margin-left") { set!(s.margin.left) };
-                if !important.contains(&"margin-right") { set!(s.margin.right) };
-                if !important.contains(&"margin-top") { set!(s.margin.top) };
-                if !important.contains(&"margin-bottom") { set!(s.margin.bottom) }
-            }
             "flex-basis" => set!(s.flex_basis),
-            "flex-grow" => s.flex_grow = n,
-            "flex-shrink" => s.flex_shrink = n,
             _ => unreachable!(),
         }
     }
@@ -578,6 +630,9 @@ impl std::ops::DerefMut for NodeSemantics {
     fn deref_mut(&mut self) -> &mut Semantics { std::rc::Rc::make_mut(&mut self.0) }
 }
 fn plain_paint_variant(t:&Template,v:usize)->bool {
+    t.local_colors[v]==t.local_colors[0] && plain_ink_variant(t,v)
+}
+fn plain_ink_variant(t:&Template,v:usize)->bool {
             let fx = (t.effects)(v);
             !(fx.plan.is_some() || fx.layers.is_some() || fx.gradient.is_some()
                 || fx.mask.is_some() || fx.overlay.is_some() || fx.text_fill.is_some()
@@ -591,7 +646,7 @@ fn plain_paint_variant(t:&Template,v:usize)->bool {
                 || t.inline_direction[v] != t.inline_direction[0] || t.inline_bidi[v] != t.inline_bidi[0]
                 || t.inline_middle[v] != t.inline_middle[0]
                 || t.inline_text[v] != t.inline_text[0]
-                || t.local_colors[v] != t.local_colors[0] || t.ua_inset[v] != t.ua_inset[0]
+                || t.ua_inset[v] != t.ua_inset[0]
                 || t.box_media[v] != t.box_media[0] || t.resize[v] != t.resize[0]
                 || t.input_columns[v].is_some() || t.outlines[v] != t.outlines[0]
                 || t.inset_outlines[v] != t.inset_outlines[0] || t.outer_outlines[v] != t.outer_outlines[0]
@@ -962,6 +1017,14 @@ struct MountedContent {
     placeholder: Option<String>,
     label: Option<String>,
 }
+impl Mounted {
+    // Only empty content can be shared by distinct instances. Detach the
+    // empty sentinel without cloning text, spans or editor bindings.
+    fn inline_mut(&mut self,empty:&std::rc::Rc<MountedContent>)->&mut Vec<Inline>{
+        if std::rc::Rc::ptr_eq(&self.content,empty){self.content=Default::default();}
+        &mut std::rc::Rc::get_mut(&mut self.content).expect("exclusive instance content").inline
+    }
+}
 impl std::ops::Deref for MountedDetails {
     type Target = MountedContent;
     fn deref(&self) -> &MountedContent { &self.content }
@@ -1159,7 +1222,26 @@ impl RowWindow {
 // @dom_route_module
 // @html_popovers
 // @fixed_bindings
+#[derive(Clone,Copy,Default,PartialEq)]
+struct WebDeclarations {
+    // (template bits at write, local class bit). A changed binding takes ownership back.
+    class: Option<(usize,usize)>,
+    opacity: Option<(f32,bool)>,
+}
+impl WebDeclarations {
+    fn opacity_value(self,t:&Template,variant:usize)->Option<f32>{
+        self.opacity.and_then(|(value,important)|
+            (important || !t.important[variant].contains(&"opacity")).then_some(value))
+    }
+    fn project_opacity(self,t:&Template,variant:usize,items:&mut Vec<Inline>){
+        if let Some(value)=self.opacity_value(t,variant){
+            items.push(Inline::Measure("opacity",UsedScalar::Number(value)));
+        }
+    }
+}
 struct Live {
+    declarations: BTreeMap<Key,WebDeclarations>,
+    declaration_edit: Option<usize>,
     empty_semantics: NodeSemantics,
     empty_content: std::rc::Rc<MountedContent>,
     fixed:Option<FixedView>,
@@ -1507,6 +1589,8 @@ impl Live {
             order: vec![],
             // @size_init
         // @ix_size_init
+            declarations: Default::default(),
+            declaration_edit: None,
             mounted: MountTable::default(),
             listeners: HashMap::new(),
             navigation: Default::default(),
@@ -1520,6 +1604,28 @@ impl Live {
         }
     }
 
+    fn commit_declarations(&mut self,key:Key,next:WebDeclarations){
+        if next==WebDeclarations::default(){self.declarations.remove(&key);}
+        else{self.declarations.insert(key,next);}
+    }
+    // Publish only after the single native write succeeds. A clock or a
+    // transition requires the regular cascade, including its sampled base.
+    fn apply_opacity(&self,scene:&mut Scene,key:&Key,node:&Mounted,value:Option<f32>)->Result<bool,String>{
+        let t=&self.specs[key.0];
+        if !std::rc::Rc::ptr_eq(&node.content,&self.empty_content)
+            && (std::rc::Rc::strong_count(&node.details)!=1 || std::rc::Rc::strong_count(&node.content)!=1
+                || std::rc::Rc::weak_count(&node.content)!=0) {return Ok(false)}
+        if self.force_full || node.hidden || t.contents || node.handle==scene.root()
+            || self.motion.contains_key(&(node.handle,0)) || self.css_clocks.contains_key(&node.handle)
+            || self.animations.contains_key(&(node.handle,0)) {return Ok(false)}
+        let fx=(t.effects)(node.variant);
+        if fx.plan.is_some() || fx.opacity_ns!=0 {return Ok(false)}
+        let target=value.unwrap_or(fx.opacity);
+        if target!=Inline::opacity(&node.inline).unwrap_or(fx.opacity){
+            scene.set_opacity(node.handle,target).map_err(|e|format!("Opacity: {e:?}"))?;
+        }
+        Ok(true)
+    }
     fn by_instance(&self,id:u64)->Option<(&Key,&Mounted)>{
         Self::lookup_instance(&self.positions,&self.order,&self.mounted,id)
     }
@@ -1531,12 +1637,14 @@ impl Live {
         (node.instance==id).then_some((key,node))
     }
     // Resolve and validate all links before touching the scene.
-    fn plan<'m>(&self, scene:&Scene, model: &'m Model, changed:Option<&RowChanges>,
+    fn plan<'m>(&self, expired:&mut Vec<Key>, scene:&Scene, model: &'m Model, changed:Option<(&RowChanges,bool)>,
         local:Option<&LocalPlan>, reads:Option<&std::cell::RefCell<BindingReads>>) -> Result<Vec<Desired>, String> {
         // A full refresh usually preserves the previous population. A partial
         // row update must not allocate for the entire mounted list.
+        let rows_only=changed.is_some_and(|(_,only)|only);
+        let changed=changed.map(|(delta,_)|delta);
         let capacity = match (changed,&self.flat) {
-            (Some(rows),Some(index)) => index.base.len()+rows.indices.iter().map(|(name,selected)|
+            (Some(rows),Some(index)) => (if rows_only {0}else{index.base.len()})+rows.indices.iter().map(|(name,selected)|
                 selected.len()*index.widths.get(name).copied().unwrap_or(0)).sum::<usize>(),
             // Binding reads are collected only for a fixed candidate. Each
             // declaration already represents one occurrence on first mount.
@@ -1557,6 +1665,9 @@ impl Live {
         for slot in 0..local.map_or_else(||self.specs.len(), |plan|plan.nodes.len()) {
             let i = local.map_or(slot,|plan|plan.nodes[slot]);
             let t = &self.specs[i];
+            // In a flat projection the first row borrows its unchanged parent.
+            // Descendants still use the normal parent and scope machinery.
+            if rows_only && t.list.is_none() && t.parent.is_none_or(|p|scopes[p].is_empty()) {continue;}
             if let Some((id, ..)) = t.popup
                 && !model.fields.get(id).is_some_and(|v| v == "true")
             {
@@ -1565,6 +1676,7 @@ impl Live {
             let start = result.len();
             match t.parent {
                 None => parents.push((None, None, Vec::new())),
+                Some(p) if rows_only && t.list.is_some()=>parents.push((Some(Key(p,None)),None,Vec::new())),
                 Some(p) if local.is_some() => parents.push((Some(self.order[p].clone()),None,Vec::new())),
                 Some(p) => parents.extend(scopes[p].clone().map(|index|
                     (Some(result[index].key.clone()), scope_rows[index], Vec::new())
@@ -1670,15 +1782,7 @@ impl Live {
                     for (slot, &(key, field)) in t.inline.iter().enumerate() {
                         if let Some(name)=key.strip_prefix("$reset=") {
                             if field.is_empty() || read(field)?=="true" {
-                                inline.retain(|item|match item {
-                                    Inline::Measure(k,..)|Inline::Paint(k,..)=>*k!=name,
-                                    Inline::Variable(i,_)=>t.inline[*i].0!=name,
-                                    Inline::Transform(_)=>name!="transform",
-                                    Inline::Durations(_)=>name!="animation-duration",
-                                    Inline::BackgroundImage(_)=>name!="background-image",
-                                    Inline::AutoSize(k)=>*k!=name,
-                                    Inline::Hidden=>true,
-                                });
+                                inline.retain(|item:&Inline|matches!(item,Inline::Hidden) || !item.covered_by(t,name));
                             }
                             continue;
                         }
@@ -1688,14 +1792,12 @@ impl Live {
                         } else if key=="$css" {
                             for decl in value.split(';').map(str::trim).filter(|s| !s.is_empty()) {
                                 let (name,raw)=decl.split_once(':').ok_or("Expected a CSS declaration")?;
-                                let key=match name.trim(){
-                                    "background-color"=>"background",
-                                    name=>["color","background","width","height","min-width","min-height","max-width","max-height","gap","left","right","top","bottom","margin","padding","flex-basis","flex-grow","flex-shrink"].into_iter().find(|k|*k==name).ok_or_else(||format!("Unsupported bound style {name}"))?
-                                };
-                                if let Some(item)=Inline::parse(key,raw)?{inline.push(item)}
+                                let key=inline_properties::inline_property(name.trim()).filter(|p|p.string)
+                                    .ok_or_else(||format!("Unsupported bound style {name}"))?.name;
+                                if let Some(item)=Inline::parse(key,raw)?{item.append(&mut inline)}
                             }
                         } else if let Some(item) = Inline::parse(key, &value)? {
-                            inline.push(item)
+                            item.append(&mut inline)
                         }
                     }
                     let disabled = match t.disabled {
@@ -1723,6 +1825,8 @@ impl Live {
                         }
                         }
                     }
+                    if let Some((base,bit))=self.declarations.get(&key).and_then(|v|v.class)
+                        {if base==classes {classes ^= bit;}else{expired.push(key.clone());}}
                     if grouped {
                         fragments.push(fragment.clone());
                     }
@@ -1840,8 +1944,8 @@ impl Live {
                         .filter(|s| !s.is_empty());
                     // @single_control_check
                     if let Some(w)=self.row_window.filter(|w|w.root==i) {
-                        if pos==w.first && pos>0 {inline.push(Inline::Measure("$window-top",pos as f32*w.height,false));}
-                        if pos+1==w.end && w.end<w.len {inline.push(Inline::Measure("$window-bottom",(w.len-w.end) as f32*w.height,false));}
+                        if pos==w.first && pos>0 {inline.push(Inline::Measure("$window-top",UsedScalar::Px(pos as f32*w.height)));}
+                        if pos+1==w.end && w.end<w.len {inline.push(Inline::Measure("$window-bottom",UsedScalar::Px((w.len-w.end) as f32*w.height)));}
                     }
                     scope_rows.push(row);
                     result.push(Desired {
@@ -2399,6 +2503,7 @@ impl Live {
         let focus = scene.focused();
         let hover = scene./* @style_hover */hovered_node();
         let pressed = scene./* @style_press */pressed_node();
+        if focus.is_none() && hover.is_none() && pressed.is_none() {return states;}
         for (key, m) in mounted.iter() {
             let h = Some(m.handle);
             let mut flags = usize::from(h == hover) | (usize::from(h == pressed) << 1);
@@ -2546,22 +2651,22 @@ impl Live {
     }
 
     fn sync_sampled(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>) -> Result<(), String> {
-        css_batch(scene, |scene| self.sync_batch(scene, model, sampled))
+        css_batch(scene, |scene| self.sync_batch(scene, model, sampled,None))
     }
 
-    fn sync_batch(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>) -> Result<(), String> {
+    fn sync_batch(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>,source:Option<(&Live,&Scene)>) -> Result<(), String> {
         // @retained_hover_start
         // @scroll_navigation_start
         self.dismiss_popovers(scene);
         // @blur_closed_popover
         // @dom_route_start
         let focus = scene.focused();
-        self.sync_view(scene, model, sampled.filter(|input| input.focus == focus))?;
+        self.sync_view(scene, model, sampled.filter(|input| input.focus == focus),source)?;
         self.popover_autofocus(scene)?;
         // Mounting or dismissing an overlay can transfer focus after style selection.
         // Resolve the affected selectors once before presenting the same frame.
         if focus != scene.focused() && self.needs_refresh(scene, model) {
-            self.sync_view(scene, model, None)?;
+            self.sync_view(scene, model, None,source)?;
         }
         if !self.reset_choices.borrow().is_empty() {
             let mut resets=self.reset_choices.borrow_mut();
@@ -2817,6 +2922,14 @@ impl Live {
         Some(index)
     }
 
+    // flat_index already rules out witnesses in a repeat and dependencies
+    // across its sibling boundary. Only skip selectors whose participants
+    // are mounted in the unchanged base. Missing templates fail closed.
+    fn row_selectors_local(&self,flat:&FlatRows)->bool {
+        self.specs.iter().enumerate().all(|(i,t)|
+            (t.relations.is_empty() && t.mask & 0xf80==0) || flat.base.contains(&i))
+    }
+
     fn selection(
         &self,
         scene: &Scene,
@@ -2854,50 +2967,84 @@ impl Live {
         }
         Ok(())
     }
-    fn sync_view(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>) -> Result<(), String> {
+    fn sync_view(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>,source:Option<(&Live,&Scene)>) -> Result<(), String> {
         if model.switches >= (1usize << SWITCH_COUNT) {
             return Err("Unknown switch state".into());
         }
         let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
         let mut changes = model.changes.take();
         let previous_window=self.row_window;
-        self.row_window=if let Some(parent)=self.window_parent {
+        let result=self.sync_changes(scene,model,sampled,timer,&mut changes,source);
+        if result.is_err(){
+            self.row_window=previous_window;
+            // Hand the original work back without cloning row or field sets.
+            model.changes.replace(changes);
+        }
+        result
+    }
+
+    fn sync_changes(&mut self,scene:&mut Scene,model:&Model,sampled:Option<Interaction>,
+        timer:Option<std::time::Instant>,changes:&mut RowChanges,source:Option<(&Live,&Scene)>)->Result<(),String>{
+        let previous_window=self.row_window;
+        // A fresh declaration trial has no scroll or input handles. Resolve
+        // the same interval from the real viewport, including pending scrolls.
+        self.row_window=if let Some((live,active))=source && let Some(w)=live.row_window {
+            Some(live.fixed_window(active,model,w.parent)?)
+        } else if let Some(parent)=self.window_parent {
             Some(self.fixed_window(scene,model,parent)?)
         } else if let Some(id)=self.window_id.as_deref(){
             let parent=self.specs.iter().position(|t|t.element_id==Some((false,id))).ok_or("Window viewport ID not found")?;
             Some(self.fixed_window(scene,model,parent)?)
         } else { None };
-        let local = self.local_plan(scene,model,&changes,sampled);
-        let mut selection = if self.force_full {Err("forced")}else if local.is_some(){Ok(())}else if !self.html_popovers.borrow().pending.is_empty(){Err("popover")}else if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
+        let local = self.local_plan(scene,model,changes,sampled);
+        let mut selection = if self.force_full {Err("forced")}else if local.is_some(){Ok(())}else if self.declaration_edit.is_some(){Err("declaration")}else if !self.html_popovers.borrow().pending.is_empty(){Err("popover")}else if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, changes)};
         let reads = (selection.is_err() && !self.force_full && self.row_window.is_none()
             && self.fixed_candidate()).then(||std::cell::RefCell::new(BindingReads::default()));
-        let mut desired = self.plan(scene,model, selection.is_ok().then_some(&changes),local.as_ref(),reads.as_ref())?;
+        let mut expired=Vec::new();
+        // Only explicit row-only deltas can omit the stable part of a flat
+        // projection. Keep interaction changes, selectors and resets on their
+        // existing paths. The flat proof excludes nested repeats and portals.
+        let rows_only=selection.is_ok() && local.is_none()
+            && !changes.indices.is_empty() && changes.scalars.is_empty()
+            && self.interaction==Some(Interaction::read(scene))
+            && self.editors.iter().all(|k|self.mounted.get(k).is_some_and(|m|
+                !m.reset_editor.get() && scene.editor(m.handle).is_some_and(|e|Some(e.text())==m.text.as_deref())))
+            && self.flat.as_ref().is_some_and(|flat|self.row_selectors_local(flat))
+            && self.specs.iter().all(|t|!t.fixed && !t.contents
+                && !matches!(t.source_tag,"$details-content"|"table"|"thead"|"tbody"|"tr"|"td"|"th")
+                && (t.list.is_none() || t.parent.is_none_or(|p|self.mounted.contains_key(&Key(p,None)))));
+        let mut desired = self.plan(&mut expired,scene,model, selection.is_ok().then_some((&*changes,rows_only)),local.as_ref(),reads.as_ref())?;
         // Conditional content under an independent parent cannot affect the order
         // of a repeat. Reconcile that branch without expanding the repeat again.
         let mut branch = false;
         let mut extra = 0;
         let mut extra_rows = 0;
-        if selection.is_ok()
-            && let Some(flat) = &self.flat
-        {
-            let base: BTreeSet<_> = desired
-                .iter()
-                .filter(|d| d.key.row().is_empty())
-                .map(|d| d.key.0)
-                .collect();
-            if base != flat.base {
-                if changes.indices.is_empty()
-                    && base
-                        .symmetric_difference(&flat.base)
-                        .all(|&i| !flat.containers.contains(&self.specs[i].parent))
-                {
-                    branch = true;
-                } else {
-                    selection = Err("condition");
-                    extra = desired.len();
-                    extra_rows = desired.iter().filter(|d| !d.key.row().is_empty()).count();
-                    desired = self.plan(scene, model, None, None, None)?;
+        if selection.is_ok() && let Some(flat)=&self.flat {
+            if rows_only {
+                let expected=changes.indices.iter().map(|(list,ids)|
+                    ids.len()*flat.widths.get(list).copied().unwrap_or_default()).sum::<usize>();
+                if desired.len()!=expected || !desired.iter().all(|d|{
+                    let Some(m)=self.mounted.get(&d.key) else{return false};
+                    let Some(&(list,i))=flat.handles.get(&m.handle) else{return false};
+                    m.parent==d.parent && changes.indices.get(list).is_some_and(|ids|ids.contains(&i))
+                        && self.specs[d.key.0].key.is_none_or(|field|
+                            model.lists.get(list).and_then(|rows|rows.get(i)).and_then(|r|r.get(field))
+                                .is_some_and(|v|v==d.key.row()))
+                }) { selection=Err("row identity"); }
+            } else {
+                let base:BTreeSet<_>=desired.iter().filter(|d|d.key.row().is_empty()).map(|d|d.key.0).collect();
+                if base!=flat.base {
+                    if changes.indices.is_empty() && base.symmetric_difference(&flat.base)
+                        .all(|&i|!flat.containers.contains(&self.specs[i].parent)) {
+                        branch=true;
+                    } else { selection=Err("condition"); }
                 }
+            }
+            if selection.is_err() {
+                extra=desired.len();
+                extra_rows=desired.iter().filter(|d|!d.key.row().is_empty()).count();
+                expired.clear();
+                desired=self.plan(&mut expired,scene,model,None,None,None)?;
             }
         }
         let partial = selection.is_ok() && !branch;
@@ -3017,6 +3164,10 @@ impl Live {
         // A fixed plan has already checked the identities and excludes editors,
         // portals and structural changes. Read the old value in its slot and
         // replace it only after patching. Parents are visited before children.
+        // Resolve interaction ancestry while stable parents and selected rows
+        // still share a mount table.
+        let row_states=(partial && rows_only && !self.watched.is_empty())
+            .then(||Self::style_states(scene,&self.mounted));
         let in_place = local.is_some();
         let (keep, mut old, opening) = if in_place {
             (None, MountTable::default(), None)
@@ -3025,7 +3176,7 @@ impl Live {
             // removing every entry and rebuilding the same temporary map.
             (None,std::mem::take(&mut self.mounted),None)
         } else if partial {
-            // All ancestor and base nodes are present. Leave unrelated rows,
+            // Stable ancestors may stay mounted. Leave unrelated rows,
             // callbacks, navigation order and editor handles in place.
             let mut old = MountTable::default();
             for d in &desired {
@@ -3079,10 +3230,12 @@ impl Live {
                 p.style += start.elapsed();
             }
             plan.states
+        } else if let Some((live,active))=source {
+            Self::style_states(active,&live.mounted)
         } else if self.watched.is_empty() {
             BTreeMap::new()
         } else {
-            Self::style_states(scene, &old)
+            row_states.unwrap_or_else(||Self::style_states(scene, &old))
         };
         self.motion.retain(|(h, _), _| scene.properties(*h).is_ok());
         self.animations.retain(|(h,_), _| scene.properties(*h).is_ok());
@@ -3210,18 +3363,10 @@ impl Live {
             }
             let important = t.important[variant].as_ref();
             if !important.is_empty() {
-                d.inline.retain(|item| {
-                    let name = match item {
-                        Inline::Measure(key,..) | Inline::Paint(key,..) => *key,
-                        Inline::Variable(i,_)=>t.inline[*i].0,
-                        Inline::Transform(_)=>"transform",
-                        Inline::Durations(_)=>"animation-duration",
-                    Inline::BackgroundImage(_)=>"background-image",
-                        Inline::AutoSize(k) => *k,
-                        Inline::Hidden => "display",
-                    };
-                    !important.contains(&name) && !(important.contains(&"inset") && matches!(name,"top"|"left"|"bottom"|"right"))
-                });
+                d.inline.retain(|item|!important.iter().any(|key|item.covered_by(t,key)));
+            }
+            if let Some(entry)=self.declarations.get(&d.key) {
+                entry.project_opacity(t,variant,&mut d.inline);
             }
             // A logical parent may be boxless. Read this occurrence's slots
             // before comparing with the mounted style, even on a variant hit.
@@ -3259,10 +3404,10 @@ impl Live {
                 let owner=&self.mounted[track.parent.as_ref().ok_or("Missing progress owner")?];
                 if let Some((_,max,Some(now)))=owner.semantics.range {
                     if !important.contains(&"width") {
-                        d.inline.push(Inline::Measure("width",(now/max) as f32,true));
+                        d.inline.push(Inline::Measure("width",UsedScalar::Fraction((now/max) as f32)));
                     }
                     if !important.contains(&"height") {
-                        d.inline.push(Inline::Measure("height",1.,true));
+                        d.inline.push(Inline::Measure("height",UsedScalar::Fraction(1.)));
                     }
                 } else {d.inline.push(Inline::Hidden);}
             }
@@ -3305,10 +3450,12 @@ impl Live {
                 && (keep_draft || t.editor.is_none() || scene.editor(p.handle).is_some_and(|e| Some(e.text()) == d.text.as_deref()))
                 && p.sections == d.sections
                 && p.ancestor_hidden == ancestor_hidden
-                && p.inline == d.inline
                 && p.disabled == d.disabled
                 && p.classes == d.classes
                 && t.switch.is_none()
+                && (p.inline == d.inline || (in_place && Inline::opacity_only(&p.inline)
+                    && Inline::opacity_only(&d.inline)
+                    && self.apply_opacity(scene,&d.key,p,Inline::opacity(&d.inline))?))
             {
                 if let (Some(start), Some(p)) = (timer, &mut self.profile) {
                     p.style += start.elapsed();
@@ -3317,7 +3464,12 @@ impl Live {
                     self.listeners.insert(p.handle, d.key.clone());
                 }
                 if !partial { self.order.push(d.key.clone()); }
+                let update_opacity=p.inline!=d.inline;
                 // @graphics_reuse
+                if update_opacity {
+                    let mounted=self.mounted.get_mut(&d.key).expect("in-place opacity");
+                    *mounted.inline_mut(&self.empty_content)=d.inline;
+                }
                 if let Some(node) = detached { self.mounted.insert(d.key, node); }
                 continue;
             }
@@ -3352,10 +3504,10 @@ impl Live {
             // @watch_style
             let mut bound_radius = None;
             for binding in &d.inline {
-                if let Inline::Measure("border-radius", radius, _) = binding {
+                if let Inline::Measure("border-radius", UsedScalar::Px(radius)) = binding {
                     bound_radius = Some(*radius);
                 } else {
-                    binding.apply(&mut layout, &mut visual, important)
+                    binding.apply(&mut layout, &mut visual)
                 }
             }
             // Page emulation changes the output DPR without changing the
@@ -3411,6 +3563,24 @@ impl Live {
             let width = layout.size.width;
             let height = layout.size.height;
             let mut fx = (t.effects)(variant);
+            if let Some(ops)=d.inline.iter().rev().find_map(|item|match item{Inline::Transform(ops)=>Some(ops),_=>None}) {
+                let plan=std::sync::Arc::make_mut(fx.plan.get_or_insert_with(Default::default));
+                plan.base.retain(|(key,_)|key!="transform");
+                plan.base.push(("transform".into(),CssValue::Transform(ops.clone())));
+                fx.transform=ui::Affine::default();
+            }
+            // Retiring transitions must see the remaining inline endpoints once.
+            let retiring=fx.plan.is_none() && prev.as_ref().is_some_and(|m|self.css_clocks.contains_key(&m.handle))
+                && !d.inline.is_empty();
+            if retiring {fx.plan=Some(Default::default());}
+            if let Some(value)=Inline::opacity(&d.inline) {
+                fx.opacity=value;
+                if let Some(plan)=&mut fx.plan {
+                    let plan=std::sync::Arc::make_mut(plan);
+                    plan.base.retain(|(key,_)|key!="opacity");
+                    plan.base.push(("opacity".into(),CssValue::Scalar(value)));
+                }
+            }
             if let Some(plan)=&mut fx.plan
                 && let Some(Inline::Durations(times))=d.inline.iter().rev().find(|v|matches!(v,Inline::Durations(_))) {
                 for (index,animation) in std::sync::Arc::make_mut(plan).animations.iter_mut().enumerate(){
@@ -3422,15 +3592,19 @@ impl Live {
                 && let Some(limit)=d.inline.iter().rev().find(|v|matches!(v,Inline::Measure("max-height",..)|Inline::AutoSize("max-height"))) {
                 let plan=std::sync::Arc::make_mut(plan);
                 plan.base.retain(|(key,_)|key!="max-height");
-                if let Inline::Measure(_,value,percent)=limit {
-                    plan.base.push(("max-height".into(),CssValue::Length(if *percent{[0.,*value]}else{[*value,0.]})));
+                if let Inline::Measure(_,value)=limit {
+                    plan.base.push(("max-height".into(),CssValue::Length(value.length())));
                 }
             }
-            if let Some(ops)=d.inline.iter().rev().find_map(|item|match item{Inline::Transform(ops)=>Some(ops),_=>None}) {
-                let plan=std::sync::Arc::make_mut(fx.plan.get_or_insert_with(Default::default));
-                plan.base.retain(|(key,_)|key!="transform");
-                plan.base.push(("transform".into(),CssValue::Transform(ops.clone())));
-                fx.transform=ui::Affine::default();
+            if let Some(plan)=&mut fx.plan {
+                for item in &d.inline {
+                    if let Inline::Measure(key,value)=*item
+                        && matches!(key,"row-gap"|"column-gap"|"padding-left"|"padding-right"|"padding-top"|"padding-bottom"|"margin-left"|"margin-right"|"margin-top"|"margin-bottom") {
+                        let base=&mut std::sync::Arc::make_mut(plan).base;
+                        base.retain(|(k,_)|k!=key);
+                        base.push((key.into(),CssValue::Length(value.length())));
+                    }
+                }
             }
             // Inline declarations already passed the !important filter. Text has
             // no panel ink, so replace the solid layer instead of the glyph color.
@@ -3600,11 +3774,10 @@ impl Live {
                     }
                     // Compare the resolved values after transitions and overrides.
                     // The renderer remains the owner of measurement and damage.
-                    if self.fixed.is_none() || !partial
-                        || !scene.properties(h).is_ok_and(|(_,current)|*current==layout)
-                    {
-                        changes.push(Change::Layout(h, Box::new(layout)))
-                    }
+                    let current=if self.fixed.is_some() && partial {
+                        scene.properties(h).ok().map(|(_,style)|style)
+                    } else {None};
+                    queue_layout(&mut changes,h,layout,current);
                 }
                 if restyle || prev.as_ref().is_some_and(|p| p.text != d.text || p.semantics.vector_fields != d.semantics.vector_fields) {
                     let target = || match &visual {
@@ -3725,7 +3898,11 @@ impl Live {
             let old = prev
                 .as_ref()
                 .filter(|m| m.handle == h)
-                .map(|m| /* @revision_effects */ (t.effects)(m.variant));
+                .map(|m| {
+                    let mut prior = /* @revision_effects */ (t.effects)(m.variant);
+                    if let Some(value)=Inline::opacity(&m.inline) { prior.opacity=value; }
+                    prior
+                });
             let old = old.as_ref();
             let reset_text_bg = prev.as_ref().is_some_and(|p|p.handle==h
                 && is_text_visual
@@ -3810,7 +3987,7 @@ impl Live {
                 })).map_err(|e| format!("Background gradient: {e:?}"))?;
             }
             if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
-                css_updates.push((h,fx.plan.clone(),hidden,entering,paint_targets[0]));
+                css_updates.push((h,fx.plan.clone(),hidden,entering,paint_targets[0],retiring));
             }
             // @inline_bidi
             // @inline_middle
@@ -4321,10 +4498,10 @@ impl Live {
                 }
             }
         }
-        for (h,plan,hidden,entering,paint) in css_updates {
+        for (h,plan,hidden,entering,paint,retiring) in css_updates {
             let mut state=self.css_clocks.remove(&h).unwrap_or_default();
             state.apply(scene,h,if hidden {None} else {plan.as_deref()},entering,paint).map_err(|e|format!("CSS motion: {e:?}"))?;
-            if !hidden && plan.is_some(){self.css_clocks.insert(h,state);}
+            if !hidden && !retiring && plan.is_some(){self.css_clocks.insert(h,state);}
         }
         // Measure intrinsic targets after all children and text styles are in place.
         for (h, from, percent, ns, easing) in widths {
@@ -4386,6 +4563,11 @@ impl Live {
                 }
             }
             self.parked_focus=None; self.parked_selection=None;
+        }
+        if !self.images.validate_only && !self.declarations.is_empty() {
+            for key in expired {if let Some(entry)=self.declarations.get_mut(&key){entry.class=None;}}
+            let mounted=&self.mounted;
+            self.declarations.retain(|key,entry|mounted.get(key).is_some() && *entry!=WebDeclarations::default());
         }
         // @bind_labels
         Ok(())

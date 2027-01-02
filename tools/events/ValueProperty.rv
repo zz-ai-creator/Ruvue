@@ -26,18 +26,42 @@ impl State {
     fn bubble(&mut self, event: InputEvent) {
         self.result = format!("Input {}", event.target().value.clone().unwrap());
     }
+    fn alpha(&self)->String { if self.explicit { "50%" } else { "" }.into() }
     fn sample(&mut self, _event: PointerEvent, tasks: &mut Tasks<Self>) {
         let doc=tasks.host().document();
         self.explicit=!self.explicit;
         tasks.after_frame("geometry",move |s| {
             let node=doc.get_element_by_id("overflowing").unwrap();
             let style=node.computed_style().unwrap();
+            assert_eq!(style.opacity,if s.explicit {0.5} else {0.75});
             assert_eq!(style.width, Some(28.));
             assert_eq!(style.height, Some(32.));
             assert_eq!(style.z_index, 0);
             assert_eq!(style.z_index_auto, !s.explicit);
             assert!(node.scroll_width().unwrap() > node.offset_width().unwrap()+1);
             assert!(node.overlay_geometry().is_none());
+            let probe=doc.get_element_by_id("probe").unwrap();
+            let list=probe.class_list();
+            let declaration=probe.style();
+            assert_eq!(list.contains("dim"),s.explicit);
+            assert_eq!(list.toggle("dim",None).unwrap(),!s.explicit);
+            assert_eq!(probe.matches(".dim").unwrap(),!s.explicit);
+            list.add("dim").unwrap();
+            list.add("dim").unwrap();
+            assert_eq!(list.value(),"dim");
+            declaration.set_property("OPACITY","50%","").unwrap();
+            assert_eq!(declaration.get_property_value("opacity").unwrap(),"0.5");
+            assert_eq!(probe.computed_style().unwrap().opacity,0.25);
+            declaration.set_property("opacity","0.4","IMPORTANT").unwrap();
+            assert_eq!(declaration.get_property_priority("opacity").unwrap(),"important");
+            assert_eq!(probe.computed_style().unwrap().opacity,0.4);
+            declaration.set_property("opacity","bad","").unwrap();
+            assert_eq!(declaration.remove_property("opacity").unwrap(),"0.4");
+            assert_eq!(probe.computed_style().unwrap().opacity,0.25);
+            list.remove("dim").unwrap();
+            assert_eq!(probe.computed_style().unwrap().opacity,1.);
+            assert!(list.add("undeclared").is_err());
+            assert!(node.style().set_property("opacity","0","").is_err());
             s.result = (if s.explicit {"Zero"} else {"Auto"}).into();
         }).unwrap();
     }
@@ -51,14 +75,16 @@ impl State {
       <input aria-label="Rewrite" v-bind:value.prop="value" @input="rewrite"/>
       <input aria-label="Step" :value.prop="value" @keydown="replace_key" @input="ignore"/>
     </div>
-    <input aria-label="Long" id="overflowing" :class="{ zero: explicit }" :value.prop="value" @input="ignore"/>
+    <input aria-label="Long" id="overflowing" :style="{ opacity: alpha }" :class="{ zero: explicit }" :value.prop="value" @input="ignore"/>
     <button @click="sample">Sample</button>
     <text>{{ result }}</text>
+    <div id="probe" :class="{ dim: explicit }"></div>
   </template>
 <style scoped>
 div { display:flex; flex-direction:column; }
 input { width: 164px; height:32px; }
-#overflowing { width:28px; position:relative; }
+#overflowing { opacity:0.75; width:28px; position:relative; }
+.dim { opacity:0.25 !important; }
 .zero { z-index: 0; }
 button { width:108px; height:32px; }
 </style>

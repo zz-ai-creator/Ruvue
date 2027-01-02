@@ -1,0 +1,479 @@
+{
+  "visits_columns": [
+    "attributes_ns",
+    "match_and_local_ns",
+    "projection_and_retain_ns",
+    "owner_lookup_ns",
+    "build_and_append_ns",
+    "push_calls",
+    "restored_rule_indices",
+    "retained_rule_indices",
+    "shared_arc_clones",
+    "projection_clone_calls",
+    "rule_compare_ns",
+    "literal_minimum_ns",
+    "style_edit_ns"
+  ],
+  "bench_columns": [
+    "compile_us",
+    "prepare_us",
+    "total_us",
+    "patch_bytes",
+    "node_encodings",
+    "reused_paints"
+  ],
+  "style_columns": [
+    "reused_matches",
+    "cascades",
+    "computed",
+    "comparison_key_copies",
+    "total_us",
+    "bytes"
+  ],
+  "cases": {
+    "minimum": {
+      "90a339d0": {
+        "timing": {
+          "read": 438,
+          "document": 56561,
+          "prescan": 27188,
+          "bindings": 36665,
+          "check": 11707,
+          "rules": 8715,
+          "tree_index": 47263,
+          "push": 104913,
+          "lower_end": 4562,
+          "finish": 5357,
+          "frame": 5989,
+          "changes": 4969,
+          "parses": 2,
+          "visits": [
+            25851400,
+            17622200,
+            24688200,
+            14134900,
+            10641000,
+            10003,
+            10000,
+            10000,
+            29994,
+            10002,
+            17900,
+            43000,
+            273500
+          ],
+          "style": [
+            10002,
+            1,
+            2,
+            140,
+            320138,
+            75
+          ],
+          "bench": [
+            308587,
+            5988,
+            320138,
+            75,
+            0,
+            4
+          ],
+          "lower": {
+            "frontend_us": 132418,
+            "styles_us": 165525,
+            "finish_us": 1224,
+            "reused": 3,
+            "reused_matches": 10002,
+            "moved_matches": 0,
+            "moved_tables": 0,
+            "shared_inline": 0,
+            "reused_projections": 10002,
+            "reused_paints": 4,
+            "computed": 2,
+            "variant_us": 171,
+            "cascades": 1,
+            "memo_hits": 0,
+            "patched_variants": 1,
+            "converged": 1
+          }
+        },
+        "rss": {
+          "begin": 52396032,
+          "read": 52633600,
+          "document": 58847232,
+          "prescan": 60547072,
+          "bindings": 89501696,
+          "check": 89501696,
+          "rules": 89554944,
+          "tree_index": 91136000,
+          "push": 98463744,
+          "lower_end": 98488320,
+          "finish": 91312128,
+          "frame": 91455488,
+          "changes": 91455488
+        },
+        "default": {
+          "n": 70,
+          "p50_us": 361456.5,
+          "p95_us": 573778,
+          "peak_bytes": 241838080.0,
+          "round_medians_us": [
+            286462,
+            345160,
+            313830,
+            338875,
+            316356,
+            387352,
+            447679,
+            319469,
+            488559,
+            363884
+          ]
+        },
+        "pinned6": {
+          "n": 42,
+          "p50_us": 309398.0,
+          "p95_us": 377250,
+          "peak_bytes": 241819648.0,
+          "round_medians_us": [
+            333401,
+            311401,
+            297747,
+            316136,
+            315343,
+            287472
+          ]
+        }
+      },
+      "6071d4ea": {
+        "timing": {
+          "read": 473,
+          "document": 54489,
+          "prescan": 27396,
+          "bindings": 37202,
+          "check": 12130,
+          "rules": 9880,
+          "tree_index": 47499,
+          "push": 108432,
+          "lower_end": 4587,
+          "finish": 5447,
+          "frame": 6142,
+          "changes": 5150,
+          "parses": 0,
+          "visits": [
+            25528300,
+            18220400,
+            24253800,
+            13837000,
+            12240900,
+            10003,
+            10000,
+            10000,
+            29994,
+            10002,
+            22000,
+            39200,
+            42100
+          ],
+          "style": [
+            10002,
+            1,
+            2,
+            0,
+            315696,
+            75
+          ],
+          "bench": [
+            304931,
+            6141,
+            315696,
+            75,
+            0,
+            4
+          ],
+          "lower": {
+            "frontend_us": 134160,
+            "styles_us": 168392,
+            "finish_us": 1315,
+            "reused": 3,
+            "reused_matches": 10002,
+            "moved_matches": 0,
+            "moved_tables": 0,
+            "shared_inline": 0,
+            "reused_projections": 10002,
+            "reused_paints": 4,
+            "computed": 2,
+            "variant_us": 168,
+            "cascades": 1,
+            "memo_hits": 0,
+            "patched_variants": 1,
+            "converged": 1
+          }
+        },
+        "rss": {
+          "begin": 52383744,
+          "read": 52625408,
+          "document": 58986496,
+          "prescan": 60624896,
+          "bindings": 89313280,
+          "check": 89313280,
+          "rules": 89366528,
+          "tree_index": 91000832,
+          "push": 97959936,
+          "lower_end": 97972224,
+          "finish": 91185152,
+          "frame": 91267072,
+          "changes": 91267072
+        },
+        "default": {
+          "n": 70,
+          "p50_us": 393758.5,
+          "p95_us": 907911,
+          "peak_bytes": 241895424.0,
+          "round_medians_us": [
+            675927,
+            443243,
+            338399,
+            409287,
+            476896,
+            394936,
+            422488,
+            340093,
+            353253,
+            359623
+          ]
+        },
+        "pinned6": {
+          "n": 42,
+          "p50_us": 323179.5,
+          "p95_us": 377371,
+          "peak_bytes": 241463296.0,
+          "round_medians_us": [
+            325830,
+            298026,
+            341780,
+            355701,
+            322062,
+            307306
+          ]
+        }
+      }
+    },
+    "padding": {
+      "90a339d0": {
+        "timing": {
+          "read": 491,
+          "document": 58343,
+          "prescan": 29960,
+          "bindings": 38265,
+          "check": 12305,
+          "rules": 10048,
+          "tree_index": 49795,
+          "push": 201044,
+          "lower_end": 4821,
+          "finish": 5379,
+          "frame": 6846,
+          "changes": 5659,
+          "parses": 2,
+          "visits": [
+            29785200,
+            48937200,
+            78541900,
+            16347700,
+            12696700,
+            10003,
+            0,
+            10000,
+            29994,
+            0,
+            28600,
+            14000,
+            312000
+          ],
+          "style": [
+            0,
+            2,
+            2,
+            146,
+            420970,
+            103
+          ],
+          "bench": [
+            407521,
+            6855,
+            420970,
+            103,
+            0,
+            3
+          ],
+          "lower": {
+            "frontend_us": 140077,
+            "styles_us": 262758,
+            "finish_us": 1339,
+            "reused": 3,
+            "reused_matches": 0,
+            "moved_matches": 0,
+            "moved_tables": 0,
+            "shared_inline": 0,
+            "reused_projections": 0,
+            "reused_paints": 3,
+            "computed": 2,
+            "variant_us": 558,
+            "cascades": 2,
+            "memo_hits": 0,
+            "patched_variants": 0,
+            "converged": 1
+          }
+        },
+        "rss": {
+          "begin": 52690944,
+          "read": 52924416,
+          "document": 59150336,
+          "prescan": 60841984,
+          "bindings": 89960448,
+          "check": 89960448,
+          "rules": 90103808,
+          "tree_index": 91451392,
+          "push": 98897920,
+          "lower_end": 98914304,
+          "finish": 91512832,
+          "frame": 91660288,
+          "changes": 91660288
+        },
+        "default": {
+          "n": 42,
+          "p50_us": 387586.5,
+          "p95_us": 498153,
+          "peak_bytes": 242219008.0,
+          "round_medians_us": [
+            394047,
+            379510,
+            406659,
+            401702,
+            388201,
+            367933
+          ]
+        },
+        "pinned6": {
+          "n": 28,
+          "p50_us": 427158.5,
+          "p95_us": 767808,
+          "peak_bytes": 241727488.0,
+          "round_medians_us": [
+            405170,
+            431942,
+            483588,
+            422657
+          ]
+        }
+      },
+      "6071d4ea": {
+        "timing": {
+          "read": 464,
+          "document": 53838,
+          "prescan": 26970,
+          "bindings": 37795,
+          "check": 11882,
+          "rules": 9254,
+          "tree_index": 44983,
+          "push": 117868,
+          "lower_end": 4624,
+          "finish": 5544,
+          "frame": 6213,
+          "changes": 4969,
+          "parses": 0,
+          "visits": [
+            25603800,
+            17962100,
+            37690800,
+            13980400,
+            11045500,
+            10003,
+            10000,
+            10000,
+            29994,
+            9002,
+            48800,
+            3700,
+            50400
+          ],
+          "style": [
+            10002,
+            2,
+            2,
+            0,
+            328384,
+            103
+          ],
+          "bench": [
+            317402,
+            6218,
+            328384,
+            103,
+            0,
+            3
+          ],
+          "lower": {
+            "frontend_us": 131072,
+            "styles_us": 176471,
+            "finish_us": 1301,
+            "reused": 3,
+            "reused_matches": 10002,
+            "moved_matches": 0,
+            "moved_tables": 0,
+            "shared_inline": 0,
+            "reused_projections": 9002,
+            "reused_paints": 3,
+            "computed": 2,
+            "variant_us": 471,
+            "cascades": 2,
+            "memo_hits": 0,
+            "patched_variants": 0,
+            "converged": 1
+          }
+        },
+        "rss": {
+          "begin": 52359168,
+          "read": 52596736,
+          "document": 58847232,
+          "prescan": 60407808,
+          "bindings": 89059328,
+          "check": 89059328,
+          "rules": 89202688,
+          "tree_index": 90861568,
+          "push": 98037760,
+          "lower_end": 98078720,
+          "finish": 91557888,
+          "frame": 91648000,
+          "changes": 91648000
+        },
+        "default": {
+          "n": 42,
+          "p50_us": 321028.5,
+          "p95_us": 352556,
+          "peak_bytes": 242046976.0,
+          "round_medians_us": [
+            320581,
+            333451,
+            326940,
+            322163,
+            313852,
+            302438
+          ]
+        },
+        "pinned6": {
+          "n": 28,
+          "p50_us": 350138.5,
+          "p95_us": 499795,
+          "peak_bytes": 242124800.0,
+          "round_medians_us": [
+            340088,
+            321887,
+            367726,
+            364210
+          ]
+        }
+      }
+    }
+  }
+}

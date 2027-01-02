@@ -3,7 +3,7 @@ type ImageSpec = ();
 type FontSpec = ();
 fn css_font_declared(_:&[Template],_:&str)->bool{false}
 #[derive(Default)]
-struct Images;
+struct Images {validate_only:bool}
 impl Images {
     fn failure(&self,_:&Key)->Option<&str>{None}
     fn wake(&mut self, _: impl Fn() + Send + Sync + 'static) {}

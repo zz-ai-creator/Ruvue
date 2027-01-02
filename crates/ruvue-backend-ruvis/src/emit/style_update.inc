@@ -2,8 +2,24 @@
 // The same values are used on later mounts and variant switches.
 #[derive(Default,Clone)]
 struct StyleOverride {
-    edges: rvui::Layout,
+    edges: BTreeMap<&'static str, (&'static str, UsedScalar)>,
     background: Option<u32>,
+}
+
+impl StyleOverride {
+    fn compatible(&self,key:&str)->bool {
+        if self.background.is_some(){return false}
+        matches!(key,"opacity"|"padding") || inline_properties::inline_sides("padding").contains(&key)
+    }
+    // HMR changes the underlying sheet, never the mounted binding. On a
+    // remount the normal cascade applies all bindings after this overlay.
+    fn apply_layout(&self,layout:&mut Style,bindings:&[Inline]){
+        for &(name,value) in self.edges.values() {
+            if !bindings.iter().any(|item|item.name()==Some(name)){
+                Inline::apply_measure(layout,name,value);
+            }
+        }
+    }
 }
 
 fn paint_slot(doc: &Document, index: usize, variant: usize) -> usize {
@@ -47,7 +63,8 @@ impl PaintUsers{
         let mut check=|i:usize,edit:&StyleOverride|{
             let t=&specs[i];
             if i==0 || t.contents || t.image.is_some() || t.popup.is_some()
-                || t.editor.is_some() || !t.inline.is_empty()
+                || t.editor.is_some() || t.measures.iter().any(|row|!row.is_empty())
+                || t.inline.iter().any(|(key,_)|!edit.compatible(key))
                 || edit.background.is_some() && (nodes[i].literal.is_some() || t.native_choice){
                 return None
             }
@@ -88,11 +105,15 @@ impl Live {
             .style_edits
             .get(&paint_slot(&document(), index, variant))
         {
-            *layout = patch_layout(std::mem::take(layout), edit.edges.iter(), [0.; 2]);
+            edit.apply_layout(layout,&[]);
             if let (Some(rgb), Visual::Panel(ink, _)) = (edit.background, visual) {
                 *ink = ui::Ink::Rgb(rgb);
             }
         }
+    }
+
+    fn document_wrapper(&self, index: usize) -> bool {
+        matches!(self.specs[index].source_tag, "html" | "body")
     }
 
     fn layout_fits(&self, scene: &mut Scene, pixel_limit: f64) -> bool {
@@ -100,12 +121,34 @@ impl Live {
             return false;
         }
         let scale = f64::from(scene.scale_factor());
-        self.mounted
-            .values()
-            .all(|m| match scene.layout_boxes(m.handle) {
+        let doc=document();
+        self.mounted.iter().all(|(key,m)| match scene.layout_boxes(m.handle) {
                 Ok(Some(b)) => {
                     let [w, h] = b.border_size.map(|d| (f64::from(d) * scale).ceil() + 2.);
-                    w >= 2. && h >= 2. && w * h <= pixel_limit
+                    let fits = w >= 2. && h >= 2. && w * h <= pixel_limit;
+                    if fits { return true; }
+                    let n=&doc.nodes[key.0];
+                    let p=&doc.styles[paint_slot(&doc,key.0,m.variant)];
+                    let empty=matches!(scene.properties(m.handle),Ok((Visual::Empty,_)));
+                    // The document's layout-only wrappers have no raster of
+                    // their own. Bound the full physical viewport (including
+                    // the same rounding guard), and still check every child.
+                    let [vw,vh]=scene.physical_size().map(|x| f64::from(x)+2.);
+                    let visible=w.is_finite() && h.is_finite() && w>=2. && h>=2.
+                        && vw*vh<=pixel_limit && empty
+                        && self.document_wrapper(key.0)
+                        && !self.animations.keys().any(|(handle,_)| *handle==m.handle)
+                        && m.inline.is_empty() && !m.css_scroll
+                        && !self.css_clocks.contains_key(&m.handle)
+                        && plain_paint_variant(&self.specs[key.0],m.variant)
+                        && p.background.is_none() && !p.compositing_hint
+                        && p.shadows.is_empty() && p.border.is_none()
+                        && p.sides.iter().all(Option::is_none)
+                        && p.inset_outline.is_none() && p.outer_outline.is_none();
+                    if std::env::var_os("RUVUE_WATCH_AUDIT").is_some() {
+                        eprintln!("watch raster tag={} width={w} height={h} empty={empty} visible_only={visible}",n.source_tag);
+                    }
+                    visible
                 }
                 Ok(None) => true,
                 Err(_) => false,
@@ -124,7 +167,8 @@ impl Live {
         let mut updates = BTreeMap::new();
         let mut remaining=1usize<<20;
         for edit in edits {
-            if !edit.valid(){return false}
+            let mut edges=BTreeMap::new();
+            if !edit.visit_edges(|path,name,n|{edges.insert(path,(name,UsedScalar::Px(n)));}){return false}
             // Bound expansion of repeated layout values before allocating overrides.
             let cost=edit.edges.iter().map(|(k,v)|k.len()+v.as_ref().map_or(0,String::len)+16).sum::<usize>()+24;
             let Some(left)=remaining.checked_sub(cost.saturating_mul(edit.slots.len())) else{return false};
@@ -149,17 +193,6 @@ impl Live {
                 return false;
             }
             }
-            let edges = edit
-                .edges
-                .into_iter()
-                .map(|(key, value)| {
-                    // Omitted margins, padding and gaps have the Taffy initial length zero.
-                    (
-                        key,
-                        rvui::LayoutValue::Literal(value.unwrap_or_else(|| "length(0)".into())),
-                    )
-                })
-                .collect();
             let patch=Rc::new(StyleOverride{edges,background:edit.background});
             for slot in edit.slots {
                 if updates.insert(slot,patch.clone()).is_some(){return false}
@@ -178,6 +211,7 @@ impl Live {
         // Copy fields for rollback; clone the complete Taffy style once on
         // success, and reconstruct it from the committed state on failure.
         let mut old_edges = Vec::new();
+        let mut reapply = Vec::new();
         // Indexed slots are in template order. Resolve fresh handles after every
         // remount. A keyed template may own multiple instances, so scan those.
         let targets:Box<dyn Iterator<Item=(&Key,&Mounted)>+'_>=match &self.mounted {
@@ -185,11 +219,15 @@ impl Live {
                 Box::new(touched.iter().filter_map(|&i|self.mounted.get_key_value(&Key(i,None)))),
             _=>Box::new(self.mounted.iter())
         };
+        // A shared ancestor may grow on partial removal even when each
+        // occurrence alone is safe. Compare directions across the transaction.
+        let mut grows=false;
+        let mut shrinks=false;
         for (key, m) in targets {
             let Some(edit) = updates.get(&paint_slot(&doc, key.0, m.variant)) else {
                 continue;
             };
-            if !m.inline.is_empty()
+            if m.inline.iter().any(|v|!v.name().is_some_and(|name| edit.compatible(name)))
                 || m.handle == scene.root()
                 || self.animations.contains_key(&(m.handle, 0))
                 || self.css_clocks.contains_key(&m.handle)
@@ -200,22 +238,58 @@ impl Live {
                 return false;
             };
             if !edit.edges.is_empty() {
-                old_edges.push((m.handle, layout.margin, layout.padding, layout.gap, layout.min_size));
-                let layout = patch_layout(layout.clone(), edit.edges.iter(), [0.; 2]);
-                // Padding alone can exceed the surface budget. Reject before
-                // asking flex layout to resolve a negative inner viewport.
-                let pixels = |v: ui::taffy::style::LengthPercentage| match v.expand() {
-                    ui::taffy::style::ExpandedLengthPercentage::Length(px) => f64::from(px),
-                    _ => 0.,
+                let current=layout;
+                // Build the unmasked sheet once. Reuse it when every other
+                // field agrees, including previously committed layout edits.
+                let bound=m.inline.iter().any(|item|item.name()!=Some("opacity"));
+                let mut sheet=if bound {
+                    let mut base=(self.specs[key.0].style)(m.variant,scene.logical_size()).0;
+                    if let Some(prior)=self.style_edits.get(&paint_slot(&doc,key.0,m.variant)) {
+                        prior.apply_layout(&mut base,&[]);
+                    }
+                    let padding=base.padding;
+                    base.padding=current.padding;
+                    if &base!=current {base=current.clone();}
+                    base.padding=padding;
+                    base
+                }else{current.clone()};
+                edit.apply_layout(&mut sheet,&[]);
+                let effective=if bound {
+                    let mut active=current.clone();
+                    edit.apply_layout(&mut active,&m.inline);
+                    (active!=sheet).then_some(active)
+                } else {None};
+                // If the two states grow on opposite sides, partial removal
+                // could be larger than both. Decline mixed or relative cases.
+                let scale=f64::from(scene.scale_factor());
+                let pads=|s:&Style| {
+                    let p=s.padding;
+                    [p.left,p.right,p.top,p.bottom].map(|v|match v.expand(){
+                        ui::taffy::style::ExpandedLengthPercentage::Length(px)=>Some(f64::from(px)),
+                        _=>None,
+                    })
                 };
-                let pad = layout.padding;
-                let scale = f64::from(scene.scale_factor());
-                let width = (pixels(pad.left) + pixels(pad.right)) * scale;
-                let height = (pixels(pad.top) + pixels(pad.bottom)) * scale;
-                if (width.ceil()+2.) * (height.ceil()+2.) > pixel_limit {
+                let mut upper=pads(&sheet);
+                if let Some(active)=&effective {
+                    for (base,value) in upper.iter_mut().zip(pads(active)) {
+                        let (Some(a),Some(b))=(*base,value) else{return false};
+                        grows|=a<b;
+                        shrinks|=a>b;
+                        if grows && shrinks {return false}
+                        *base=Some(a.max(b));
+                    }
+                }
+                let [l,r,t,b]=upper.map(|v|v.unwrap_or_default());
+                if (((l+r)*scale).ceil()+2.) * (((t+b)*scale).ceil()+2.) > pixel_limit {
                     return false;
                 }
-                changes.push(Change::Layout(m.handle, Box::new(layout)));
+                let masked=effective.is_some();
+                if let Some(bound)=effective {
+                    queue_layout(&mut reapply,m.handle,bound,Some(&sheet));
+                }
+                if queue_layout(&mut changes,m.handle,sheet,Some(current)) || masked {
+                    old_edges.push((m.handle,current.margin,current.padding,current.gap,current.min_size));
+                }
             }
             if let Some(rgb) = edit.background {
                 let Visual::Panel(ink, radius) = visual else {
@@ -237,9 +311,12 @@ impl Live {
                 .values()
                 .any(|m| m.css_scroll || scene.scroll_range(m.handle).is_some())
         {
+            if std::env::var_os("RUVUE_WATCH_AUDIT").is_some() {
+                eprintln!("watch snapshot_reason=scroll");
+            }
             return false;
         }
-        let writes = changes.len();
+        let writes = changes.len()+reapply.len();
         let focused = scene.focused();
         let checked = start.elapsed();
         // Ruvis validates the entire batch before its first write. Commit the
@@ -249,7 +326,11 @@ impl Live {
         }
         // Batch validation does not check raster sizes. Resolve without consuming
         // paint damage. Even an untouched descendant may now exceed a surface limit.
-        if !old_edges.is_empty() && !self.layout_fits(scene, pixel_limit) {
+        let fits=old_edges.is_empty() || self.layout_fits(scene,pixel_limit);
+        // No presentation or model callback between these synchronous batches.
+        // A transient loss of focus must take the same rollback path.
+        if !fits || scene.focused()!=focused || !reapply.is_empty() && (
+            scene.apply(reapply).is_err() || !self.layout_fits(scene,pixel_limit) || scene.focused()!=focused) {
             for (handle, margin, padding, gap, min_size) in old_edges {
                 let mut layout = scene.properties(handle).expect("synchronous layout undo").1.clone();
                 layout.margin = margin;
@@ -264,13 +345,7 @@ impl Live {
             let _ = scene.resolved_width(scene.root());
             // Resolving an oversized candidate can move focus away from a
             // clipped editor. Restore it after its original geometry is valid.
-            if scene.focused() != focused {
-                if let Some(handle) = focused {
-                    let _ = scene.focus_preserving_modality(handle);
-                } else if let Some(handle) = scene.focused() {
-                    let _ = scene.blur_if_focused(handle);
-                }
-            }
+            restore_focus(scene,focused);
             return false;
         }
         for (key, rgb) in inks {
@@ -286,9 +361,9 @@ impl Live {
             // Compare against the immutable document, including dormant slots.
             // Omitted edges decode to the same zero used for removal above.
             let base=&doc.styles[id];
-            row.edges.retain(|name,v|match (base.layout.get(name),v){
-                (Some(rvui::LayoutValue::Literal(a)),rvui::LayoutValue::Literal(b))=>a!=b,
-                (None,rvui::LayoutValue::Literal(b))=>b!="length(0)",
+            row.edges.retain(|path,(_,value)|match base.layout.get(*path){
+                Some(rvui::LayoutValue::Literal(a))=>watch_wire::pixels(a).map(UsedScalar::Px)!=Some(*value),
+                None=>*value!=UsedScalar::Px(0.) || path.starts_with("min_size."),
                 _=>true,
             });
             if row.background==base.background{row.background=None;}

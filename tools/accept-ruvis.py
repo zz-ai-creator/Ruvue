@@ -142,9 +142,10 @@ FIRST.call_once(|| {
         src = manifest.read_text(encoding="utf-8")
         src = re.sub(r'(\[\[bin\]\]\s*name=)"[^"]+"', r'\1"probe-' + name + '"', src)
         manifest.write_text(src, encoding="utf-8")
+        cache = (OUT / "cargo" if os.getenv("RUVUE_ISOLATE_PROBES")
+                 else Path(os.environ.get("RU_ACCEPT_TARGET", ROOT / "target/ruvue/ruvis/cargo")))
         run("cargo", "build", "--locked", "--release", "--manifest-path", manifest,
-            "--target-dir", OUT / "cargo" if os.getenv("RUVUE_ISOLATE_PROBES") else ROOT / "target/ruvue/ruvis/cargo")
-        cache = OUT / "cargo" if os.getenv("RUVUE_ISOLATE_PROBES") else ROOT / "target/ruvue/ruvis/cargo"
+            "--target-dir", cache)
         shutil.copyfile(cache / "release" / f"probe-{name}.exe", OUT / f"{name}.exe")
 
 

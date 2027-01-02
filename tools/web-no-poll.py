@@ -55,8 +55,6 @@ for folder in sources:
         for hit in pattern.finditer(text):
             if file == root / "apps/cli/src/ruvis/inputs.rs" and watch_burst(text, hit.start()):
                 continue
-            if file.name=="ruvis.rs" and text.startswith("recv_timeout(Duration::from_secs(3).saturating_sub(sent.elapsed()))",hit.start()):
-                continue
             if file == root / "crates/ruvue-runtime/src/teardown.rs" and drain_deadline(text, hit.start()):
                 continue
             if (file.name == "worker.rs" and text.startswith("recv_timeout(Duration::from_secs(5))",hit.start())

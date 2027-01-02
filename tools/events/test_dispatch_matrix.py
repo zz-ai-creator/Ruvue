@@ -11,7 +11,7 @@ from matrix import HERE, ROOT, NATIVE_SCENARIOS, hosts, verify_listener_trace, v
 
 class DispatchMatrix(unittest.TestCase):
     def test_hosts(self):
-        native = {"CommonClick", "DocumentWheel", "SyncDispatch", "SyncImplicit", "SyncGuard", "SyncHelper", "SyncRemount", "NestedDispatch", "Keyboard",
+        native = {"ReactiveStyle", "CommonClick", "DocumentWheel", "SyncDispatch", "SyncImplicit", "SyncGuard", "SyncHelper", "SyncRemount", "NestedDispatch", "Keyboard",
                   "RebindOnce", "RebindDialog"}
         nested = {"CurrentClick", "ActiveClick", "TargetClick", "TagKeyClick"}
         edit = {"CompositionKeys", "CompositionCancel", "Form"}
@@ -71,7 +71,7 @@ class DispatchMatrix(unittest.TestCase):
                 for name, *_ in expected:
                     self.assertTrue((folder / (name + ".rv")).is_file(), name)
 
-        self.assertEqual(combinations, 36)
+        self.assertEqual(combinations, 38)
 
     def test_listener_trace(self):
         actions = [{"tree": True}, {"click": "Insert"}, {"tree": True}]

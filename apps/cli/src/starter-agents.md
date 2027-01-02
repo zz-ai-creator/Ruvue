@@ -9,7 +9,7 @@ Review both rules for each change. Explain any necessary native rebuild and repo
 
 ## API scope
 
-Read `ruvue capabilities --json` and its `liteContract` before generating UI calls. Web IDL Lite and Electron Lite are presentation-only subsets. Never infer support from browser or Electron APIs. Check exact native signatures with `ruvue api native --json` and validate a reviewed call with `ruvue api native.Document.getElementById --arguments '["editor"]' --json`. Only `decision=allow` validates those arguments for that existing native binding. It does not release a Lite path. Use application Rust libraries for non-UI tasks.
+Use `ruvue api lite --json` for the member and event inventory. Query `ruvue api event.input --json` for dispatch and target evidence. WebRef names and payload matches never grant access. Read `ruvue capabilities --json` and its `liteContract` before generating UI calls. Web IDL Lite and Electron Lite are presentation-only subsets. Never infer support from browser or Electron APIs. Check exact native signatures with `ruvue api native --json` and validate a reviewed call with `ruvue api native.Document.getElementById --arguments '["editor"]' --json`. Only `decision=allow` validates those arguments for that existing native binding. It does not release a Lite path. Use application Rust libraries for non-UI tasks.
 
 ## Editing
 

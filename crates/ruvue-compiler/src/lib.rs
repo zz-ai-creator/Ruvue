@@ -5,6 +5,7 @@ pub mod event_binding;
 
 /// Public element vocabulary for native templates and tooling.
 pub mod elements;
+pub use ruvue_css::properties;
 mod flow;
 pub use flow::Flow;
 use ruvue_css::{self as css, Keyframes, StyleRule};
@@ -638,6 +639,19 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
 /// Compile the complete template as a fragment in an implicit host viewport.
 pub fn compile_document(src: &str, dir: &Path, resolver: &Resolver) -> Result<Component> {
     parse_view(src, dir, resolver, true)
+}
+/// Read only the styles of a byte-identical entry for a watch candidate.
+/// The backend must verify rule identity and all non-style inputs before reuse.
+#[doc(hidden)]
+pub fn watch_styles(
+    src: &str,
+    dir: &Path,
+    resolver: &Resolver,
+) -> Option<(Vec<StyleRule>, Vec<std::path::PathBuf>)> {
+    let file = ruvue_parser::parse(src).ok()?;
+    let mut files = Vec::new();
+    let rules = sheets::load(src, dir, &file.styles, &[], resolver, &mut files).ok()?;
+    Some((rules, files))
 }
 fn parse_view(src: &str, dir: &Path, resolver: &Resolver, document: bool) -> Result<Component> {
     let file = ruvue_parser::parse(src).map_err(|e| Error::new(e.offset, e.message))?;

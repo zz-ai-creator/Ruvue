@@ -52,6 +52,26 @@ impl HtmlCollection {
     }
 }
 impl DomTokenList {
+    pub fn add(&self, token: &str) -> Result<(), WebError> {
+        self.toggle(token, Some(true)).map(drop)
+    }
+    pub fn remove(&self, token: &str) -> Result<(), WebError> {
+        self.toggle(token, Some(false)).map(drop)
+    }
+    pub fn toggle(&self, token: &str, force: Option<bool>) -> Result<bool, WebError> {
+        if token.is_empty() {
+            return Err(WebError::SyntaxError);
+        }
+        if token.bytes().any(|b| b.is_ascii_whitespace()) {
+            return Err(WebError::InvalidCharacterError);
+        }
+        match self.0.call(WebOp::ToggleClass(token.into(), force)) {
+            WebValue::Bool(value) => Ok(value),
+            WebValue::Failure(error) => Err(error),
+            _ => Err(WebError::Disconnected),
+        }
+    }
+
     pub fn value(&self) -> String {
         self.iter().collect::<Vec<_>>().join(" ")
     }
@@ -151,6 +171,9 @@ impl Element {
     }
     pub fn children(&self) -> HtmlCollection {
         HtmlCollection(self.clone())
+    }
+    pub fn style(&self) -> CssStyleDeclaration {
+        CssStyleDeclaration(self.clone())
     }
     pub fn class_list(&self) -> DomTokenList {
         DomTokenList(self.clone())
@@ -335,3 +358,56 @@ impl Window {
         Some(self.environment()?.scale)
     }
 }
+
+/// Live inline declaration on the originating mount. See the Lite contract for writable properties.
+#[derive(Clone)]
+pub struct CssStyleDeclaration(Element);
+impl CssStyleDeclaration {
+    fn opacity(&self, write: Option<(String, bool)>, priority: bool) -> Result<String, WebError> {
+        match self.0.call(WebOp::InlineOpacity(write, priority)) {
+            WebValue::Text(value) => Ok(value),
+            WebValue::Failure(error) => Err(error),
+            _ => Err(WebError::Disconnected),
+        }
+    }
+    pub fn get_property_value(&self, property: &str) -> Result<String, WebError> {
+        if !property.eq_ignore_ascii_case("opacity") {
+            return Err(WebError::NotSupportedError);
+        }
+        self.opacity(None, false)
+    }
+    pub fn get_property_priority(&self, property: &str) -> Result<String, WebError> {
+        if !property.eq_ignore_ascii_case("opacity") {
+            return Err(WebError::NotSupportedError);
+        }
+        self.opacity(None, true)
+    }
+    pub fn set_property(
+        &self,
+        property: &str,
+        value: &str,
+        priority: &str,
+    ) -> Result<(), WebError> {
+        if !property.eq_ignore_ascii_case("opacity") {
+            return Err(WebError::NotSupportedError);
+        }
+        if value.is_empty() {
+            return self.remove_property(property).map(drop);
+        }
+        let important = priority.eq_ignore_ascii_case("important");
+        if !priority.is_empty() && !important {
+            return Ok(());
+        }
+        self.opacity(Some((value.into(), important)), false)
+            .map(drop)
+    }
+    pub fn remove_property(&self, property: &str) -> Result<String, WebError> {
+        if !property.eq_ignore_ascii_case("opacity") {
+            return Err(WebError::NotSupportedError);
+        }
+        self.opacity(Some((String::new(), false)), false)
+    }
+}
+
+#[cfg(test)]
+mod tests;

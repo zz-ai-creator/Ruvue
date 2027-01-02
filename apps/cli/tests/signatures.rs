@@ -295,7 +295,65 @@ fn api(args: &[&str], success: bool) -> Value {
 }
 
 #[test]
+fn standard_evidence_is_discovery_only() {
+    let catalog = api(&["lite"], true);
+    assert_eq!(catalog["decision"], "deny");
+    assert_eq!(
+        catalog["members"]["web.Document.querySelector"]["standard"]["declarations"][0]["owner"],
+        "ParentNode"
+    );
+    for (name, status) in [
+        ("reset", "payload-listed"),
+        ("input", "payload-gap"),
+        ("search", "unlisted"),
+    ] {
+        let query = format!("event.{name}");
+        let row = api(&[&query], true);
+        assert_eq!(row["decision"], "deny");
+        assert_eq!(row["standard"]["status"], status);
+        assert_eq!(row["dispatch"], catalog["events"][name]["dispatch"]);
+        assert_eq!(row["standard"], catalog["events"][name]["standard"]);
+    }
+    let scroll = &catalog["events"]["scroll"]["standard"];
+    assert_eq!(scroll["behaviorVerified"], false);
+    let targets: Vec<_> = scroll["evidence"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|e| e["targets"].as_array().unwrap())
+        .collect();
+    assert!(
+        targets
+            .iter()
+            .any(|t| t["target"] == "Document" && t["bubbles"] == true)
+    );
+    assert!(
+        targets
+            .iter()
+            .any(|t| t["target"] == "Element" && t["bubbles"] == false)
+    );
+    api(&["event.click.extra"], false);
+    api(&["event.click", "--arguments", "[]"], false);
+}
+
+#[test]
 fn deny_unreleased_unknown_and_unreviewed_calls() {
+    let range = api(&["web.Element.setSelectionRange"], true);
+    assert_eq!(
+        range["standardReceivers"],
+        serde_json::json!(["HTMLInputElement", "HTMLTextAreaElement"])
+    );
+    for (member, args) in [
+        ("web.URL.href", "[null,null]"),
+        ("web.URL.href", "[1]"),
+        ("web.Element.scrollTo", r#"[{"left":2,"left":3}]"#),
+        ("web.Element.setSelectionRange", r#"[-1,0,"Forward"]"#),
+    ] {
+        assert_eq!(
+            api(&[member, "--arguments", args], false)["decision"],
+            "deny"
+        );
+    }
     for (name, args) in [
         ("web.URL", r#"["asset:///a",null]"#),
         ("web.URL.href", "[]"),
@@ -358,7 +416,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
             .as_array()
             .unwrap()
             .len(),
-        113
+        125
     );
     for member in base["liteContract"]["allowedMembers"].as_array().unwrap() {
         let result = api(&[member.as_str().unwrap()], true);
@@ -717,5 +775,36 @@ fn facade_and_platform_contracts_are_closed() {
         let item: Value = serde_json::from_slice(&out.stdout).unwrap();
         assert_eq!(item["reason"], "Unsupported");
         assert_eq!(item["platform"]["matrix"][os], false);
+    }
+}
+
+#[test]
+fn declaration_arguments() {
+    for (member, args, ok) in [
+        ("DOMTokenList.toggle", r#"["hot",null]"#, true),
+        ("DOMTokenList.add", r#"["two words"]"#, false),
+        (
+            "CSSStyleDeclaration.setProperty",
+            r#"["opacity","50%","important"]"#,
+            true,
+        ),
+        (
+            "CSSStyleDeclaration.setProperty",
+            r#"["opacity","","ignored"]"#,
+            true,
+        ),
+        (
+            "CSSStyleDeclaration.setProperty",
+            r#"["opacity","1.",""]"#,
+            false,
+        ),
+        (
+            "CSSStyleDeclaration.setProperty",
+            r#"["opacity","1","bad"]"#,
+            false,
+        ),
+        ("CSSStyleDeclaration.removeProperty", r#"["width"]"#, false),
+    ] {
+        api(&[&format!("web.{member}"), "--arguments", args], ok);
     }
 }

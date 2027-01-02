@@ -2,11 +2,12 @@
 
 Start with the [guides](README.md). Use the CLI from the same checkout as the reference.
 
-## API and syntax (5)
+## API and syntax (6)
 
 - [CSS reference](reference/css.md) · `reference/css.md`
 - [Element reference](reference/elements.md) · `reference/elements.md`
 - [DOM events and component communication](reference/events.md) · `reference/events.md`
+- [Lite API and event index](reference/lite.md) · `reference/lite.md`
 - [Parser API](reference/parser.md) · `reference/parser.md`
 - [Rust component syntax](reference/syntax.md) · `reference/syntax.md`
 
@@ -26,7 +27,7 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Preview .rv in VS Code](guide/vscode.md) · `guide/vscode.md`
 - [Build and test a task list](guide/workflow.md) · `guide/workflow.md`
 
-## Architecture (10)
+## Architecture (13)
 
 - [Rust 原生多窗口运行时](architecture/ap-model.zh-CN.md) · `architecture/ap-model.zh-CN.md`
 - [原生能力与 Web 脚本契约](architecture/api-contract.zh-CN.md) · `architecture/api-contract.zh-CN.md`
@@ -38,6 +39,9 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [原生离线验收](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
 - [模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
 - [Ruvue 整体编程模型](architecture/programming-model.zh-CN.md) · `architecture/programming-model.zh-CN.md`
+- [模板属性和样式访问范围规划](architecture/style-access.zh-CN.md) · `architecture/style-access.zh-CN.md`
+- [模板属性响应式、样式类型与精准 HMR 计划](architecture/style-audit.zh-CN.md) · `architecture/style-audit.zh-CN.md`
+- [WR0–WR8 WebRef 标准归属审计](architecture/webref-audit.zh-CN.md) · `architecture/webref-audit.zh-CN.md`
 
 ## Compatibility (1)
 
@@ -62,11 +66,14 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Ruvue Web API 标准化规范](web-api-standard.zh-CN.md) · `web-api-standard.zh-CN.md`
 - [Web APIs and native extensions](web-api.md) · `web-api.md`
 
-## Data and schemas (4)
+## Data and schemas (7)
 
+- [style-matrix.json](architecture/style-matrix.json) · `architecture/style-matrix.json`
+- [webref-audit.json](architecture/webref-audit.json) · `architecture/webref-audit.json`
 - [css-gallery.json](media/css-gallery.json) · `media/css-gallery.json`
 - [capabilities.json](reference/capabilities.json) · `reference/capabilities.json`
 - [css-probes.json](reference/css-probes.json) · `reference/css-probes.json`
+- [lite.json](reference/lite.json) · `reference/lite.json`
 - [ruvue.schema.json](ruvue.schema.json) · `ruvue.schema.json`
 
 ## Maintenance (1)

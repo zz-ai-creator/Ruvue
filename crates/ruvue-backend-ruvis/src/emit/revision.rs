@@ -5,9 +5,10 @@ use std::collections::BTreeSet;
 
 #[derive(Default)]
 pub struct WatchRevision {
-    analysis_key: Vec<u8>,
+    pub(super) frontend: Option<Arc<live::Frontend>>,
+    analysis_key: Arc<Vec<u8>>,
     // Slices of one preorder key, in StaticUi::push order (no copied subtrees).
-    subtrees: Vec<std::ops::Range<usize>>,
+    subtrees: Arc<Vec<std::ops::Range<usize>>>,
     analysis: BTreeMap<usize, Analysis>,
     rules: Vec<StyleRule>,
     environment: Option<Environment>,
@@ -18,6 +19,9 @@ pub struct WatchRevision {
 
 #[derive(Default, Debug, Serialize)]
 pub struct WatchTimings {
+    pub reused_frontend: bool,
+    pub reused_tree_index: bool,
+    pub shared_leaves: usize,
     pub frontend_us: u128,
     pub styles_us: u128,
     pub finish_us: u128,
@@ -33,6 +37,8 @@ pub struct WatchTimings {
     pub cascades: usize,
     pub memo_hits: usize,
     pub patched_variants: usize,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    declaration_trace: Vec<serde_json::Value>,
     pub misses: BTreeMap<&'static str, usize>,
     pub converged: usize,
     pub budget_exceeded: bool,
@@ -53,6 +59,12 @@ struct Environment {
 // The serialized CSS contract omits source, rank and diagnostic fields.
 // Compare the effective rules after expansion and relation binding instead.
 fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
+    compare_rule(a, b, false, None)
+}
+
+// Selector analysis can survive a value-only edit. Computed style and paint
+// still use the strict comparison, including declaration source positions.
+fn compare_rule(a: &StyleRule, b: &StyleRule, analysis: bool, replacement: Option<usize>) -> bool {
     let StyleRule {
         font_face,
         starting,
@@ -95,30 +107,37 @@ fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
         && *prefers_dark == b.prefers_dark
         && *landscape == b.landscape
         && *viewport_ranges == b.viewport_ranges
-        && *byte == b.byte
+        && (analysis || *byte == b.byte)
         && *class == b.class
         && values.len() == b.values.len()
-        && values.iter().zip(&b.values).all(|(x, y)| {
-            let ruvue_css::Declaration {
-                registration,
-                keyframes,
-                important,
-                name,
-                domain,
-                value,
-                byte,
-                source,
-            } = x;
-            byte.checked_sub(*declaration_base)
-                .is_some_and(|offset| Some(offset) == y.byte.checked_sub(b.declaration_base))
-                && *registration == y.registration
-                && *keyframes == y.keyframes
-                && *important == y.important
-                && *name == y.name
-                && *domain == y.domain
-                && *value == y.value
-                && *source == y.source
-        })
+        && values
+            .iter()
+            .zip(&b.values)
+            .enumerate()
+            .all(|(index, (x, y))| {
+                let ruvue_css::Declaration {
+                    registration,
+                    keyframes,
+                    important,
+                    name,
+                    domain,
+                    value,
+                    byte,
+                    source,
+                } = x;
+                (analysis
+                    || byte.checked_sub(*declaration_base).is_some_and(|offset| {
+                        Some(offset) == y.byte.checked_sub(b.declaration_base)
+                    }))
+                    && *registration == y.registration
+                    && *keyframes == y.keyframes
+                    && *important == y.important
+                    && *name == y.name
+                    && *domain == y.domain
+                    && (replacement == Some(index)
+                        || (*value == y.value && *source == y.source)
+                        || (analysis && *source != y.source && value_only(name, source, &y.source)))
+            })
 }
 
 // Inline runs have independent selector trees. Include skipped compiler fields
@@ -242,7 +261,6 @@ fn literal_minimum(
         return None;
     }
     let old = previous.get(index)?;
-    let mut normalized = rule.clone();
     let pos = rule
         .values
         .iter()
@@ -253,9 +271,7 @@ fn literal_minimum(
     if !matches!(a.name.as_str(), "min-width" | "min-height") || a.name != b.name {
         return None;
     }
-    normalized.values[pos].source.clone_from(&a.source);
-    normalized.values[pos].value.clone_from(&a.value);
-    if !same_rule(&normalized, old) {
+    if !compare_rule(rule, old, false, Some(pos)) {
         return None;
     }
     let pixels = |raw: &str| {
@@ -391,6 +407,7 @@ impl WatchRevision {
 }
 
 pub(super) struct Pass<'a> {
+    pub(super) leaves: BTreeMap<(usize, usize, Option<usize>), BTreeMap<String, usize>>,
     pub previous: &'a WatchRevision,
     pub next: WatchRevision,
     analysis_bytes: usize,
@@ -411,6 +428,7 @@ pub(super) struct Pass<'a> {
 impl<'a> Pass<'a> {
     pub fn new(previous: &'a WatchRevision) -> Self {
         Self {
+            leaves: Default::default(),
             previous,
             next: WatchRevision {
                 structure: previous.structure.clone(),
@@ -429,6 +447,39 @@ impl<'a> Pass<'a> {
             layout_only: BTreeSet::new(),
             stable: BTreeSet::new(),
             remaining: 8 * 1024 * 1024,
+        }
+    }
+    // Diagnostic only. Rule and declaration indices belong to this revision.
+    fn trace_rules(&mut self, rules: &[StyleRule]) {
+        for (index, rule) in rules.iter().enumerate() {
+            if self.same.get(index) == Some(&true) {
+                continue;
+            }
+            let old = self.previous.rules.get(index);
+            for (slot, d) in rule.values.iter().enumerate() {
+                let mut reads = Vec::new();
+                let known = crate::style::token_reads(&d.source, &mut reads);
+                let write = d.name.starts_with("--");
+                let spec = ruvue_css::properties::inline_property(&d.name);
+                let scalar = spec.and_then(|p| p.scalar(&d.source));
+                let reason = if old.is_none() {
+                    "new-rule"
+                } else if write {
+                    "variable-write"
+                } else if !known || !reads.is_empty() {
+                    "dependency"
+                } else if old.is_some_and(|r| same_dependencies(rule, r)) {
+                    "value-only"
+                } else {
+                    "rule-change"
+                };
+                self.next.timings.declaration_trace.push(serde_json::json!({
+                    "rule":index,"slot":slot,"selector":rule.class,"scope":rule.css_scope,
+                    "name":d.name,"reads":known.then_some(reads),"write":write.then_some(&d.name),
+                    "unit":scalar.map(|_|if d.source.ends_with("px"){"px"}else if d.source.ends_with('%'){"%"}else{"number"}),
+                    "impact":spec.map(|p|format!("{:?}",p.impact)), "reason":reason
+                }));
+            }
         }
     }
     pub fn begin(&mut self, ui: &StaticUi, rules: &[StyleRule], system: bool) {
@@ -454,6 +505,9 @@ impl<'a> Pass<'a> {
                 .map(|(a, b)| same_rule(a, b))
                 .collect();
         }
+        if std::env::var_os("RUVUE_TRACE_DECLARATIONS").is_some() {
+            self.trace_rules(rules);
+        }
     }
 
     // Bound retained per-owner metadata even for thousands of universal
@@ -464,8 +518,8 @@ impl<'a> Pass<'a> {
     fn disable(&mut self) {
         self.next.timings.budget_exceeded = true;
         self.next.analysis.clear();
-        self.next.analysis_key = Vec::new();
-        self.next.subtrees = Vec::new();
+        self.next.analysis_key = Default::default();
+        self.next.subtrees = Default::default();
         self.next.rows.clear();
         self.stable.clear();
         self.layout_only.clear();
@@ -602,8 +656,8 @@ impl<'a> Pass<'a> {
         // Cascade rows have priority over optional analysis metadata.
         if self.analysis_bytes > left {
             self.next.analysis.clear();
-            self.next.analysis_key = Vec::new();
-            self.next.subtrees = Vec::new();
+            self.next.analysis_key = Default::default();
+            self.next.subtrees = Default::default();
             self.analysis_bytes = 0;
         }
         // Descendants read both static states and live variants. Group flags
@@ -662,8 +716,8 @@ impl<'a> Pass<'a> {
         self.next.timings.css_warnings = ruvue_compiler::css_diagnostics::has_warnings();
         if !self.enabled() || self.next.timings.css_warnings {
             self.next.analysis.clear();
-            self.next.analysis_key = Vec::new();
-            self.next.subtrees = Vec::new();
+            self.next.analysis_key = Default::default();
+            self.next.subtrees = Default::default();
             // Keep immutable rows for sharing within this frame only.
             // Invalidate the environment immediately and release at finish_frame.
             if !self.enabled() {
@@ -689,31 +743,46 @@ pub(super) struct Analysis {
 
 // Literal edits cannot introduce inheritance or token reads. Keep the full
 // rule comparison for every other field, including selector order and scope.
-fn same_dependencies(a: &StyleRule, b: &StyleRule) -> bool {
-    let mut normalized = a.clone();
-    // Source offsets can move on a literal edit. Only the selector analysis
-    // ignores them; cascade reuse still checks every source location.
-    normalized.byte = b.byte;
-    normalized.declaration_base = b.declaration_base;
-    for (x, y) in normalized.values.iter_mut().zip(&b.values) {
-        x.byte = y.byte;
-        if x.source == y.source {
-            continue;
-        }
-        let literal = |s: &str| {
-            s.strip_suffix("px")
-                .is_some_and(|n| n.parse::<u16>().is_ok())
-                || s.strip_prefix('#').is_some_and(|v| {
-                    matches!(v.len(), 3 | 4 | 6 | 8) && v.bytes().all(|c| c.is_ascii_hexdigit())
-                })
-        };
-        if x.name.starts_with("--") || !literal(&x.source) || !literal(&y.source) {
-            return false;
-        }
-        x.source.clone_from(&y.source);
-        x.value.clone_from(&y.value);
+fn value_only(name: &str, old: &str, new: &str) -> bool {
+    if name.starts_with("--") {
+        return false;
     }
-    same_rule(&normalized, b)
+    // Only the first component changes. The exact remaining token stream
+    // preserves shorthand arity, references and fallback precedence.
+    if matches!(name, "padding" | "margin" | "gap")
+        && let (Some((x, tail)), Some((y, other))) = (old.split_once(' '), new.split_once(' '))
+        && tail == other
+        && tail.starts_with("var(")
+        && tail.ends_with(')')
+        && let Some(property) = ruvue_css::properties::inline_property(name)
+        && [x, y]
+            .iter()
+            .all(|n| n.ends_with("px") && property.scalar(n).is_some())
+    {
+        let mut reads = Vec::new();
+        return crate::style::token_reads(tail, &mut reads) && !reads.is_empty();
+    }
+    let literal = |s: &str| {
+        s.strip_suffix("px")
+            .is_some_and(|n| n.parse::<u16>().is_ok())
+            || s.strip_prefix('#').is_some_and(|v| {
+                matches!(v.len(), 3 | 4 | 6 | 8) && v.bytes().all(|c| c.is_ascii_hexdigit())
+            })
+    };
+    if literal(old) && literal(new) {
+        return true;
+    }
+    // Keep selectors reusable only for self-contained scalars of the same unit.
+    // Variables, fallback expressions, percentages and relative units stay conservative.
+    let Some(prop) = ruvue_css::properties::inline_property(name) else {
+        return false;
+    };
+    let scalar = |s: &str| !s.ends_with('%') && prop.scalar(s).is_some();
+    scalar(old) && scalar(new) && old.ends_with("px") == new.ends_with("px")
+}
+
+pub(super) fn same_dependencies(a: &StyleRule, b: &StyleRule) -> bool {
+    compare_rule(a, b, true, None)
 }
 impl<'a> Pass<'a> {
     pub fn index_tree(
@@ -758,15 +827,24 @@ impl<'a> Pass<'a> {
             }
             Ok(())
         }
-        let mut key = Key(Vec::new(), self.remaining);
-        let mut rows = Vec::new();
-        if serde_json::to_writer(&mut key, &(relations, possible))
-            .and_then(|_| visit(root, &mut key, &mut rows, true))
-            .is_err()
+        let (key, rows) = if self.next.timings.reused_frontend && !self.previous.subtrees.is_empty()
         {
-            return;
-        }
-        let key = key.0;
+            self.next.timings.reused_tree_index = true;
+            (
+                self.previous.analysis_key.clone(),
+                self.previous.subtrees.clone(),
+            )
+        } else {
+            let mut key = Key(Vec::new(), self.remaining);
+            let mut rows = Vec::new();
+            if serde_json::to_writer(&mut key, &(relations, possible))
+                .and_then(|_| visit(root, &mut key, &mut rows, true))
+                .is_err()
+            {
+                return;
+            }
+            (Arc::new(key.0), Arc::new(rows))
+        };
         let cost = key.capacity() + rows.capacity() * size_of::<std::ops::Range<usize>>();
         if cost > self.remaining {
             return;

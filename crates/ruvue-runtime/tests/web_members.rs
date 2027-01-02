@@ -76,6 +76,10 @@ fn registered_members() {
     let _ = CanvasRenderingContext2D::text_baseline;
     let _ = CanvasRenderingContext2D::transform;
     let _ = CanvasRenderingContext2D::translate;
+    let _ = CssStyleDeclaration::get_property_priority;
+    let _ = CssStyleDeclaration::get_property_value;
+    let _ = CssStyleDeclaration::remove_property;
+    let _ = CssStyleDeclaration::set_property;
     let _ = Document::active_element;
     let _ = Document::default_view;
     let _ = Document::fullscreen_element;
@@ -116,6 +120,12 @@ fn registered_members() {
     let _ = DomPoint::matrix_transform;
     let _ = DomPoint::new;
     let _ = DomRect::new;
+    let _ = DomTokenList::add;
+    let _ = DomTokenList::contains;
+    let _ = DomTokenList::item;
+    let _ = DomTokenList::remove;
+    let _ = DomTokenList::toggle;
+    let _ = DomTokenList::value;
     let _ = Element::add_event_listener;
     let _ = |el: &Element| el.animate(Vec::<OpacityKeyframe>::new(), 1);
     let _ = Element::blur;
@@ -175,6 +185,7 @@ fn registered_members() {
     let _ = Element::selection_direction;
     let _ = Element::set_pointer_capture;
     let _ = Element::set_selection_range;
+    let _ = Element::style;
     let _ = Element::tag_name;
     let _ = Element::text_content;
     let _ = Element::text_length;

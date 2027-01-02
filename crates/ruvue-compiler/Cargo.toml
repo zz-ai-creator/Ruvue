@@ -9,6 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+indexmap = "2"
 ruvue-web = { version = "=0.2.2", path = "../ruvue-web" }
 ruvue-css.workspace = true
 ruvue-view = { version = "=0.2.2", path = "../ruvue-view" }

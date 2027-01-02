@@ -55,6 +55,57 @@ fn web_preedit_selection(editor:&ui::Editor)->Option<[usize;2]> {
     Some(cursor.unwrap_or([range[1];2]))
 }
 impl Bridge {
+    fn validate_view(effects:&WebEffects,scene:&mut Scene,trial:&mut Live,model:&Model,source:Option<&Live>)->WorkerResult<Scene>{
+        let [w, h] = scene.physical_size();
+        let scale = scene.scale_factor();
+        let mut probe = Scene::new(w, h, scale)
+            .map_err(|e| WorkerError::Script(format!("Candidate scene: {e:?}")))?;
+        probe.set_appearance(scene.appearance());
+        for (face,tf) in &effects.fonts {
+            probe.register_font(face.family(),tf).map_err(|e|WorkerError::Script(format!("Candidate font: {e:?}")))?;
+        }
+        trial.images.validate_only=true;
+        css_batch(&mut probe,|probe|trial.sync_batch(probe,model,None,source.map(|live|(live,&*scene))))
+            .map_err(WorkerError::Script)?;
+        probe
+            .render()
+            .map_err(|e| WorkerError::Script(format!("Candidate render: {e:?}")))?;
+        Ok(probe)
+    }
+    // Validate every variant locally only when a leaf has no dependent selectors.
+    // Keep normal reconciliation for inheritance and listener documents.
+    fn isolated_ink(&self,live:&Live,scene:&Scene,key:&Key,node:&Mounted)->bool{
+        let t=&live.specs[key.0];
+        if live.force_full || live.row_window.is_some() || !FixedPaint::eligible(t)
+            || !Inline::opacity_only(&node.inline) || node.hidden
+            || t.important.iter().any(|keys|keys.contains(&"opacity"))
+            || live.css_clocks.contains_key(&node.handle) || live.motion.contains_key(&(node.handle,0))
+            || t.measures.iter().any(|v|!v.is_empty()) || live.needs_refresh(scene,&self.model)
+            || live.specs.iter().any(|s|s.parent==Some(key.0))
+            || (live.specs.iter().any(|s|!s.relations.is_empty())
+                && !live.flat.as_ref().is_some_and(|flat|flat.handles.contains_key(&node.handle)
+                    && live.row_selectors_local(flat)))
+            /* @ink_overlays */ {return false}
+        let pending=self.model.changes.borrow();
+        !pending.structural && pending.indices.is_empty() && pending.scalars.is_empty()
+            && pending.fields.is_empty()
+            && matches!((t.text.is_some(),FixedPaint::verify_style(t,scene.logical_size(),t.text.is_some(),|_|{})),
+                (true,Some(PaintKind::Text(..))) | (false,Some(PaintKind::Panel(..))))
+    }
+    // General class/effect changes can fail after detaching mounts. Validate
+    // them on the same isolated path as a template replacement. Lend sparse
+    // overlays; the validation pass never expires accepted declarations.
+    fn validate_declarations(&self,live:&mut Live,scene:&mut Scene)->bool{
+        let mut trial=Live::with_specs(Clone::clone(&live.specs));
+        let pending=self.model.changes.take();
+        std::mem::swap(&mut trial.declarations,&mut live.declarations);
+        // @trial_overlays
+        let valid=Self::validate_view(&self.effects.borrow(),scene,&mut trial,&self.model,Some(live)).is_ok();
+        // @trial_overlays
+        std::mem::swap(&mut trial.declarations,&mut live.declarations);
+        self.model.changes.replace(pending);
+        valid
+    }
     // @editor_assign_api
     fn service_web(&self,live:&mut Live,scene:&mut Scene)->bool{
         self.effects.borrow_mut().animations.retain(|_,a|{
@@ -215,6 +266,95 @@ impl Bridge {
                 return if matches!(op,W::ReadObservation(_)){V::Bool(false)}else{V::Missing}
             };
             let h=node.handle;
+            if matches!(&op,W::ToggleClass(..)|W::InlineOpacity(..)){
+                use ruvue_runtime::app::WebError;
+                let t=&live.specs[key.0];
+                let prior=live.declarations.get(key).copied().unwrap_or_default();
+                let mut next=prior;
+                let reply=match op{
+                    W::ToggleClass(name,force)=>{
+                        let present=tree.classes(key).any(|n|n==name);
+                        let enabled=force.unwrap_or(!present);
+                        if enabled==present{return V::Bool(enabled)}
+                        // Only one independent local token, following all literal tokens.
+                        let mut entries=t.query_classes.iter().map(query_class_entry);
+                        let Some((token,0,bit))=entries.next_back() else{return V::Failure(WebError::NotSupportedError)};
+                        if token!=name || bit!=1<<13 || t.class_fields.len()!=1 ||
+                            entries.any(|(n,g,l)|n==name||g!=0||l!=0) || t.class_fields[0].starts_with('$'){
+                            return V::Failure(WebError::NotSupportedError)
+                        }
+                        next.class=if prior.class.is_some(){None}else{Some((node.classes&bit,bit))};
+                        V::Bool(enabled)
+                    }
+                    W::InlineOpacity(write,priority)=>{
+                        if t.inline.iter().any(|&(k,_)|matches!(k,"opacity"|"$css")){
+                            return V::Failure(WebError::NotSupportedError)
+                        }
+                        let old=V::Text(match prior.opacity{
+                            Some((_,true)) if priority=>"important".into(),
+                            Some((v,_)) if !priority=>v.to_string(),
+                            _=>String::new(),
+                        });
+                        let Some((value,important))=write else{return old};
+                        next.opacity=if value.is_empty(){None}else{
+                            let Ok(Some(Inline::Measure("opacity",UsedScalar::Number(v))))=Inline::parse("opacity",&value) else{return old};
+                            Some((v,important))
+                        };
+                        old
+                    }
+                    _=>unreachable!(),
+                };
+                if next!=prior{
+                    let key=key.clone();
+                    if next.class==prior.class
+                        && Inline::opacity(&node.inline)==prior.opacity_value(t,node.variant)
+                        && t.measures[node.variant].is_empty()
+                    {
+                        match live.apply_opacity(scene,&key,node,next.opacity_value(t,node.variant)){
+                            Ok(true)=>{
+                                let variant=node.variant;
+                                let mounted=live.mounted.get_mut(&key).expect("current opacity instance");
+                                let items=mounted.inline_mut(&live.empty_content);
+                                items.retain(|item|item.name()!=Some("opacity"));
+                                next.project_opacity(t,variant,items);
+                                live.commit_declarations(key,next);
+                                self.web_dirty.set(true);
+                                return reply
+                            }
+                            Ok(false)=>{}
+                            Err(_)=>return V::Failure(WebError::NotSupportedError),
+                        }
+                    }
+                    let ink=next.class!=prior.class && self.isolated_ink(live,scene,&key,node);
+                    // The flat index already maps native handles to list
+                    // positions. Never retain another reverse map for classes.
+                    let row=ink.then(||live.flat.as_ref()?.handles.get(&node.handle).copied()).flatten();
+                    live.commit_declarations(key.clone(),next);
+                    if !ink && !self.validate_declarations(live,scene){
+                        live.commit_declarations(key,prior);
+                        return V::Failure(WebError::NotSupportedError)
+                    }
+                    let focused=scene.focused();
+                    if let Some((list,index))=row{
+                        self.model.changes.borrow_mut().indices.entry(list.into()).or_default().insert(index);
+                    }else{
+                        live.declaration_edit=Some(key.0);
+                    }
+                    let result=live.sync(scene,&self.model);
+                    live.declaration_edit=None;
+                    if result.is_err(){
+                        // A native fault can still differ from validation. Do
+                        // not retry a failed projection in the web callback.
+                        live.commit_declarations(key,prior);
+                        if row.is_some(){self.model.changes.borrow_mut().indices.clear();}
+                        self.model.changes.borrow_mut().structural=true;
+                        restore_focus(scene,focused);
+                        return V::Failure(WebError::NotSupportedError)
+                    }
+                    self.web_dirty.set(true);
+                }
+                return reply
+            }
             // @set_editor_value
             if let W::SetAriaValueNow(value)=op{
                 let Some(a)=&node.spin_attr else{return V::Bool(false)};
@@ -363,7 +503,7 @@ impl Bridge {
                     });
                     return V::Style(StyleSnapshot{
                         width:size.map(|v|v[0]),height:size.map(|v|v[1]),
-                        opacity:fx.opacity,z_index:fx.z.unwrap_or_default(),z_index_auto:fx.z.is_none()
+                        opacity:Inline::opacity(&node.inline).unwrap_or(fx.opacity),z_index:fx.z.unwrap_or_default(),z_index_auto:fx.z.is_none()
                     })
                 }
                 W::ClientWidth|W::ClientHeight|W::OffsetWidth|W::OffsetHeight=>{

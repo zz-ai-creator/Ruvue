@@ -22,6 +22,48 @@ pub fn attribute_aliases(tag: &str) -> impl Iterator<Item = (&'static str, &'sta
     .chain((tag == "label").then_some(("htmlFor", "for")))
 }
 
+/// Canonical content name. An IDL relationship does not enable a new template spelling.
+pub fn content_name<'a>(tag: &str, name: &'a str) -> &'a str {
+    if tag == "svg" {
+        return name;
+    }
+    attribute_aliases(tag)
+        .find_map(|(alias, key)| name.eq_ignore_ascii_case(alias).then_some(key))
+        .unwrap_or(name)
+}
+
+/// Distinguish content defaults from mutable editor state.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AttributeTarget {
+    Default {
+        initial: &'static str,
+        current: &'static str,
+    },
+    State(&'static str),
+    Content,
+}
+
+pub fn attribute_target(tag: &str, name: &str) -> AttributeTarget {
+    use AttributeTarget::*;
+    match (tag, content_name(tag, name)) {
+        ("input", "value") => Default {
+            initial: "defaultValue",
+            current: "value",
+        },
+        ("input", "checked") => Default {
+            initial: "defaultChecked",
+            current: "checked",
+        },
+        ("option", "selected") => Default {
+            initial: "defaultSelected",
+            current: "selected",
+        },
+        ("input", "indeterminate") => State("indeterminate"),
+        ("textarea" | "select", "value") => State("value"),
+        _ => Content,
+    }
+}
+
 pub const TAGS: &[&str] = &[
     "switch",
     "div",
@@ -184,16 +226,15 @@ pub(crate) fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> boo
             // Property assignment and normal model reconciliation share the
             // value binding, but the renderer needs the assignment mode too.
             if a.role == Role::Binding
-                && matches!(n.tag.as_str(), "input" | "textarea")
                 && (a.name == "value.prop" || a.spelling == ":value.prop")
+                && matches!(n.tag.as_str(), "input" | "textarea")
             {
                 a.name = "value".into();
                 a.spelling = ":value.prop".into();
                 continue;
             }
-            if let Some((_, canonical)) =
-                attribute_aliases(&n.tag).find(|(alias, _)| a.name.eq_ignore_ascii_case(alias))
-            {
+            let canonical = content_name(&n.tag, &a.name);
+            if canonical != a.name {
                 a.name = canonical.to_owned();
             }
             if a.role == Role::Binding {

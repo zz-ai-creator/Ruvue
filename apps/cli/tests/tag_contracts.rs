@@ -45,6 +45,51 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
     let cli = |args: &[&str]| invoke(&dir, args, "auto", true);
     let list = cli(&["list"]);
     let capabilities = cli(&["capabilities"]);
+    let registry = &capabilities["propertyRegistry"];
+    assert_eq!(registry["grantsAccess"], false);
+    let rows = &registry["properties"];
+    for (i, probe) in capabilities["cssContract"]["probes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        assert_eq!(rows[probe["property"].as_str().unwrap()]["probe"], i);
+    }
+    assert_eq!(rows["background-color"]["inlineSlot"], "background");
+    assert_eq!(rows["opacity"]["valueKind"], "Opacity");
+    assert_eq!(rows["opacity"]["impact"], "Composite");
+    assert_eq!(rows["margin-left"]["valueKind"], "SignedLength");
+    assert_eq!(rows["padding-left"]["valueKind"], "Length");
+    assert_eq!(rows["column-gap"]["boundString"], true);
+    assert_eq!(rows["transform"]["boundString"], false);
+    assert_eq!(rows["max-height"]["boundString"], true);
+    assert!(rows["offset-distance"].get("inlineSlot").is_none());
+    assert!(rows["background-color"].get("declarationKey").is_none());
+    assert_eq!(rows["grid-gap"]["declarationKey"], "gap");
+    assert_eq!(rows["--*"]["customFamily"], true);
+    let tags = &capabilities["elementContracts"];
+    assert_eq!(
+        tags["input"]["attributeState"]["checked"]["content"],
+        "defaultChecked"
+    );
+    assert_eq!(
+        tags["input"]["attributeState"]["checked"]["current"],
+        "checked"
+    );
+    assert_eq!(
+        tags["option"]["attributeState"]["selected"]["content"],
+        "defaultSelected"
+    );
+    assert_eq!(
+        tags["textarea"]["attributeState"]["value"]["content"],
+        Value::Null
+    );
+    assert_eq!(
+        tags["textarea"]["attributeState"]["value"]["current"],
+        "value"
+    );
+    assert_eq!(tags["label"]["attributeAliases"]["htmlFor"], "for");
     assert_eq!(list["registered"], capabilities["elements"]);
     let mut css = capabilities["cssContract"].clone();
     let rows = css.as_object_mut().unwrap().remove("probes").unwrap();

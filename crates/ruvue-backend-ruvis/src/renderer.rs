@@ -1222,16 +1222,21 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         if !self.native_events.ready && self.needs_standard_input(){self.native_events.motions.install(scene);}
         let state=&mut self.native_events;
         state.patch_document=std::mem::take(&mut state.document_current)
-            && state.selection_configured && !state.dynamic && !state.inline_document
-            && (self.fixed.is_some() || self.flat.is_some() && self.specs.iter().all(|t|
-                t.editor.is_none() && t.selection.is_none() && t.draggable.is_none()
-                && t.href.is_none() && t.href_field.is_none() && t.image.is_none()
-                && !matches!(t.source_tag,"input"|"select"|"textarea"|"details"|"summary"|"form"|"dialog")
-                && !t.standard.iter().any(|(name,..)|name.starts_with('['))));
+            && state.selection_configured && !state.dynamic && !state.inline_document;
     "#)
     .replace("// @event_structure",r#"
         self.native_events.patch_document &= keep.is_none() && !branch
-            && (local.is_some() || self.flat.as_ref().is_some_and(|f|f.switches==model.switches));
+            && (local.is_some() || self.flat.as_ref().is_some_and(|f|f.switches==model.switches))
+            // Stable editors outside the repeat need no listener rebind.
+            // rows_only has checked native text, resets and row identities.
+            // patch_element still rejects changed semantics or bindings.
+            && (self.fixed.is_some() || self.flat.is_some() && self.specs.iter().all(|t|
+                t.selection.is_none() && t.draggable.is_none()
+                && t.href.is_none() && t.href_field.is_none() && t.image.is_none()
+                && !matches!(t.source_tag,"select"|"details"|"summary"|"form"|"dialog")
+                && ((t.editor.is_none() && !matches!(t.source_tag,"input"|"textarea"))
+                    || (partial && rows_only && t.editor.is_some() && t.list.is_none()))
+                && !t.standard.iter().any(|(name,..)|name.starts_with('['))));
     "#)
     .replace("// @fixed_document",r#"
         // One borrow for the local diff. This loop has no user callbacks.

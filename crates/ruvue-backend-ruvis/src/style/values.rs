@@ -558,7 +558,7 @@ fn edges(p: &mut Parser<'_>, names: &mut Vec<String>, depth: usize) -> Parsed<()
     Ok(())
 }
 
-pub(super) fn token_reads(value: &str, names: &mut Vec<String>) -> bool {
+pub(crate) fn token_reads(value: &str, names: &mut Vec<String>) -> bool {
     !value.contains('(') || edges(&mut Parser::new(value), names, 0).is_ok()
 }
 

@@ -3309,51 +3309,15 @@ impl<'i> DeclarationParser<'i> for Properties<'_, '_> {
 }
 // The layout backend currently has horizontal writing axes. Canonicalize
 // before cascade so physical and logical constraints compete in source order.
-fn physical_size(key: &str) -> &str {
-    match key {
-        "overflow-inline" => "overflow-x",
-        "overflow-block" => "overflow-y",
-        "inline-size" => "width",
-        "block-size" => "height",
-        "min-inline-size" => "min-width",
-        "min-block-size" => "min-height",
-        "max-inline-size" => "max-width",
-        "max-block-size" => "max-height",
-        _ => key,
-    }
-}
+use crate::properties::physical_size;
+
 fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>> {
     let canonical;
     let key = if key.starts_with("--") {
         key
     } else {
         canonical = key.to_ascii_lowercase();
-        match physical_size(&canonical) {
-            "grid-gap" => "gap",
-            "grid-row-gap" => "row-gap",
-            "grid-column-gap" => "column-gap",
-            "-webkit-appearance" | "-moz-appearance" => "appearance",
-            "-webkit-user-select" | "-moz-user-select" | "-ms-user-select" => "user-select",
-            "-webkit-transform" => "transform",
-            "-webkit-transform-origin" => "transform-origin",
-            "-webkit-transition" => "transition",
-            "-webkit-box-sizing" | "-moz-box-sizing" => "box-sizing",
-            "-webkit-box-shadow" => "box-shadow",
-            "-webkit-border-radius" => "border-radius",
-            "-webkit-flex"
-            | "-webkit-flex-direction"
-            | "-webkit-flex-wrap"
-            | "-webkit-flex-flow"
-            | "-webkit-flex-grow"
-            | "-webkit-flex-shrink"
-            | "-webkit-flex-basis"
-            | "-webkit-align-items"
-            | "-webkit-align-content"
-            | "-webkit-align-self"
-            | "-webkit-justify-content"
-            | "-webkit-order" => &canonical[8..],
-            other => other,
-        }
+        crate::properties::declaration_key(&canonical)
     };
     let joined = parts.join(" ");
     let val = joined.as_str();

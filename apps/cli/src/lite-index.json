@@ -279,6 +279,26 @@
     "\u6210\u5458",
     "partial"
   ],
+  "CSSStyleDeclaration.getPropertyPriority": [
+    "cssom",
+    "CSSStyleDeclaration",
+    "partial"
+  ],
+  "CSSStyleDeclaration.getPropertyValue": [
+    "cssom",
+    "CSSStyleDeclaration",
+    "partial"
+  ],
+  "CSSStyleDeclaration.removeProperty": [
+    "cssom",
+    "CSSStyleDeclaration",
+    "partial"
+  ],
+  "CSSStyleDeclaration.setProperty": [
+    "cssom",
+    "CSSStyleDeclaration",
+    "partial"
+  ],
   "CanvasGradient.addColorStop": [
     "html",
     "CanvasGradient",
@@ -1054,6 +1074,36 @@
     "DOMRectReadOnly",
     "partial"
   ],
+  "DOMTokenList.add": [
+    "dom",
+    "DOMTokenList",
+    "partial"
+  ],
+  "DOMTokenList.contains": [
+    "dom",
+    "DOMTokenList",
+    "partial"
+  ],
+  "DOMTokenList.item": [
+    "dom",
+    "DOMTokenList",
+    "partial"
+  ],
+  "DOMTokenList.remove": [
+    "dom",
+    "DOMTokenList",
+    "partial"
+  ],
+  "DOMTokenList.toggle": [
+    "dom",
+    "DOMTokenList",
+    "partial"
+  ],
+  "DOMTokenList.value": [
+    "dom",
+    "DOMTokenList",
+    "partial"
+  ],
   "Display.bounds": [
     "electron/structures/display",
     "\u6210\u5458",
@@ -1462,6 +1512,11 @@
   "Element.setSelectionRange": [
     "html",
     "HTMLInputElement",
+    "partial"
+  ],
+  "Element.style": [
+    "cssom",
+    "Element",
     "partial"
   ],
   "Element.tagName": [

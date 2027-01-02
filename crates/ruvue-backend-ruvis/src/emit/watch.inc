@@ -57,7 +57,8 @@ impl ViewUpdates {
             && let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
         {
             *last = self.revisions;
-            eprintln!("ruvue-present {} {} {}", std::process::id(), self.revisions, now.as_nanos());
+            let line=format!("ruvue-present {} {} {}\n", std::process::id(), self.revisions, now.as_nanos());
+            let _=std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
         }
     }
     fn new(wake: Arc<OnceLock<desktop::Wake>>) -> Option<Self> {
@@ -245,8 +246,11 @@ impl WindowState {
                     Err(e) => Err(e),
                 }
             } else if let Some(delta) = input.strip_prefix('!') {
-                if watch.snapshot_required || !self.live.apply_style_edits(scene,delta,32_000_000.) {
-                    // A timeout duplicate must not commit after fallback was requested.
+                // Web animations can apply compositor state outside the CSS variant.
+                let animated_wrapper=self.bridge.effects.borrow().animations.values().any(|animation| {
+                    self.live.by_instance(animation.instance).is_some_and(|(key,_)| self.live.document_wrapper(key.0))
+                });
+                if watch.snapshot_required || animated_wrapper || !self.live.apply_style_edits(scene,delta,32_000_000.) {
                     watch.snapshot_required = true;
                     // Refusal is side-effect free. Retry this same revision as a snapshot.
                     println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);
@@ -287,24 +291,6 @@ impl WindowState {
             if result.is_ok() { "ok" } else { "reject" }
         );
         result
-    }
-    fn validate_view(effects:&WebEffects,scene:&mut Scene,trial:&mut Live,model:&Model)->WorkerResult<Scene>{
-        let [w, h] = scene.physical_size();
-        let scale = scene.scale_factor();
-        let mut probe = Scene::new(w, h, scale)
-            .map_err(|e| WorkerError::Script(format!("Candidate scene: {e:?}")))?;
-        probe.set_appearance(scene.appearance());
-        for (face,tf) in &effects.fonts {
-            probe.register_font(face.family(),tf).map_err(|e|WorkerError::Script(format!("Candidate font: {e:?}")))?;
-        }
-        trial.images.validate_only=true;
-        trial
-            .sync(&mut probe, model)
-            .map_err(WorkerError::Script)?;
-        probe
-            .render()
-            .map_err(|e| WorkerError::Script(format!("Candidate render: {e:?}")))?;
-        Ok(probe)
     }
     // Pure literal replacement keeps the accepted plan, bindings and paints.
     // Trial the same slots and overlays before publishing the new string table.
@@ -376,7 +362,7 @@ impl WindowState {
         let valid=candidate(doc.clone(),||{
             let mut model=Model{graphics:self.bridge.tasks.graphics().clone(),..Default::default()};
             Bridge::project(&mut model,&mut Default::default(),&self.bridge.slots.borrow(),(0..doc.kinds.len()).collect())?;
-            Self::validate_view(&self.bridge.effects.borrow(),scene,&mut trial,&model).map(drop)
+            Bridge::validate_view(&self.bridge.effects.borrow(),scene,&mut trial,&model,None).map(drop)
         });
         self.live.style_edits=std::mem::take(&mut trial.style_edits);
         valid.map_err(|e|e.to_string())?;
@@ -448,7 +434,7 @@ impl WindowState {
                 }
                 let mut trial=Live::with_specs(self.live.specs.clone());
                 trial.style_edits=std::mem::take(&mut self.live.style_edits);
-                let checked=Self::validate_view(&self.bridge.effects.borrow(),scene,&mut trial,&model);
+                let checked=Bridge::validate_view(&self.bridge.effects.borrow(),scene,&mut trial,&model,None);
                 self.live.style_edits=std::mem::take(&mut trial.style_edits);
                 let fresh=checked?;
                 if hit {
@@ -600,7 +586,7 @@ impl WindowState {
                         &slots,
                         (0..doc.kinds.len()).collect(),
                     )?;
-                    Self::validate_view(&self.bridge.effects.borrow(),scene,&mut Live::with_specs(next.specs.clone()),&model).map(drop)
+                    Bridge::validate_view(&self.bridge.effects.borrow(),scene,&mut Live::with_specs(next.specs.clone()),&model,None).map(drop)
                 })
             })
             .inspect_err(|e| {
@@ -837,6 +823,9 @@ impl Live {
         self.parked_focus = None;
         self.parked_selection = None;
         self.row_window = None;
+        // A replacement template can reuse an index for a different class binding.
+        // Drop instance-local script declarations at this ownership boundary.
+        self.declarations.clear();
         self.style_edits.clear();
         self.specs = next.specs;
         // @selection_config_changed

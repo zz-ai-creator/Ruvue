@@ -68,19 +68,11 @@ fn publish_provider(scene:&mut Scene,live:&mut Live,history:&mut ProviderHistory
                 if let Some(n)=&native {components[i]["nativeNodes"].as_array_mut().unwrap().push(report!(n));}
             }
             let effects=(spec.effects)(m.variant);
-            let mut computed=report!({"opacity":effects.opacity,"z-index":effects.z.unwrap_or_default()});
+            let mut computed=report!({"opacity":Inline::opacity(&m.inline).unwrap_or(effects.opacity),"z-index":effects.z.unwrap_or_default()});
             for inline in &m.inline {
-                let name=match inline {
-                    Inline::Measure(key,..)|Inline::Paint(key,..)=>*key,
-                    Inline::Variable(i,_)=>spec.inline[*i].0,
-                    Inline::AutoSize(k)=>*k,
-                    Inline::Hidden=>"display",
-                    Inline::Transform(_)=>"transform",
-                    Inline::Durations(_)=>"animation-duration",
-                    Inline::BackgroundImage(_)=>"background-image",
-                };
+                let name=inline.property(spec);
                 styles.push(report!({"origin":"inline","property":name}));
-                computed.as_object_mut().unwrap().remove(name);
+                if name!="opacity" { computed.as_object_mut().unwrap().remove(name); }
             }
             // Report the inherited edge only when no anonymous intermediary or
             // inline paint obscures the declaring element.

@@ -1,0 +1,299 @@
+{
+  "notes": "Each run alternates change and restore. ra9-new is the RA9-E baseline, vis-final is local, vis-painted and vis-layer2 are rollback controls. RSS in bytes, timings in us, nearest-rank P95. Snapshot counts exclude the initial load.",
+  "baseline": "dc560103",
+  "width": 800,
+  "nodes": 10000,
+  "scale": 1.25,
+  "runs": {
+    "ra9-new-minimum": {
+      "summary": {
+        "elapsed_us": 5864620.5,
+        "ack_us": 5698027.0,
+        "compile_us": 63653.5,
+        "cli_rss": 83890176.0,
+        "host_rss": 186652672.0,
+        "bytes": 43980369.0,
+        "host_payload": 21990147.0,
+        "decode_us": 743574.0,
+        "trial_us": 308237.5,
+        "apply_us": 2690158.5,
+        "reused": 10003.0,
+        "mounted": 10003.0,
+        "p95_us": 10429223,
+        "combined_rss_MiB": 258.17,
+        "local_count": 0,
+        "cascade_counts": [
+          1
+        ],
+        "writes": [
+          null
+        ],
+        "snapshot_transmissions": [
+          2
+        ]
+      },
+      "elapsed_us": [
+        7662133,
+        7159751,
+        6029807,
+        5699434,
+        5077482,
+        5188149,
+        5417598,
+        5297119,
+        10429223,
+        7064212
+      ]
+    },
+    "ra9-new-padding": {
+      "summary": {
+        "elapsed_us": 6527083.5,
+        "ack_us": 6364258.5,
+        "compile_us": 63489.5,
+        "cli_rss": 85155840.0,
+        "host_rss": 197369856.0,
+        "bytes": 43980397.0,
+        "host_payload": 21990147.0,
+        "decode_us": 840382.0,
+        "trial_us": 335949.5,
+        "apply_us": 3101269.0,
+        "reused": 10003.0,
+        "mounted": 10003.0,
+        "p95_us": 11181837,
+        "combined_rss_MiB": 269.16,
+        "local_count": 0,
+        "cascade_counts": [
+          2
+        ],
+        "writes": [
+          null
+        ],
+        "snapshot_transmissions": [
+          2,
+          3,
+          4
+        ]
+      },
+      "elapsed_us": [
+        6812766,
+        5956425,
+        5825480,
+        6365776,
+        5416861,
+        6688391,
+        11181837,
+        9341074,
+        6124532,
+        8124858
+      ]
+    },
+    "vis-final-minimum": {
+      "summary": {
+        "elapsed_us": 168565.5,
+        "ack_us": 104921.0,
+        "compile_us": 51044.5,
+        "cli_rss": 87203840.0,
+        "host_rss": 146849792.0,
+        "bytes": 75.0,
+        "host_payload": 75.0,
+        "decode_us": 53.0,
+        "trial_us": 3901.0,
+        "apply_us": 100638.5,
+        "reused": 10003.0,
+        "mounted": 10003.0,
+        "p95_us": 307906,
+        "combined_rss_MiB": 223.2,
+        "local_count": 10,
+        "cascade_counts": [
+          1
+        ],
+        "writes": [
+          1000
+        ],
+        "snapshot_transmissions": [
+          0
+        ]
+      },
+      "elapsed_us": [
+        307906,
+        168721,
+        167256,
+        162989,
+        170900,
+        170539,
+        168410,
+        162947,
+        168749,
+        165487
+      ]
+    },
+    "vis-final-padding": {
+      "summary": {
+        "elapsed_us": 171033.5,
+        "ack_us": 108645.0,
+        "compile_us": 51257.0,
+        "cli_rss": 87343104.0,
+        "host_rss": 147566592.0,
+        "bytes": 103.0,
+        "host_payload": 103.0,
+        "decode_us": 57.0,
+        "trial_us": 4217.0,
+        "apply_us": 103950.5,
+        "reused": 10003.0,
+        "mounted": 10003.0,
+        "p95_us": 177125,
+        "combined_rss_MiB": 224.03,
+        "local_count": 10,
+        "cascade_counts": [
+          2
+        ],
+        "writes": [
+          1000
+        ],
+        "snapshot_transmissions": [
+          0
+        ]
+      },
+      "elapsed_us": [
+        174253,
+        177125,
+        168452,
+        170581,
+        172915,
+        171325,
+        169940,
+        167673,
+        170742,
+        172858
+      ]
+    },
+    "vis-painted-minimum": {
+      "summary": {
+        "elapsed_us": 6511172.5,
+        "ack_us": 5964790.0,
+        "compile_us": 407302.0,
+        "cli_rss": 79362048.0,
+        "host_rss": 160108544.0,
+        "bytes": 21994091.0,
+        "host_payload": 21994016.0,
+        "decode_us": 678721.5,
+        "trial_us": 310882.0,
+        "apply_us": 3218093.0,
+        "reused": 10004.0,
+        "mounted": 10004.0,
+        "p95_us": 6936062,
+        "combined_rss_MiB": 228.38,
+        "local_count": 0,
+        "cascade_counts": [
+          1
+        ],
+        "writes": [
+          null
+        ],
+        "snapshot_transmissions": [
+          1
+        ]
+      },
+      "elapsed_us": [
+        6936062,
+        6086283
+      ]
+    },
+    "vis-painted-padding": {
+      "summary": {
+        "elapsed_us": 5891862.0,
+        "ack_us": 5427657.0,
+        "compile_us": 344033.0,
+        "cli_rss": 81180672.0,
+        "host_rss": 161626112.0,
+        "bytes": 21994119.0,
+        "host_payload": 21994016.0,
+        "decode_us": 654127.0,
+        "trial_us": 283015.0,
+        "apply_us": 2732040.5,
+        "reused": 10004.0,
+        "mounted": 10004.0,
+        "p95_us": 5973948,
+        "combined_rss_MiB": 231.56,
+        "local_count": 0,
+        "cascade_counts": [
+          2
+        ],
+        "writes": [
+          null
+        ],
+        "snapshot_transmissions": [
+          1
+        ]
+      },
+      "elapsed_us": [
+        5973948,
+        5809776
+      ]
+    },
+    "vis-layer2-minimum": {
+      "summary": {
+        "elapsed_us": 6801871.5,
+        "ack_us": 6197807.5,
+        "compile_us": 469853.5,
+        "cli_rss": 81653760.0,
+        "host_rss": 160399360.0,
+        "bytes": 21990236.0,
+        "host_payload": 21990161.0,
+        "decode_us": 756477.0,
+        "trial_us": 342940.0,
+        "apply_us": 2949028.0,
+        "reused": 10003.0,
+        "mounted": 10003.0,
+        "p95_us": 7398335,
+        "combined_rss_MiB": 230.84,
+        "local_count": 0,
+        "cascade_counts": [
+          1
+        ],
+        "writes": [
+          null
+        ],
+        "snapshot_transmissions": [
+          1
+        ]
+      },
+      "elapsed_us": [
+        6205408,
+        7398335
+      ]
+    },
+    "vis-layer2-padding": {
+      "summary": {
+        "elapsed_us": 12702867.5,
+        "ack_us": 11694122.5,
+        "compile_us": 794860.0,
+        "cli_rss": 83306496.0,
+        "host_rss": 161798144.0,
+        "bytes": 21990264.0,
+        "host_payload": 21990161.0,
+        "decode_us": 1239037.5,
+        "trial_us": 440172.5,
+        "apply_us": 5246526.0,
+        "reused": 10003.0,
+        "mounted": 10003.0,
+        "p95_us": 13300017,
+        "combined_rss_MiB": 233.75,
+        "local_count": 0,
+        "cascade_counts": [
+          2
+        ],
+        "writes": [
+          null
+        ],
+        "snapshot_transmissions": [
+          1
+        ]
+      },
+      "elapsed_us": [
+        13300017,
+        12105718
+      ]
+    }
+  }
+}

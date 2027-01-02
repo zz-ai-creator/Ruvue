@@ -37,7 +37,7 @@ def main():
     plan = out / "steps.json"
     env = os.environ.copy()
     env.pop("RUVUE_OUTPUT_DIR", None)
-    env["RUVUE_CACHE_DIR"] = str(args.cache.resolve() if args.cache else out / "cache")
+    env["RUVUE_CACHE_DIR"] = str(args.cache.resolve() if args.cache else (Path(os.environ["RUVUE_CACHE_DIR"]) if os.getenv("RU_ACCEPT_SLOT") else out / "cache"))
     observations = {}
     hosts = {}
     evidence = []

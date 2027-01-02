@@ -201,6 +201,13 @@ impl Images {
         specs: &'static [Template],
     ) -> Result<(), String> {
         let faces=&specs[0].fonts;
+        // Shared hosts may acquire sources on reload. Inspect current templates
+        // and retain cleanup for previously mounted resources.
+        if faces.is_empty() && self.fonts.is_empty() && self.slots.is_empty()
+            && self.backgrounds.is_empty() && specs.len()<mounted.len()
+            && specs.iter().all(|t|t.image.is_none() && t.background_image.is_none()) {
+            return Ok(());
+        }
         let mut needed=0u16;
         self.slots.retain(|key, slot| {
             mounted

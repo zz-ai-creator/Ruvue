@@ -32,13 +32,13 @@ struct StyleInputs<'a> {
 }
 type Lookup = BTreeMap<(usize, usize, usize), usize>;
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub enum StaticProperty {
     Pixels(f32),
     Resource(usize),
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct StaticNode {
     pub id: usize,
     pub parent: Option<usize>,
@@ -276,14 +276,31 @@ fn lower_with_features(
     switches: &[&str],
     error: impl Fn(usize, String) -> Diagnostic,
     features: RendererFeatures,
+    revision: Option<&mut revision::Pass<'_>>,
+) -> Result<StaticUi, Diagnostic> {
+    lower_styles(
+        component,
+        &component.styles,
+        switches,
+        error,
+        features,
+        revision,
+    )
+}
+
+fn lower_styles(
+    component: &Component,
+    styles: &[ruvue_css::StyleRule],
+    switches: &[&str],
+    error: impl Fn(usize, String) -> Diagnostic,
+    features: RendererFeatures,
     mut revision: Option<&mut revision::Pass<'_>>,
 ) -> Result<StaticUi, Diagnostic> {
     let _diagnostics = ruvue_compiler::css_diagnostics::batch();
     validate_switches(switches).map_err(|message| error(0, message))?;
     let catalog = profile();
     validate::check(component, &catalog, &BTreeMap::new(), true).map_err(|(at, m)| error(at, m))?;
-    let mut breakpoints = component
-        .styles
+    let mut breakpoints = styles
         .iter()
         .flat_map(|r| {
             r.media
@@ -305,7 +322,7 @@ fn lower_with_features(
         return Err(error(0, "At most 32 distinct width breakpoints".into()));
     }
     let mut extra_axes: [Vec<f32>; 3] = Default::default();
-    for rule in &component.styles {
+    for rule in styles {
         for bounds in std::iter::once(rule.viewport_ranges).chain(
             rule.values
                 .iter()
@@ -332,8 +349,8 @@ fn lower_with_features(
     let mut ui = StaticUi {
         features,
         extra_axes,
-        motion_media: component.styles.iter().any(motion_sensitive_rule),
-        orientation_media: component.styles.iter().any(|r| {
+        motion_media: styles.iter().any(motion_sensitive_rule),
+        orientation_media: styles.iter().any(|r| {
             r.landscape.is_some()
                 || r.values
                     .iter()
@@ -347,7 +364,7 @@ fn lower_with_features(
         controls: BTreeMap::new(),
     };
     let (rules, relations) =
-        relations::bind(&component.root, &component.styles).map_err(|(at, m)| error(at, m))?;
+        relations::bind(&component.root, styles).map_err(|(at, m)| error(at, m))?;
     let system = rules.iter().any(|r| {
         appearance_query(r)
             || r.values.iter().any(|d| {
@@ -696,6 +713,42 @@ impl StaticUi {
     ) -> Result<(), (usize, String)> {
         let parent = parents.map(|(_, style)| style);
         let id = self.nodes.len();
+        // Only within this pass. Literal empty siblings under the same
+        // source/style parents share the already lowered layout tables.
+        if let Some(pass) = revision.as_deref_mut()
+            && pass.next.timings.reused_frontend
+            && relations.is_empty()
+            && let Some((source, style)) = parents
+            && node.source_tag == "div"
+            && node.tag == "div"
+            && !node.root
+            && !node.conditional
+            && !node.imported
+            && matches!(node.flow, ruvue_compiler::Flow::Always)
+            && node.component_sites.is_empty()
+            && node.scopes.len() <= 1
+            && node.children.is_empty()
+            && node.inline_children.is_empty()
+            && node.content.is_none()
+            && node.raw_text.is_none()
+            && let [attr] = node.attributes.as_slice()
+            && attr.role == Role::Literal
+            && attr.name == "class"
+        {
+            let group = pass
+                .leaves
+                .entry((source, style, node.scopes.first().copied()))
+                .or_default();
+            if let Some(&first) = group.get(&attr.value) {
+                let mut leaf = self.nodes[first].clone();
+                leaf.id = id;
+                leaf.byte = node.byte;
+                self.nodes.push(leaf);
+                pass.next.timings.shared_leaves += 1;
+                return Ok(());
+            }
+            group.insert(attr.value.clone(), id);
+        }
         let mut properties = BTreeMap::new();
         let mut intern = |s: &str| {
             StaticProperty::Resource(*pool.entry(s.to_owned()).or_insert_with(|| {

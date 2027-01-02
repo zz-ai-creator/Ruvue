@@ -368,7 +368,7 @@ impl EqualityAtoms {
 #[test]
 fn equality_candidates_follow_scopes_and_appended_rules() {
     let mut rules = crate::compile(
-        r#"<template><window><div/></window></template><style>.a{width:1px}</style>"#,
+        r#"<template><div/></template><style>.a{width:1px}</style>"#,
         std::path::Path::new("."),
     )
     .unwrap()
@@ -468,10 +468,12 @@ fn css_key(name: &str) -> String {
         }
         result.push(c.to_ascii_lowercase());
     }
-    if result == "background-color" {
-        return "background".into();
+    let slot = css::properties::inline_slot(&result);
+    if slot == result {
+        result
+    } else {
+        slot.to_owned()
     }
-    result
 }
 
 fn literal_options(expr: &Expression<'_>, src: &str, guard: &str) -> Option<Vec<(String, String)>> {
@@ -518,7 +520,7 @@ fn pairs(
     at: usize,
     class: bool,
     styles: &[StyleRule],
-    items: &mut BTreeMap<String, String>,
+    items: &mut indexmap::IndexMap<String, String>,
 ) -> Result<()> {
     let bad = || {
         Error::new(
@@ -529,9 +531,33 @@ fn pairs(
     match expr {
         Expression::ConditionalExpression(choice) => {
             let test = choice.test.span().source_text(src);
+            let mut ordered_pairs = Vec::new();
             for (cond, expr) in [(true, &choice.consequent), (false, &choice.alternate)] {
-                let mut branch = BTreeMap::new();
+                let mut branch = indexmap::IndexMap::new();
                 pairs(expr, src, at, class, styles, &mut branch)?;
+                // A shared slot cannot express opposite precedence in two branches.
+                if !class && cond {
+                    for (i, key) in branch.keys().enumerate() {
+                        for side in css::properties::inline_sides(key) {
+                            if let Some(j) = branch.get_index_of(*side) {
+                                ordered_pairs.push((key.clone(), *side, i < j));
+                            }
+                        }
+                    }
+                }
+                if !cond {
+                    for (key, side, before) in &ordered_pairs {
+                        if let (Some(i), Some(j)) =
+                            (branch.get_index_of(key), branch.get_index_of(*side))
+                            && (i < j) != *before
+                        {
+                            return Err(Error::new(
+                                at,
+                                format!("Conflicting conditional style order for {key} and {side}"),
+                            ));
+                        }
+                    }
+                }
                 for (key, code) in branch {
                     let guard = if cond {
                         format!("({test})")
@@ -539,12 +565,21 @@ fn pairs(
                         format!("!({test})")
                     };
                     if !class {
-                        let previous = items.remove(&key).unwrap_or_else(|| "null".into());
+                        let previous = items.shift_remove(&key).unwrap_or_else(|| "null".into());
                         items.insert(key, format!("{guard} ? ({code}) : ({previous})"));
                         continue;
                     }
-                    let previous = items.remove(&key).unwrap_or_else(|| "false".into());
+                    let previous = items.shift_remove(&key).unwrap_or_else(|| "false".into());
                     items.insert(key, format!("({previous}) || ({guard} && ({code}))"));
+                }
+            }
+            for (key, side, before) in ordered_pairs {
+                // Move the individual side only. Other sides keep their order
+                // relative to the shorthand in the alternate branch.
+                let i = items.get_index_of(&key).unwrap();
+                let j = items.get_index_of(side).unwrap();
+                if (i < j) != before {
+                    items.move_index(j, i);
                 }
             }
         }
@@ -565,7 +600,7 @@ fn pairs(
             let path = expr.span().source_text(src);
             if class {
                 for atom in class_atoms(styles, None) {
-                    let previous = items.remove(atom).unwrap_or_else(|| "false".into());
+                    let previous = items.shift_remove(atom).unwrap_or_else(|| "false".into());
                     items.insert(atom.into(),format!("({previous}) || String(({path}) ?? '').split(/\\s+/).includes({atom:?})"));
                 }
             } else {
@@ -712,7 +747,7 @@ impl NativeClasses<'_> {
             }
             Expression::NullLiteral(_) => {}
             Expression::StringLiteral(_) | Expression::ObjectExpression(_) => {
-                let mut pairs_map = BTreeMap::new();
+                let mut pairs_map = indexmap::IndexMap::new();
                 pairs(
                     expr,
                     &self.attr.value,
@@ -1628,7 +1663,7 @@ impl Pass<'_> {
                 }
                 Role::Class | Role::Style => {
                     let class = a.role == Role::Class;
-                    let mut entries = BTreeMap::new();
+                    let mut entries = indexmap::IndexMap::new();
                     let arena = Allocator::default();
                     let expr = parse(&arena, &a.value, a.byte)?;
                     if class && let Some(m) = self.rust.as_deref_mut() {
@@ -1672,6 +1707,8 @@ impl Pass<'_> {
                     }
                     pairs(&expr, &a.value, a.byte, class, self.styles, &mut entries)?;
                     let mut fields = Vec::new();
+                    // Preserve inline source order across folded rules and live fields.
+                    let mut split_style = false;
                     for (key, src) in entries {
                         if class && src == "true" {
                             let mut attr = a.clone();
@@ -1694,20 +1731,27 @@ impl Pass<'_> {
                                     continue;
                                 }
                                 let value = if value.parse::<f32>().is_ok()
-                                    && !matches!(
-                                        key.as_str(),
-                                        "opacity"
-                                            | "font-weight"
-                                            | "flex-grow"
-                                            | "flex-shrink"
-                                            | "z-index"
-                                    )
+                                    && !matches!(key.as_str(), "font-weight" | "z-index")
+                                    && !css::properties::inline_property(&key).is_some_and(|p| {
+                                        matches!(
+                                            p.kind,
+                                            css::properties::ValueKind::Opacity
+                                                | css::properties::ValueKind::Ratio
+                                        )
+                                    })
                                     && !key.starts_with("--")
                                 {
                                     format!("{value}px")
                                 } else {
                                     value
                                 };
+                                split_style = true;
+                                if !fields.is_empty() {
+                                    let mut live = a.clone();
+                                    live.value = format!("{{{}}}", fields.join(","));
+                                    extra.push(live);
+                                    fields.clear();
+                                }
                                 let class = format!("!rvBound{}", self.styles.len());
                                 let mut rules =
                                     css::parse(&format!(".bound{{{key}:{value}}}"), a.byte)?;
@@ -1748,6 +1792,10 @@ impl Pass<'_> {
                         fields.push(format!("{key}:{field}"));
                     }
                     a.value = format!("{{{}}}", fields.join(","));
+                    if split_style && !fields.is_empty() {
+                        extra.push(a.clone());
+                        a.value = "{}".into();
+                    }
                 }
                 Role::Model if a.spelling == "v-model.lazy" || routed_model => {
                     let handler = if let Some(m) = self.rust.as_deref_mut() {
@@ -2394,5 +2442,25 @@ fn background_template_preserves_forwarded_image_origin() {
     ] {
         let expr = parse(&arena, source, 0).unwrap();
         assert_eq!(background_prop(&expr), expected, "{source}");
+    }
+}
+
+#[test]
+fn conditional_style_order() {
+    let arena = Allocator::default();
+    for (source, valid) in [
+        (
+            "active ? {padding:'2px',paddingLeft:'12px'} : {paddingLeft:'8px',padding:'4px'}",
+            false,
+        ),
+        ("active ? {gap:a,columnGap:b} : {gap:c,columnGap:d}", true),
+        ("active ? {padding:a,paddingLeft:b} : {padding:c}", true),
+        ("{marginLeft:a,margin:b}", true),
+    ] {
+        let expr = parse(&arena, source, 0).unwrap();
+        assert_eq!(
+            pairs(&expr, source, 0, false, &[], &mut indexmap::IndexMap::new()).is_ok(),
+            valid
+        );
     }
 }

@@ -140,6 +140,10 @@ pub enum WebOp {
     Width,
     Height,
     Classes,
+    #[serde(skip)]
+    ToggleClass(String, Option<bool>),
+    #[serde(skip)]
+    InlineOpacity(Option<(String, bool)>, bool),
     Style,
     #[serde(skip)]
     Click,
@@ -206,6 +210,9 @@ pub enum WebValue {
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum WebError {
+    SyntaxError,
+    InvalidCharacterError,
+    NotSupportedError,
     CallbackException,
     QueueFull,
     Expired,

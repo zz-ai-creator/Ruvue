@@ -29,7 +29,7 @@ def main():
     args = parser.parse_args()
     cli, out = args.cli.resolve(), args.output.resolve()
     out.mkdir(parents=True)
-    cache = args.cache.resolve() if args.cache else out / "cache"
+    cache = args.cache.resolve() if args.cache else (Path(os.environ["RUVUE_CACHE_DIR"]) if os.getenv("RU_ACCEPT_SLOT") else out / "cache")
     env = dict(os.environ, RUVUE_CACHE_DIR=str(cache))
     env.pop("RUVUE_OUTPUT_DIR", None)
     env.pop("RUVUE_VIEW_STDIN", None)
