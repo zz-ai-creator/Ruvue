@@ -1,0 +1,146 @@
+"""Measure Buttons saves in a disposable, already built BR daily workspace.
+
+Run from a Visual Studio developer shell with psutil installed. The argument
+is the *copy*, never a working tree. Each invocation prints NDJSON to stdout.
+"""
+import json
+import os
+from pathlib import Path
+import queue
+import re
+import subprocess
+import sys
+import threading
+import time
+
+import psutil
+
+from config import lab
+from daily import configure
+
+
+def cases(root):
+    kit = root / "crates/rufluent/src"
+    app = root / "examples/buttons/src/App.rv"
+    button = kit / "RButton.rv"
+    yield "page-css", app, b"gap: 12px;", b"gap: 14px;"
+    yield "component-css", kit / "button.css", b"min-width: 96px;", b"min-width: 99px;"
+    yield "page-text", app, b">A1</RButton>", b">Alpha</RButton>"
+    yield "component-tree", button, b"<slot/></span>", b"<span><slot/></span></span>"
+    field = b"    aria_label: Option<String>,"
+    yield "prop", button, field, field + b"\n    audit_hint: Option<String>,"
+
+
+def read_events(stream, events):
+    try:
+        for line in stream:
+            hit = re.fullmatch(rb"ruvue-present (\d+) (\d+) (\d+)", line.strip())
+            if hit:
+                events.put(("present", tuple(map(int, hit.groups()))))
+            elif line.startswith(b"ruvue-compile "):
+                events.put(("compile", (time.time_ns(), json.loads(line.split(b" ", 1)[1]))))
+            else:
+                sys.stderr.buffer.write(line)
+    finally:
+        events.put(("exit", None))
+
+
+def measure(root):
+    configure(root)
+    if (lab.f / ".git").exists() or lab.f.resolve() != lab.f or not (root / "brwrap.exe").is_file():
+        raise ValueError("Expected an isolated BR daily copy")
+    edits = list(cases(lab.f))
+    for _, path, before, _ in edits:
+        if (not path.resolve().is_relative_to(lab.f) or path.stat().st_nlink > 1
+                or path.read_bytes().count(before) != 1):
+            raise ValueError(f"Fixture changed: {path}")
+    os.environ.update(RUVUE_WATCH_PRESENT="1", RUVUE_WATCH_AUDIT="1",
+                      RUVUE_CACHE_DIR=str(root / "watch-cache"))
+    offset = lab.log.stat().st_size
+
+    def report(**row):
+        nonlocal offset
+        with lab.log.open("rb") as meter:
+            meter.seek(offset)
+            calls = []
+            for line in meter:
+                tool, name, _, _ = line.decode().split("\t")
+                if tool.endswith("link.exe"):
+                    calls.append("link")
+                elif name not in ("other", "___"):
+                    calls.append(name)
+            offset = meter.tell()
+        print(json.dumps(dict(row, calls=calls)), flush=True)
+        if "action" in row and calls:
+            raise RuntimeError("Unexpected build during watch save")
+
+    events = queue.Queue()
+    start = time.time_ns()
+    proc = psutil.Popen(
+        [lab.t / "debug/ruvue.exe", "run", "-p", "rufluent-buttons", "--watch",
+         "--ruvis-path", lab.v / "vendor/ruvis/crates/ruvis"],
+        cwd=lab.f, stderr=subprocess.PIPE, stdout=subprocess.DEVNULL,
+    )
+    try:
+        threading.Thread(target=read_events, args=(proc.stderr, events), daemon=True).start()
+        kind, first = events.get(timeout=480)
+        if kind != "present" or first[1] != 0:
+            raise RuntimeError("Missing initial presentation")
+        report(key="start", pid=first[0], ms=(first[2] - start) / 1e6)
+        kind, initial = events.get(timeout=45)
+        if kind != "compile":
+            raise RuntimeError("Missing initial scan")
+        scanned, scan = initial
+        if scan["sent"] or scan["revision"] or not scan["accepted"]:
+            raise RuntimeError("Unexpected initial scan")
+        report(key="scan", info=scan, ms=(scanned - first[2]) / 1e6)
+        revision = 0
+        for key, path, before, after in edits:
+            original = path.read_bytes()
+            changed = original.replace(before, after)
+            try:
+                for action, data in (("edit", changed), ("restore", original)):
+                    time.sleep(0.25)
+                    expected = original if action == "edit" else changed
+                    if not events.empty() or path.read_bytes() != expected:
+                        raise RuntimeError("Concurrent edit or unpaired event")
+                    start = time.time_ns()
+                    path.write_bytes(data)
+                    info = end = None
+                    while info is None or (info.get("sent") and end is None):
+                        kind, event = events.get(timeout=45)
+                        if kind == "present" and event[:2] == (first[0], revision + 1):
+                            end = event[2]
+                        elif kind == "compile" and info is None:
+                            received, info = event
+                        else:
+                            raise RuntimeError(f"Unexpected event {kind}")
+                    if key == "prop":
+                        if (end or info.get("sent")
+                                or (action == "edit" and info.get("failed") != "restart")
+                                or (action == "restore" and (not info["accepted"]
+                                                            or info["revision"] != revision))):
+                            raise RuntimeError("Declaration restart contract changed")
+                    else:
+                        revision += 1
+                        if not end or not info["accepted"] or info["revision"] != revision:
+                            raise RuntimeError("Missing corresponding presented frame")
+                    report(key=key, action=action, info=info,
+                           present_ms=(end - start) / 1e6 if end else None,
+                           receipt_ms=(received - start) / 1e6)
+            finally:
+                if path.read_bytes() == changed:
+                    path.write_bytes(original)
+    finally:
+        if proc.is_running():
+            for child in reversed(proc.children(recursive=True)):
+                try:
+                    child.terminate()
+                except psutil.NoSuchProcess:
+                    pass
+            proc.terminate()
+            proc.wait(timeout=15)
+
+
+if __name__ == "__main__":
+    measure(Path(sys.argv[1]).resolve())

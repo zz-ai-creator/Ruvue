@@ -22,7 +22,9 @@ fn store_document(doc: Document) -> Result<(), ()> {
 }
 // One newline-delimited document per save. Only the development CLI enables
 // this stream. Coalesce obsolete work and never touch the window off-thread.
+static INITIAL_BYTES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
 struct ViewUpdates {
+    paint_bound: usize,
     probe: Rc<RefCell<Option<Box<TextProbe>>>>,
     expiry: Option<ui::ClockId>,
     pending: Arc<std::sync::Mutex<Option<String>>>,
@@ -76,6 +78,7 @@ impl ViewUpdates {
         });
         Some(Self {
             pending,
+            paint_bound: INITIAL_BYTES.get().copied().unwrap_or(rvui::LIMIT),
             probe:Default::default(),expiry:None,
             revisions: 0,
             audit_present: std::env::var_os("RUVUE_WATCH_PRESENT").map(|_| u64::MAX),
@@ -166,7 +169,41 @@ impl WindowState {
             return Ok(());
         }
         let result = if expected == frame {
-            if let Some(delta) = input.strip_prefix(['~','+','^']) {
+            if let Some(body) = input.strip_prefix('%') {
+                let start = std::time::Instant::now();
+                // Conservative upper bound for the retained pool. A complete
+                // snapshot resets the bound. Never amplify a long delta chain.
+                if input.len() > rvui::LIMIT.saturating_sub(watch.paint_bound) {
+                    watch.snapshot_required=true;
+                    println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);
+                    return Ok(());
+                }
+                let parsed = serde_json::from_str::<(Vec<usize>,Wire)>(body);
+                let current = document();
+                let candidate = parsed.ok().and_then(|(keep,mut wire)| {
+                    let count = wire.styles.len().checked_add(keep.len())?;
+                    if watch.snapshot_required || keep.is_empty()
+                        || keep.windows(2).any(|p|p[0]>=p[1])
+                        || keep.iter().any(|&i|i>=count || i>=current.styles.len() || self.live.style_edits.contains_key(&i)) {
+                        return None;
+                    }
+                    let mut keep=keep.into_iter().peekable();
+                    let mut changed=wire.styles.into_iter();
+                    wire.styles=(0..count).map(|i| {
+                        if keep.next_if_eq(&i).is_some() {current.styles[i].clone()}
+                        else {changed.next().unwrap()}
+                    }).collect();
+                    Some(wire)
+                });
+                drop(current);
+                let Some(wire)=candidate else {
+                    watch.snapshot_required=true;
+                    println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);
+                    return Ok(());
+                };
+                watch.take_probe(scene);
+                self.apply_wire(scene,wire,input.len(),start)
+            } else if let Some(delta) = input.strip_prefix(['~','+','^']) {
                 if watch.snapshot_required {
                     println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);
                     return Ok(());
@@ -209,6 +246,11 @@ impl WindowState {
         };
         let watch = self.watch.as_mut().unwrap();
         if result.is_ok() {
+            if input.starts_with('%') {
+                watch.paint_bound += input.len();
+            } else if !input.starts_with(['!','~','+','^']) {
+                watch.paint_bound = input.len();
+            }
             watch.snapshot_required = false;
             watch.revisions = revision;
             watch.last = Some(frame.to_owned());
@@ -400,13 +442,16 @@ impl WindowState {
 
         let start = std::time::Instant::now();
         let wire = serde_json::from_str(input).map_err(|e| e.to_string())?;
+        self.apply_wire(scene,wire,input.len(),start)
+    }
+    fn apply_wire(&mut self,scene:&mut Scene,wire:Wire,len:usize,start:std::time::Instant)->Result<(),String>{
         let (doc, next) = std::panic::catch_unwind(|| -> Result<_, String> {
             let doc = Arc::new(decode_document(wire)?);
             let live = candidate(doc.clone(), Live::new);
             Ok((doc, live))
         })
         .map_err(|_| "Invalid view data or binding symbol budget exceeded".to_string())??;
-        self.commit_view(scene,doc,next,start,input.len(),None)
+        self.commit_view(scene,doc,next,start,len,None)
     }
     fn commit_view(&mut self,scene:&mut Scene,doc:Arc<Document>,next:Live,start:std::time::Instant,bytes:usize,run:Option<(usize,usize,usize)>)->Result<(),String>{
         if self.bridge.effects.borrow().fonts.len()+next.specs[0].fonts.len()>ruvue_runtime::web::FontFaceSet::CAPACITY{

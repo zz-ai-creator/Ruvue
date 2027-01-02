@@ -1005,6 +1005,7 @@ fn inherited_ids(
 
 #[derive(Default)]
 pub(super) struct ParentInputs {
+    pub ignores_geometry: bool,
     pub ids: Vec<usize>,
     pub paths: Option<std::collections::BTreeSet<String>>,
     // After selector matching, parent paths are replaced on every cache hit.
@@ -1269,6 +1270,7 @@ pub(super) fn project_parents(
         })
         .collect();
     ParentInputs {
+        ignores_geometry: !reads_layout,
         ids,
         paths: project.then_some(paths),
         passive,
@@ -1739,6 +1741,40 @@ impl Style {
         self.paths.retain(|p| paths.contains(p));
     }
 
+    // Only these non-inherited fields are elided, and only for children
+    // whose parent projection already excludes explicit geometry inheritance.
+    pub(super) fn same_except_geometry(&self, other: &Self) -> bool {
+        if self == other {
+            return true;
+        }
+        let mut adjusted = self.clone();
+        for (map, src, names) in [
+            (
+                &mut adjusted.layout,
+                &other.layout,
+                [
+                    "gap.width",
+                    "gap.height",
+                    "min_size.width",
+                    "min_size.height",
+                ],
+            ),
+            (
+                &mut adjusted.computed_lengths,
+                &other.computed_lengths,
+                ["row-gap", "column-gap", "min-width", "min-height"],
+            ),
+        ] {
+            for name in names {
+                if let Some(value) = src.get(name) {
+                    map.insert(name.into(), value.clone());
+                } else {
+                    map.remove(name);
+                }
+            }
+        }
+        adjusted == *other
+    }
     fn inherited(parent: Option<&Self>) -> Self {
         let mut style = Style::default();
         if let Some(p) = parent {

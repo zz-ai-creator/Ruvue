@@ -965,7 +965,6 @@ impl StaticUi {
             })
             .map(|(index, rule)| {
                 if let Some(r) = revision.as_deref_mut()
-                    && node.inline_children.is_empty()
                     && node.source_tag != "$viewport"
                 {
                     r.select(&mut selected_rules, index);
@@ -1068,6 +1067,7 @@ impl StaticUi {
             crate::style::subtree_tokens(node, rules)
         };
         let crate::style::ParentInputs {
+            ignores_geometry,
             ids: mut inherited_ids,
             paths,
             values,
@@ -1125,11 +1125,11 @@ impl StaticUi {
             {
                 inputs = serde_json::to_vec(&(
                     entry.key(),
-                    node.byte,
-                    &node.attributes,
+                    // Offsets locate diagnostics, not style inputs. Revisions with
+                    // warnings never publish reusable rows.
                     node.attributes
                         .iter()
-                        .map(|a| &a.spelling)
+                        .map(|a| (&a.name, &a.role, &a.value, &a.spelling))
                         .collect::<Vec<_>>(),
                     &node.raw_text,
                     node.children.is_empty(),
@@ -1141,16 +1141,34 @@ impl StaticUi {
         } else {
             id
         };
+        if !node.inline_children.is_empty()
+            && node.source_tag != "$viewport"
+            && revision.as_ref().is_some_and(|r| r.enabled())
+        {
+            inputs = serde_json::to_vec(&(
+                "inline",
+                parent.map(|i| self.nodes[i].style_owner),
+                &inherited_ids,
+                &paths,
+                &reads,
+                &bindings,
+                local.iter().map(|x| x.0).collect::<Vec<_>>(),
+                state_mask,
+            ))
+            .expect("inline key");
+            revision::inline_key(node, &mut inputs);
+        }
         let widths = self.breakpoints.len() * 2 + 1;
         let heights = self.extra_axes[0].len() * 2 + 1;
         let dimensions = widths * heights * (self.extra_axes[1].len() * 2 + 1);
         let sizes = dimensions * (self.extra_axes[2].len() * 2 + 1);
         let bands = sizes << usize::from(self.orientation_media);
         let motion_stride = (bands << self.switches.len()) * 2;
-        let prior = revision.as_ref().filter(|_| owner == id).and_then(|r| {
+        let prior = revision.as_mut().filter(|_| owner == id).and_then(|r| {
             r.find(
                 id,
                 parent.map(|p| self.nodes[p].style_owner),
+                ignores_geometry,
                 &inputs,
                 &selected_rules,
             )

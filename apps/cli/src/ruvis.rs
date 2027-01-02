@@ -705,6 +705,7 @@ fn watch(
             .as_nanos(),
         ruvue_backend_ruvis::watch_wire::checksum(code.as_bytes())
     );
+    let mut overlays = std::collections::BTreeSet::new();
     let mut revision = 0;
     let mut invalidated = false;
     let mut invalid = String::new();
@@ -880,6 +881,12 @@ fn watch(
                 tracked.version_resources(&mut view);
                 serde_json::to_vec(&view).map_err(|e| e.to_string())
             };
+            let direct = direct.or_else(|| {
+                frame_data.paint_delta(&accepted, &overlays, |view| tracked.version_resources(view))
+            });
+            let paint_delta = direct
+                .as_ref()
+                .is_some_and(|(b, _)| b.first() == Some(&b'%'));
             if let Some((payload, full_size)) = direct {
                 patch = Some(payload);
                 size = full_size;
@@ -960,13 +967,20 @@ fn watch(
                 eprintln!(
                     "ruvue-compile {}",
                     json!({"changes":changes,"revision":revision,"accepted":success,"sent":changed_view,
-                    "bytes":bytes,"local":local,"snapshot":snapshot.is_some(),"full_bytes":size,"scan_us":scanned.as_micros(),"compile_us":(compiled-scanned).as_micros(),
+                    "paint_attempt":paint_delta,"paint_delta":paint_delta && local && success,"bytes":bytes,"local":local && !paint_delta,"snapshot":snapshot.is_some(),"full_bytes":size,"scan_us":scanned.as_micros(),"compile_us":(compiled-scanned).as_micros(),
                     "lower":next.timings,"host_us":(prepared-compiled).as_micros(),"view_us":(built-prepared).as_micros(),
                     "encode_us":(encoded-compared).as_micros(),"compare_us":(compared-built).as_micros(),
                     "ack_us":if changed_view{(start.elapsed()-encoded).as_micros()}else{0}})
                 );
             }
             if success {
+                if snapshot.is_some() || paint_delta {
+                    overlays.clear();
+                } else if let Some(body) = patch.as_deref().and_then(|v| v.strip_prefix(b"!")) {
+                    let edits: Vec<ruvue_backend_ruvis::watch_wire::StyleEdit> =
+                        serde_json::from_slice(body)?;
+                    overlays.extend(edits.into_iter().map(|e| e.slot));
+                }
                 styles = next;
                 // The compiler rereads sources after scanning. A queued edit
                 // followed by a revert can have the same digest as the scan

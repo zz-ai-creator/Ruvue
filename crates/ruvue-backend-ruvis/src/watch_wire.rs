@@ -25,14 +25,15 @@ impl StyleEdit {
                     key.split_once('.'),
                     Some(
                         ("margin" | "padding", "left" | "right" | "top" | "bottom")
-                            | ("gap", "width" | "height")
+                            | ("gap" | "min_size", "width" | "height")
                     )
-                ) && value.as_deref().is_none_or(|s| {
-                    s.strip_prefix("length(")
-                        .and_then(|v| v.strip_suffix(')'))
-                        .and_then(|v| v.parse::<f32>().ok())
-                        .is_some_and(|v| (0.0..=4096.).contains(&v))
-                })
+                ) && (!key.starts_with("min_size.") || value.is_some())
+                    && value.as_deref().is_none_or(|s| {
+                        s.strip_prefix("length(")
+                            .and_then(|v| v.strip_suffix(')'))
+                            .and_then(|v| v.parse::<f32>().ok())
+                            .is_some_and(|v| (0.0..=4096.).contains(&v))
+                    })
             })
     }
 }

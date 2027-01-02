@@ -15,7 +15,7 @@ fn revision_transaction(){
     let pending=Arc::new(std::sync::Mutex::new(None));
     let (tx,rx)=std::sync::mpsc::channel();
     let mut state=WindowState{
-        watch:Some(ViewUpdates{probe:Default::default(),expiry:None,pending:pending.clone(),revisions:0,audit_present:None,snapshot_required:false,last:None,session:"test".into()}),
+        watch:Some(ViewUpdates{paint_bound:0,probe:Default::default(),expiry:None,pending:pending.clone(),revisions:0,audit_present:None,snapshot_required:false,last:None,session:"test".into()}),
         bridge:Bridge::start(false, move||{let _=tx.send(());}).unwrap(), live:Live::new(),
         frame_trace:None,clipboard:None,watchdog:None,release_until:Default::default(),
         clocks:Default::default(),failure:None,
@@ -169,6 +169,30 @@ fn revision_transaction(){
     assert_eq!(scene.editor(h).unwrap().text(),"");
     scene.edit(Edit::Redo);
     assert_eq!(scene.editor(h).unwrap().text(),"abc");
+    // Validate malformed references, same-revision snapshot retry and the
+    // accumulated paint budget without allocating an oversized document.
+    let mut partial:serde_json::Value=serde_json::from_str(body).unwrap();
+    partial["styles"].as_array_mut().unwrap().remove(0);
+    let packet=format!("%{}",serde_json::json!([[0],partial]));
+    message(3,&format!("%{}",serde_json::json!([[0,0],partial])));
+    state.reload(&mut scene).unwrap();
+    assert!(state.watch.as_ref().unwrap().snapshot_required);
+    message(3,&packet);
+    state.reload(&mut scene).unwrap();
+    assert_eq!(state.watch.as_ref().unwrap().revisions,3);
+    send(3);
+    state.reload(&mut scene).unwrap();
+    flush(&mut state,&mut scene);
+    message(4,&packet);
+    state.reload(&mut scene).unwrap();
+    flush(&mut state,&mut scene);
+    assert_eq!(state.watch.as_ref().unwrap().revisions,5);
+    assert_eq!(scene.editor(h).unwrap().text(),"abc");
+    state.watch.as_mut().unwrap().paint_bound=rvui::LIMIT;
+    message(5,&packet);
+    state.reload(&mut scene).unwrap();
+    assert!(state.watch.as_ref().unwrap().snapshot_required);
+    assert_eq!(state.watch.as_ref().unwrap().revisions,5);
 }
 """
 

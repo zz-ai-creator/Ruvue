@@ -284,21 +284,21 @@ pub struct Bindings {
     pub popover: Option<[String; 3]>,
     pub popup: Option<(String, u32, u32, bool)>,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(Default))]
 pub struct Typography {
     pub spacing: f32,
     pub features: Vec<([u8; 4], u16)>,
     pub variations: Vec<([u8; 4], f32)>,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Gradient {
     pub start: [f32; 2],
     pub end: [f32; 2],
     pub from: String,
     pub to: String,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Transform {
     pub translate: [f32; 2],
     pub degrees: f32,
@@ -317,14 +317,14 @@ pub type RunPaint = (
     (f32, Vec<([u8; 4], u16)>, Vec<([u8; 4], f32)>),
     (Option<String>, Option<Paragraph>),
 );
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Length {
     pub px: f32,
     pub vw: f32,
     pub vh: f32,
     pub percent: f32,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum LayoutValue {
     Literal(String),
@@ -334,7 +334,7 @@ pub enum LayoutValue {
 }
 
 /// Structured grid metadata shared by the compiler and dynamic layout host.
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub enum GridValue {
     Names(Vec<Vec<String>>),
     Areas(u16, u16, Vec<(String, [u16; 4])>),
@@ -498,7 +498,7 @@ pub enum BackgroundClip {
     Content,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(Default))]
 pub struct Effects {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -532,7 +532,7 @@ pub struct Effects {
     pub color_ns: u64,
     pub easing: [Option<[f32; 4]>; 7],
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(Default))]
 pub struct Paint {
     #[serde(default)]

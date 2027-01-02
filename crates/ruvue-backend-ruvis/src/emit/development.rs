@@ -99,6 +99,18 @@ impl Program {
     pub fn development_ir(&self, renderer: &str, mode: &str) -> Result<Json, String> {
         self.encode_document(renderer, mode, 8 * 1024 * 1024)
     }
+    pub(super) fn node_record(row: &NodeFields<'_>, link: &Link) -> Result<Json, String> {
+        let mut record = serde_json::to_value(row).map_err(|e| e.to_string())?;
+        let mut data = serde_json::to_value(link).map_err(|e| e.to_string())?;
+        if let Some(image) = &link.image {
+            data["image"]["paths"] = json!(image.paths);
+        }
+        if let Some(image) = &link.background_image {
+            data["background_image"]["paths"] = json!(image.paths);
+        }
+        record["bindings"] = data;
+        Ok(record)
+    }
     fn encode_document(
         &self,
         renderer: &str,
@@ -108,16 +120,7 @@ impl Program {
         let ui = &self.ui;
         let mut nodes = Vec::with_capacity(ui.nodes.len());
         let pool = self.walk_paints(key_budget, None, |row, link| {
-            let mut record = serde_json::to_value(row).map_err(|e| e.to_string())?;
-            let mut data = serde_json::to_value(link).map_err(|e| e.to_string())?;
-            if let Some(image) = &link.image {
-                data["image"]["paths"] = json!(image.paths);
-            }
-            if let Some(image) = &link.background_image {
-                data["background_image"]["paths"] = json!(image.paths);
-            }
-            record["bindings"] = data;
-            nodes.push(record);
+            nodes.push(Self::node_record(&row, link)?);
             Ok(())
         })?;
         let mut document = self.document_header(renderer, mode, &self.ui.resources);
@@ -921,6 +924,7 @@ fn document() -> &'static Document { DOCUMENT.get().unwrap() }
 fn store_document(doc: Document) -> Result<(), Document> { DOCUMENT.set(doc) }"#
     };
     loader
+        .replace("drop(bytes);", if can_watch { "let _ = INITIAL_BYTES.set(bytes.len()); drop(bytes);" } else { "drop(bytes);" })
         .replace(
             "/* @read_view */",
             if rust && !framed_input {

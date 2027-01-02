@@ -123,7 +123,7 @@ impl Live {
         let mut changes = Vec::new();
         let mut inks = Vec::new();
         let mut undo = Vec::new();
-        // StyleEdit::valid only admits margin, padding and gap. Keep these
+        // StyleEdit::valid admits margin, padding, gap and minimum sizes. Keep these
         // Copy fields for rollback; clone the complete Taffy style once on
         // success, and reconstruct it from the committed state on failure.
         let mut old_edges = Vec::new();
@@ -142,7 +142,7 @@ impl Live {
                 return false;
             };
             if !edit.edges.is_empty() {
-                old_edges.push((m.handle, layout.margin, layout.padding, layout.gap));
+                old_edges.push((m.handle, layout.margin, layout.padding, layout.gap, layout.min_size));
                 let layout = patch_layout(layout.clone(), edit.edges.iter(), [0.; 2]);
                 // Padding alone can exceed the surface budget. Reject before
                 // asking flex layout to resolve a negative inner viewport.
@@ -192,11 +192,12 @@ impl Live {
         // Batch validation does not check raster sizes. Resolve without consuming
         // paint damage. Even an untouched descendant may now exceed a surface limit.
         if !old_edges.is_empty() && !self.layout_fits(scene, pixel_limit) {
-            for (handle, margin, padding, gap) in old_edges {
+            for (handle, margin, padding, gap, min_size) in old_edges {
                 let mut layout = scene.properties(handle).expect("synchronous layout undo").1.clone();
                 layout.margin = margin;
                 layout.padding = padding;
                 layout.gap = gap;
+                layout.min_size = min_size;
                 undo.push(Change::Layout(handle, Box::new(layout)));
             }
             scene

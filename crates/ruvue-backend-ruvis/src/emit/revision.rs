@@ -20,6 +20,8 @@ pub struct WatchTimings {
     pub reused: usize,
     pub reused_paints: usize,
     pub computed: usize,
+    pub misses: BTreeMap<&'static str, usize>,
+    pub converged: usize,
     pub budget_exceeded: bool,
 }
 
@@ -70,7 +72,6 @@ fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
         && *layer_rank == b.layer_rank
         && *default_rule == b.default_rule
         && css_warnings.is_some() == b.css_warnings.is_some()
-        && *declaration_base == b.declaration_base
         && *component_source == b.component_source
         && *scope == b.scope
         && *origin == b.origin
@@ -82,7 +83,76 @@ fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
         && *viewport_ranges == b.viewport_ranges
         && *byte == b.byte
         && *class == b.class
-        && *values == b.values
+        && values.len() == b.values.len()
+        && values.iter().zip(&b.values).all(|(x, y)| {
+            let ruvue_css::Declaration {
+                registration,
+                keyframes,
+                important,
+                name,
+                domain,
+                value,
+                byte,
+                source,
+            } = x;
+            byte.checked_sub(*declaration_base)
+                .is_some_and(|offset| Some(offset) == y.byte.checked_sub(b.declaration_base))
+                && *registration == y.registration
+                && *keyframes == y.keyframes
+                && *important == y.important
+                && *name == y.name
+                && *domain == y.domain
+                && *value == y.value
+                && *source == y.source
+        })
+}
+
+// Inline runs have independent selector trees. Include skipped compiler fields
+// explicitly and delimit subtrees by arity. Never use this key for sibling sharing.
+pub(super) fn inline_key(node: &UiNode, out: &mut Vec<u8>) {
+    let UiNode {
+        scopes,
+        component_sites,
+        source_tag,
+        imported,
+        inline_children,
+        flow,
+        tag,
+        byte: _,
+        attributes,
+        children,
+        content,
+        conditional,
+        root,
+        raw_text,
+        origin,
+    } = node;
+    serde_json::to_writer(
+        &mut *out,
+        &(
+            scopes,
+            component_sites,
+            source_tag,
+            imported,
+            flow,
+            tag,
+            attributes
+                .iter()
+                .map(|a| (&a.name, &a.role, &a.value, &a.spelling))
+                .collect::<Vec<_>>(),
+            content,
+            conditional,
+            root,
+            raw_text,
+            origin.as_ref().map(|p| p.as_os_str().as_encoded_bytes()),
+            children.len(),
+            inline_children.len(),
+        ),
+    )
+    .expect("inline inputs");
+    for child in inline_children.iter().chain(children) {
+        inline_key(child, out);
+    }
 }
 
 #[derive(Clone)]
@@ -151,6 +221,8 @@ pub(super) struct Pass<'a> {
     pub previous: &'a WatchRevision,
     pub next: WatchRevision,
     same: Vec<bool>,
+    shifted: BTreeSet<usize>,
+    layout_only: BTreeSet<usize>,
     stable: BTreeSet<usize>,
     pub(super) remaining: usize,
 }
@@ -164,6 +236,8 @@ impl<'a> Pass<'a> {
                 ..Default::default()
             },
             same: vec![],
+            shifted: BTreeSet::new(),
+            layout_only: BTreeSet::new(),
             stable: BTreeSet::new(),
             remaining: 8 * 1024 * 1024,
         }
@@ -179,6 +253,12 @@ impl<'a> Pass<'a> {
             system,
         });
         if self.previous.environment == self.next.environment {
+            self.shifted = rules
+                .iter()
+                .zip(&self.previous.rules)
+                .enumerate()
+                .filter_map(|(i, (a, b))| (a.declaration_base != b.declaration_base).then_some(i))
+                .collect();
             self.same = rules
                 .iter()
                 .zip(&self.previous.rules)
@@ -196,6 +276,7 @@ impl<'a> Pass<'a> {
         self.next.timings.budget_exceeded = true;
         self.next.rows.clear();
         self.stable.clear();
+        self.layout_only.clear();
     }
     pub fn select(&mut self, ids: &mut Vec<usize>, i: usize) {
         if self.enabled() {
@@ -207,23 +288,48 @@ impl<'a> Pass<'a> {
         }
     }
     pub fn find(
-        &self,
+        &mut self,
         id: usize,
         parent: Option<usize>,
+        ignores_geometry: bool,
         inputs: &[u8],
         rules: &[usize],
     ) -> Option<Tables> {
-        if !self.enabled() {
-            return None;
-        }
-        let row = self.previous.rows.get(&id)?;
-        (self.previous.environment == self.next.environment
-            && parent.is_none_or(|p| self.stable.contains(&p))
-            && !inputs.is_empty()
-            && row.inputs == inputs
-            && row.rules == rules
-            && rules.iter().all(|&i| self.same.get(i) == Some(&true)))
-        .then(|| row.tables.clone())
+        let miss = match self.previous.rows.get(&id) {
+            _ if !self.enabled() => "budget",
+            _ if inputs.is_empty() => "uncached",
+            None => "new",
+            _ if self.previous.environment != self.next.environment => "environment",
+            Some(row) if row.inputs != inputs => "inputs",
+            Some(row) if row.rules != rules => "selectors",
+            _ if !rules.iter().all(|&i| self.same.get(i) == Some(&true)) => "rules",
+            // URL resolution and flex diagnostics use absolute source locations.
+            Some(row)
+                if !self.shifted.is_empty()
+                    && rules.iter().any(|i| self.shifted.contains(i))
+                    && row
+                        .tables
+                        .live
+                        .iter()
+                        .chain(row.tables.styles.iter())
+                        .any(|s| {
+                            s.relative_background.is_some()
+                                || s.background_url_byte != 0
+                                || s.flex_declarations().next().is_some()
+                        }) =>
+            {
+                "source"
+            }
+            _ if parent.is_some_and(|p| {
+                !(self.stable.contains(&p) || ignores_geometry && self.layout_only.contains(&p))
+            }) =>
+            {
+                "parent"
+            }
+            Some(row) => return Some(row.tables.clone()),
+        };
+        *self.next.timings.misses.entry(miss).or_default() += 1;
+        None
     }
     pub fn record(
         &mut self,
@@ -254,8 +360,32 @@ impl<'a> Pass<'a> {
             return;
         };
         self.remaining = left;
-        if hit {
+        // Descendants read both static states and live variants. Group flags
+        // are derived from lookup and the (separately checked) environment.
+        let converged = !hit
+            && self.previous.rows.get(&id).is_some_and(|old| {
+                old.tables.lookup == tables.lookup
+                    && old.tables.styles == tables.styles
+                    && old.tables.live == tables.live
+            });
+        if converged {
+            self.next.timings.converged += 1;
+        }
+        if hit || converged {
             self.stable.insert(id);
+        } else if let Some(old) = self.previous.rows.get(&id)
+            && old.tables.lookup == tables.lookup
+            && old.tables.styles.len() == tables.styles.len()
+            && old.tables.live.len() == tables.live.len()
+            && old
+                .tables
+                .styles
+                .iter()
+                .chain(old.tables.live.iter())
+                .zip(tables.styles.iter().chain(tables.live.iter()))
+                .all(|(a, b)| a.same_except_geometry(b))
+        {
+            self.layout_only.insert(id);
         }
         self.next.rows.insert(
             id,

@@ -171,6 +171,69 @@ fn descend<'a>(
 }
 
 impl WatchFrame {
+    // Keep the normal document transaction for arbitrary structural edits.
+    // Refer only to identical slots of the accepted revision. Each old paint
+    // can be referenced at most once, with no persistent second dictionary.
+    pub fn paint_delta(
+        &self,
+        old: &WatchState,
+        overlays: &std::collections::BTreeSet<usize>,
+        version: impl FnOnce(&mut serde_json::Value),
+    ) -> Option<(Vec<u8>, usize)> {
+        let mut retained = Vec::new();
+        let mut changed = Vec::new();
+        let mut saved = 0;
+        for (i, paint) in self.paints.iter().enumerate() {
+            if !overlays.contains(&i) && old.paints.get(i) == Some(paint) {
+                retained.push(i);
+                saved += paint.len();
+            } else {
+                changed.push(serde_json::from_str::<&RawValue>(paint).ok()?);
+            }
+        }
+        if saved < 4096 {
+            return None;
+        }
+        let mut header = self.structure.header.clone();
+        header["strings"] = serde_json::json!(self.program.ui.resources);
+        let rows = self
+            .structure
+            .runs
+            .iter()
+            .flat_map(|(n, row)| std::iter::repeat_n(row.as_ref(), *n));
+        let nodes = rows
+            .zip(&self.program.links)
+            .map(|(row, link)| Program::node_record(row, link))
+            .collect::<Result<Vec<_>, _>>()
+            .ok()?;
+        if nodes.len() != self.program.ui.nodes.len() {
+            return None;
+        }
+        header["nodes"] = nodes.into();
+        version(&mut header);
+        #[derive(serde::Serialize)]
+        struct PartialView<'a> {
+            #[serde(flatten)]
+            header: serde_json::Value,
+            styles: Vec<&'a RawValue>,
+        }
+        let commas = retained.len() - usize::from(changed.is_empty());
+        let mut bytes = b"%[".to_vec();
+        serde_json::to_writer(&mut bytes, &retained).ok()?;
+        bytes.push(b',');
+        let start = bytes.len();
+        serde_json::to_writer(
+            &mut bytes,
+            &PartialView {
+                header,
+                styles: changed,
+            },
+        )
+        .ok()?;
+        let size = bytes.len() - start + saved + commas;
+        bytes.push(b']');
+        (bytes.len() < size).then_some((bytes, size))
+    }
     pub fn program(&self) -> &Program {
         &self.program
     }
@@ -386,6 +449,13 @@ fn edit(slot: usize, old: &str, new: &str) -> Option<StyleEdit> {
                     let left = x.get(name).map(|v| v.get());
                     let right = y.get(name).map(|v| v.get());
                     if left != right {
+                        // Minimum dimensions default to auto, never to length zero.
+                        // Restrict overlays to existing, literal dimensions.
+                        if name.starts_with("min_size.")
+                            && !left.is_some_and(|s| s.starts_with("\"length("))
+                        {
+                            return None;
+                        }
                         change.edges.insert(
                             name.clone(),
                             right.map(serde_json::from_str).transpose().ok()?,
@@ -579,6 +649,98 @@ mod tests {
             prior = next;
         }
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn watch_shifted_source_keeps_background_origin() {
+        use std::fs;
+        let dir = std::env::temp_dir().join(format!("watch-background-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        fs::create_dir(dir.join("art")).unwrap();
+        let path = dir.join("App.rv");
+        fs::write(dir.join("art/picture.css"),".photo{background-image:url('./local.png');background-size:cover;background-repeat:no-repeat}").unwrap();
+        fs::write(dir.join("art/local.png"), b"image").unwrap();
+        let mut revision = WatchRevision::default();
+        for text in [
+            "A",
+            "a much longer string that changes the base of the imported declarations by many bytes",
+        ] {
+            fs::write(
+                &path,
+                format!(
+                    r#"<template><window><div>{text}</div><div class="photo"/></window></template>
+<script lang="rust">type State=i32;</script>
+<style src="./art/picture.css"></style>"#
+                ),
+            )
+            .unwrap();
+            let (p, next) = revision.compile(&path, None, Default::default()).unwrap();
+            let full = crate::compile_watch(&path, None).unwrap();
+            assert_eq!(
+                p.development_ir("software", "desktop").unwrap(),
+                full.development_ir("software", "desktop").unwrap()
+            );
+            if text != "A" {
+                assert!(next.timings.misses.contains_key("source"));
+            }
+            revision = next;
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn watch_paint_delta_reconstructs_full_view_after_edits() {
+        use std::fs;
+        let dir = std::env::temp_dir().join(format!("paint-delta-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("App.rv");
+        let siblings = (1..20)
+            .map(|i| format!(r#"<div style="width:{i}px"></div>"#))
+            .collect::<String>();
+        let mut revision = WatchRevision::default();
+        let mut state = None;
+        for (gap, word) in [
+            (1, "A"),
+            (2, "A"),
+            (1, "A"),
+            (1, "Alpha"),
+            (1, "<span>Alpha</span>"),
+        ] {
+            fs::write(
+                &path,
+                format!(
+                    r#"<template><window><div class="row"><div>{word}</div>{siblings}</div></window></template>
+<script lang="rust">type State=i32;</script>
+<style>.row{{gap:{gap}px}}</style>"#
+                ),
+            )
+            .unwrap();
+            let (p, mut next) = revision.compile(&path, None, Default::default()).unwrap();
+            let frame = p.watch_frame("software", &mut next).unwrap();
+            let full = crate::compile_watch(&path, None)
+                .unwrap()
+                .development_ir("software", "desktop")
+                .unwrap();
+            let size = serde_json::to_vec(&full).unwrap().len();
+            if let Some(old) = &state {
+                let (body, n) = frame.paint_delta(old, &[0].into(), |_| {}).unwrap();
+                assert_eq!(size, n);
+                let (slots, mut doc): (Vec<usize>, Value) =
+                    serde_json::from_slice(&body[1..]).unwrap();
+                assert!(!slots.contains(&0));
+                for i in slots {
+                    doc["styles"]
+                        .as_array_mut()
+                        .unwrap()
+                        .insert(i, serde_json::from_str(&old.paints[i]).unwrap());
+                }
+                assert_eq!(doc, full);
+            }
+            revision = next;
+            state = Some(frame.accept(size));
+        }
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(dir).unwrap();
     }
 
     #[test]
