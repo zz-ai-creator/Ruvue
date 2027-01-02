@@ -246,8 +246,11 @@ impl WindowState {
                     Err(e) => Err(e),
                 }
             } else if let Some(delta) = input.strip_prefix('!') {
-                if watch.snapshot_required || !self.live.apply_style_edits(scene,delta,32_000_000.) {
-                    // A timeout duplicate must not commit after fallback was requested.
+                // Web animations can apply compositor state outside the CSS variant.
+                let animated_wrapper=self.bridge.effects.borrow().animations.values().any(|animation| {
+                    self.live.by_instance(animation.instance).is_some_and(|(key,_)| self.live.document_wrapper(key.0))
+                });
+                if watch.snapshot_required || animated_wrapper || !self.live.apply_style_edits(scene,delta,32_000_000.) {
                     watch.snapshot_required = true;
                     // Refusal is side-effect free. Retry this same revision as a snapshot.
                     println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);

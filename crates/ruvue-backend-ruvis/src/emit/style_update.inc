@@ -96,21 +96,43 @@ impl Live {
         }
     }
 
+    fn document_wrapper(&self, index: usize) -> bool {
+        matches!(self.specs[index].source_tag, "html" | "body")
+    }
+
     fn layout_fits(&self, scene: &mut Scene, pixel_limit: f64) -> bool {
         if scene.resolved_width(scene.root()).is_err() {
             return false;
         }
         let scale = f64::from(scene.scale_factor());
-        self.mounted
-            .values()
-            .all(|m| match scene.layout_boxes(m.handle) {
+        let doc=document();
+        self.mounted.iter().all(|(key,m)| match scene.layout_boxes(m.handle) {
                 Ok(Some(b)) => {
                     let [w, h] = b.border_size.map(|d| (f64::from(d) * scale).ceil() + 2.);
                     let fits = w >= 2. && h >= 2. && w * h <= pixel_limit;
-                    if !fits && std::env::var_os("RUVUE_WATCH_AUDIT").is_some() {
-                        eprintln!("watch snapshot_reason=raster width={w} height={h}");
+                    if fits { return true; }
+                    let n=&doc.nodes[key.0];
+                    let p=&doc.styles[paint_slot(&doc,key.0,m.variant)];
+                    let empty=matches!(scene.properties(m.handle),Ok((Visual::Empty,_)));
+                    // The document's layout-only wrappers have no raster of
+                    // their own. Bound the full physical viewport (including
+                    // the same rounding guard), and still check every child.
+                    let [vw,vh]=scene.physical_size().map(|x| f64::from(x)+2.);
+                    let visible=w.is_finite() && h.is_finite() && w>=2. && h>=2.
+                        && vw*vh<=pixel_limit && empty
+                        && self.document_wrapper(key.0)
+                        && !self.animations.keys().any(|(handle,_)| *handle==m.handle)
+                        && m.inline.is_empty() && !m.css_scroll
+                        && !self.css_clocks.contains_key(&m.handle)
+                        && plain_paint_variant(&self.specs[key.0],m.variant)
+                        && p.background.is_none() && !p.compositing_hint
+                        && p.shadows.is_empty() && p.border.is_none()
+                        && p.sides.iter().all(Option::is_none)
+                        && p.inset_outline.is_none() && p.outer_outline.is_none();
+                    if std::env::var_os("RUVUE_WATCH_AUDIT").is_some() {
+                        eprintln!("watch raster tag={} width={w} height={h} empty={empty} visible_only={visible}",n.source_tag);
                     }
-                    fits
+                    visible
                 }
                 Ok(None) => true,
                 Err(_) => false,

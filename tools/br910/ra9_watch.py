@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import queue
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -13,17 +12,22 @@ import psutil
 from watch import read_events
 
 
-def run(cli, output, width, repeats=5):
+def run(cli, output, width, repeats=5, painted=False, expect_local=False, layer=False):
     with tempfile.TemporaryDirectory(dir=output.parent) as folder:
         entry = Path(folder) / "App.rv"
         css = entry.with_name("style.css")
         nodes = "".join('<div class="{}"></div>'.format("cold" if i % 10 else "hot") for i in range(10000))
+        if painted:
+            nodes = f'<div class="sheet">{nodes}</div>'
         entry.write_text(f'<template width="{width}px" height="600px">{nodes}</template>\n'
                          '<script lang="rust">type State=i32;</script>\n<style src="./style.css"></style>',
                          encoding="utf8")
 
+        effect = "body{opacity:0.9}" if layer else ".sheet{background-color:#345678}" if painted else ""
+        fallback = painted or layer
+
         def save(key, n):
-            css.write_text(".cold{width:4px;height:4px}.hot{width:8px;height:8px;--gap:2px;"
+            css.write_text(effect + ".cold{width:4px;height:4px}.hot{width:8px;height:8px;--gap:2px;"
                            f"min-width:{n if key == 'minimum' else 5}px;"
                            f"padding:{n if key == 'padding' else 5}px var(--gap)}}", encoding="utf8")
 
@@ -55,6 +59,12 @@ def run(cli, output, width, repeats=5):
                         meta["revision"] != rev or bool(meta["sent"]) != bool(rev)):
                     raise RuntimeError(batch)
                 if rev:
+                    if expect_local or fallback:
+                        patch = 75 if key == "minimum" else 103
+                        expected = patch + (meta["full_bytes"] if fallback else 0)
+                        if (meta["snapshot"] != fallback or meta["local"] == fallback
+                                or meta["bytes"] != expected):
+                            raise RuntimeError(batch)
                     row = dict(width=width, key=key, restore=not rev % 2, elapsed_us=(end-start)//1000,
                                cli_rss=proc.memory_info().rss, host_rss=psutil.Process(pid).memory_info().rss,
                                **meta)
@@ -75,6 +85,16 @@ def run(cli, output, width, repeats=5):
 
 
 if __name__ == "__main__":
-    result = Path(sys.argv[2]).resolve()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cli", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("width", type=int, nargs="?", default=800)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--painted", action="store_true", help="require exactly one fallback snapshot")
+    mode.add_argument("--layer", action="store_true", help="require fallback for an oversized body with opacity")
+    mode.add_argument("--local", action="store_true", help="require only a local style patch")
+    args = parser.parse_args()
+    result = args.output.resolve()
     result.parent.mkdir(exist_ok=True, parents=True)
-    run(Path(sys.argv[1]).resolve(), result, int(sys.argv[3]) if len(sys.argv)>3 else 800)
+    run(args.cli.resolve(), result, args.width, 1 if args.painted or args.layer else 5, args.painted, args.local, args.layer)

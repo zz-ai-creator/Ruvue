@@ -775,7 +775,7 @@ fn watch(
 ) -> Result<std::process::ExitStatus> {
     use ruvue_backend_ruvis::WatchRevision;
     use std::time::Instant;
-    use std::{io::Write, process::Stdio, time::Duration};
+    use std::{io::Write, process::Stdio};
     let audit = env::var_os("RUVUE_WATCH_AUDIT").is_some();
     let Subscription {
         _watcher,
@@ -819,13 +819,18 @@ fn watch(
         let prefix = format!("@ruvue-watch {session} ");
         let ended = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let exited = ended.clone();
+        enum Reply {
+            Status(String),
+            Exit,
+            PipeClosed,
+        }
         let (send, acks) = std::sync::mpsc::channel();
         let process = child.clone();
         let exit_tx = send.clone();
         std::thread::spawn(move || {
             let _ = process.wait();
             exited.store(true, std::sync::atomic::Ordering::Release);
-            let _ = exit_tx.send(None);
+            let _ = exit_tx.send(Reply::Exit);
             let _ = eof.try_send(());
         });
         std::thread::spawn(move || {
@@ -835,7 +840,9 @@ fn watch(
             {
                 if let Some(status) = row.strip_prefix(prefix.as_bytes()) {
                     if send
-                        .send(Some(String::from_utf8_lossy(status).trim().to_string()))
+                        .send(Reply::Status(
+                            String::from_utf8_lossy(status).trim().to_string(),
+                        ))
                         .is_err()
                     {
                         break;
@@ -846,6 +853,9 @@ fn watch(
                     let _ = out.write_all(b"\n");
                 }
             }
+            // The process waiter still owns a sender. EOF or a read error
+            // must independently release a pending commit.
+            let _ = send.send(Reply::PipeClosed);
         });
         let mut input = child.take_stdin().unwrap();
         // Seed fingerprints once. Any notification since subscription must be
@@ -1006,50 +1016,43 @@ fn watch(
                         revision + 1,
                         payload,
                     );
-                    let mut transmit = || -> std::io::Result<()> {
-                        bytes += payload.len();
-                        write!(input, "{frame} ")?;
-                        input.write_all(payload)?;
-                        input.write_all(b"\n")?;
-                        input.flush()
-                    };
-                    transmit()?;
-                    let mut sent = std::time::Instant::now();
-                    // One outstanding revision. A save during processing is
-                    // picked up by the next source scan, including a revert.
-                    loop {
-                        match acks
-                            .recv_timeout(Duration::from_secs(3).saturating_sub(sent.elapsed()))
+                    // The child owns the only reader of this reliable pipe. A
+                    // pending frame can wait for composition, a drag or a slow
+                    // trial. Only an explicit snapshot response needs more data.
+                    bytes += payload.len();
+                    write!(input, "{frame} ")?;
+                    input.write_all(payload)?;
+                    input.write_all(b"\n")?;
+                    input.flush()?;
+                    match acks.recv() {
+                        Ok(Reply::Status(reply)) if reply == format!("{frame} ok") => {
+                            revision += 1;
+                            local = patch.is_some();
+                            break 'send;
+                        }
+                        Ok(Reply::Status(reply))
+                            if patch.is_some() && reply == format!("{frame} snapshot") =>
                         {
-                            Ok(Some(reply)) if reply == format!("{frame} ok") => {
-                                revision += 1;
-                                local = patch.is_some();
-                                break 'send;
+                            let data = encode()?;
+                            if data.len() != size {
+                                return Err("Watch document length mismatch".into());
                             }
-                            Ok(Some(reply))
-                                if patch.is_some() && reply == format!("{frame} snapshot") =>
-                            {
-                                let data = encode()?;
-                                if data.len() != size {
-                                    return Err("Watch document length mismatch".into());
-                                }
-                                snapshot = Some(data);
-                                patch = None;
-                                continue 'send;
-                            }
-                            Ok(Some(reply)) if reply == format!("{frame} reject") => {
-                                success = false;
-                                break 'send;
-                            }
-                            Ok(None) => return Ok(child.wait()?),
-                            Ok(Some(reply)) => {
-                                eprintln!("Unexpected view reply {reply}");
-                            }
-                            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                                transmit()?;
-                                sent = std::time::Instant::now();
-                            }
-                            Err(_) => return Ok(child.wait()?),
+                            snapshot = Some(data);
+                            patch = None;
+                            continue 'send;
+                        }
+                        Ok(Reply::Status(reply)) if reply == format!("{frame} reject") => {
+                            success = false;
+                            break 'send;
+                        }
+                        Ok(Reply::Exit) => return Ok(child.wait()?),
+                        Ok(Reply::Status(reply)) => {
+                            return Err(format!("Unexpected view reply {reply}").into());
+                        }
+                        Ok(Reply::PipeClosed) | Err(_) => {
+                            return Err(
+                                "Watch host closed the acknowledgement pipe before commit".into()
+                            );
                         }
                     }
                 }
