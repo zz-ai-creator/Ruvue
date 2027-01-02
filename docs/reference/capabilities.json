@@ -2899,6 +2899,8 @@
         ":draggable",
         "autofocus",
         "className",
+        ":aria-busy",
+        ":aria-hidden",
         "@dblclick",
         "@contextmenu"
       ],
@@ -3582,6 +3584,8 @@
         ":draggable",
         "aria-level",
         "className",
+        ":aria-busy",
+        ":aria-hidden",
         "@dblclick",
         "@contextmenu",
         "@scroll",
@@ -14508,8 +14512,11 @@
         "probe": 9
       },
       "animation-duration": {
+        "boundString": false,
+        "impact": "Animation",
         "inlineSlot": "animation-duration",
-        "probe": 10
+        "probe": 10,
+        "valueKind": "Durations"
       },
       "animation-fill-mode": {
         "probe": 11
@@ -14542,8 +14549,11 @@
         "probe": 20
       },
       "background": {
+        "boundString": true,
+        "impact": "Paint",
         "inlineSlot": "background",
-        "probe": 21
+        "probe": 21,
+        "valueKind": "Color"
       },
       "background-attachment": {
         "probe": 22
@@ -14556,15 +14566,21 @@
       },
       "background-color": {
         "animation": true,
+        "boundString": true,
+        "impact": "Paint",
         "inlineSlot": "background",
         "probe": 25,
-        "transition": true
+        "transition": true,
+        "valueKind": "Color"
       },
       "background-image": {
         "animation": true,
+        "boundString": false,
+        "impact": "Paint",
         "inlineSlot": "background-image",
         "probe": 26,
-        "transition": true
+        "transition": true,
+        "valueKind": "Image"
       },
       "background-origin": {
         "probe": 27
@@ -14733,9 +14749,12 @@
       },
       "border-radius": {
         "animation": true,
+        "boundString": false,
+        "impact": "Paint",
         "inlineSlot": "border-radius",
         "probe": 81,
-        "transition": true
+        "transition": true,
+        "valueKind": "Radius"
       },
       "border-right": {
         "probe": 82
@@ -14787,10 +14806,13 @@
       },
       "bottom": {
         "animation": true,
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "bottom",
         "probe": 98,
         "scalar": true,
-        "transition": true
+        "transition": true,
+        "valueKind": "SignedLength"
       },
       "box-decoration-break": {
         "probe": 99
@@ -14838,9 +14860,12 @@
       },
       "color": {
         "animation": true,
+        "boundString": true,
+        "impact": "InheritedPaint",
         "inlineSlot": "color",
         "probe": 113,
-        "transition": true
+        "transition": true,
+        "valueKind": "Color"
       },
       "color-interpolation": {
         "probe": 114
@@ -14859,9 +14884,13 @@
       },
       "column-gap": {
         "animation": true,
+        "boundString": true,
+        "impact": "Layout",
+        "inlineSlot": "column-gap",
         "probe": 119,
         "scalar": true,
-        "transition": true
+        "transition": true,
+        "valueKind": "Length"
       },
       "column-height": {
         "probe": 120
@@ -15028,9 +15057,12 @@
         "probe": 173
       },
       "flex-basis": {
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "flex-basis",
         "probe": 174,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "Length"
       },
       "flex-direction": {
         "probe": 175
@@ -15039,17 +15071,23 @@
         "probe": 176
       },
       "flex-grow": {
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "flex-grow",
         "probe": 177,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "Ratio"
       },
       "flex-line-count": {
         "probe": 178
       },
       "flex-shrink": {
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "flex-shrink",
         "probe": 179,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "Ratio"
       },
       "flex-wrap": {
         "probe": 180
@@ -15142,8 +15180,11 @@
         "probe": 209
       },
       "gap": {
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "gap",
-        "probe": 210
+        "probe": 210,
+        "valueKind": "Length"
       },
       "grid": {
         "probe": 211
@@ -15204,10 +15245,13 @@
       },
       "height": {
         "animation": true,
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "height",
         "probe": 227,
         "scalar": true,
-        "transition": true
+        "transition": true,
+        "valueKind": "Length"
       },
       "hyphenate-character": {
         "probe": 228
@@ -15278,10 +15322,13 @@
       },
       "left": {
         "animation": true,
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "left",
         "probe": 250,
         "scalar": true,
-        "transition": true
+        "transition": true,
+        "valueKind": "SignedLength"
       },
       "letter-spacing": {
         "probe": 251
@@ -15312,9 +15359,12 @@
       },
       "margin": {
         "animation": true,
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "margin",
         "probe": 260,
-        "transition": true
+        "transition": true,
+        "valueKind": "SignedLength"
       },
       "margin-block": {
         "probe": 261
@@ -15326,8 +15376,12 @@
         "probe": 263
       },
       "margin-bottom": {
+        "boundString": true,
+        "impact": "Layout",
+        "inlineSlot": "margin-bottom",
         "probe": 264,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "SignedLength"
       },
       "margin-inline": {
         "probe": 265
@@ -15339,16 +15393,28 @@
         "probe": 267
       },
       "margin-left": {
+        "boundString": true,
+        "impact": "Layout",
+        "inlineSlot": "margin-left",
         "probe": 268,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "SignedLength"
       },
       "margin-right": {
+        "boundString": true,
+        "impact": "Layout",
+        "inlineSlot": "margin-right",
         "probe": 269,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "SignedLength"
       },
       "margin-top": {
+        "boundString": true,
+        "impact": "Layout",
+        "inlineSlot": "margin-top",
         "probe": 270,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "SignedLength"
       },
       "marker": {
         "probe": 271
@@ -15424,36 +15490,48 @@
         "probe": 294
       },
       "max-height": {
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "max-height",
         "probe": 295,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "Length"
       },
       "max-inline-size": {
         "declarationKey": "max-width",
         "probe": 296
       },
       "max-width": {
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "max-width",
         "probe": 297,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "Length"
       },
       "min-block-size": {
         "declarationKey": "min-height",
         "probe": 298
       },
       "min-height": {
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "min-height",
         "probe": 299,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "Length"
       },
       "min-inline-size": {
         "declarationKey": "min-width",
         "probe": 300
       },
       "min-width": {
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "min-width",
         "probe": 301,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "Length"
       },
       "mix-blend-mode": {
         "probe": 302
@@ -15486,8 +15564,12 @@
       },
       "opacity": {
         "animation": true,
+        "boundString": true,
+        "impact": "Composite",
+        "inlineSlot": "opacity",
         "probe": 311,
-        "transition": true
+        "transition": true,
+        "valueKind": "Opacity"
       },
       "order": {
         "probe": 312
@@ -15553,9 +15635,12 @@
       },
       "padding": {
         "animation": true,
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "padding",
         "probe": 332,
-        "transition": true
+        "transition": true,
+        "valueKind": "Length"
       },
       "padding-block": {
         "probe": 333
@@ -15567,8 +15652,12 @@
         "probe": 335
       },
       "padding-bottom": {
+        "boundString": true,
+        "impact": "Layout",
+        "inlineSlot": "padding-bottom",
         "probe": 336,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "Length"
       },
       "padding-inline": {
         "probe": 337
@@ -15580,16 +15669,28 @@
         "probe": 339
       },
       "padding-left": {
+        "boundString": true,
+        "impact": "Layout",
+        "inlineSlot": "padding-left",
         "probe": 340,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "Length"
       },
       "padding-right": {
+        "boundString": true,
+        "impact": "Layout",
+        "inlineSlot": "padding-right",
         "probe": 341,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "Length"
       },
       "padding-top": {
+        "boundString": true,
+        "impact": "Layout",
+        "inlineSlot": "padding-top",
         "probe": 342,
-        "scalar": true
+        "scalar": true,
+        "valueKind": "Length"
       },
       "page": {
         "probe": 343
@@ -15641,10 +15742,13 @@
       },
       "right": {
         "animation": true,
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "right",
         "probe": 359,
         "scalar": true,
-        "transition": true
+        "transition": true,
+        "valueKind": "SignedLength"
       },
       "rotate": {
         "animation": true,
@@ -15653,9 +15757,13 @@
       },
       "row-gap": {
         "animation": true,
+        "boundString": true,
+        "impact": "Layout",
+        "inlineSlot": "row-gap",
         "probe": 361,
         "scalar": true,
-        "transition": true
+        "transition": true,
+        "valueKind": "Length"
       },
       "ruby-align": {
         "probe": 362
@@ -15952,19 +16060,25 @@
       },
       "top": {
         "animation": true,
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "top",
         "probe": 459,
         "scalar": true,
-        "transition": true
+        "transition": true,
+        "valueKind": "SignedLength"
       },
       "touch-action": {
         "probe": 460
       },
       "transform": {
         "animation": true,
+        "boundString": false,
+        "impact": "Transform",
         "inlineSlot": "transform",
         "probe": 461,
-        "transition": true
+        "transition": true,
+        "valueKind": "Transform"
       },
       "transform-box": {
         "probe": 462
@@ -16041,10 +16155,13 @@
       },
       "width": {
         "animation": true,
+        "boundString": true,
+        "impact": "Layout",
         "inlineSlot": "width",
         "probe": 485,
         "scalar": true,
-        "transition": true
+        "transition": true,
+        "valueKind": "Length"
       },
       "will-change": {
         "probe": 486

@@ -1,0 +1,8 @@
+[
+  {"screenshot":"target/event-matrix/reactive-base.png"},
+  {"click":"Flip"},
+  {"screenshot":"target/event-matrix/reactive-update.png"},
+  {"click":"Flip"},
+  {"screenshot":"target/event-matrix/reactive-restore.png"},
+  {"assertVisible":"Flip"}
+]

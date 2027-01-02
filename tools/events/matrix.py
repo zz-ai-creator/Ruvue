@@ -146,7 +146,7 @@ def main():
         "DialogEnd", "BackdropFocus", "ScopedOrder", "ScopedHost", "ManualOverlay",
         "DocumentCapture", "ActivationForm", "PathElement", "ClientRect", "TabDelegation",
         "ConditionalRelay", "RelayModifiers", "InlineChoice", "InlineClick", "Direction",
-        "MaxHeight", "Crumb", "Busy", "Inert", "GroupHeading", "OptionalForward", "CollectionHost",
+        "ReactiveStyle", "MaxHeight", "Crumb", "Busy", "Inert", "GroupHeading", "OptionalForward", "CollectionHost",
         "MenuAttributes", "MenuRole", "RedirectFocus", "DetachedFocus", "ModalFocus",
         "MenuDelegate", "PaintOrder", "SwitchInput", "BoundRadio", "BoundCheck", "CancelEdit",
         "CancelMove", "RangeInput", "OptionalLink", "SlotForward", "SelectSilent", "SelectRebind",
@@ -204,6 +204,13 @@ def main():
                 css = source.read_text(encoding="utf8").replace("100ms linear;", f"100ms linear {fill};")
                 source = out / f"{case}-{entry}.rv"
                 source.write_text(css, encoding="utf8")
+            if case == "ReactiveStyle":
+                frames = [out / f"{case}-{mode}-{phase}.png" for phase in ("base", "update", "restore")]
+                for step, frame in zip((s for s in steps if "screenshot" in s), frames, strict=True):
+                    frame.unlink(missing_ok=True)
+                    step["screenshot"] = frame.resolve().as_posix()
+                scenario = out / f"{case}-{mode}-steps.json"
+                scenario.write_text(json.dumps(steps), encoding="utf8")
             env = os.environ.copy()
             env.pop("RUVUE_DEV_HOST", None)
             if case in ("RebindOnce","RebindDialog"):
@@ -223,6 +230,28 @@ def main():
             if actual != (engine, mode, False):
                 raise RuntimeError(f"Unexpected host in {path}: {actual}")
             verify_steps(result, actions, path)
+            if case == "ReactiveStyle":
+                from PIL import Image
+                scale = float(args.scale)
+                base, update, restore = [Image.open(f).convert("RGB") for f in frames]
+                def probe(image, x, y, rgb):
+                    actual = image.getpixel((int(x * scale), int(y * scale)))
+                    if actual != rgb:
+                        raise RuntimeError(f"{path} at {x},{y}: {actual} != {rgb}")
+                if base.size != restore.size or base.tobytes() != restore.tobytes():
+                    raise RuntimeError(f"Style removal did not restore {path}")
+                for y in (10, 42):
+                    probe(base, 5, y, (255, 0, 0))
+                    probe(base, 25, y, (0, 0, 255))
+                    probe(update, 5, y, (255, 255, 255))
+                    probe(update, 15, y, (255, 127, 127))
+                    probe(update, 34, y, (255, 255, 255))
+                    probe(update, 40, y, (127, 127, 255))
+                probe(update, 15, 2, (255, 255, 255))
+                probe(update, 5, 74, (255, 0, 0))
+                probe(update, 5, 100, (255, 0, 0))
+                for frame in (base, update, restore):
+                    probe(frame, 10, 126, (255, 127, 127))
             if args.require_parity:
                 first = verify_parity(first, result, path)
             if case == "TraceLogin" and "FixtureOnly9" in json.dumps(result):

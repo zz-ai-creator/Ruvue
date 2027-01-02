@@ -75,6 +75,10 @@ fn inline_transform(mut s:&str)->Option<Vec<CssOp>> {
     }
     Some(ops)
 }
+#[allow(dead_code)]
+mod inline_properties {
+// @inline_properties
+}
 mod relative_gradient {
 // @relative_parser
 }
@@ -117,10 +121,13 @@ impl Inline {
     }
 
     fn parse(key: &str, value: &str) -> Result<Option<Self>, String> {
-        // Only the supported property vocabulary is stored in a mounted inline value.
-        const PROPERTIES:&[&str]=&/* @inline_style_keys */;
-        let key=PROPERTIES.iter().copied().chain(["hidden","v-show"]).find(|&k|k==key).ok_or_else(||format!("Unknown inline property {key}"))?;
         let v = value.trim();
+        if matches!(key,"hidden"|"v-show") {
+            let flag=v.parse::<bool>().map_err(|_|format!("Expected a boolean {key} value"))?;
+            return Ok((flag==(key=="hidden")).then_some(Self::Hidden));
+        }
+        let property=inline_properties::inline_property(key).ok_or_else(||format!("Unknown inline property {key}"))?;
+        let key=property.name;
         if key=="animation-duration" {
             if v.is_empty(){return Ok(None)}
             let durations=v.split(',').map(|token|{
@@ -144,16 +151,6 @@ impl Inline {
             if background_url(v).is_none() && relative_gradient::parse(v).is_none(){return Err("Unsupported bound background-image".into())}
             return Ok(Some(Self::BackgroundImage(Some(v.into()))))
         }
-        if key=="hidden" {
-            return match v {"true"=>Ok(Some(Self::Hidden)),"false"=>Ok(None),_=>Err("Expected a boolean hidden value".into())};
-        }
-        if key == "v-show" {
-            return match v {
-                "true" => Ok(None),
-                "false" => Ok(Some(Self::Hidden)),
-                _ => Err("Expected a boolean v-show value".into()),
-            };
-        }
         if !v.is_empty() && matches!(key, "color" | "background") {
             if v == "transparent" {
                 return Ok(Some(Self::Paint(key, 0, true)));
@@ -161,10 +158,10 @@ impl Inline {
             let hex = v
                 .strip_prefix('#')
                 .filter(|h| {
-                    matches!(h.len(), 3 | 6 | 8) && h.bytes().all(|b| b.is_ascii_hexdigit())
+                    matches!(h.len(), 3 | 4 | 6 | 8) && h.bytes().all(|b| b.is_ascii_hexdigit())
                 })
                 .ok_or_else(|| format!("Invalid inline {key}: {v}"))?;
-            let expanded = if hex.len() == 3 {
+            let expanded = if hex.len() <= 4 {
                 hex.chars().flat_map(|c| [c, c]).collect()
             } else {
                 hex.to_owned()
@@ -172,7 +169,7 @@ impl Inline {
             return Ok(Some(Self::Paint(
                 key,
                 u32::from_str_radix(&expanded, 16).unwrap(),
-                hex.len() == 8,
+                expanded.len() == 8,
             )));
         }
         if v.is_empty() {
@@ -181,31 +178,33 @@ impl Inline {
         if (key=="height" && v=="auto") || (matches!(key,"max-height"|"max-width") && v=="none") {
             return Ok(Some(Self::AutoSize(key)));
         }
-        let ratio = matches!(key, "flex-grow" | "flex-shrink");
-        let percent = v.ends_with('%');
-        if key == "border-radius" && percent {
-            return Err("Expected a nonnegative pixel radius".into());
+        let (n,percent)=property.scalar(v).ok_or_else(||format!("Invalid inline {key}: {value}"))?;
+        Ok(Some(Self::Measure(key,n,percent)))
+    }
+    fn append(self, items:&mut Vec<Self>){
+        if let Self::Measure(name,n,percent)=self {
+            let sides=inline_properties::inline_sides(name);
+            if !sides.is_empty(){
+                items.extend(sides.iter().map(|side|Self::Measure(side,n,percent)));
+                return;
+            }
         }
-        let raw = if ratio {
-            v
-        } else {
-            v.strip_suffix('%')
-                .or_else(|| v.strip_suffix("px"))
-                .unwrap_or(v)
-        };
-        let n = raw
-            .parse::<f32>()
-            .ok()
-            .filter(|x| {
-                x.is_finite()
-                    && (*x >= 0. || matches!(key, "left" | "top" | "right" | "bottom" | "margin"))
-            })
-            .ok_or_else(|| format!("Invalid inline {key}: {value}"))?;
-        Ok(Some(Self::Measure(
-            key,
-            if percent { n / 100. } else { n },
-            percent,
-        )))
+        items.push(self);
+    }
+    fn name(&self)->Option<&'static str>{
+        Some(match self {
+            Self::Measure(key,..)|Self::Paint(key,..)|Self::AutoSize(key)=>*key,
+            Self::Transform(_)=>"transform",
+            Self::Durations(_)=>"animation-duration",
+            Self::BackgroundImage(_)=>"background-image",
+            Self::Hidden=>"display",
+            Self::Variable(..)=>return None,
+        })
+    }
+    fn opacity(items:&[Self])->Option<f32>{
+        items.iter().rev().find_map(|item|match item {
+            Self::Measure("opacity",n,_)=>Some(*n),_=>None,
+        })
     }
     fn apply(&self, s: &mut Style, visual: &mut Visual, important: &[&str]) {
         let (k, n, p) = match *self {
@@ -255,6 +254,7 @@ impl Inline {
         match k {
             "$window-top" => set!(s.margin.top),
             "$window-bottom" => set!(s.margin.bottom),
+            "opacity" => {}, // Applied to Effects, not box geometry.
             "width" => set!(s.size.width),
             "height" => set!(s.size.height),
             "min-width" => set!(s.min_size.width),
@@ -1670,14 +1670,10 @@ impl Live {
                     for (slot, &(key, field)) in t.inline.iter().enumerate() {
                         if let Some(name)=key.strip_prefix("$reset=") {
                             if field.is_empty() || read(field)?=="true" {
-                                inline.retain(|item|match item {
-                                    Inline::Measure(k,..)|Inline::Paint(k,..)=>*k!=name,
+                                inline.retain(|item:&Inline|match item {
                                     Inline::Variable(i,_)=>t.inline[*i].0!=name,
-                                    Inline::Transform(_)=>name!="transform",
-                                    Inline::Durations(_)=>name!="animation-duration",
-                                    Inline::BackgroundImage(_)=>name!="background-image",
-                                    Inline::AutoSize(k)=>*k!=name,
                                     Inline::Hidden=>true,
+                                    _=>item.name().is_none_or(|k|k!=name && !inline_properties::inline_sides(name).contains(&k)),
                                 });
                             }
                             continue;
@@ -1688,14 +1684,12 @@ impl Live {
                         } else if key=="$css" {
                             for decl in value.split(';').map(str::trim).filter(|s| !s.is_empty()) {
                                 let (name,raw)=decl.split_once(':').ok_or("Expected a CSS declaration")?;
-                                let key=match name.trim(){
-                                    "background-color"=>"background",
-                                    name=>["color","background","width","height","min-width","min-height","max-width","max-height","gap","left","right","top","bottom","margin","padding","flex-basis","flex-grow","flex-shrink"].into_iter().find(|k|*k==name).ok_or_else(||format!("Unsupported bound style {name}"))?
-                                };
-                                if let Some(item)=Inline::parse(key,raw)?{inline.push(item)}
+                                let key=inline_properties::inline_property(name.trim()).filter(|p|p.string)
+                                    .ok_or_else(||format!("Unsupported bound style {name}"))?.name;
+                                if let Some(item)=Inline::parse(key,raw)?{item.append(&mut inline)}
                             }
                         } else if let Some(item) = Inline::parse(key, &value)? {
-                            inline.push(item)
+                            item.append(&mut inline)
                         }
                     }
                     let disabled = match t.disabled {
@@ -3212,15 +3206,10 @@ impl Live {
             if !important.is_empty() {
                 d.inline.retain(|item| {
                     let name = match item {
-                        Inline::Measure(key,..) | Inline::Paint(key,..) => *key,
                         Inline::Variable(i,_)=>t.inline[*i].0,
-                        Inline::Transform(_)=>"transform",
-                        Inline::Durations(_)=>"animation-duration",
-                    Inline::BackgroundImage(_)=>"background-image",
-                        Inline::AutoSize(k) => *k,
-                        Inline::Hidden => "display",
+                        _=>item.name().unwrap(),
                     };
-                    !important.contains(&name) && !(important.contains(&"inset") && matches!(name,"top"|"left"|"bottom"|"right"))
+                    !important.contains(&name) && !important.iter().any(|k| inline_properties::inline_sides(k).contains(&name)) && !(important.contains(&"inset") && matches!(name,"top"|"left"|"bottom"|"right"))
                 });
             }
             // A logical parent may be boxless. Read this occurrence's slots
@@ -3411,6 +3400,24 @@ impl Live {
             let width = layout.size.width;
             let height = layout.size.height;
             let mut fx = (t.effects)(variant);
+            if let Some(ops)=d.inline.iter().rev().find_map(|item|match item{Inline::Transform(ops)=>Some(ops),_=>None}) {
+                let plan=std::sync::Arc::make_mut(fx.plan.get_or_insert_with(Default::default));
+                plan.base.retain(|(key,_)|key!="transform");
+                plan.base.push(("transform".into(),CssValue::Transform(ops.clone())));
+                fx.transform=ui::Affine::default();
+            }
+            // Retiring transitions must see the remaining inline endpoints once.
+            let retiring=fx.plan.is_none() && prev.as_ref().is_some_and(|m|self.css_clocks.contains_key(&m.handle))
+                && !d.inline.is_empty();
+            if retiring {fx.plan=Some(Default::default());}
+            if let Some(value)=Inline::opacity(&d.inline) {
+                fx.opacity=value;
+                if let Some(plan)=&mut fx.plan {
+                    let plan=std::sync::Arc::make_mut(plan);
+                    plan.base.retain(|(key,_)|key!="opacity");
+                    plan.base.push(("opacity".into(),CssValue::Scalar(value)));
+                }
+            }
             if let Some(plan)=&mut fx.plan
                 && let Some(Inline::Durations(times))=d.inline.iter().rev().find(|v|matches!(v,Inline::Durations(_))) {
                 for (index,animation) in std::sync::Arc::make_mut(plan).animations.iter_mut().enumerate(){
@@ -3426,11 +3433,15 @@ impl Live {
                     plan.base.push(("max-height".into(),CssValue::Length(if *percent{[0.,*value]}else{[*value,0.]})));
                 }
             }
-            if let Some(ops)=d.inline.iter().rev().find_map(|item|match item{Inline::Transform(ops)=>Some(ops),_=>None}) {
-                let plan=std::sync::Arc::make_mut(fx.plan.get_or_insert_with(Default::default));
-                plan.base.retain(|(key,_)|key!="transform");
-                plan.base.push(("transform".into(),CssValue::Transform(ops.clone())));
-                fx.transform=ui::Affine::default();
+            if let Some(plan)=&mut fx.plan {
+                for item in &d.inline {
+                    if let Inline::Measure(key,n,percent)=*item
+                        && matches!(key,"row-gap"|"column-gap"|"padding-left"|"padding-right"|"padding-top"|"padding-bottom"|"margin-left"|"margin-right"|"margin-top"|"margin-bottom") {
+                        let base=&mut std::sync::Arc::make_mut(plan).base;
+                        base.retain(|(k,_)|k!=key);
+                        base.push((key.into(),CssValue::Length(if percent{[0.,n]}else{[n,0.]})));
+                    }
+                }
             }
             // Inline declarations already passed the !important filter. Text has
             // no panel ink, so replace the solid layer instead of the glyph color.
@@ -3725,7 +3736,11 @@ impl Live {
             let old = prev
                 .as_ref()
                 .filter(|m| m.handle == h)
-                .map(|m| /* @revision_effects */ (t.effects)(m.variant));
+                .map(|m| {
+                    let mut prior = /* @revision_effects */ (t.effects)(m.variant);
+                    if let Some(value)=Inline::opacity(&m.inline) { prior.opacity=value; }
+                    prior
+                });
             let old = old.as_ref();
             let reset_text_bg = prev.as_ref().is_some_and(|p|p.handle==h
                 && is_text_visual
@@ -3810,7 +3825,7 @@ impl Live {
                 })).map_err(|e| format!("Background gradient: {e:?}"))?;
             }
             if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
-                css_updates.push((h,fx.plan.clone(),hidden,entering,paint_targets[0]));
+                css_updates.push((h,fx.plan.clone(),hidden,entering,paint_targets[0],retiring));
             }
             // @inline_bidi
             // @inline_middle
@@ -4321,10 +4336,10 @@ impl Live {
                 }
             }
         }
-        for (h,plan,hidden,entering,paint) in css_updates {
+        for (h,plan,hidden,entering,paint,retiring) in css_updates {
             let mut state=self.css_clocks.remove(&h).unwrap_or_default();
             state.apply(scene,h,if hidden {None} else {plan.as_deref()},entering,paint).map_err(|e|format!("CSS motion: {e:?}"))?;
-            if !hidden && plan.is_some(){self.css_clocks.insert(h,state);}
+            if !hidden && !retiring && plan.is_some(){self.css_clocks.insert(h,state);}
         }
         // Measure intrinsic targets after all children and text styles are in place.
         for (h, from, percent, ns, easing) in widths {

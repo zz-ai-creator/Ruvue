@@ -1,6 +1,6 @@
 # 模板属性响应式、样式类型与精准 HMR 计划
 
-初始审计基于 Ruvue 002cf5f6 和 Ruvis 8d56202。本次按 Ruvue b5568d2b 和 [WR0–WR8](webref-audit.zh-CN.md) 复核。范围限于展示及必要交互。下文 RA3–RA10 均为规划，不授予 API 或模板权限。
+初始审计基于 Ruvue 002cf5f6 和 Ruvis 8d56202。本次按 Ruvue b5568d2b 和 [WR0–WR8](webref-audit.zh-CN.md) 复核。范围限于展示及必要交互。RA3–RA5 的实际边界见文末。RA6–RA10 仍为规划，不授予 API 或模板权限。
 
 当前可用范围以同版本 [能力清单](../reference/capabilities.json)、[Lite 调用契约](../reference/lite.zh-CN.md) 和实际宿主为准。
 
@@ -12,10 +12,10 @@
 
 [机器矩阵](style-matrix.json)由 [离线脚本](../../tools/style_matrix_audit.py) 生成。根目录运行 python tools/style_matrix_audit.py。输入是已提交的 [能力快照](../reference/capabilities.json)、[单声明探针](../reference/css-probes.json) 和 CLI 从共享属性表导出的 propertyRegistry。矩阵只供审计，永远不参与授权。生成代码须遵守 [Lite 契约](api-contract.zh-CN.md)。
 
-- 2172 行元素与属性族组合。static 的 listed 表示 attributes 中出现原名。reactive 的 colon 表示明确列出带冒号形式，共 324 项。syntax 是 361 个事件或指令语法项。其余 1487 项未见对应冒号标记，不等于拒绝。通配符、别名和透传须回查原契约，不把 data-* 展开成无限多个属性。
+- 2172 行元素与属性族组合。static 的 listed 表示 attributes 中出现原名。reactive 的 colon 表示明确列出带冒号形式，共 328 项。syntax 是 361 个事件或指令语法项。其余 1483 项未见对应冒号标记，不等于拒绝。通配符、别名和透传须回查原契约，不把 data-* 展开成无限多个属性。
 - Vue 20 行。rustView.directives 列出 10 项，顶层仅 6 项，差额为 v-else、v-else-if、v-text、v-slot。两层范围要分别查。另 5 项模板机制为受限子集，5 项上游指令无清单证据。静态对象键、类条件上限 8、组件声明优先及根属性透传见 rustView 和 [语言规范](../language.zh-CN.md)。
 - CSS 524 行（含此前未枚举的 22 个解析器前缀拼写）为属性名及自定义属性族并集。refs 的 frozen 和 examples 分别指向 probes 与 cssProbes 的零基下标，保留全部 496 和 167 条样本。冻结探针 233 条部分接受、248 条拒绝、15 条重置拒绝。不可将一条声明的解析结果提升为所有值可绘制。cursor、flex-direction、flex-flow、flex-wrap、user-select 有多种观察结果，需按标签和值查证。
-- reactive 的 key 是 22 个发射键加 background-color 规范化入口，不能推断任意单位和标签。variableTarget 是 23 个变量计算目标，与直接绑定各自判定。custom-subset 仅涵盖受限数值、px、百分比及指定数学表达式。class 和 style 根绑定也受控件及视口限制。
+- reactive 的 key 是 33 个发射键加 background-color 规范化入口，不能推断任意单位和标签。variableTarget 是 23 个变量计算目标，与直接绑定各自判定。custom-subset 仅涵盖受限数值、px、百分比及指定数学表达式。class 和 style 根绑定也受控件及视口限制。
 - web 的 snapshot 仅表示 Rust 原生 StyleSnapshot 中存在宽高、透明度、层级等字段。DOM 14、CSSOM 19、Typed OM 30 项候选均未在快照的 web 精确成员列表中命中。not-listed 不否认已有原生方法。references/dom.rs 中有 get_attribute、class_list、class_name，DomTokenList 只读。references.rs 的 computed_style 返回可空快照。effects.rs 有原生动画入口。不得由此推导出可写 CSSOM 或 Typed OM。
 - animation 分列 animations 和 transitions，两表各 24 个名称。hmr 的 slot-candidate 是 17 个可能降低到边距、间距、最小尺寸或纯色槽的名称，不保证能用快速路径。inline-subset 仅指匿名单层全段包装的 class。其余可能通过结构差量或快照更新。? 为证据不足，- 为本行未建模。所有观察均不等于运行验收通过。
 
@@ -23,8 +23,8 @@
 |---|---|---|---|---|---|
 |width|查探针值|长度及变量|原生快照|列出|未确认专用槽|
 |min-width|查探针值|长度及变量|未列|未列|限定已有像素值|
-|padding|查探针值|统一值，变量可达分边|未列|列出|仅已降低的边|
-|opacity|查探针值|未见直接键|原生快照|列出|未确认|
+|padding|查探针值|统一值、分边或变量|未列|列出|仅已降低的边|
+|opacity|查探针值|0 至 1 或 0% 至 100%|原生快照|列出|未确认|
 |max-height|查探针值|有键|未列|源码有处理，清单未列|未确认|
 |offset-distance|div 20% 拒绝|未见直接键|未列|列出|未确认|
 
@@ -51,7 +51,7 @@ WR4 已聚合 524 个 CSS 拼写，WR5 已分类 1811 个标签属性组合，WR
 
 |入口|首批工作|保守边界|
 |---|---|---|
-|模板属性|复验 324 个带冒号组合，按元素和输入类型核对 hidden、disabled、draggable、data-*、alt 等现有路径|布尔属性区分缺失和显式值，ARIA 的 false 可能是字符串。data-* 展开要校验名称。不得按同名 IDL 成员推导绑定|
+|模板属性|复验 328 个带冒号组合，按元素和输入类型核对 hidden、disabled、draggable、data-*、alt 等现有路径|布尔属性区分缺失和显式值，ARIA 的 false 可能是字符串。data-* 展开要校验名称。不得按同名 IDL 成员推导绑定|
 |表单状态|分别核对 input.value、checked、indeterminate、textarea.value、option.selected 的初始值、当前值与受控模型|先验证已有 v-model、:value 与 :value.prop 路径。checked、selected 的反射关系不自动开放同名动态绑定。保留编辑中输入、选区和取消处理|
 |class 与 style|静态键、条件类和已登记对象值优先，按原入口验证数组、字符串与变量|维持现有类条件上限。字符串路径有自己的受限语法，不能直接继承对象路径的全部键。动态参数名、任意 CSS 文本及任意属性写入暂缓|
 |样式新候选|优先 opacity、四边 margin/padding、已有颜色槽，再评估 gap 两轴与更多长度|先覆盖已支持的单位和值。负 margin 与负 padding 分开判定。透明度为合成候选，须验证命中、堆叠与透明组。动画能力逐项证明|
@@ -91,6 +91,16 @@ WR4 已聚合 524 个 CSS 拼写，WR5 已分类 1811 个标签属性组合，WR
 
 [BR40 历史数据](../../tools/br910/watch-cascade-audit.zh-CN.md) 来自 86f8d5f4 的隔离插桩，不能视为当前版本成绩。组件 min-width 保存至呈现中位数 265.6 ms，其中比较 95.7 ms，级联 0 次，含前端的 Style 克隆 2175 次。含变量的 padding 中位数 2287.9 ms，级联 4149 次，变体耗时 1435.3 ms，最终消息仅 841 B。前者优先减少克隆和比较，后者优先缩小依赖失效。两条路径分别衡量。
 
-RA3 先固定当前基准。库内构造单实例、重复组件、千节点列表和共享样式用例，保留历史用例作趋势参考。相同可见结果分别走状态变化、保存与还原、冷编译。固定字体、视口、DPI、渲染器与构建配置，区分首次和预热。每类至少 3 次预热、30 次采样，记录 P50、P95、分配量、峰值内存、复制次数、受影响节点、重级联、布局、损伤及传输字节。状态路径从写入至呈现，开发路径从保存至呈现，另列两者共同的宿主应用段。
+完整性能验收目标如下。库内构造单实例、重复组件、千节点列表和共享样式用例，保留历史用例作趋势参考。相同可见结果分别走状态变化、保存与还原、冷编译。固定字体、视口、DPI、渲染器与构建配置，区分首次和预热。每类至少 3 次预热、30 次采样，记录 P50、P95、分配量、峰值内存、复制次数、受影响节点、重级联、布局、损伤及传输字节。状态路径从写入至呈现，开发路径从保存至呈现，另列两者共同的宿主应用段。
 
 建议先以预热后局部 CSS 保存至呈现 P50 不超过 250 ms、组件样式修改及还原各不超过 500 ms 为实验目标，复测后再确定门禁。不得用减少状态覆盖或放宽像素阈值换取达标。合格的纯值保存不得触发 Rust 重编译或重启。验收还需逐例比较像素、布局、焦点、选区、监听次数、默认行为及资源释放。依赖未变的无关子树不得因本次编辑出现额外重级联。
+
+### RA3–RA5 实施边界
+
+模板、CLI、开发和交付宿主共享 [绑定属性表](../../crates/ruvue-css/src/properties/inline.rs)。propertyRegistry 中 inlineSlot 给出规范化槽，boundString 单独限定运行时声明字符串，valueKind 和 impact 描述值域和直接影响。静态声明、变量目标、动画通道与热更槽仍分别核验。新增四边 padding 和 margin、双轴 gap 以及 opacity。长度允许有限数值、px 和百分比，只有 margin 与定位偏移允许负值。空字符串撤销覆盖。颜色支持 transparent 或 3、4、6、8 位十六进制。简写在动态标量入口只接受单值。对象键保留声明顺序。条件对象的两个分支若要求相反的简写与分边优先级，编译时拒绝，建议分别绑定各边。模板动态绑定遵循 elementContracts，补列 div 和 button 已有的 :aria-busy、:aria-hidden。Vue 语法清单与具体元素允许的指令需同时核对。
+
+[双宿主用例](../../tools/events/ReactiveStyle.rv) 比较动态对象、运行时字符串、静态重要声明与父组件透传，对设置和还原后的像素进行断言。max-height 的过渡另见 MaxHeight 用例。offset-distance 的动画记录不授予动态写入。
+
+开发期同时设置 RUVUE_WATCH_AUDIT=1 和 RUVUE_TRACE_DECLARATIONS=1，在已有计时输出 lower.declaration_trace 中检查变化规则的作用域、选择器、版本内规则和声明位置、标量单位、变量读写与重新分析原因。无法解析依赖时 reads 为 null。记录仅用于解释当前版本，不充当跨版本节点身份。含变量的声明仍执行保守分析。最小宽度及含变量的 padding 修改和还原须与冷编译的 IR 和全部样式表一致。未开放公共 Typed OM 写入或直接 HMR 指令。
+
+本轮基准限于 watch_increment_benchmark 的千节点单点改色。相同机器、开发配置、两版交替各 6 轮，各取 42 个热样本去掉前 3 个，编译至差量生成 P50 从 31.495 ms 到 32.398 ms，P95 从 43.511 ms 到 44.964 ms。两版补丁均为 48 字节，节点编码均为零。该结果不含呈现，不证明提速或端到端零复制。完整性能验收仍须覆盖状态写入、应用、内存与损伤。

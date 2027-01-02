@@ -574,11 +574,16 @@ pub(crate) fn registry(cap: &Value) -> Value {
     for &(name, canonical) in DECLARATION_ALIASES.iter().chain(LOGICAL_SIZES) {
         rows.entry(name).or_insert_with(|| json!({}))["declarationKey"] = canonical.into();
     }
-    for &name in INLINE_STYLE_KEYS {
-        rows.entry(name).or_insert_with(|| json!({}))["inlineSlot"] = name.into();
-    }
-    for &(name, slot) in INLINE_SLOTS {
-        rows.entry(name).or_insert_with(|| json!({}))["inlineSlot"] = slot.into();
+    for (name, spec) in INLINE_PROPERTIES.iter().map(|p| (p.name, p)).chain(
+        INLINE_ALIASES
+            .iter()
+            .map(|&(name, slot)| (name, inline_property(slot).unwrap())),
+    ) {
+        let row = rows.entry(name).or_insert_with(|| json!({}));
+        row["inlineSlot"] = spec.name.into();
+        row["boundString"] = spec.string.into();
+        row["valueKind"] = format!("{:?}", spec.kind).into();
+        row["impact"] = format!("{:?}", spec.impact).into();
     }
     for (field, list) in [
         ("animation", &cap["cssLite"]["animations"]),

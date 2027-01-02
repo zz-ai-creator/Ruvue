@@ -36,8 +36,8 @@
     ]
   },
   "indexHash": "c0832ce9a0ec07953bcfd9dbfe1660ac36759655b16f901cda1df7ff925d2e5d",
-  "matrixHash": "1c7a03c048db24cb57f01ef3d040a20252cd8c929810fd678c22cf6b54ae2217",
-  "capabilitiesHash": "cc6cfd17e44d7ed71b3d255afd09c98219c75d497d8b3524e5ba6f0037919ae9",
+  "matrixHash": "0835adf8056083f38fdbee136b3f80530bf97152ed22a2c0217f5baf15a518a9",
+  "capabilitiesHash": "b6d419a8fa2d6eda6d266c3dcaa2b5714d4f6b5e58f69059f548dcafa9e96cf4",
   "unresolved": [],
   "referenceKinds": [
     "inheritance",
@@ -140,8 +140,8 @@
     },
     "reactive": {
       "custom-subset": 1,
-      "?": 500,
-      "key": 23
+      "?": 489,
+      "key": 34
     },
     "animation": {
       "?": 500,

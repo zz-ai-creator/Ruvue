@@ -1,0 +1,33 @@
+<template width="240px" height="180px" style="background-color:white">
+  <div class="row" :style="{ opacity: fade, padding: '2px', paddingLeft: inset, marginTop: space, gap: inset, columnGap: space }" :aria-busy="active">
+    <div class="red"/><div class="blue"/>
+  </div>
+  <div class="row" :style="css"><div class="red"/><div class="blue"/></div>
+  <div class="row guard" :style="{ opacity: fade, paddingLeft: inset }"><div class="red"/></div>
+  <ReactiveChild :inset="inset" style="padding:2px"/>
+  <div class="row" :class="{ moving: idle }" :style="{ opacity: half, transform: shift }"><div class="red"/></div>
+  <button @click="flip()">Flip</button>
+</template>
+<script lang="rust">
+use crate::views::ReactiveChild;
+#[derive(Default)]
+struct State { active:bool }
+impl State {
+    fn idle(&self)->bool { !self.active }
+    fn half(&self)->String { "0.5".into() }
+    fn shift(&self)->String { "translateX(1px)".into() }
+    fn flip(&mut self){ self.active=!self.active; }
+    fn fade(&self)->String { if self.active { "50%" } else { "" }.into() }
+    fn inset(&self)->String { if self.active { "12px" } else { "" }.into() }
+    fn space(&self)->String { if self.active { "4px" } else { "" }.into() }
+    fn css(&self)->String { if self.active { "opacity:0.5;padding:2px;padding-left:12px;margin-top:4px;gap:12px;column-gap:4px" } else { "" }.into() }
+}
+</script>
+<style>
+.row {display:flex;flex-direction:row;height:24px;width:160px;padding:2px}
+.red,.blue {width:20px;height:20px}
+.red {background-color:#ff0000}
+.blue {background-color:#0000ff}
+.moving {transition:opacity 1s linear}
+.guard {opacity:1!important;padding-left:2px!important}
+</style>

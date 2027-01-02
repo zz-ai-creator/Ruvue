@@ -1,0 +1,4 @@
+<template><div style="height:24px;width:160px" :style="{ paddingLeft: inset }"><div style="width:20px;height:20px;background-color:#ff0000"/></div></template>
+<script lang="rust">
+struct Props { inset:String }
+</script>

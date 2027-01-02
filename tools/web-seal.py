@@ -98,7 +98,7 @@ run(py, "-B", "tools/events/font_faces.py", cli, renderer)
 run(py, "-B", "tools/events/delivery.py", cli, "--extended")
 run(py, "-B", "tools/events/retired_forms.py", cli, "--renderer", renderer)
 run(py, "tools/events/matrix.py", cli, renderer, "--require-parity",
-    "--case", "CommonClick", "--case", "DocumentWheel",
+    "--case", "ReactiveStyle", "--case", "CommonClick", "--case", "DocumentWheel",
     "--case", "SyncDispatch", "--case", "SyncImplicit", "--case", "SyncGuard", "--case", "SyncHelper", "--case", "SyncRemount",
     "--case", "NestedDispatch",
     "--case", "Keyboard",

@@ -399,6 +399,8 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
         add("className");
     }
     if matches!(tag, "button" | "div") {
+        add(":aria-busy");
+        add(":aria-hidden");
         add("@dblclick");
         add("@contextmenu");
     }

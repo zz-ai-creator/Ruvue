@@ -1140,12 +1140,14 @@ impl Pass<'_> {
                     for scope in &n.scopes {
                         if let Some(props) = self.inline_rules.get(&(*scope, key.into())) {
                             for prop in props {
-                                let prop = if prop == "background-color" {
-                                    "background"
-                                } else {
-                                    prop
-                                };
-                                if link.inline.iter().any(|(k, _)| k == prop || k == "$css") {
+                                let prop = ruvue_css::properties::inline_slot(prop);
+                                let sides = ruvue_css::properties::inline_sides;
+                                if link.inline.iter().any(|(k, _)| {
+                                    k == prop
+                                        || k == "$css"
+                                        || sides(k).contains(&prop)
+                                        || sides(prop).contains(&k.as_str())
+                                }) {
                                     let field = if guard.is_empty() {
                                         String::new()
                                     } else {
@@ -1352,7 +1354,7 @@ impl Pass<'_> {
                                 byte: a.byte,
                                 spelling: link.inline.len().to_string(),
                             });
-                        } else if key != "$css" && !INLINE_STYLE_KEYS.contains(&key)
+                        } else if key != "$css" && inline_property(key).is_none()
                             || n.root && (key.contains("width") || key.contains("height"))
                         {
                             return Err(bad());
@@ -2904,7 +2906,19 @@ fn compile_inner(
                     .get(field)
                     .is_some_and(|p| match key.as_str() {
                         "v-show" | "hidden" => p.ty == ValueType::Bool,
-                        "background" | "color" | "$css" => p.ty == ValueType::String,
+                        "$css" => p.ty == ValueType::String,
+                        name if inline_property(name).is_some_and(|prop| {
+                            matches!(
+                                prop.kind,
+                                ruvue_css::properties::ValueKind::Color
+                                    | ruvue_css::properties::ValueKind::Image
+                                    | ruvue_css::properties::ValueKind::Transform
+                                    | ruvue_css::properties::ValueKind::Durations
+                            )
+                        }) =>
+                        {
+                            p.ty == ValueType::String
+                        }
                         _ => matches!(p.ty, ValueType::Int | ValueType::Float | ValueType::String),
                     })
             {
@@ -3795,7 +3809,7 @@ mod development;
 pub use delta::{WatchFrame, WatchState};
 pub use development::LibraryPart;
 
-use ruvue_css::properties::INLINE_STYLE_KEYS;
+use ruvue_css::properties::inline_property;
 
 fn runtime(ui: &StaticUi, links: &[Link], shared: bool, pooled: bool) -> String {
     let inset = ui
@@ -3820,7 +3834,7 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool, pooled: bool) -> String 
             format!(r#""{name}" => ui::OverlayCandidate {{ side: ui::OverlaySide::{side}, align: ui::OverlayAlign::{align} }},"#)
         })
         .collect::<String>();
-    let mut out = include_str!("runtime.inc").replace("\r\n", "\n").replace("// @mount_table",include_str!("mount_table.inc")).replace("// @fixed_bindings",include_str!("fixed.inc")).replace("// @overlay_candidates", &candidates).replace("// @client_bounds",include_str!("client_bounds.inc")).replace("// @transform_values",include_str!("../style/motion/operation.rs")).replace("// @relative_parser",ruvue_css::RELATIVE_GRADIENT_SOURCE).replace("/* @inline_style_keys */", &format!("{INLINE_STYLE_KEYS:?}")).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
+    let mut out = include_str!("runtime.inc").replace("\r\n", "\n").replace("// @mount_table",include_str!("mount_table.inc")).replace("// @fixed_bindings",include_str!("fixed.inc")).replace("// @overlay_candidates", &candidates).replace("// @client_bounds",include_str!("client_bounds.inc")).replace("// @transform_values",include_str!("../style/motion/operation.rs")).replace("// @relative_parser",ruvue_css::RELATIVE_GRADIENT_SOURCE).replace("// @inline_properties",ruvue_css::properties::INLINE_SOURCE).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {
             r#"

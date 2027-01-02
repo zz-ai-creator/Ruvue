@@ -1,28 +1,9 @@
 //! Separate declaration aliases, logical size lowering and inline renderer slots.
-pub const INLINE_STYLE_KEYS: &[&str] = &[
-    "transform",
-    "border-radius",
-    "width",
-    "height",
-    "min-width",
-    "max-width",
-    "min-height",
-    "max-height",
-    "left",
-    "top",
-    "right",
-    "bottom",
-    "gap",
-    "padding",
-    "margin",
-    "flex-basis",
-    "flex-grow",
-    "flex-shrink",
-    "animation-duration",
-    "background",
-    "background-image",
-    "color",
-];
+mod inline;
+pub use inline::*;
+#[doc(hidden)]
+pub const INLINE_SOURCE: &str = include_str!("properties/inline.rs");
+
 macro_rules! aliases {
     ($table:ident, $resolve:ident { $($name:literal => $target:literal,)* }) => {
         pub const $table: &[(&str, &str)] = &[$(($name,$target)),*];
@@ -73,10 +54,6 @@ aliases!(DECLARATION_ALIASES, alias {
     "-webkit-justify-content" => "justify-content",
     "-webkit-order" => "order",
 });
-aliases!(INLINE_SLOTS, inline_slot {
-    "background-color" => "background",
-});
-
 pub fn declaration_key(key: &str) -> &str {
     alias(physical_size(key))
 }
@@ -86,6 +63,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn inline_domains() {
+        let mut seen = std::collections::BTreeSet::new();
+        for p in INLINE_PROPERTIES {
+            assert!(seen.insert(p.name));
+            for side in inline_sides(p.name) {
+                assert_eq!(inline_property(side).unwrap().kind, p.kind);
+            }
+        }
+        let parse = |key: &str, v: &str| inline_property(key).unwrap().scalar(v);
+        assert_eq!(parse("margin-left", "-12%"), Some((-0.12, true)));
+        assert_eq!(parse("opacity", "50%"), Some((0.5, false)));
+        assert!(!inline_property("transform").unwrap().string);
+        for (key, v) in [
+            ("opacity", "1.00000001"),
+            ("opacity", "NaN"),
+            ("opacity", "101%"),
+            ("opacity", "1."),
+            ("gap", "-1px"),
+            ("padding", "-1%"),
+            ("flex-grow", "10%"),
+            ("padding", "1e50px"),
+        ] {
+            assert!(parse(key, v).is_none(), "{key} {v}");
+        }
+    }
+
+    #[test]
     fn declaration_and_inline_names_have_independent_scopes() {
         let mut unique = std::collections::BTreeSet::new();
         for &(source, target) in LOGICAL_SIZES.iter().chain(DECLARATION_ALIASES) {
@@ -93,8 +97,8 @@ mod tests {
             assert_eq!(declaration_key(source), target);
             assert_eq!(declaration_key(target), target);
         }
-        for &(source, slot) in INLINE_SLOTS {
-            assert!(INLINE_STYLE_KEYS.contains(&slot));
+        for &(source, slot) in INLINE_ALIASES {
+            assert!(inline_property(slot).is_some());
             assert_eq!(inline_slot(source), slot);
             assert_eq!(declaration_key(source), source);
         }

@@ -57,6 +57,14 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
         assert_eq!(rows[probe["property"].as_str().unwrap()]["probe"], i);
     }
     assert_eq!(rows["background-color"]["inlineSlot"], "background");
+    assert_eq!(rows["opacity"]["valueKind"], "Opacity");
+    assert_eq!(rows["opacity"]["impact"], "Composite");
+    assert_eq!(rows["margin-left"]["valueKind"], "SignedLength");
+    assert_eq!(rows["padding-left"]["valueKind"], "Length");
+    assert_eq!(rows["column-gap"]["boundString"], true);
+    assert_eq!(rows["transform"]["boundString"], false);
+    assert_eq!(rows["max-height"]["boundString"], true);
+    assert!(rows["offset-distance"].get("inlineSlot").is_none());
     assert!(rows["background-color"].get("declarationKey").is_none());
     assert_eq!(rows["grid-gap"]["declarationKey"], "gap");
     assert_eq!(rows["--*"]["customFamily"], true);

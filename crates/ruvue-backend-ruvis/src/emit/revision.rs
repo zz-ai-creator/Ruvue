@@ -33,6 +33,8 @@ pub struct WatchTimings {
     pub cascades: usize,
     pub memo_hits: usize,
     pub patched_variants: usize,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    declaration_trace: Vec<serde_json::Value>,
     pub misses: BTreeMap<&'static str, usize>,
     pub converged: usize,
     pub budget_exceeded: bool,
@@ -53,6 +55,12 @@ struct Environment {
 // The serialized CSS contract omits source, rank and diagnostic fields.
 // Compare the effective rules after expansion and relation binding instead.
 fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
+    compare_rule(a, b, false)
+}
+
+// Selector analysis can survive a value-only edit. Computed style and paint
+// still use the strict comparison, including declaration source positions.
+fn compare_rule(a: &StyleRule, b: &StyleRule, analysis: bool) -> bool {
     let StyleRule {
         font_face,
         starting,
@@ -95,7 +103,7 @@ fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
         && *prefers_dark == b.prefers_dark
         && *landscape == b.landscape
         && *viewport_ranges == b.viewport_ranges
-        && *byte == b.byte
+        && (analysis || *byte == b.byte)
         && *class == b.class
         && values.len() == b.values.len()
         && values.iter().zip(&b.values).all(|(x, y)| {
@@ -109,15 +117,17 @@ fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
                 byte,
                 source,
             } = x;
-            byte.checked_sub(*declaration_base)
-                .is_some_and(|offset| Some(offset) == y.byte.checked_sub(b.declaration_base))
+            (analysis
+                || byte
+                    .checked_sub(*declaration_base)
+                    .is_some_and(|offset| Some(offset) == y.byte.checked_sub(b.declaration_base)))
                 && *registration == y.registration
                 && *keyframes == y.keyframes
                 && *important == y.important
                 && *name == y.name
                 && *domain == y.domain
-                && *value == y.value
-                && *source == y.source
+                && ((*value == y.value && *source == y.source)
+                    || (analysis && *source != y.source && value_only(name, source, &y.source)))
         })
 }
 
@@ -431,6 +441,39 @@ impl<'a> Pass<'a> {
             remaining: 8 * 1024 * 1024,
         }
     }
+    // Diagnostic only. Rule and declaration indices belong to this revision.
+    fn trace_rules(&mut self, rules: &[StyleRule]) {
+        for (index, rule) in rules.iter().enumerate() {
+            if self.same.get(index) == Some(&true) {
+                continue;
+            }
+            let old = self.previous.rules.get(index);
+            for (slot, d) in rule.values.iter().enumerate() {
+                let mut reads = Vec::new();
+                let known = crate::style::token_reads(&d.source, &mut reads);
+                let write = d.name.starts_with("--");
+                let spec = ruvue_css::properties::inline_property(&d.name);
+                let scalar = spec.and_then(|p| p.scalar(&d.source));
+                let reason = if old.is_none() {
+                    "new-rule"
+                } else if write {
+                    "variable-write"
+                } else if !known || !reads.is_empty() {
+                    "dependency"
+                } else if old.is_some_and(|r| same_dependencies(rule, r)) {
+                    "value-only"
+                } else {
+                    "rule-change"
+                };
+                self.next.timings.declaration_trace.push(serde_json::json!({
+                    "rule":index,"slot":slot,"selector":rule.class,"scope":rule.css_scope,
+                    "name":d.name,"reads":known.then_some(reads),"write":write.then_some(&d.name),
+                    "unit":scalar.map(|_|if d.source.ends_with("px"){"px"}else if d.source.ends_with('%'){"%"}else{"number"}),
+                    "impact":spec.map(|p|format!("{:?}",p.impact)), "reason":reason
+                }));
+            }
+        }
+    }
     pub fn begin(&mut self, ui: &StaticUi, rules: &[StyleRule], system: bool) {
         self.next.environment = Some(Environment {
             features: ui.features,
@@ -453,6 +496,9 @@ impl<'a> Pass<'a> {
                 .zip(&self.previous.rules)
                 .map(|(a, b)| same_rule(a, b))
                 .collect();
+        }
+        if std::env::var_os("RUVUE_TRACE_DECLARATIONS").is_some() {
+            self.trace_rules(rules);
         }
     }
 
@@ -689,31 +735,31 @@ pub(super) struct Analysis {
 
 // Literal edits cannot introduce inheritance or token reads. Keep the full
 // rule comparison for every other field, including selector order and scope.
-fn same_dependencies(a: &StyleRule, b: &StyleRule) -> bool {
-    let mut normalized = a.clone();
-    // Source offsets can move on a literal edit. Only the selector analysis
-    // ignores them; cascade reuse still checks every source location.
-    normalized.byte = b.byte;
-    normalized.declaration_base = b.declaration_base;
-    for (x, y) in normalized.values.iter_mut().zip(&b.values) {
-        x.byte = y.byte;
-        if x.source == y.source {
-            continue;
-        }
-        let literal = |s: &str| {
-            s.strip_suffix("px")
-                .is_some_and(|n| n.parse::<u16>().is_ok())
-                || s.strip_prefix('#').is_some_and(|v| {
-                    matches!(v.len(), 3 | 4 | 6 | 8) && v.bytes().all(|c| c.is_ascii_hexdigit())
-                })
-        };
-        if x.name.starts_with("--") || !literal(&x.source) || !literal(&y.source) {
-            return false;
-        }
-        x.source.clone_from(&y.source);
-        x.value.clone_from(&y.value);
+fn value_only(name: &str, old: &str, new: &str) -> bool {
+    if name.starts_with("--") {
+        return false;
     }
-    same_rule(&normalized, b)
+    let literal = |s: &str| {
+        s.strip_suffix("px")
+            .is_some_and(|n| n.parse::<u16>().is_ok())
+            || s.strip_prefix('#').is_some_and(|v| {
+                matches!(v.len(), 3 | 4 | 6 | 8) && v.bytes().all(|c| c.is_ascii_hexdigit())
+            })
+    };
+    if literal(old) && literal(new) {
+        return true;
+    }
+    // Keep selectors reusable only for self-contained scalars of the same unit.
+    // Variables, fallback expressions, percentages and relative units stay conservative.
+    let Some(prop) = ruvue_css::properties::inline_property(name) else {
+        return false;
+    };
+    let scalar = |s: &str| !s.ends_with('%') && prop.scalar(s).is_some();
+    scalar(old) && scalar(new) && old.ends_with("px") == new.ends_with("px")
+}
+
+fn same_dependencies(a: &StyleRule, b: &StyleRule) -> bool {
+    compare_rule(a, b, true)
 }
 impl<'a> Pass<'a> {
     pub fn index_tree(

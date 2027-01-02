@@ -810,12 +810,13 @@ mod tests {
             "min-width:inherit",
             "min-width:var(--missing, inherit)",
             "padding:inherit",
+            "padding:5px var(--gap)",
         ] {
             let mut prior = WatchRevision::default();
             for w in [30, 32, 30] {
                 fs::write(&path,format!(r#"<template><div class="parent"><span class="child">Text</span></div></template>
 <script lang="rust">type State=i32;</script>
-<style>.parent{{min-width:{w}px;padding:4px}}.child{{{rule}}}</style>"#)).unwrap();
+<style>.parent{{min-width:{w}px;padding:4px;--gap:{w}px}}.child{{{rule}}}</style>"#)).unwrap();
                 let (p, mut next) = prior.compile(&path, None, Default::default()).unwrap();
                 let frame = p.watch_frame("software", &mut next).unwrap();
                 let clean = crate::compile_watch(&path, None)
@@ -1020,6 +1021,7 @@ mod tests {
             ("a", "a", "12px", "#112233", false),
             ("a", "a", "14px", "#112233", true),
             ("a", "a", "14px", "#334455", true),
+            ("a", "a", "14.5px", "#334455", true),
             ("a", "a", "var(--pad, 14px)", "#334455", false),
             ("a", "b", "var(--pad, 14px)", "#334455", false),
             ("b", "b", "var(--pad, 14px)", "#334455", false),

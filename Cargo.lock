@@ -2668,6 +2668,7 @@ dependencies = [
 name = "ruvue-compiler"
 version = "0.2.2"
 dependencies = [
+ "indexmap",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",
