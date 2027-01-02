@@ -1,13 +1,13 @@
 # 模板属性和样式访问范围规划
 
-本页是设计提案。所有 P0、P1 均表示实施顺序，不授予使用权限。当前代码生成遵守 [Lite 契约](api-contract.zh-CN.md)。本轮不开放任何成员，不改变功能冻结范围。
+本页是设计提案。所有 P0、P1 均表示实施顺序，不授予使用权限。当前代码生成遵守 [Lite 契约](api-contract.zh-CN.md)。RA10-D/E 已开放单个局部类标记与命令式 opacity 的最小读写。下表中的 replace、简写及其他属性仍属规划。
 
 ## AI 如何选择入口
 
 1. 先确定版本、目标宿主、元素或组件、属性、操作及值。查同版本 `ruvue capabilities --json`、[模板语言](../language.zh-CN.md)和[动态样式范围](../css-scope.zh-CN.md)。应用状态驱动的展示优先用模板。已有绑定能完成的操作无需引用 Web 对象。
 2. 区分静态声明、运行时绑定、命令式读写。静态声明探针只覆盖给定元素和输入，不证明其他值、动态更新、动画或像素结果。只读快照不能作为写入口。
 3. 需要公开 Rust 调用时核对同版本入口、成员、参数及行为。缺失、未知、未发布、平台不符或互相冲突时停止生成该调用，说明缺失项。只有独立验证过的等价路径才可替代。禁止猜测方法名或用内部热更新指令绕过限制。
-4. 例如 [Dashboard](../../examples/dashboard/App.rv) 的柱高可用 `:style="{ height: day.height }"`，选中态可用 `:class="{ hot: selected === day.id }"`。不要从这两个例子推断任意属性对象、动态键或可写 classList 已支持。
+4. 例如 [Dashboard](../../examples/dashboard/App.rv) 的柱高可用 `:style="{ height: day.height }"`，选中态可用 `:class="{ hot: selected === day.id }"`。不要从这两个例子推断任意属性对象或动态键已支持。类名与样式写入见[行内声明所有权](../web-api.zh-CN.md#行内声明所有权)。
 
 ## 归属和边界
 

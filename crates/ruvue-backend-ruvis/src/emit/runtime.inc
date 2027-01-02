@@ -1200,7 +1200,15 @@ impl RowWindow {
 // @dom_route_module
 // @html_popovers
 // @fixed_bindings
+#[derive(Clone,Copy,Default,PartialEq)]
+struct WebDeclarations {
+    // (template bits at write, local class bit). A changed binding takes ownership back.
+    class: Option<(usize,usize)>,
+    opacity: Option<(f32,bool)>,
+}
 struct Live {
+    declarations: BTreeMap<Key,WebDeclarations>,
+    declaration_edit: Option<usize>,
     empty_semantics: NodeSemantics,
     empty_content: std::rc::Rc<MountedContent>,
     fixed:Option<FixedView>,
@@ -1548,6 +1556,8 @@ impl Live {
             order: vec![],
             // @size_init
         // @ix_size_init
+            declarations: Default::default(),
+            declaration_edit: None,
             mounted: MountTable::default(),
             listeners: HashMap::new(),
             navigation: Default::default(),
@@ -1572,7 +1582,7 @@ impl Live {
         (node.instance==id).then_some((key,node))
     }
     // Resolve and validate all links before touching the scene.
-    fn plan<'m>(&self, scene:&Scene, model: &'m Model, changed:Option<&RowChanges>,
+    fn plan<'m>(&self, expired:&mut Vec<Key>, scene:&Scene, model: &'m Model, changed:Option<&RowChanges>,
         local:Option<&LocalPlan>, reads:Option<&std::cell::RefCell<BindingReads>>) -> Result<Vec<Desired>, String> {
         // A full refresh usually preserves the previous population. A partial
         // row update must not allocate for the entire mounted list.
@@ -1754,6 +1764,8 @@ impl Live {
                         }
                         }
                     }
+                    if let Some((base,bit))=self.declarations.get(&key).and_then(|v|v.class)
+                        {if base==classes {classes ^= bit;}else{expired.push(key.clone());}}
                     if grouped {
                         fragments.push(fragment.clone());
                     }
@@ -2899,10 +2911,11 @@ impl Live {
             Some(self.fixed_window(scene,model,parent)?)
         } else { None };
         let local = self.local_plan(scene,model,&changes,sampled);
-        let mut selection = if self.force_full {Err("forced")}else if local.is_some(){Ok(())}else if !self.html_popovers.borrow().pending.is_empty(){Err("popover")}else if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
+        let mut selection = if self.force_full {Err("forced")}else if local.is_some(){Ok(())}else if self.declaration_edit.is_some(){Err("declaration")}else if !self.html_popovers.borrow().pending.is_empty(){Err("popover")}else if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
         let reads = (selection.is_err() && !self.force_full && self.row_window.is_none()
             && self.fixed_candidate()).then(||std::cell::RefCell::new(BindingReads::default()));
-        let mut desired = self.plan(scene,model, selection.is_ok().then_some(&changes),local.as_ref(),reads.as_ref())?;
+        let mut expired=Vec::new();
+        let mut desired = self.plan(&mut expired,scene,model, selection.is_ok().then_some(&changes),local.as_ref(),reads.as_ref())?;
         // Conditional content under an independent parent cannot affect the order
         // of a repeat. Reconcile that branch without expanding the repeat again.
         let mut branch = false;
@@ -2927,7 +2940,7 @@ impl Live {
                     selection = Err("condition");
                     extra = desired.len();
                     extra_rows = desired.iter().filter(|d| !d.key.row().is_empty()).count();
-                    desired = self.plan(scene, model, None, None, None)?;
+                    desired = self.plan(&mut expired,scene, model, None, None, None)?;
                 }
             }
         }
@@ -3242,6 +3255,10 @@ impl Live {
             let important = t.important[variant].as_ref();
             if !important.is_empty() {
                 d.inline.retain(|item|!important.iter().any(|key|item.covered_by(t,key)));
+            }
+            if let Some((value,priority))=self.declarations.get(&d.key).and_then(|v|v.opacity)
+                && (priority || !important.contains(&"opacity")) {
+                d.inline.push(Inline::Measure("opacity",UsedScalar::Number(value)));
             }
             // A logical parent may be boxless. Read this occurrence's slots
             // before comparing with the mounted style, even on a variant hit.
@@ -4431,6 +4448,11 @@ impl Live {
                 }
             }
             self.parked_focus=None; self.parked_selection=None;
+        }
+        if !self.declarations.is_empty() {
+            for key in expired {if let Some(entry)=self.declarations.get_mut(&key){entry.class=None;}}
+            let mounted=&self.mounted;
+            self.declarations.retain(|key,entry|mounted.get(key).is_some() && *entry!=WebDeclarations::default());
         }
         // @bind_labels
         Ok(())

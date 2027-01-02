@@ -126,15 +126,16 @@ pub use tools::*;
 pub(crate) mod references;
 pub use references::{
     AnimationFill, AnimationFrameId, AnimationFrames, AnimationOptions, CanvasBatch, CanvasBlob,
-    CanvasGradient, CanvasRenderingContext2D, CanvasStyle, Changes, CompositeOperation, DomMatrix,
-    DomPoint, DomRect, DomTokenList, EventNotice, FillRule, GradientShape, HtmlCollection,
-    ImageData, ImageFormat, LayoutObservation, LayoutObserver, LayoutSubscription, LineCap,
-    LineJoin, ListenerDocument, MediaQueryList, NoticeData, ObservationKind, ObservationRoot,
-    OpacityKeyframe, OverlayGeometry, OverlaySelection, Path2D, PerformanceEntry,
-    PerformanceObserver, PlaybackState, Registration, Reply, RootMargin, ScrollAlignment,
-    ScrollBehavior, ScrollIntoViewOptions, ScrollOptions, SelectionDirection, Selector,
-    StyleSnapshot, Subscription, TextAlign, TextBaseline, TextMetrics, Tree, UnsupportedSelector,
-    WebAnimation, WebEnvironment, WebError, WebOp, WebValue, evaluate_media, parse_canvas_font,
+    CanvasGradient, CanvasRenderingContext2D, CanvasStyle, Changes, CompositeOperation,
+    CssStyleDeclaration, DomMatrix, DomPoint, DomRect, DomTokenList, EventNotice, FillRule,
+    GradientShape, HtmlCollection, ImageData, ImageFormat, LayoutObservation, LayoutObserver,
+    LayoutSubscription, LineCap, LineJoin, ListenerDocument, MediaQueryList, NoticeData,
+    ObservationKind, ObservationRoot, OpacityKeyframe, OverlayGeometry, OverlaySelection, Path2D,
+    PerformanceEntry, PerformanceObserver, PlaybackState, Registration, Reply, RootMargin,
+    ScrollAlignment, ScrollBehavior, ScrollIntoViewOptions, ScrollOptions, SelectionDirection,
+    Selector, StyleSnapshot, Subscription, TextAlign, TextBaseline, TextMetrics, Tree,
+    UnsupportedSelector, WebAnimation, WebEnvironment, WebError, WebOp, WebValue, evaluate_media,
+    parse_canvas_font,
 };
 use references::{Call, PerformanceQueue, TimeOrigin};
 pub(crate) mod browser;

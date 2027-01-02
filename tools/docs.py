@@ -93,7 +93,7 @@ for name in document["members"]:
     if method and "." in method:
         receiver, field = method.split(".")
         rust_fields.add(f"    let _ = |value: {receiver}| value.{field};\n")
-    elif method and "::" in method and method.startswith(("Abort","Dom","Canvas","Layout","Web","Html","Path")):
+    elif method and "::" in method and method.startswith(("Abort","Dom","CssStyleDeclaration::","Element::style","Canvas","Layout","Web","Html","Path")):
         rust_methods.add(method)
 # Resolve the actual CLI mapping, including exceptions such as selectionStart.
 # Compile against the declared owner, not a same-named method elsewhere.

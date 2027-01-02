@@ -186,8 +186,9 @@ function project(db, report) {
     if (!qualified.startsWith('web.')) continue;
     const key = qualified.slice(4);
     const direct = report.members[key];
-    // Only this reviewed facade uses a broader receiver than its two IDL declarations.
-    const owners = key==='Element.setSelectionRange' ? report.ownerCandidates[key] ?? [] : [];
+    // Reviewed Element projections only. Never promote unrelated owner candidates.
+    const owners = key==='Element.setSelectionRange' ? report.ownerCandidates[key] ?? [] :
+      key==='Element.style' ? ['HTMLElement'] : [];
     const member = key.split('.')[1];
     const hits = direct.length ? direct : owners.flatMap(o=>lookup(db,o+'.'+member));
     const declarations = [];

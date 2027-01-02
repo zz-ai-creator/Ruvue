@@ -416,7 +416,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
             .as_array()
             .unwrap()
             .len(),
-        113
+        125
     );
     for member in base["liteContract"]["allowedMembers"].as_array().unwrap() {
         let result = api(&[member.as_str().unwrap()], true);
@@ -775,5 +775,36 @@ fn facade_and_platform_contracts_are_closed() {
         let item: Value = serde_json::from_slice(&out.stdout).unwrap();
         assert_eq!(item["reason"], "Unsupported");
         assert_eq!(item["platform"]["matrix"][os], false);
+    }
+}
+
+#[test]
+fn declaration_arguments() {
+    for (member, args, ok) in [
+        ("DOMTokenList.toggle", r#"["hot",null]"#, true),
+        ("DOMTokenList.add", r#"["two words"]"#, false),
+        (
+            "CSSStyleDeclaration.setProperty",
+            r#"["opacity","50%","important"]"#,
+            true,
+        ),
+        (
+            "CSSStyleDeclaration.setProperty",
+            r#"["opacity","","ignored"]"#,
+            true,
+        ),
+        (
+            "CSSStyleDeclaration.setProperty",
+            r#"["opacity","1.",""]"#,
+            false,
+        ),
+        (
+            "CSSStyleDeclaration.setProperty",
+            r#"["opacity","1","bad"]"#,
+            false,
+        ),
+        ("CSSStyleDeclaration.removeProperty", r#"["width"]"#, false),
+    ] {
+        api(&[&format!("web.{member}"), "--arguments", args], ok);
     }
 }

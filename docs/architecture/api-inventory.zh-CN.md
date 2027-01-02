@@ -72,6 +72,9 @@ ruvue api electron.BrowserWindow.setSize --platform linux --arguments '[800,600]
 | [cssom-view](https://drafts.csswg.org/cssom-view-1/) | Element | 部分 | `Element.getBoundingClientRect` `Element.scrollBy` `Element.scrollHeight` `Element.scrollIntoView` `Element.scrollLeft` `Element.scrollTo` `Element.scrollTop` `Element.scrollWidth` | 未测 |
 | [cssom-view](https://drafts.csswg.org/cssom-view-1/) | HTMLElement | 部分 | `Element.offsetHeight` `Element.offsetWidth` | 未测 |
 | [cssom-view](https://drafts.csswg.org/cssom-view-1/) | Window | 部分 | `Window.devicePixelRatio` `Window.innerHeight` `Window.innerWidth` `Window.matchMedia` | 未测 |
+| [cssom](https://drafts.csswg.org/cssom/) | CSSStyleDeclaration | 部分 | `CSSStyleDeclaration.getPropertyValue` `CSSStyleDeclaration.getPropertyPriority` `CSSStyleDeclaration.setProperty` `CSSStyleDeclaration.removeProperty` | 未测 |
+| [dom](https://dom.spec.whatwg.org/) | DOMTokenList | 部分 | `DOMTokenList.add` `DOMTokenList.remove` `DOMTokenList.toggle` `DOMTokenList.contains` `DOMTokenList.item` `DOMTokenList.value` | 未测 |
+| [cssom](https://drafts.csswg.org/cssom/) | Element | 部分 | `Element.style` | 未测 |
 | [dom](https://dom.spec.whatwg.org/) | AbortController | 部分 | `AbortController` `AbortController.abort` `AbortController.signal` | 未测 |
 | [dom](https://dom.spec.whatwg.org/) | AbortSignal | 部分 | `AbortSignal` `AbortSignal.aborted` `AbortSignal.reason` `AbortSignal.throwIfAborted` | 未测 |
 | [dom](https://dom.spec.whatwg.org/) | Document | 不支持 | `Document.createElement` | 不适用 |

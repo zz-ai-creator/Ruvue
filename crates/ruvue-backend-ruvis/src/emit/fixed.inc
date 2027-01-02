@@ -316,7 +316,8 @@ impl Live {
         let input = sampled.unwrap_or_else(|| self.fixed_input(scene, index));
         let states = self.fixed_states(index, input);
         let mut ranges = self.fixed_ranges(index, self.changed_states(index, &states));
-        let direct = !changes.scalars.is_empty() /* @fixed_watch */;
+        if let Some(i)=self.declaration_edit {ranges.extend(self.fixed_ranges(index,vec![i]));}
+        let direct = self.declaration_edit.is_none() && !changes.scalars.is_empty() /* @fixed_watch */;
         let mut leaves = Vec::new();
         for &path in &changes.scalars {
             if direct && let Some(extra) = index.leaf_text.get(path) {

@@ -841,6 +841,9 @@ impl Live {
         self.parked_focus = None;
         self.parked_selection = None;
         self.row_window = None;
+        // A replacement template can reuse an index for a different class binding.
+        // Drop instance-local script declarations at this ownership boundary.
+        self.declarations.clear();
         self.style_edits.clear();
         self.specs = next.specs;
         // @selection_config_changed

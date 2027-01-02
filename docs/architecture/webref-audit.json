@@ -36,8 +36,8 @@
     ]
   },
   "indexHash": "c0832ce9a0ec07953bcfd9dbfe1660ac36759655b16f901cda1df7ff925d2e5d",
-  "matrixHash": "0835adf8056083f38fdbee136b3f80530bf97152ed22a2c0217f5baf15a518a9",
-  "capabilitiesHash": "b6d419a8fa2d6eda6d266c3dcaa2b5714d4f6b5e58f69059f548dcafa9e96cf4",
+  "matrixHash": "58b909081f72dd549278195348ad2ecdbd927ecf76f43c7c2ee3cc07f3dc7ebf",
+  "capabilitiesHash": "c3352e4fece29a3c6d33b7177220aeffc2839e68ea41fac4536e3edd5195d108",
   "unresolved": [],
   "referenceKinds": [
     "inheritance",
@@ -85,20 +85,21 @@
       ]
     },
     "web": {
-      "total": 43,
-      "matched": 42,
+      "total": 55,
+      "matched": 53,
       "missing": [
-        "Element.setSelectionRange"
+        "Element.setSelectionRange",
+        "Element.style"
       ],
       "source": "liteContract.allowedMembers",
-      "listed": 43
+      "listed": 55
     },
     "DOM": {
       "total": 14,
       "matched": 14,
       "missing": [],
       "source": "style-matrix candidates",
-      "listed": 0
+      "listed": 7
     },
     "CSSOM": {
       "total": 19,
@@ -107,7 +108,7 @@
         "CSSStyleProperties.*"
       ],
       "source": "style-matrix candidates",
-      "listed": 0
+      "listed": 4
     },
     "TypedOM": {
       "total": 30,
@@ -157,6 +158,76 @@
     }
   },
   "members": {
+    "CSSStyleDeclaration.getPropertyPriority": [
+      [
+        "CSSStyleDeclaration",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "CSSStyleDeclaration.getPropertyValue": [
+      [
+        "CSSStyleDeclaration",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "CSSStyleDeclaration.removeProperty": [
+      [
+        "CSSStyleDeclaration",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "CSSStyleDeclaration.setProperty": [
+      [
+        "CSSStyleDeclaration",
+        "cssom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.add": [
+      [
+        "DOMTokenList",
+        "dom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.contains": [
+      [
+        "DOMTokenList",
+        "dom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.item": [
+      [
+        "DOMTokenList",
+        "dom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.remove": [
+      [
+        "DOMTokenList",
+        "dom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.toggle": [
+      [
+        "DOMTokenList",
+        "dom",
+        "operation"
+      ]
+    ],
+    "DOMTokenList.value": [
+      [
+        "DOMTokenList",
+        "dom",
+        "attribute"
+      ]
+    ],
     "Document.fonts": [
       [
         "FontFaceSource",
@@ -183,6 +254,13 @@
         "ParentNode",
         "dom",
         "operation"
+      ]
+    ],
+    "Element.classList": [
+      [
+        "Element",
+        "dom",
+        "attribute"
       ]
     ],
     "Element.closest": [
@@ -252,6 +330,7 @@
       ]
     ],
     "Element.setSelectionRange": [],
+    "Element.style": [],
     "FontFace": [
       [
         "FontFace",
@@ -472,39 +551,11 @@
         "operation"
       ]
     ],
-    "DOMTokenList.add": [
-      [
-        "DOMTokenList",
-        "dom",
-        "operation"
-      ]
-    ],
-    "DOMTokenList.contains": [
-      [
-        "DOMTokenList",
-        "dom",
-        "operation"
-      ]
-    ],
-    "DOMTokenList.item": [
-      [
-        "DOMTokenList",
-        "dom",
-        "operation"
-      ]
-    ],
     "DOMTokenList.length": [
       [
         "DOMTokenList",
         "dom",
         "attribute"
-      ]
-    ],
-    "DOMTokenList.remove": [
-      [
-        "DOMTokenList",
-        "dom",
-        "operation"
       ]
     ],
     "DOMTokenList.replace": [
@@ -519,27 +570,6 @@
         "DOMTokenList",
         "dom",
         "operation"
-      ]
-    ],
-    "DOMTokenList.toggle": [
-      [
-        "DOMTokenList",
-        "dom",
-        "operation"
-      ]
-    ],
-    "DOMTokenList.value": [
-      [
-        "DOMTokenList",
-        "dom",
-        "attribute"
-      ]
-    ],
-    "Element.classList": [
-      [
-        "Element",
-        "dom",
-        "attribute"
       ]
     ],
     "Element.className": [
@@ -577,20 +607,6 @@
         "attribute"
       ]
     ],
-    "CSSStyleDeclaration.getPropertyPriority": [
-      [
-        "CSSStyleDeclaration",
-        "cssom",
-        "operation"
-      ]
-    ],
-    "CSSStyleDeclaration.getPropertyValue": [
-      [
-        "CSSStyleDeclaration",
-        "cssom",
-        "operation"
-      ]
-    ],
     "CSSStyleDeclaration.item": [
       [
         "CSSStyleDeclaration",
@@ -610,20 +626,6 @@
         "CSSStyleDeclaration",
         "cssom",
         "attribute"
-      ]
-    ],
-    "CSSStyleDeclaration.removeProperty": [
-      [
-        "CSSStyleDeclaration",
-        "cssom",
-        "operation"
-      ]
-    ],
-    "CSSStyleDeclaration.setProperty": [
-      [
-        "CSSStyleDeclaration",
-        "cssom",
-        "operation"
       ]
     ],
     "CSSStyleProperties.*": [],
@@ -912,6 +914,20 @@
     "Element.setSelectionRange": [
       "HTMLInputElement",
       "HTMLTextAreaElement"
+    ],
+    "Element.style": [
+      "CSSPositionTryRule",
+      "CSSKeyframeRule",
+      "FontFaceDescriptors",
+      "FontFace",
+      "CSSFontFaceRule",
+      "CSSFunctionDeclarations",
+      "CSSNestedDeclarations",
+      "CSSStyleRule",
+      "ElementCSSInlineStyle",
+      "CSSPageRule",
+      "CSSMarginRule",
+      "FontData"
     ]
   },
   "allTargetInterfaceDifferences": [

@@ -5944,6 +5944,556 @@
       "requires": [],
       "standard": null
     },
+    "web.CSSStyleDeclaration.getPropertyPriority": {
+      "declaredBy": "CSSStyleDeclaration",
+      "drivers": {
+        "linux": true,
+        "macos": true,
+        "windows": true
+      },
+      "module": "cssom",
+      "nativeBinding": {
+        "behavior": {
+          "effect": "live imperative opacity only, canonical number, empty removes before priority, normal yields to important, removal returns prior value",
+          "failure": "NotSupportedError for other properties or template binding, invalid syntax or priority ignored, transport errors",
+          "host": "mounted desktop",
+          "lifetime": "current document instance"
+        },
+        "constraints": null,
+        "overloads": [
+          {
+            "binding": "CssStyleDeclaration::get_property_priority",
+            "parameters": [
+              {
+                "name": "property",
+                "required": true,
+                "syntax": "opacity",
+                "type": "&str"
+              }
+            ],
+            "returns": "Result<String, WebError>",
+            "role": "rust",
+            "signature": "fn get_property_priority (&self, property : &str) -> Result<String, WebError>"
+          }
+        ],
+        "reviewed": true,
+        "scope": null,
+        "timing": "synchronous",
+        "unknownParameters": "deny"
+      },
+      "requires": [],
+      "standard": {
+        "declarations": [
+          {
+            "idl": [
+              "CSSOMString getPropertyPriority(CSSOMString property);"
+            ],
+            "kind": "operation",
+            "owner": "CSSStyleDeclaration",
+            "signatureHash": "4654144127dbbe459502a6f89d9d172fa026ccead4ebad5e689644a172908b64",
+            "spec": "cssom"
+          }
+        ],
+        "signatureVerified": false,
+        "status": "direct"
+      }
+    },
+    "web.CSSStyleDeclaration.getPropertyValue": {
+      "declaredBy": "CSSStyleDeclaration",
+      "drivers": {
+        "linux": true,
+        "macos": true,
+        "windows": true
+      },
+      "module": "cssom",
+      "nativeBinding": {
+        "behavior": {
+          "effect": "live imperative opacity only, canonical number, empty removes before priority, normal yields to important, removal returns prior value",
+          "failure": "NotSupportedError for other properties or template binding, invalid syntax or priority ignored, transport errors",
+          "host": "mounted desktop",
+          "lifetime": "current document instance"
+        },
+        "constraints": null,
+        "overloads": [
+          {
+            "binding": "CssStyleDeclaration::get_property_value",
+            "parameters": [
+              {
+                "name": "property",
+                "required": true,
+                "syntax": "opacity",
+                "type": "&str"
+              }
+            ],
+            "returns": "Result<String, WebError>",
+            "role": "rust",
+            "signature": "fn get_property_value (&self, property : &str) -> Result<String, WebError>"
+          }
+        ],
+        "reviewed": true,
+        "scope": null,
+        "timing": "synchronous",
+        "unknownParameters": "deny"
+      },
+      "requires": [],
+      "standard": {
+        "declarations": [
+          {
+            "idl": [
+              "CSSOMString getPropertyValue(CSSOMString property);"
+            ],
+            "kind": "operation",
+            "owner": "CSSStyleDeclaration",
+            "signatureHash": "3bd3cb4f061af1884e5b0fb39cb77bd7c6dd001d08c164cded654c656bafc451",
+            "spec": "cssom"
+          }
+        ],
+        "signatureVerified": false,
+        "status": "direct"
+      }
+    },
+    "web.CSSStyleDeclaration.removeProperty": {
+      "declaredBy": "CSSStyleDeclaration",
+      "drivers": {
+        "linux": true,
+        "macos": true,
+        "windows": true
+      },
+      "module": "cssom",
+      "nativeBinding": {
+        "behavior": {
+          "effect": "live imperative opacity only, canonical number, empty removes before priority, normal yields to important, removal returns prior value",
+          "failure": "NotSupportedError for other properties or template binding, invalid syntax or priority ignored, transport errors",
+          "host": "mounted desktop",
+          "lifetime": "current document instance"
+        },
+        "constraints": null,
+        "overloads": [
+          {
+            "binding": "CssStyleDeclaration::remove_property",
+            "parameters": [
+              {
+                "name": "property",
+                "required": true,
+                "syntax": "opacity",
+                "type": "&str"
+              }
+            ],
+            "returns": "Result<String, WebError>",
+            "role": "rust",
+            "signature": "fn remove_property (&self, property : &str) -> Result<String, WebError>"
+          }
+        ],
+        "reviewed": true,
+        "scope": null,
+        "timing": "synchronous",
+        "unknownParameters": "deny"
+      },
+      "requires": [],
+      "standard": {
+        "declarations": [
+          {
+            "idl": [
+              "[CEReactions] CSSOMString removeProperty(CSSOMString property);"
+            ],
+            "kind": "operation",
+            "owner": "CSSStyleDeclaration",
+            "signatureHash": "5d1474f9fb8d2ac1187830740c4402676d453b4da1adecfcd94272ba0cad7c3e",
+            "spec": "cssom"
+          }
+        ],
+        "signatureVerified": false,
+        "status": "direct"
+      }
+    },
+    "web.CSSStyleDeclaration.setProperty": {
+      "declaredBy": "CSSStyleDeclaration",
+      "drivers": {
+        "linux": true,
+        "macos": true,
+        "windows": true
+      },
+      "module": "cssom",
+      "nativeBinding": {
+        "behavior": {
+          "effect": "live imperative opacity only, canonical number, empty removes before priority, normal yields to important, removal returns prior value",
+          "failure": "NotSupportedError for other properties or template binding, invalid syntax or priority ignored, transport errors",
+          "host": "mounted desktop",
+          "lifetime": "current document instance"
+        },
+        "constraints": null,
+        "overloads": [
+          {
+            "binding": "CssStyleDeclaration::set_property",
+            "parameters": [
+              {
+                "name": "property",
+                "required": true,
+                "syntax": "opacity",
+                "type": "&str"
+              },
+              {
+                "name": "value",
+                "required": true,
+                "syntax": "empty or unit opacity number or percentage",
+                "type": "&str"
+              },
+              {
+                "name": "priority",
+                "required": true,
+                "syntax": "empty or important",
+                "type": "&str"
+              }
+            ],
+            "returns": "Result<(), WebError>",
+            "role": "rust",
+            "signature": "fn set_property (&self, property : &str, value : &str, priority : &str,) -> Result<(), WebError>"
+          }
+        ],
+        "reviewed": true,
+        "scope": null,
+        "timing": "synchronous",
+        "unknownParameters": "deny"
+      },
+      "requires": [],
+      "standard": {
+        "declarations": [
+          {
+            "idl": [
+              "[CEReactions] undefined setProperty(CSSOMString property, [LegacyNullToEmptyString] CSSOMString value, optional [LegacyNullToEmptyString] CSSOMString priority = \"\");"
+            ],
+            "kind": "operation",
+            "owner": "CSSStyleDeclaration",
+            "signatureHash": "7c7ef06b9c850a49a394939da1f454a961fa2fcbf21f6eacb0b01cf60c67e7e2",
+            "spec": "cssom"
+          }
+        ],
+        "signatureVerified": false,
+        "status": "direct"
+      }
+    },
+    "web.DOMTokenList.add": {
+      "declaredBy": "DOMTokenList",
+      "drivers": {
+        "linux": true,
+        "macos": true,
+        "windows": true
+      },
+      "module": "dom",
+      "nativeBinding": {
+        "behavior": {
+          "effect": "one token, one independent local :class binding after literals, template change reclaims ownership",
+          "failure": "SyntaxError, InvalidCharacterError, NotSupportedError outside compiled mask, transport errors",
+          "host": "mounted desktop",
+          "lifetime": "current document instance"
+        },
+        "constraints": null,
+        "overloads": [
+          {
+            "binding": "DomTokenList::add",
+            "parameters": [
+              {
+                "name": "token",
+                "required": true,
+                "syntax": "class token",
+                "type": "&str"
+              }
+            ],
+            "returns": "Result<(), WebError>",
+            "role": "rust",
+            "signature": "fn add (&self, token : &str) -> Result<(), WebError>"
+          }
+        ],
+        "reviewed": true,
+        "scope": null,
+        "timing": "synchronous",
+        "unknownParameters": "deny"
+      },
+      "requires": [],
+      "standard": {
+        "declarations": [
+          {
+            "idl": [
+              "[CEReactions] undefined add(DOMString... tokens);"
+            ],
+            "kind": "operation",
+            "owner": "DOMTokenList",
+            "signatureHash": "80d043dc9eb2c98447b454b790e8af84b308c4ef55801f41e99a3aed9d466a2e",
+            "spec": "dom"
+          }
+        ],
+        "signatureVerified": false,
+        "status": "direct"
+      }
+    },
+    "web.DOMTokenList.contains": {
+      "declaredBy": "DOMTokenList",
+      "drivers": {
+        "linux": true,
+        "macos": true,
+        "windows": true
+      },
+      "module": "dom",
+      "nativeBinding": {
+        "behavior": {
+          "effect": "live ordered unique tokens, zero-based item",
+          "failure": "empty or absent on disconnection",
+          "host": "mounted desktop",
+          "lifetime": "current document instance"
+        },
+        "constraints": null,
+        "overloads": [
+          {
+            "binding": "DomTokenList::contains",
+            "parameters": [
+              {
+                "name": "name",
+                "required": true,
+                "type": "&str"
+              }
+            ],
+            "returns": "bool",
+            "role": "rust",
+            "signature": "fn contains (&self, name : &str) -> bool"
+          }
+        ],
+        "reviewed": true,
+        "scope": null,
+        "timing": "synchronous",
+        "unknownParameters": "deny"
+      },
+      "requires": [],
+      "standard": {
+        "declarations": [
+          {
+            "idl": [
+              "boolean contains(DOMString token);"
+            ],
+            "kind": "operation",
+            "owner": "DOMTokenList",
+            "signatureHash": "2c025b857798ab5f328c97d9d5c45d207e81b9975923fd8429498610f5362f65",
+            "spec": "dom"
+          }
+        ],
+        "signatureVerified": false,
+        "status": "direct"
+      }
+    },
+    "web.DOMTokenList.item": {
+      "declaredBy": "DOMTokenList",
+      "drivers": {
+        "linux": true,
+        "macos": true,
+        "windows": true
+      },
+      "module": "dom",
+      "nativeBinding": {
+        "behavior": {
+          "effect": "live ordered unique tokens, zero-based item",
+          "failure": "empty or absent on disconnection",
+          "host": "mounted desktop",
+          "lifetime": "current document instance"
+        },
+        "constraints": null,
+        "overloads": [
+          {
+            "binding": "DomTokenList::item",
+            "parameters": [
+              {
+                "max": 4294967295,
+                "min": 0,
+                "name": "index",
+                "required": true,
+                "type": "usize"
+              }
+            ],
+            "returns": "Option<String>",
+            "role": "rust",
+            "signature": "fn item (&self, index : usize) -> Option<String>"
+          }
+        ],
+        "reviewed": true,
+        "scope": null,
+        "timing": "synchronous",
+        "unknownParameters": "deny"
+      },
+      "requires": [],
+      "standard": {
+        "declarations": [
+          {
+            "idl": [
+              "getter DOMString? item(unsigned long index);"
+            ],
+            "kind": "operation",
+            "owner": "DOMTokenList",
+            "signatureHash": "bd04ffe925c98edcd9e6af8ec2a1a69d8b3423c2c2364143f0d6d062e7a4f556",
+            "spec": "dom"
+          }
+        ],
+        "signatureVerified": false,
+        "status": "direct"
+      }
+    },
+    "web.DOMTokenList.remove": {
+      "declaredBy": "DOMTokenList",
+      "drivers": {
+        "linux": true,
+        "macos": true,
+        "windows": true
+      },
+      "module": "dom",
+      "nativeBinding": {
+        "behavior": {
+          "effect": "one token, one independent local :class binding after literals, template change reclaims ownership",
+          "failure": "SyntaxError, InvalidCharacterError, NotSupportedError outside compiled mask, transport errors",
+          "host": "mounted desktop",
+          "lifetime": "current document instance"
+        },
+        "constraints": null,
+        "overloads": [
+          {
+            "binding": "DomTokenList::remove",
+            "parameters": [
+              {
+                "name": "token",
+                "required": true,
+                "syntax": "class token",
+                "type": "&str"
+              }
+            ],
+            "returns": "Result<(), WebError>",
+            "role": "rust",
+            "signature": "fn remove (&self, token : &str) -> Result<(), WebError>"
+          }
+        ],
+        "reviewed": true,
+        "scope": null,
+        "timing": "synchronous",
+        "unknownParameters": "deny"
+      },
+      "requires": [],
+      "standard": {
+        "declarations": [
+          {
+            "idl": [
+              "[CEReactions] undefined remove(DOMString... tokens);"
+            ],
+            "kind": "operation",
+            "owner": "DOMTokenList",
+            "signatureHash": "9b20f86ab94813bd8ab22044b27ecc60999a6070084171e1fc1da6495a6e2f95",
+            "spec": "dom"
+          }
+        ],
+        "signatureVerified": false,
+        "status": "direct"
+      }
+    },
+    "web.DOMTokenList.toggle": {
+      "declaredBy": "DOMTokenList",
+      "drivers": {
+        "linux": true,
+        "macos": true,
+        "windows": true
+      },
+      "module": "dom",
+      "nativeBinding": {
+        "behavior": {
+          "effect": "one token, one independent local :class binding after literals, template change reclaims ownership",
+          "failure": "SyntaxError, InvalidCharacterError, NotSupportedError outside compiled mask, transport errors",
+          "host": "mounted desktop",
+          "lifetime": "current document instance"
+        },
+        "constraints": null,
+        "overloads": [
+          {
+            "binding": "DomTokenList::toggle",
+            "parameters": [
+              {
+                "name": "token",
+                "required": true,
+                "syntax": "class token",
+                "type": "&str"
+              },
+              {
+                "name": "force",
+                "required": true,
+                "type": "Option<bool>"
+              }
+            ],
+            "returns": "Result<bool, WebError>",
+            "role": "rust",
+            "signature": "fn toggle (&self, token : &str, force : Option<bool>) -> Result<bool, WebError>"
+          }
+        ],
+        "reviewed": true,
+        "scope": null,
+        "timing": "synchronous",
+        "unknownParameters": "deny"
+      },
+      "requires": [],
+      "standard": {
+        "declarations": [
+          {
+            "idl": [
+              "[CEReactions] boolean toggle(DOMString token, optional boolean force);"
+            ],
+            "kind": "operation",
+            "owner": "DOMTokenList",
+            "signatureHash": "4ad597f74d1ac1609abf7c39321cb901fa3b6e75f18ad4b73c81ab85fa6774c3",
+            "spec": "dom"
+          }
+        ],
+        "signatureVerified": false,
+        "status": "direct"
+      }
+    },
+    "web.DOMTokenList.value": {
+      "declaredBy": "DOMTokenList",
+      "drivers": {
+        "linux": true,
+        "macos": true,
+        "windows": true
+      },
+      "module": "dom",
+      "nativeBinding": {
+        "behavior": {
+          "effect": "live ordered unique tokens, zero-based item",
+          "failure": "empty or absent on disconnection",
+          "host": "mounted desktop",
+          "lifetime": "current document instance"
+        },
+        "constraints": null,
+        "overloads": [
+          {
+            "binding": "DomTokenList::value",
+            "parameters": [],
+            "returns": "String",
+            "role": "rust",
+            "signature": "fn value (&self) -> String"
+          }
+        ],
+        "reviewed": true,
+        "scope": null,
+        "timing": "synchronous",
+        "unknownParameters": "deny"
+      },
+      "requires": [],
+      "standard": {
+        "declarations": [
+          {
+            "idl": [
+              "[CEReactions] stringifier attribute DOMString value;"
+            ],
+            "kind": "attribute",
+            "owner": "DOMTokenList",
+            "signatureHash": "f53a5f49c730554638a6ed5762ad7ace1ce4e6ef89ffc8e0af08b4a994cd41da",
+            "spec": "dom"
+          }
+        ],
+        "signatureVerified": false,
+        "status": "direct"
+      }
+    },
     "web.Document.fonts": {
       "declaredBy": "FontFaceSource",
       "drivers": {
@@ -6151,6 +6701,53 @@
             "kind": "operation",
             "owner": "ParentNode",
             "signatureHash": "9fc0ae9692c80da3918f46ac44557232e01e582288429655c8fb1c8faac9ed5f",
+            "spec": "dom"
+          }
+        ],
+        "signatureVerified": false,
+        "status": "direct"
+      }
+    },
+    "web.Element.classList": {
+      "declaredBy": "Element",
+      "drivers": {
+        "linux": true,
+        "macos": true,
+        "windows": true
+      },
+      "module": "dom",
+      "nativeBinding": {
+        "behavior": {
+          "effect": "live ordered unique tokens, zero-based item",
+          "failure": "empty or absent on disconnection",
+          "host": "mounted desktop",
+          "lifetime": "current document instance"
+        },
+        "constraints": null,
+        "overloads": [
+          {
+            "binding": "Element.class_list",
+            "parameters": [],
+            "returns": "DomTokenList",
+            "role": "rust",
+            "signature": "fn class_list (&self) -> DomTokenList"
+          }
+        ],
+        "reviewed": true,
+        "scope": null,
+        "timing": "synchronous",
+        "unknownParameters": "deny"
+      },
+      "requires": [],
+      "standard": {
+        "declarations": [
+          {
+            "idl": [
+              "[SameObject, PutForwards=value] readonly attribute DOMTokenList classList;"
+            ],
+            "kind": "attribute",
+            "owner": "Element",
+            "signatureHash": "c5ee815e96dff5777161c4eb89a6c102b33a622a54b1d066b8ffb2e4c64715d5",
             "spec": "dom"
           }
         ],
@@ -6751,6 +7348,53 @@
             "owner": "HTMLTextAreaElement",
             "signatureHash": "a4899781cdd19a81a4dd1143e92abb380f4351b13190e76ce979049e1abc67f7",
             "spec": "html"
+          }
+        ],
+        "signatureVerified": false,
+        "status": "receiver-specific"
+      }
+    },
+    "web.Element.style": {
+      "declaredBy": "Element",
+      "drivers": {
+        "linux": true,
+        "macos": true,
+        "windows": true
+      },
+      "module": "cssom",
+      "nativeBinding": {
+        "behavior": {
+          "effect": "live imperative opacity only, canonical number, empty removes before priority, normal yields to important, removal returns prior value",
+          "failure": "NotSupportedError for other properties or template binding, invalid syntax or priority ignored, transport errors",
+          "host": "mounted desktop",
+          "lifetime": "current document instance"
+        },
+        "constraints": null,
+        "overloads": [
+          {
+            "binding": "Element::style",
+            "parameters": [],
+            "returns": "CssStyleDeclaration",
+            "role": "rust",
+            "signature": "fn style (&self) -> CssStyleDeclaration"
+          }
+        ],
+        "reviewed": true,
+        "scope": null,
+        "timing": "synchronous",
+        "unknownParameters": "deny"
+      },
+      "requires": [],
+      "standard": {
+        "declarations": [
+          {
+            "idl": [
+              "[SameObject, PutForwards=cssText] readonly attribute CSSStyleProperties style;"
+            ],
+            "kind": "attribute",
+            "owner": "ElementCSSInlineStyle",
+            "signatureHash": "a2fa4f233f07515948fcdafaf442f85e759e2ab4dc886209a3c11268ef83011f",
+            "spec": "cssom"
           }
         ],
         "signatureVerified": false,

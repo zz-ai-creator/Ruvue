@@ -2,6 +2,186 @@
   "grantsAccess": false,
   "indexHash": "c0832ce9a0ec07953bcfd9dbfe1660ac36759655b16f901cda1df7ff925d2e5d",
   "web": {
+    "Element.classList": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "Element",
+          "spec": "dom",
+          "kind": "attribute",
+          "signatureHash": "c5ee815e96dff5777161c4eb89a6c102b33a622a54b1d066b8ffb2e4c64715d5",
+          "idl": [
+            "[SameObject, PutForwards=value] readonly attribute DOMTokenList classList;"
+          ]
+        }
+      ]
+    },
+    "Element.style": {
+      "signatureVerified": false,
+      "status": "receiver-specific",
+      "declarations": [
+        {
+          "owner": "ElementCSSInlineStyle",
+          "spec": "cssom",
+          "kind": "attribute",
+          "signatureHash": "a2fa4f233f07515948fcdafaf442f85e759e2ab4dc886209a3c11268ef83011f",
+          "idl": [
+            "[SameObject, PutForwards=cssText] readonly attribute CSSStyleProperties style;"
+          ]
+        }
+      ]
+    },
+    "DOMTokenList.add": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "DOMTokenList",
+          "spec": "dom",
+          "kind": "operation",
+          "signatureHash": "80d043dc9eb2c98447b454b790e8af84b308c4ef55801f41e99a3aed9d466a2e",
+          "idl": [
+            "[CEReactions] undefined add(DOMString... tokens);"
+          ]
+        }
+      ]
+    },
+    "DOMTokenList.remove": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "DOMTokenList",
+          "spec": "dom",
+          "kind": "operation",
+          "signatureHash": "9b20f86ab94813bd8ab22044b27ecc60999a6070084171e1fc1da6495a6e2f95",
+          "idl": [
+            "[CEReactions] undefined remove(DOMString... tokens);"
+          ]
+        }
+      ]
+    },
+    "DOMTokenList.toggle": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "DOMTokenList",
+          "spec": "dom",
+          "kind": "operation",
+          "signatureHash": "4ad597f74d1ac1609abf7c39321cb901fa3b6e75f18ad4b73c81ab85fa6774c3",
+          "idl": [
+            "[CEReactions] boolean toggle(DOMString token, optional boolean force);"
+          ]
+        }
+      ]
+    },
+    "DOMTokenList.contains": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "DOMTokenList",
+          "spec": "dom",
+          "kind": "operation",
+          "signatureHash": "2c025b857798ab5f328c97d9d5c45d207e81b9975923fd8429498610f5362f65",
+          "idl": [
+            "boolean contains(DOMString token);"
+          ]
+        }
+      ]
+    },
+    "DOMTokenList.item": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "DOMTokenList",
+          "spec": "dom",
+          "kind": "operation",
+          "signatureHash": "bd04ffe925c98edcd9e6af8ec2a1a69d8b3423c2c2364143f0d6d062e7a4f556",
+          "idl": [
+            "getter DOMString? item(unsigned long index);"
+          ]
+        }
+      ]
+    },
+    "DOMTokenList.value": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "DOMTokenList",
+          "spec": "dom",
+          "kind": "attribute",
+          "signatureHash": "f53a5f49c730554638a6ed5762ad7ace1ce4e6ef89ffc8e0af08b4a994cd41da",
+          "idl": [
+            "[CEReactions] stringifier attribute DOMString value;"
+          ]
+        }
+      ]
+    },
+    "CSSStyleDeclaration.getPropertyValue": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "CSSStyleDeclaration",
+          "spec": "cssom",
+          "kind": "operation",
+          "signatureHash": "3bd3cb4f061af1884e5b0fb39cb77bd7c6dd001d08c164cded654c656bafc451",
+          "idl": [
+            "CSSOMString getPropertyValue(CSSOMString property);"
+          ]
+        }
+      ]
+    },
+    "CSSStyleDeclaration.getPropertyPriority": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "CSSStyleDeclaration",
+          "spec": "cssom",
+          "kind": "operation",
+          "signatureHash": "4654144127dbbe459502a6f89d9d172fa026ccead4ebad5e689644a172908b64",
+          "idl": [
+            "CSSOMString getPropertyPriority(CSSOMString property);"
+          ]
+        }
+      ]
+    },
+    "CSSStyleDeclaration.setProperty": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "CSSStyleDeclaration",
+          "spec": "cssom",
+          "kind": "operation",
+          "signatureHash": "7c7ef06b9c850a49a394939da1f454a961fa2fcbf21f6eacb0b01cf60c67e7e2",
+          "idl": [
+            "[CEReactions] undefined setProperty(CSSOMString property, [LegacyNullToEmptyString] CSSOMString value, optional [LegacyNullToEmptyString] CSSOMString priority = \"\");"
+          ]
+        }
+      ]
+    },
+    "CSSStyleDeclaration.removeProperty": {
+      "signatureVerified": false,
+      "status": "direct",
+      "declarations": [
+        {
+          "owner": "CSSStyleDeclaration",
+          "spec": "cssom",
+          "kind": "operation",
+          "signatureHash": "5d1474f9fb8d2ac1187830740c4402676d453b4da1adecfcd94272ba0cad7c3e",
+          "idl": [
+            "[CEReactions] CSSOMString removeProperty(CSSOMString property);"
+          ]
+        }
+      ]
+    },
     "Document.getElementById": {
       "signatureVerified": false,
       "status": "direct",

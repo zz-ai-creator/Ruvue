@@ -480,6 +480,57 @@ fn register(doc: &mut Value) {
             "kind":kind,"rust":rust,"level":"partial"});
         assert!(members.insert(qualified, record).is_none());
     };
+    add("Element", "style", "property", Some("Element::style"));
+    add("DOMTokenList", "add", "method", Some("DomTokenList::add"));
+    add(
+        "DOMTokenList",
+        "remove",
+        "method",
+        Some("DomTokenList::remove"),
+    );
+    add(
+        "DOMTokenList",
+        "toggle",
+        "method",
+        Some("DomTokenList::toggle"),
+    );
+    add(
+        "DOMTokenList",
+        "contains",
+        "method",
+        Some("DomTokenList::contains"),
+    );
+    add("DOMTokenList", "item", "method", Some("DomTokenList::item"));
+    add(
+        "DOMTokenList",
+        "value",
+        "property",
+        Some("DomTokenList::value"),
+    );
+    add(
+        "CSSStyleDeclaration",
+        "getPropertyValue",
+        "method",
+        Some("CssStyleDeclaration::get_property_value"),
+    );
+    add(
+        "CSSStyleDeclaration",
+        "getPropertyPriority",
+        "method",
+        Some("CssStyleDeclaration::get_property_priority"),
+    );
+    add(
+        "CSSStyleDeclaration",
+        "setProperty",
+        "method",
+        Some("CssStyleDeclaration::set_property"),
+    );
+    add(
+        "CSSStyleDeclaration",
+        "removeProperty",
+        "method",
+        Some("CssStyleDeclaration::remove_property"),
+    );
     add("Path2D", "", "constructor", Some("Window::new_path_2d"));
     add("Path2D", "rect", "method", Some("Path2D::rect"));
     for (key, rust) in [

@@ -51,7 +51,9 @@ fn revision_transaction(){
         let mut retired=None;
         for (from,to) in [(base,base+2),(base+2,base),(base,base+2)] {
             let payload=serde_json::to_string(&(from,to,base-1)).unwrap();
+            state.live.declarations.insert(Key(from-1,None),WebDeclarations{opacity:Some((0.5,false)),class:None});
             assert!(state.apply_run(&mut scene,&payload).unwrap());
+            assert!(state.live.declarations.is_empty());
             flush(&mut state,&mut scene);
             for (k,handle) in &handles {
                 let mut shifted=k.clone();

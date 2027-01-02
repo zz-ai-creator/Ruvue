@@ -78,7 +78,7 @@ Start with `tasks.host().document()` in a component action. Check `is_connected(
 | `focus`, `blur`, `active_element` | `focus`, `blur`, `activeElement` | Focus operations return a boolean. Only the focused control can release focus. |
 | `scroll_to`, `scroll_by`, `scroll_into_view` | `scrollTo`, `scrollBy`, `scrollIntoView` | Logical pixels. Fully clipped targets can limit precise alignment. |
 | `set_selection_range` | `setSelectionRange` | UTF-16 offsets. A boundary inside a grapheme may fail. Password fields restrict reads. |
-| `class_list`, `computed_style` | `classList`, `getComputedStyle` | Read-only class view and a limited set of computed properties. |
+| `class_list`, `computed_style` | `classList`, `getComputedStyle` | Live class tokens and a limited computed snapshot. See declaration ownership below. |
 
 <!-- mounted-example -->
 ```rust
@@ -103,3 +103,9 @@ Call `prevent_default()` during dispatch to cancel a cancelable action. Stopping
 ## Verification
 
 The [capabilities](reference/capabilities.json), [Rust member checks](../crates/ruvue-runtime/tests/web_members.rs) and [host scenarios](../tools/host-api.py) cover registration, types and interaction respectively.
+
+## Declaration ownership
+
+`element.class_list()` accepts one token per call to `add`, `remove` or `toggle(token, force)`. Only a single independent local `:class` token following any literals is mutable. A changed binding takes it back. Empty or ASCII-whitespace tokens fail validation. No arbitrary selector activation or replacement.
+
+`element.style()` exposes the imperative opacity declaration only. Read with `get_property_value` and `get_property_priority`. Use `set_property("opacity", "50%", "important")` or an empty priority. Numbers in 0–1 and percentages in 0–100% serialize as numbers. An empty value removes before priority validation. Invalid values and priorities leave the declaration unchanged. `remove_property` returns its previous value. Other properties and competing dynamic opacity or string style bindings return `NotSupportedError`. Static template rules remain in the cascade. Use `computed_style()` for their resolved effect. Unmount and template replacement discard overrides.

@@ -89,3 +89,9 @@ fn measured_width(element: &Element) -> Option<f64> {
 ## 验证
 
 [机器可读契约](reference/capabilities.json)、[Rust 成员编译检查](../crates/ruvue-runtime/tests/web_members.rs)和[宿主行为检查](../tools/host-api.py)分别覆盖注册、类型和交互。
+
+## 行内声明所有权
+
+`element.class_list()` 的 `add`、`remove`、`toggle(token, force)` 每次接受一个标记。仅允许修改固定类之后唯一独立的局部 `:class` 标记。绑定值变化时模板重新接管。空标记或含 ASCII 空白的标记会报错。暂不支持任意激活选择器或替换标记。
+
+`element.style()` 仅管理命令式 opacity 声明。用 `get_property_value` 和 `get_property_priority` 读取，用 `set_property("opacity", "50%", "important")` 写入，普通优先级传空串。0–1 数字与 0–100% 百分比统一读回数字。空值先于优先级检查执行删除，无效值和无效优先级不修改声明。`remove_property` 返回旧值。其他属性、动态绑定 opacity 或字符串样式冲突返回 `NotSupportedError`。模板静态规则继续参与级联，通过 `computed_style()` 读取实际结果。卸载或替换模板会清除覆盖。

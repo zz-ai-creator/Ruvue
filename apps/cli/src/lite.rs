@@ -325,6 +325,25 @@ fn semantics(key: &str) -> Option<Value> {
             "static matches in tree order",
             "UnsupportedSelector or empty list on no match",
         ),
+        "Element.classList"
+        | "DOMTokenList.value"
+        | "DOMTokenList.contains"
+        | "DOMTokenList.item" => (
+            "live ordered unique tokens, zero-based item",
+            "empty or absent on disconnection",
+        ),
+        "DOMTokenList.add" | "DOMTokenList.remove" | "DOMTokenList.toggle" => (
+            "one token, one independent local :class binding after literals, template change reclaims ownership",
+            "SyntaxError, InvalidCharacterError, NotSupportedError outside compiled mask, transport errors",
+        ),
+        "Element.style"
+        | "CSSStyleDeclaration.getPropertyValue"
+        | "CSSStyleDeclaration.getPropertyPriority"
+        | "CSSStyleDeclaration.setProperty"
+        | "CSSStyleDeclaration.removeProperty" => (
+            "live imperative opacity only, canonical number, empty removes before priority, normal yields to important, removal returns prior value",
+            "NotSupportedError for other properties or template binding, invalid syntax or priority ignored, transport errors",
+        ),
         "Element.matches" => (
             "test mounted instance",
             "UnsupportedSelector; unavailable instance can return false",
@@ -355,6 +374,12 @@ fn semantics(key: &str) -> Option<Value> {
 fn describe_parameter(p: &mut Value, key: &str) {
     let ty = p["type"].as_str().unwrap_or_default().to_owned();
     match ty.as_str() {
+        "&str" if key.starts_with("CSSStyleDeclaration.") => {
+            p["syntax"]=match p["name"].as_str(){Some("property")=>"opacity",Some("priority")=>"empty or important",_=>"empty or unit opacity number or percentage"}.into();
+        }
+        "&str" if key.starts_with("DOMTokenList.") && key!="DOMTokenList.contains" => p["syntax"]="class token".into(),
+        "usize" if key=="DOMTokenList.item"=>{p["min"]=0.into();p["max"]=u32::MAX.into();}
+
         "ScrollOptions" | "ScrollIntoViewOptions" => {
             let prefix = format!("{ty}::");
             let mut fields = serde_json::Map::new();
@@ -584,13 +609,25 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
                 && (p["nul"] != false || !s.contains('\0'))
         }),
         "bool" => v.is_boolean(),
-        "&str" => v
-            .as_str()
-            .is_some_and(|s| p.get("syntax").is_none() || ruvue_web::Selector::parse(s).is_ok()),
+        "&str" => v.as_str().is_some_and(|s| match p["syntax"].as_str() {
+            None => true,
+            Some("opacity") => s.eq_ignore_ascii_case("opacity"),
+            Some("empty or important") => s.is_empty() || s.eq_ignore_ascii_case("important"),
+            Some("class token") => !s.is_empty() && !s.bytes().any(|b| b.is_ascii_whitespace()),
+            Some("empty or unit opacity number or percentage") => {
+                s.is_empty()
+                    || ruvue_compiler::properties::inline_property("opacity")
+                        .unwrap()
+                        .scalar(s)
+                        .is_some()
+            }
+            _ => ruvue_web::Selector::parse(s).is_ok(),
+        }),
         "usize" => v.as_u64().is_some_and(|n| {
             p["min"].as_u64().is_some_and(|min| n >= min)
                 && p["max"].as_u64().is_some_and(|max| n <= max)
         }),
+        "Option<bool>" => v.is_null() || v.is_boolean(),
         "Option<f64>" => v.is_null() || v.as_f64().is_some_and(f64::is_finite),
         _ => v.is_string() && p["allowed"].as_array().is_some_and(|a| a.contains(v)),
     };
@@ -668,6 +705,13 @@ fn check(signature: &Value, values: &[Strict], platform: &str) -> std::result::R
         return Err("width and height must both be zero to clear a bound".into());
     }
     for (p, v) in params.iter().zip(values) {
+        if signature["binding"] == "CssStyleDeclaration::set_property"
+            && p["name"] == "priority"
+            && values[1].0 == ""
+            && v.0.is_string()
+        {
+            continue;
+        }
         validate(p, &v.0, p["name"].as_str().unwrap())?;
         if p["type"] == "BrowserWindowOptions"
             && v.0["show"] == false

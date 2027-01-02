@@ -215,6 +215,58 @@ impl Bridge {
                 return if matches!(op,W::ReadObservation(_)){V::Bool(false)}else{V::Missing}
             };
             let h=node.handle;
+            if matches!(&op,W::ToggleClass(..)|W::InlineOpacity(..)){
+                use ruvue_runtime::app::WebError;
+                let t=&live.specs[key.0];
+                let prior=live.declarations.get(key).copied().unwrap_or_default();
+                let mut next=prior;
+                let reply=match op{
+                    W::ToggleClass(name,force)=>{
+                        let present=tree.classes(key).any(|n|n==name);
+                        let enabled=force.unwrap_or(!present);
+                        if enabled==present{return V::Bool(enabled)}
+                        // Only one independent local token, following all literal tokens.
+                        let mut entries=t.query_classes.iter().map(query_class_entry);
+                        let Some((token,0,bit))=entries.next_back() else{return V::Failure(WebError::NotSupportedError)};
+                        if token!=name || bit!=1<<13 || t.class_fields.len()!=1 ||
+                            entries.any(|(n,g,l)|n==name||g!=0||l!=0) || t.class_fields[0].starts_with('$'){
+                            return V::Failure(WebError::NotSupportedError)
+                        }
+                        next.class=if prior.class.is_some(){None}else{Some((node.classes&bit,bit))};
+                        V::Bool(enabled)
+                    }
+                    W::InlineOpacity(write,priority)=>{
+                        if t.inline.iter().any(|&(k,_)|matches!(k,"opacity"|"$css")){
+                            return V::Failure(WebError::NotSupportedError)
+                        }
+                        let old=V::Text(match prior.opacity{
+                            Some((_,true)) if priority=>"important".into(),
+                            Some((v,_)) if !priority=>v.to_string(),
+                            _=>String::new(),
+                        });
+                        let Some((value,important))=write else{return old};
+                        next.opacity=if value.is_empty(){None}else{
+                            let Ok(Some(Inline::Measure("opacity",UsedScalar::Number(v))))=Inline::parse("opacity",&value) else{return old};
+                            Some((v,important))
+                        };
+                        old
+                    }
+                    _=>unreachable!(),
+                };
+                if next!=prior{
+                    let key=key.clone();
+                    live.declaration_edit=Some(key.0);
+                    live.declarations.insert(key.clone(),next);
+                    let result=live.sync(scene,&self.model);
+                    live.declaration_edit=None;
+                    if result.is_err(){
+                        if prior==WebDeclarations::default(){live.declarations.remove(&key);}else{live.declarations.insert(key,prior);}
+                        return V::Failure(WebError::NotSupportedError)
+                    }
+                    self.web_dirty.set(true);
+                }
+                return reply
+            }
             // @set_editor_value
             if let W::SetAriaValueNow(value)=op{
                 let Some(a)=&node.spin_attr else{return V::Bool(false)};

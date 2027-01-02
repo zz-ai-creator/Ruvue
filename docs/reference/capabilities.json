@@ -12533,6 +12533,18 @@
   },
   "liteContract": {
     "allowedMembers": [
+      "web.Element.classList",
+      "web.Element.style",
+      "web.DOMTokenList.add",
+      "web.DOMTokenList.remove",
+      "web.DOMTokenList.toggle",
+      "web.DOMTokenList.contains",
+      "web.DOMTokenList.item",
+      "web.DOMTokenList.value",
+      "web.CSSStyleDeclaration.getPropertyValue",
+      "web.CSSStyleDeclaration.getPropertyPriority",
+      "web.CSSStyleDeclaration.setProperty",
+      "web.CSSStyleDeclaration.removeProperty",
       "web.Document.getElementById",
       "web.Document.querySelector",
       "web.Element.querySelector",
@@ -13230,6 +13242,34 @@
           "name": "AbortSignal.throwIfAborted",
           "owner": "AbortSignal",
           "rust": "AbortSignal::throw_if_aborted"
+        },
+        "CSSStyleDeclaration.getPropertyPriority": {
+          "kind": "method",
+          "level": "partial",
+          "name": "CSSStyleDeclaration.getPropertyPriority",
+          "owner": "CSSStyleDeclaration",
+          "rust": "CssStyleDeclaration::get_property_priority"
+        },
+        "CSSStyleDeclaration.getPropertyValue": {
+          "kind": "method",
+          "level": "partial",
+          "name": "CSSStyleDeclaration.getPropertyValue",
+          "owner": "CSSStyleDeclaration",
+          "rust": "CssStyleDeclaration::get_property_value"
+        },
+        "CSSStyleDeclaration.removeProperty": {
+          "kind": "method",
+          "level": "partial",
+          "name": "CSSStyleDeclaration.removeProperty",
+          "owner": "CSSStyleDeclaration",
+          "rust": "CssStyleDeclaration::remove_property"
+        },
+        "CSSStyleDeclaration.setProperty": {
+          "kind": "method",
+          "level": "partial",
+          "name": "CSSStyleDeclaration.setProperty",
+          "owner": "CSSStyleDeclaration",
+          "rust": "CssStyleDeclaration::set_property"
         },
         "CanvasGradient.addColorStop": {
           "kind": "method",
@@ -13969,6 +14009,55 @@
           "rust": "DomRect.y",
           "type": "number",
           "writable": false
+        },
+        "DOMTokenList.add": {
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMTokenList.add",
+          "owner": "DOMTokenList",
+          "rust": "DomTokenList::add"
+        },
+        "DOMTokenList.contains": {
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMTokenList.contains",
+          "owner": "DOMTokenList",
+          "rust": "DomTokenList::contains"
+        },
+        "DOMTokenList.item": {
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMTokenList.item",
+          "owner": "DOMTokenList",
+          "rust": "DomTokenList::item"
+        },
+        "DOMTokenList.remove": {
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMTokenList.remove",
+          "owner": "DOMTokenList",
+          "rust": "DomTokenList::remove"
+        },
+        "DOMTokenList.toggle": {
+          "kind": "method",
+          "level": "partial",
+          "name": "DOMTokenList.toggle",
+          "owner": "DOMTokenList",
+          "rust": "DomTokenList::toggle"
+        },
+        "DOMTokenList.value": {
+          "kind": "property",
+          "level": "partial",
+          "name": "DOMTokenList.value",
+          "owner": "DOMTokenList",
+          "rust": "DomTokenList::value"
+        },
+        "Element.style": {
+          "kind": "property",
+          "level": "partial",
+          "name": "Element.style",
+          "owner": "Element",
+          "rust": "Element::style"
         },
         "HTMLCollection.namedItem": {
           "kind": "method",
