@@ -1,0 +1,6412 @@
+{
+  "base": "86f8d5f4",
+  "candidate": "BR40 audit",
+  "columns": [
+    "segments",
+    "alloc_calls",
+    "requested_bytes",
+    "clone_sites",
+    "rule_candidates_or_paint_refs",
+    "net_bytes",
+    "peak_segment_growth_bytes",
+    "elapsed_ns"
+  ],
+  "runs": [
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 2988,
+        "bytes": 101,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": true,
+          "reset": false
+        },
+        "compare_us": 781,
+        "compile_us": 87919,
+        "encode_us": 2,
+        "full_bytes": 2170374,
+        "host_us": 210,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 2,
+          "computed": 46,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 4207,
+          "frontend_us": 35538,
+          "memo_hits": 0,
+          "misses": {
+            "rules": 1
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 67,
+          "reused_matches": 258,
+          "reused_paints": 4344,
+          "reused_projections": 257,
+          "shared_inline": 45,
+          "styles_us": 47555,
+          "variant_us": 515
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 1,
+        "scan_us": 19043,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 12261
+      },
+      "action": "edit",
+      "view_us": 12261,
+      "round": 1,
+      "key": "page-css",
+      "reused_matches": 258,
+      "reused_projections": 257,
+      "cascades": 2,
+      "shared_inline": 45,
+      "frontend_us": 35538,
+      "control_ms": 155.4843,
+      "probe_ms": 156.0975,
+      "rust_calls": 0,
+      "payload": 101,
+      "control_styles_us": 47555,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          23855800
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1469000
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          468300
+        ],
+        "projection": [
+          258,
+          5339,
+          1068690,
+          0,
+          0,
+          1063769,
+          11322,
+          1415400
+        ],
+        "keys": [
+          258,
+          4993,
+          719639,
+          0,
+          0,
+          345578,
+          8939,
+          5162900
+        ],
+        "variants": [
+          258,
+          547,
+          33672,
+          2,
+          0,
+          -83618,
+          14254,
+          588700
+        ],
+        "record": [
+          258,
+          269,
+          130307,
+          3,
+          0,
+          125824,
+          6264,
+          1520700
+        ],
+        "index": [
+          1,
+          311,
+          177862,
+          0,
+          0,
+          73728,
+          76158,
+          2323100
+        ],
+        "frontend": [
+          1,
+          45989,
+          27641382,
+          60,
+          0,
+          2826149,
+          2826161,
+          37556300
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          11,
+          1931,
+          0,
+          0,
+          1003,
+          1259,
+          199300
+        ],
+        "local_validate": [
+          1,
+          5,
+          1440,
+          1,
+          0,
+          1264,
+          1440,
+          458000
+        ],
+        "local_apply": [
+          1,
+          34,
+          13019,
+          0,
+          0,
+          707,
+          3344,
+          1659400
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20780,
+          3602468,
+          0,
+          0,
+          23488,
+          3306500,
+          13441800
+        ],
+        "compare": [
+          1,
+          384,
+          25337,
+          0,
+          0,
+          128,
+          11551,
+          750700
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 3066,
+        "bytes": 101,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 726,
+        "compile_us": 86116,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 236,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 2,
+          "computed": 46,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 4368,
+          "frontend_us": 35068,
+          "memo_hits": 0,
+          "misses": {
+            "rules": 1
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 67,
+          "reused_matches": 258,
+          "reused_paints": 4344,
+          "reused_projections": 257,
+          "shared_inline": 45,
+          "styles_us": 46079,
+          "variant_us": 511
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 2,
+        "scan_us": 316,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 13700
+      },
+      "action": "restore",
+      "view_us": 13700,
+      "round": 1,
+      "key": "page-css",
+      "reused_matches": 258,
+      "reused_projections": 257,
+      "cascades": 2,
+      "shared_inline": 45,
+      "frontend_us": 35068,
+      "control_ms": 133.4001,
+      "probe_ms": 153.6284,
+      "rust_calls": 0,
+      "payload": 101,
+      "control_styles_us": 46079,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          24741300
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1563700
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          446200
+        ],
+        "projection": [
+          258,
+          5339,
+          1068690,
+          0,
+          0,
+          1063769,
+          11322,
+          1415000
+        ],
+        "keys": [
+          258,
+          4993,
+          719639,
+          0,
+          0,
+          345578,
+          8939,
+          5401600
+        ],
+        "variants": [
+          258,
+          547,
+          33672,
+          2,
+          0,
+          -83618,
+          14254,
+          702700
+        ],
+        "record": [
+          258,
+          269,
+          130307,
+          3,
+          0,
+          125824,
+          6264,
+          1520600
+        ],
+        "index": [
+          1,
+          311,
+          177862,
+          0,
+          0,
+          73728,
+          76158,
+          2578900
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          39501200
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          11,
+          1931,
+          0,
+          0,
+          1003,
+          1259,
+          66600
+        ],
+        "local_validate": [
+          1,
+          5,
+          1440,
+          1,
+          0,
+          1264,
+          1440,
+          475200
+        ],
+        "local_apply": [
+          1,
+          31,
+          11123,
+          0,
+          0,
+          -2801,
+          3344,
+          2198800
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20780,
+          3602468,
+          0,
+          0,
+          23488,
+          3306500,
+          13802400
+        ],
+        "compare": [
+          1,
+          384,
+          25337,
+          0,
+          0,
+          128,
+          11551,
+          695800
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 17480,
+        "bytes": 1564,
+        "changes": {
+          "causes": [
+            "style"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 93949,
+        "compile_us": 107999,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 231,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 0,
+          "computed": 60,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 4314,
+          "frontend_us": 35942,
+          "memo_hits": 0,
+          "misses": {},
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 2100,
+          "reused": 53,
+          "reused_matches": 258,
+          "reused_paints": 4346,
+          "reused_projections": 258,
+          "shared_inline": 45,
+          "styles_us": 67114,
+          "variant_us": 0
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 3,
+        "scan_us": 288,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 11651
+      },
+      "action": "edit",
+      "view_us": 11651,
+      "round": 1,
+      "key": "component-css",
+      "reused_matches": 258,
+      "reused_projections": 258,
+      "cascades": 0,
+      "shared_inline": 45,
+      "frontend_us": 35942,
+      "control_ms": 257.9349,
+      "probe_ms": 335.2147,
+      "rust_calls": 0,
+      "payload": 1564,
+      "control_styles_us": 67114,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          27656900
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          2134100
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          542200
+        ],
+        "projection": [
+          258,
+          5327,
+          1063769,
+          0,
+          0,
+          1063769,
+          11322,
+          1555800
+        ],
+        "keys": [
+          258,
+          119598,
+          10777758,
+          2115,
+          0,
+          10248887,
+          923106,
+          29609100
+        ],
+        "variants": [
+          258,
+          0,
+          0,
+          0,
+          0,
+          -94440,
+          0,
+          117300
+        ],
+        "record": [
+          258,
+          12862,
+          7908460,
+          0,
+          0,
+          3029840,
+          273704,
+          11898500
+        ],
+        "index": [
+          1,
+          375,
+          183088,
+          0,
+          0,
+          73832,
+          77505,
+          2738600
+        ],
+        "frontend": [
+          1,
+          50382,
+          28161661,
+          60,
+          0,
+          2980579,
+          2980591,
+          45303200
+        ],
+        "minimum_nested": [
+          15,
+          113885,
+          10003630,
+          2115,
+          0,
+          9903405,
+          912667,
+          22849300
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          79,
+          22938,
+          0,
+          0,
+          13946,
+          18266,
+          306500
+        ],
+        "local_validate": [
+          1,
+          65,
+          284316,
+          40,
+          0,
+          208556,
+          208732,
+          1456600
+        ],
+        "local_apply": [
+          1,
+          10479,
+          1236294,
+          0,
+          0,
+          276638,
+          278174,
+          16898300
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20440,
+          3581173,
+          0,
+          0,
+          -2060800,
+          3221877,
+          20142200
+        ],
+        "compare": [
+          1,
+          75715,
+          5584697,
+          0,
+          0,
+          2048,
+          17729,
+          111019000
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 8930,
+        "bytes": 1564,
+        "changes": {
+          "causes": [
+            "style"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 91731,
+        "compile_us": 103123,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 202,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 0,
+          "computed": 60,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 4408,
+          "frontend_us": 34204,
+          "memo_hits": 0,
+          "misses": {},
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 2100,
+          "reused": 53,
+          "reused_matches": 258,
+          "reused_paints": 4346,
+          "reused_projections": 258,
+          "shared_inline": 45,
+          "styles_us": 63854,
+          "variant_us": 0
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 4,
+        "scan_us": 292,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 12263
+      },
+      "action": "restore",
+      "view_us": 12263,
+      "round": 1,
+      "key": "component-css",
+      "reused_matches": 258,
+      "reused_projections": 258,
+      "cascades": 0,
+      "shared_inline": 45,
+      "frontend_us": 34204,
+      "control_ms": 243.7762,
+      "probe_ms": 265.3714,
+      "rust_calls": 0,
+      "payload": 1564,
+      "control_styles_us": 63854,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          24173600
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1568000
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          402000
+        ],
+        "projection": [
+          258,
+          5327,
+          1063769,
+          0,
+          0,
+          1063769,
+          11322,
+          1246400
+        ],
+        "keys": [
+          258,
+          119598,
+          10777758,
+          2115,
+          0,
+          10248887,
+          923106,
+          22266200
+        ],
+        "variants": [
+          258,
+          0,
+          0,
+          0,
+          0,
+          -94440,
+          0,
+          78100
+        ],
+        "record": [
+          258,
+          12862,
+          7908460,
+          0,
+          0,
+          3029840,
+          273704,
+          8801800
+        ],
+        "index": [
+          1,
+          375,
+          183088,
+          0,
+          0,
+          73832,
+          77505,
+          2313700
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          36038500
+        ],
+        "minimum_nested": [
+          15,
+          113885,
+          10003630,
+          2115,
+          0,
+          9903405,
+          912667,
+          16837400
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          79,
+          22938,
+          0,
+          0,
+          13946,
+          18266,
+          232600
+        ],
+        "local_validate": [
+          1,
+          63,
+          174448,
+          40,
+          0,
+          98688,
+          98864,
+          1151600
+        ],
+        "local_apply": [
+          1,
+          3792,
+          524238,
+          0,
+          0,
+          -355474,
+          0,
+          7325700
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20441,
+          3581541,
+          0,
+          0,
+          -2060800,
+          3221877,
+          13249200
+        ],
+        "compare": [
+          1,
+          75715,
+          5584697,
+          0,
+          0,
+          2048,
+          17729,
+          101155800
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 8807,
+        "bytes": 841,
+        "changes": {
+          "causes": [
+            "style"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 48371,
+        "compile_us": 1863845,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 225,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 4149,
+          "computed": 105,
+          "converged": 90,
+          "css_warnings": false,
+          "finish_us": 4436,
+          "frontend_us": 37333,
+          "memo_hits": 0,
+          "misses": {
+            "parent": 45,
+            "rules": 15
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 8,
+          "reused_matches": 0,
+          "reused_paints": 797,
+          "reused_projections": 0,
+          "shared_inline": 45,
+          "styles_us": 1821417,
+          "variant_us": 1435334
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 5,
+        "scan_us": 329,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 336949
+      },
+      "action": "edit",
+      "view_us": 336949,
+      "round": 1,
+      "key": "padding",
+      "reused_matches": 0,
+      "reused_projections": 0,
+      "cascades": 4149,
+      "shared_inline": 45,
+      "frontend_us": 37333,
+      "control_ms": 2287.949,
+      "probe_ms": 2459.96,
+      "rust_calls": 0,
+      "payload": 841,
+      "control_styles_us": 1821417,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          25602300
+        ],
+        "selectors": [
+          258,
+          2786,
+          175492,
+          0,
+          34830,
+          69988,
+          1420,
+          74129500
+        ],
+        "dependencies": [
+          258,
+          7450,
+          481682,
+          0,
+          0,
+          171397,
+          187461,
+          37968600
+        ],
+        "projection": [
+          258,
+          180875,
+          20643382,
+          0,
+          0,
+          1063889,
+          81927,
+          256306300
+        ],
+        "keys": [
+          258,
+          5621,
+          723240,
+          0,
+          0,
+          294954,
+          10538,
+          6859100
+        ],
+        "variants": [
+          258,
+          1726929,
+          121974328,
+          13194,
+          0,
+          17218342,
+          1876636,
+          1547946300
+        ],
+        "record": [
+          258,
+          914,
+          167932,
+          15,
+          0,
+          125512,
+          6264,
+          7463000
+        ],
+        "index": [
+          1,
+          326,
+          179209,
+          0,
+          0,
+          73728,
+          77505,
+          2416600
+        ],
+        "frontend": [
+          1,
+          50381,
+          28160957,
+          60,
+          0,
+          2980227,
+          2980239,
+          41222500
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          48,
+          12399,
+          0,
+          0,
+          7439,
+          9711,
+          194400
+        ],
+        "local_validate": [
+          1,
+          40,
+          86960,
+          20,
+          0,
+          49344,
+          49520,
+          776500
+        ],
+        "local_apply": [
+          1,
+          4594,
+          559145,
+          0,
+          0,
+          141961,
+          143497,
+          9031300
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          165995,
+          40679216,
+          0,
+          0,
+          1440112,
+          7437886,
+          352176400
+        ],
+        "compare": [
+          1,
+          38633,
+          2800505,
+          0,
+          0,
+          1024,
+          15722,
+          51509700
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 14878,
+        "bytes": 841,
+        "changes": {
+          "causes": [
+            "style"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 48124,
+        "compile_us": 1883140,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 205,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 4149,
+          "computed": 105,
+          "converged": 90,
+          "css_warnings": false,
+          "finish_us": 4366,
+          "frontend_us": 34318,
+          "memo_hits": 0,
+          "misses": {
+            "parent": 45,
+            "rules": 15
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 8,
+          "reused_matches": 0,
+          "reused_paints": 797,
+          "reused_projections": 0,
+          "shared_inline": 45,
+          "styles_us": 1843815,
+          "variant_us": 1448777
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 6,
+        "scan_us": 278,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 345629
+      },
+      "action": "restore",
+      "view_us": 345629,
+      "round": 1,
+      "key": "padding",
+      "reused_matches": 0,
+      "reused_projections": 0,
+      "cascades": 4149,
+      "shared_inline": 45,
+      "frontend_us": 34318,
+      "control_ms": 2320.5317,
+      "probe_ms": 2426.3414,
+      "rust_calls": 0,
+      "payload": 841,
+      "control_styles_us": 1843815,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          25590800
+        ],
+        "selectors": [
+          258,
+          2786,
+          175492,
+          0,
+          34830,
+          69988,
+          1420,
+          73599300
+        ],
+        "dependencies": [
+          258,
+          7447,
+          480482,
+          0,
+          0,
+          171397,
+          186261,
+          36857900
+        ],
+        "projection": [
+          258,
+          180875,
+          20643382,
+          0,
+          0,
+          1063889,
+          81927,
+          249273200
+        ],
+        "keys": [
+          258,
+          5621,
+          723240,
+          0,
+          0,
+          294954,
+          10538,
+          6650900
+        ],
+        "variants": [
+          258,
+          1726932,
+          121975432,
+          13194,
+          0,
+          17219446,
+          1876636,
+          1530898400
+        ],
+        "record": [
+          258,
+          914,
+          167932,
+          15,
+          0,
+          125512,
+          6264,
+          7348600
+        ],
+        "index": [
+          1,
+          326,
+          179209,
+          0,
+          0,
+          73728,
+          77505,
+          2246500
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          38445300
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          48,
+          12399,
+          0,
+          0,
+          7439,
+          9711,
+          139600
+        ],
+        "local_validate": [
+          1,
+          40,
+          86960,
+          20,
+          0,
+          49344,
+          49520,
+          638700
+        ],
+        "local_apply": [
+          1,
+          8531,
+          676945,
+          0,
+          0,
+          -181799,
+          0,
+          13792700
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          165993,
+          40678480,
+          0,
+          0,
+          1440112,
+          7437518,
+          336621600
+        ],
+        "compare": [
+          1,
+          38633,
+          2800505,
+          0,
+          0,
+          1024,
+          15722,
+          48547900
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 75161,
+        "bytes": 16,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 2026,
+        "compile_us": 91883,
+        "encode_us": 1,
+        "full_bytes": 2170377,
+        "host_us": 216,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 14,
+          "computed": 52,
+          "converged": 51,
+          "css_warnings": false,
+          "finish_us": 4171,
+          "frontend_us": 33180,
+          "memo_hits": 0,
+          "misses": {
+            "parent": 6,
+            "rules": 1
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 61,
+          "reused_matches": 258,
+          "reused_paints": 4332,
+          "reused_projections": 242,
+          "shared_inline": 45,
+          "styles_us": 53912,
+          "variant_us": 1582
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 7,
+        "scan_us": 290,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 12738
+      },
+      "action": "edit",
+      "view_us": 12738,
+      "round": 1,
+      "key": "page-text",
+      "reused_matches": 258,
+      "reused_projections": 242,
+      "cascades": 14,
+      "shared_inline": 45,
+      "frontend_us": 33180,
+      "control_ms": 193.1954,
+      "probe_ms": 201.4021,
+      "rust_calls": 0,
+      "payload": 16,
+      "control_styles_us": 53912,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          23745200
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1511400
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          424200
+        ],
+        "projection": [
+          258,
+          5519,
+          1144041,
+          0,
+          0,
+          1063769,
+          11322,
+          2764200
+        ],
+        "keys": [
+          258,
+          4987,
+          719543,
+          0,
+          0,
+          345482,
+          8939,
+          5498200
+        ],
+        "variants": [
+          258,
+          1693,
+          166692,
+          14,
+          0,
+          -33557,
+          14254,
+          1683500
+        ],
+        "record": [
+          258,
+          190,
+          127218,
+          1,
+          0,
+          125720,
+          6264,
+          1478400
+        ],
+        "index": [
+          1,
+          319,
+          178343,
+          0,
+          0,
+          73832,
+          76158,
+          2261000
+        ],
+        "frontend": [
+          1,
+          45989,
+          27641406,
+          60,
+          0,
+          2826161,
+          2826173,
+          36433200
+        ]
+      },
+      "host": {
+        "run_decode": [
+          1,
+          19,
+          531125,
+          1,
+          0,
+          530963,
+          530963,
+          399300
+        ],
+        "run_validate": [
+          1,
+          31066,
+          5797225,
+          0,
+          0,
+          225670,
+          3093672,
+          73457400
+        ],
+        "run_apply": [
+          1,
+          4680,
+          571372,
+          0,
+          0,
+          -517708,
+          0,
+          6335000
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          21397,
+          3719284,
+          0,
+          0,
+          30512,
+          3327053,
+          14505100
+        ],
+        "compare": [
+          1,
+          542,
+          57045,
+          0,
+          0,
+          16,
+          28634,
+          2102700
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 76740,
+        "bytes": 13,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 2012,
+        "compile_us": 87735,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 206,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 14,
+          "computed": 52,
+          "converged": 51,
+          "css_warnings": false,
+          "finish_us": 4154,
+          "frontend_us": 34713,
+          "memo_hits": 0,
+          "misses": {
+            "parent": 6,
+            "rules": 1
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 61,
+          "reused_matches": 258,
+          "reused_paints": 4332,
+          "reused_projections": 242,
+          "shared_inline": 45,
+          "styles_us": 48279,
+          "variant_us": 1492
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 8,
+        "scan_us": 263,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 12562
+      },
+      "action": "restore",
+      "view_us": 12562,
+      "round": 1,
+      "key": "page-text",
+      "reused_matches": 258,
+      "reused_projections": 242,
+      "cascades": 14,
+      "shared_inline": 45,
+      "frontend_us": 34713,
+      "control_ms": 189.9373,
+      "probe_ms": 202.498,
+      "rust_calls": 0,
+      "payload": 13,
+      "control_styles_us": 48279,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          23833300
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1486100
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          412800
+        ],
+        "projection": [
+          258,
+          5519,
+          1144041,
+          0,
+          0,
+          1063769,
+          11322,
+          2778100
+        ],
+        "keys": [
+          258,
+          4987,
+          719543,
+          0,
+          0,
+          345482,
+          8939,
+          5474500
+        ],
+        "variants": [
+          258,
+          1693,
+          166692,
+          14,
+          0,
+          -33557,
+          14254,
+          1688200
+        ],
+        "record": [
+          258,
+          190,
+          127218,
+          1,
+          0,
+          125720,
+          6264,
+          1527500
+        ],
+        "index": [
+          1,
+          319,
+          178343,
+          0,
+          0,
+          73832,
+          76158,
+          2313000
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          37518200
+        ]
+      },
+      "host": {
+        "run_decode": [
+          1,
+          19,
+          531125,
+          1,
+          0,
+          530960,
+          530960,
+          359800
+        ],
+        "run_validate": [
+          1,
+          31016,
+          5784955,
+          0,
+          0,
+          225664,
+          3093574,
+          72271000
+        ],
+        "run_apply": [
+          1,
+          4680,
+          571357,
+          0,
+          0,
+          -520132,
+          0,
+          6086800
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          21396,
+          3718916,
+          0,
+          0,
+          30512,
+          3326685,
+          14708100
+        ],
+        "compare": [
+          1,
+          542,
+          57042,
+          0,
+          0,
+          16,
+          28628,
+          2061600
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 80322,
+        "bytes": 1237,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 21957,
+        "compile_us": 336099,
+        "encode_us": 1,
+        "full_bytes": 2171934,
+        "host_us": 213,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 261,
+          "computed": 60,
+          "converged": 60,
+          "css_warnings": true,
+          "finish_us": 4261,
+          "frontend_us": 38074,
+          "memo_hits": 0,
+          "misses": {
+            "inputs": 15
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 53,
+          "reused_matches": 121,
+          "reused_paints": 4085,
+          "reused_projections": 121,
+          "shared_inline": 45,
+          "styles_us": 293013,
+          "variant_us": 88630
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 9,
+        "scan_us": 313,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 30951
+      },
+      "action": "edit",
+      "view_us": 30951,
+      "round": 1,
+      "key": "component-tree",
+      "reused_matches": 121,
+      "reused_projections": 121,
+      "cascades": 261,
+      "shared_inline": 45,
+      "frontend_us": 38074,
+      "control_ms": 474.2855,
+      "probe_ms": 498.2219,
+      "rust_calls": 0,
+      "payload": 1237,
+      "control_styles_us": 293013,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          25225100
+        ],
+        "selectors": [
+          258,
+          3048,
+          295524,
+          0,
+          18495,
+          127716,
+          12384,
+          40014600
+        ],
+        "dependencies": [
+          258,
+          8051,
+          501730,
+          0,
+          0,
+          197621,
+          187829,
+          40878100
+        ],
+        "projection": [
+          258,
+          58847,
+          6416301,
+          0,
+          0,
+          1086329,
+          69756,
+          82951100
+        ],
+        "keys": [
+          258,
+          5036,
+          733065,
+          0,
+          0,
+          344154,
+          8939,
+          6121900
+        ],
+        "variants": [
+          258,
+          72514,
+          5838197,
+          1917,
+          0,
+          975602,
+          173368,
+          94938200
+        ],
+        "record": [
+          258,
+          151,
+          125720,
+          0,
+          0,
+          125720,
+          6768,
+          2571400
+        ],
+        "index": [
+          1,
+          339,
+          308424,
+          0,
+          0,
+          139264,
+          139424,
+          2581400
+        ],
+        "frontend": [
+          1,
+          48221,
+          27908167,
+          60,
+          0,
+          2928677,
+          2928689,
+          39129000
+        ]
+      },
+      "host": {
+        "run_decode": [
+          1,
+          700,
+          765899,
+          60,
+          0,
+          758955,
+          758955,
+          624700
+        ],
+        "run_validate": [
+          1,
+          31197,
+          5827387,
+          0,
+          0,
+          243040,
+          3110950,
+          73862500
+        ],
+        "run_apply": [
+          1,
+          4876,
+          614853,
+          0,
+          0,
+          -501904,
+          0,
+          6500200
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          26371,
+          5162898,
+          0,
+          0,
+          -230352,
+          3426196,
+          32393400
+        ],
+        "compare": [
+          1,
+          33015,
+          3706465,
+          0,
+          0,
+          2048,
+          33704,
+          24422600
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 76954,
+        "bytes": 1237,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 20968,
+        "compile_us": 82127,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 208,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 0,
+          "computed": 45,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 4027,
+          "frontend_us": 33504,
+          "memo_hits": 0,
+          "misses": {},
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 68,
+          "reused_matches": 258,
+          "reused_paints": 4346,
+          "reused_projections": 258,
+          "shared_inline": 45,
+          "styles_us": 44021,
+          "variant_us": 0
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 10,
+        "scan_us": 312,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 10870
+      },
+      "action": "restore",
+      "view_us": 10870,
+      "round": 1,
+      "key": "component-tree",
+      "reused_matches": 258,
+      "reused_projections": 258,
+      "cascades": 0,
+      "shared_inline": 45,
+      "frontend_us": 33504,
+      "control_ms": 195.6165,
+      "probe_ms": 209.3932,
+      "rust_calls": 0,
+      "payload": 1237,
+      "control_styles_us": 44021,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          23791300
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1471000
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          420700
+        ],
+        "projection": [
+          258,
+          5327,
+          1063769,
+          0,
+          0,
+          1063769,
+          11322,
+          1118700
+        ],
+        "keys": [
+          258,
+          4960,
+          716945,
+          0,
+          0,
+          345314,
+          8939,
+          4988200
+        ],
+        "variants": [
+          258,
+          0,
+          0,
+          0,
+          0,
+          -94440,
+          0,
+          73100
+        ],
+        "record": [
+          258,
+          151,
+          125720,
+          0,
+          0,
+          125720,
+          6768,
+          1458800
+        ],
+        "index": [
+          1,
+          278,
+          175432,
+          0,
+          0,
+          73728,
+          73888,
+          2279300
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          36418000
+        ]
+      },
+      "host": {
+        "run_decode": [
+          1,
+          700,
+          750959,
+          60,
+          0,
+          743175,
+          743175,
+          553900
+        ],
+        "run_validate": [
+          1,
+          31016,
+          5784955,
+          0,
+          0,
+          225664,
+          3093574,
+          72552400
+        ],
+        "run_apply": [
+          1,
+          4694,
+          571629,
+          0,
+          0,
+          -526696,
+          0,
+          6326700
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20427,
+          3548485,
+          0,
+          0,
+          19648,
+          3294100,
+          12608600
+        ],
+        "compare": [
+          1,
+          32835,
+          3692605,
+          0,
+          0,
+          2048,
+          33242,
+          23773400
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 3736,
+        "bytes": 101,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": true,
+          "reset": false
+        },
+        "compare_us": 748,
+        "compile_us": 88897,
+        "encode_us": 2,
+        "full_bytes": 2170374,
+        "host_us": 233,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 2,
+          "computed": 46,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 4557,
+          "frontend_us": 34286,
+          "memo_hits": 0,
+          "misses": {
+            "rules": 1
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 67,
+          "reused_matches": 258,
+          "reused_paints": 4344,
+          "reused_projections": 257,
+          "shared_inline": 45,
+          "styles_us": 49343,
+          "variant_us": 492
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 1,
+        "scan_us": 18792,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 13174
+      },
+      "action": "edit",
+      "view_us": 13174,
+      "round": 2,
+      "key": "page-css",
+      "reused_matches": 258,
+      "reused_projections": 257,
+      "cascades": 2,
+      "shared_inline": 45,
+      "frontend_us": 34286,
+      "control_ms": 156.3332,
+      "probe_ms": 163.711,
+      "rust_calls": 0,
+      "payload": 101,
+      "control_styles_us": 49343,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          24607100
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1594700
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          455800
+        ],
+        "projection": [
+          258,
+          5339,
+          1068690,
+          0,
+          0,
+          1063769,
+          11322,
+          1538600
+        ],
+        "keys": [
+          258,
+          4993,
+          719639,
+          0,
+          0,
+          345578,
+          8939,
+          5433100
+        ],
+        "variants": [
+          258,
+          547,
+          33672,
+          2,
+          0,
+          -83618,
+          14254,
+          617700
+        ],
+        "record": [
+          258,
+          269,
+          130307,
+          3,
+          0,
+          125824,
+          6264,
+          1590200
+        ],
+        "index": [
+          1,
+          311,
+          177862,
+          0,
+          0,
+          73728,
+          76158,
+          2408600
+        ],
+        "frontend": [
+          1,
+          45989,
+          27641382,
+          60,
+          0,
+          2826149,
+          2826161,
+          39756600
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          11,
+          1931,
+          0,
+          0,
+          1003,
+          1259,
+          171200
+        ],
+        "local_validate": [
+          1,
+          5,
+          1440,
+          1,
+          0,
+          1264,
+          1440,
+          508000
+        ],
+        "local_apply": [
+          1,
+          34,
+          13019,
+          0,
+          0,
+          707,
+          3344,
+          1708000
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20781,
+          3602836,
+          0,
+          0,
+          23488,
+          3306500,
+          13483700
+        ],
+        "compare": [
+          1,
+          384,
+          25337,
+          0,
+          0,
+          128,
+          11551,
+          800600
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 2836,
+        "bytes": 101,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 666,
+        "compile_us": 86473,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 210,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 2,
+          "computed": 46,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 4202,
+          "frontend_us": 36977,
+          "memo_hits": 0,
+          "misses": {
+            "rules": 1
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 67,
+          "reused_matches": 258,
+          "reused_paints": 4344,
+          "reused_projections": 257,
+          "shared_inline": 45,
+          "styles_us": 44621,
+          "variant_us": 504
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 2,
+        "scan_us": 260,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 11986
+      },
+      "action": "restore",
+      "view_us": 11986,
+      "round": 2,
+      "key": "page-css",
+      "reused_matches": 258,
+      "reused_projections": 257,
+      "cascades": 2,
+      "shared_inline": 45,
+      "frontend_us": 36977,
+      "control_ms": 128.988,
+      "probe_ms": 136.003,
+      "rust_calls": 0,
+      "payload": 101,
+      "control_styles_us": 44621,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          23481100
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1428800
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          467200
+        ],
+        "projection": [
+          258,
+          5339,
+          1068690,
+          0,
+          0,
+          1063769,
+          11322,
+          1268700
+        ],
+        "keys": [
+          258,
+          4993,
+          719639,
+          0,
+          0,
+          345578,
+          8939,
+          4991400
+        ],
+        "variants": [
+          258,
+          547,
+          33672,
+          2,
+          0,
+          -83618,
+          14254,
+          603100
+        ],
+        "record": [
+          258,
+          269,
+          130307,
+          3,
+          0,
+          125824,
+          6264,
+          1430000
+        ],
+        "index": [
+          1,
+          311,
+          177862,
+          0,
+          0,
+          73728,
+          76158,
+          2313000
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          36420000
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          11,
+          1931,
+          0,
+          0,
+          1003,
+          1259,
+          57300
+        ],
+        "local_validate": [
+          1,
+          5,
+          1440,
+          1,
+          0,
+          1264,
+          1440,
+          445400
+        ],
+        "local_apply": [
+          1,
+          31,
+          11123,
+          0,
+          0,
+          -2801,
+          3344,
+          2169800
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20781,
+          3602836,
+          0,
+          0,
+          23488,
+          3306500,
+          13468100
+        ],
+        "compare": [
+          1,
+          384,
+          25337,
+          0,
+          0,
+          128,
+          11551,
+          791500
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 17168,
+        "bytes": 1564,
+        "changes": {
+          "causes": [
+            "style"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 95666,
+        "compile_us": 114151,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 215,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 0,
+          "computed": 60,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 4477,
+          "frontend_us": 37025,
+          "memo_hits": 0,
+          "misses": {},
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 2100,
+          "reused": 53,
+          "reused_matches": 258,
+          "reused_paints": 4346,
+          "reused_projections": 258,
+          "shared_inline": 45,
+          "styles_us": 71979,
+          "variant_us": 0
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 3,
+        "scan_us": 268,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 12335
+      },
+      "action": "edit",
+      "view_us": 12335,
+      "round": 2,
+      "key": "component-css",
+      "reused_matches": 258,
+      "reused_projections": 258,
+      "cascades": 0,
+      "shared_inline": 45,
+      "frontend_us": 37025,
+      "control_ms": 265.6462,
+      "probe_ms": 277.1532,
+      "rust_calls": 0,
+      "payload": 1564,
+      "control_styles_us": 71979,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          24406900
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1637600
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          482300
+        ],
+        "projection": [
+          258,
+          5327,
+          1063769,
+          0,
+          0,
+          1063769,
+          11322,
+          1318000
+        ],
+        "keys": [
+          258,
+          119598,
+          10777758,
+          2115,
+          0,
+          10248887,
+          923106,
+          24980900
+        ],
+        "variants": [
+          258,
+          0,
+          0,
+          0,
+          0,
+          -94440,
+          0,
+          106800
+        ],
+        "record": [
+          258,
+          12862,
+          7908460,
+          0,
+          0,
+          3029840,
+          273704,
+          9538300
+        ],
+        "index": [
+          1,
+          375,
+          183088,
+          0,
+          0,
+          73832,
+          77505,
+          2788600
+        ],
+        "frontend": [
+          1,
+          50382,
+          28161661,
+          60,
+          0,
+          2980579,
+          2980591,
+          39928900
+        ],
+        "minimum_nested": [
+          15,
+          113885,
+          10003630,
+          2115,
+          0,
+          9903405,
+          912667,
+          19313400
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          79,
+          22938,
+          0,
+          0,
+          13946,
+          18266,
+          242500
+        ],
+        "local_validate": [
+          1,
+          65,
+          284316,
+          40,
+          0,
+          208556,
+          208732,
+          1275100
+        ],
+        "local_apply": [
+          1,
+          10479,
+          1236294,
+          0,
+          0,
+          276638,
+          278174,
+          15233700
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20441,
+          3581541,
+          0,
+          0,
+          -2060800,
+          3221877,
+          13330800
+        ],
+        "compare": [
+          1,
+          75715,
+          5584697,
+          0,
+          0,
+          2048,
+          17729,
+          97112300
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 8838,
+        "bytes": 1564,
+        "changes": {
+          "causes": [
+            "style"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 94950,
+        "compile_us": 103973,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 247,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 0,
+          "computed": 60,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 4172,
+          "frontend_us": 34417,
+          "memo_hits": 0,
+          "misses": {},
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 2100,
+          "reused": 53,
+          "reused_matches": 258,
+          "reused_paints": 4346,
+          "reused_projections": 258,
+          "shared_inline": 45,
+          "styles_us": 64702,
+          "variant_us": 0
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 4,
+        "scan_us": 275,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 12147
+      },
+      "action": "restore",
+      "view_us": 12147,
+      "round": 2,
+      "key": "component-css",
+      "reused_matches": 258,
+      "reused_projections": 258,
+      "cascades": 0,
+      "shared_inline": 45,
+      "frontend_us": 34417,
+      "control_ms": 245.6867,
+      "probe_ms": 260.925,
+      "rust_calls": 0,
+      "payload": 1564,
+      "control_styles_us": 64702,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          23995100
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1569400
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          392000
+        ],
+        "projection": [
+          258,
+          5327,
+          1063769,
+          0,
+          0,
+          1063769,
+          11322,
+          1206900
+        ],
+        "keys": [
+          258,
+          119598,
+          10777758,
+          2115,
+          0,
+          10248887,
+          923106,
+          21852300
+        ],
+        "variants": [
+          258,
+          0,
+          0,
+          0,
+          0,
+          -94440,
+          0,
+          65300
+        ],
+        "record": [
+          258,
+          12862,
+          7908460,
+          0,
+          0,
+          3029840,
+          273704,
+          8613700
+        ],
+        "index": [
+          1,
+          375,
+          183088,
+          0,
+          0,
+          73832,
+          77505,
+          2361100
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          37015600
+        ],
+        "minimum_nested": [
+          15,
+          113885,
+          10003630,
+          2115,
+          0,
+          9903405,
+          912667,
+          16444300
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          79,
+          22938,
+          0,
+          0,
+          13946,
+          18266,
+          221200
+        ],
+        "local_validate": [
+          1,
+          63,
+          174448,
+          40,
+          0,
+          98688,
+          98864,
+          1088100
+        ],
+        "local_apply": [
+          1,
+          3792,
+          524238,
+          0,
+          0,
+          -355474,
+          0,
+          6840600
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20441,
+          3581541,
+          0,
+          0,
+          -2060800,
+          3221877,
+          13082100
+        ],
+        "compare": [
+          1,
+          75715,
+          5584697,
+          0,
+          0,
+          2048,
+          17729,
+          97561400
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 8405,
+        "bytes": 841,
+        "changes": {
+          "causes": [
+            "style"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 46189,
+        "compile_us": 1894413,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 279,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 4149,
+          "computed": 105,
+          "converged": 90,
+          "css_warnings": false,
+          "finish_us": 4608,
+          "frontend_us": 36928,
+          "memo_hits": 0,
+          "misses": {
+            "parent": 45,
+            "rules": 15
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 8,
+          "reused_matches": 0,
+          "reused_paints": 797,
+          "reused_projections": 0,
+          "shared_inline": 45,
+          "styles_us": 1852188,
+          "variant_us": 1452280
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 5,
+        "scan_us": 303,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 335259
+      },
+      "action": "edit",
+      "view_us": 335259,
+      "round": 2,
+      "key": "padding",
+      "reused_matches": 0,
+      "reused_projections": 0,
+      "cascades": 4149,
+      "shared_inline": 45,
+      "frontend_us": 36928,
+      "control_ms": 2316.2691,
+      "probe_ms": 2564.8762,
+      "rust_calls": 0,
+      "payload": 841,
+      "control_styles_us": 1852188,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          27316100
+        ],
+        "selectors": [
+          258,
+          2786,
+          175492,
+          0,
+          34830,
+          69988,
+          1420,
+          77532800
+        ],
+        "dependencies": [
+          258,
+          7450,
+          481682,
+          0,
+          0,
+          171397,
+          187461,
+          36610100
+        ],
+        "projection": [
+          258,
+          180875,
+          20643382,
+          0,
+          0,
+          1063889,
+          81927,
+          274211000
+        ],
+        "keys": [
+          258,
+          5621,
+          723240,
+          0,
+          0,
+          294954,
+          10538,
+          7401900
+        ],
+        "variants": [
+          258,
+          1726929,
+          121974328,
+          13194,
+          0,
+          17218342,
+          1876636,
+          1619815400
+        ],
+        "record": [
+          258,
+          914,
+          167932,
+          15,
+          0,
+          125512,
+          6264,
+          8100000
+        ],
+        "index": [
+          1,
+          326,
+          179209,
+          0,
+          0,
+          73728,
+          77505,
+          2244100
+        ],
+        "frontend": [
+          1,
+          50381,
+          28160957,
+          60,
+          0,
+          2980227,
+          2980239,
+          40443600
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          48,
+          12399,
+          0,
+          0,
+          7439,
+          9711,
+          189600
+        ],
+        "local_validate": [
+          1,
+          40,
+          86960,
+          20,
+          0,
+          49344,
+          49520,
+          657200
+        ],
+        "local_apply": [
+          1,
+          4594,
+          559145,
+          0,
+          0,
+          141961,
+          143497,
+          7756600
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          165995,
+          40679216,
+          0,
+          0,
+          1440112,
+          7437150,
+          347647600
+        ],
+        "compare": [
+          1,
+          38633,
+          2800505,
+          0,
+          0,
+          1024,
+          15722,
+          50967000
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 14783,
+        "bytes": 841,
+        "changes": {
+          "causes": [
+            "style"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 49407,
+        "compile_us": 1877974,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 206,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 4149,
+          "computed": 105,
+          "converged": 90,
+          "css_warnings": false,
+          "finish_us": 4427,
+          "frontend_us": 35142,
+          "memo_hits": 0,
+          "misses": {
+            "parent": 45,
+            "rules": 15
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 8,
+          "reused_matches": 0,
+          "reused_paints": 797,
+          "reused_projections": 0,
+          "shared_inline": 45,
+          "styles_us": 1837725,
+          "variant_us": 1440537
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 6,
+        "scan_us": 251,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 349474
+      },
+      "action": "restore",
+      "view_us": 349474,
+      "round": 2,
+      "key": "padding",
+      "reused_matches": 0,
+      "reused_projections": 0,
+      "cascades": 4149,
+      "shared_inline": 45,
+      "frontend_us": 35142,
+      "control_ms": 2321.0067,
+      "probe_ms": 2511.1837,
+      "rust_calls": 0,
+      "payload": 841,
+      "control_styles_us": 1837725,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          26922600
+        ],
+        "selectors": [
+          258,
+          2786,
+          175492,
+          0,
+          34830,
+          69988,
+          1420,
+          78323900
+        ],
+        "dependencies": [
+          258,
+          7449,
+          481314,
+          0,
+          0,
+          171397,
+          187093,
+          38475700
+        ],
+        "projection": [
+          258,
+          180875,
+          20643382,
+          0,
+          0,
+          1063889,
+          81927,
+          264687000
+        ],
+        "keys": [
+          258,
+          5621,
+          723240,
+          0,
+          0,
+          294954,
+          10538,
+          7225900
+        ],
+        "variants": [
+          258,
+          1726932,
+          121975432,
+          13194,
+          0,
+          17219446,
+          1876636,
+          1583175800
+        ],
+        "record": [
+          258,
+          914,
+          167932,
+          15,
+          0,
+          125512,
+          6264,
+          7825000
+        ],
+        "index": [
+          1,
+          326,
+          179209,
+          0,
+          0,
+          73728,
+          77505,
+          2528000
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          36689800
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          48,
+          12399,
+          0,
+          0,
+          7439,
+          9711,
+          141800
+        ],
+        "local_validate": [
+          1,
+          40,
+          86960,
+          20,
+          0,
+          49344,
+          49520,
+          649300
+        ],
+        "local_apply": [
+          1,
+          8531,
+          676945,
+          0,
+          0,
+          -181799,
+          0,
+          13492200
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          165994,
+          40678848,
+          0,
+          0,
+          1440112,
+          7437886,
+          355014200
+        ],
+        "compare": [
+          1,
+          38633,
+          2800505,
+          0,
+          0,
+          1024,
+          15722,
+          51724000
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 79024,
+        "bytes": 16,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 2184,
+        "compile_us": 93742,
+        "encode_us": 1,
+        "full_bytes": 2170377,
+        "host_us": 220,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 14,
+          "computed": 52,
+          "converged": 51,
+          "css_warnings": false,
+          "finish_us": 4731,
+          "frontend_us": 36232,
+          "memo_hits": 0,
+          "misses": {
+            "parent": 6,
+            "rules": 1
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 61,
+          "reused_matches": 258,
+          "reused_paints": 4332,
+          "reused_projections": 242,
+          "shared_inline": 45,
+          "styles_us": 52098,
+          "variant_us": 1664
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 7,
+        "scan_us": 333,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 13376
+      },
+      "action": "edit",
+      "view_us": 13376,
+      "round": 2,
+      "key": "page-text",
+      "reused_matches": 258,
+      "reused_projections": 242,
+      "cascades": 14,
+      "shared_inline": 45,
+      "frontend_us": 36232,
+      "control_ms": 200.2252,
+      "probe_ms": 197.3133,
+      "rust_calls": 0,
+      "payload": 16,
+      "control_styles_us": 52098,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          23757900
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1499500
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          428200
+        ],
+        "projection": [
+          258,
+          5519,
+          1144041,
+          0,
+          0,
+          1063769,
+          11322,
+          2772000
+        ],
+        "keys": [
+          258,
+          4987,
+          719543,
+          0,
+          0,
+          345482,
+          8939,
+          5500800
+        ],
+        "variants": [
+          258,
+          1693,
+          166692,
+          14,
+          0,
+          -33557,
+          14254,
+          1745400
+        ],
+        "record": [
+          258,
+          190,
+          127218,
+          1,
+          0,
+          125720,
+          6264,
+          1466100
+        ],
+        "index": [
+          1,
+          319,
+          178343,
+          0,
+          0,
+          73832,
+          76158,
+          2313900
+        ],
+        "frontend": [
+          1,
+          45989,
+          27641406,
+          60,
+          0,
+          2826161,
+          2826173,
+          36684800
+        ]
+      },
+      "host": {
+        "run_decode": [
+          1,
+          19,
+          531125,
+          1,
+          0,
+          530963,
+          530963,
+          334900
+        ],
+        "run_validate": [
+          1,
+          31066,
+          5797225,
+          0,
+          0,
+          225670,
+          3093672,
+          69695400
+        ],
+        "run_apply": [
+          1,
+          4680,
+          571372,
+          0,
+          0,
+          -517708,
+          0,
+          6159900
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          21395,
+          3718548,
+          0,
+          0,
+          30512,
+          3326317,
+          14232400
+        ],
+        "compare": [
+          1,
+          542,
+          57045,
+          0,
+          0,
+          16,
+          28634,
+          2056600
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 79252,
+        "bytes": 13,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 2313,
+        "compile_us": 96174,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 287,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 14,
+          "computed": 52,
+          "converged": 51,
+          "css_warnings": false,
+          "finish_us": 4722,
+          "frontend_us": 37118,
+          "memo_hits": 0,
+          "misses": {
+            "parent": 6,
+            "rules": 1
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 61,
+          "reused_matches": 258,
+          "reused_paints": 4332,
+          "reused_projections": 242,
+          "shared_inline": 45,
+          "styles_us": 53471,
+          "variant_us": 1699
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 8,
+        "scan_us": 333,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 14633
+      },
+      "action": "restore",
+      "view_us": 14633,
+      "round": 2,
+      "key": "page-text",
+      "reused_matches": 258,
+      "reused_projections": 242,
+      "cascades": 14,
+      "shared_inline": 45,
+      "frontend_us": 37118,
+      "control_ms": 203.6308,
+      "probe_ms": 202.6233,
+      "rust_calls": 0,
+      "payload": 13,
+      "control_styles_us": 53471,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          24442000
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1602300
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          400500
+        ],
+        "projection": [
+          258,
+          5519,
+          1144041,
+          0,
+          0,
+          1063769,
+          11322,
+          3002200
+        ],
+        "keys": [
+          258,
+          4987,
+          719543,
+          0,
+          0,
+          345482,
+          8939,
+          5573800
+        ],
+        "variants": [
+          258,
+          1693,
+          166692,
+          14,
+          0,
+          -33557,
+          14254,
+          1772500
+        ],
+        "record": [
+          258,
+          190,
+          127218,
+          1,
+          0,
+          125720,
+          6264,
+          1612100
+        ],
+        "index": [
+          1,
+          319,
+          178343,
+          0,
+          0,
+          73832,
+          76158,
+          2298000
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          36324500
+        ]
+      },
+      "host": {
+        "run_decode": [
+          1,
+          19,
+          531125,
+          1,
+          0,
+          530960,
+          530960,
+          362700
+        ],
+        "run_validate": [
+          1,
+          31016,
+          5784955,
+          0,
+          0,
+          225664,
+          3093574,
+          72151000
+        ],
+        "run_apply": [
+          1,
+          4680,
+          571357,
+          0,
+          0,
+          -520132,
+          0,
+          6180500
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          21396,
+          3718916,
+          0,
+          0,
+          30512,
+          3326685,
+          14177400
+        ],
+        "compare": [
+          1,
+          542,
+          57042,
+          0,
+          0,
+          16,
+          28628,
+          1962300
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 82039,
+        "bytes": 1237,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 22288,
+        "compile_us": 353717,
+        "encode_us": 1,
+        "full_bytes": 2171934,
+        "host_us": 228,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 261,
+          "computed": 60,
+          "converged": 60,
+          "css_warnings": true,
+          "finish_us": 4719,
+          "frontend_us": 39511,
+          "memo_hits": 0,
+          "misses": {
+            "inputs": 15
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 53,
+          "reused_matches": 121,
+          "reused_paints": 4085,
+          "reused_projections": 121,
+          "shared_inline": 45,
+          "styles_us": 308663,
+          "variant_us": 93376
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 9,
+        "scan_us": 315,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 31554
+      },
+      "action": "edit",
+      "view_us": 31554,
+      "round": 2,
+      "key": "component-tree",
+      "reused_matches": 121,
+      "reused_projections": 121,
+      "cascades": 261,
+      "shared_inline": 45,
+      "frontend_us": 39511,
+      "control_ms": 494.6464,
+      "probe_ms": 490.7801,
+      "rust_calls": 0,
+      "payload": 1237,
+      "control_styles_us": 308663,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          24542500
+        ],
+        "selectors": [
+          258,
+          3048,
+          295524,
+          0,
+          18495,
+          127716,
+          12384,
+          38697300
+        ],
+        "dependencies": [
+          258,
+          8051,
+          501730,
+          0,
+          0,
+          197253,
+          187829,
+          41493200
+        ],
+        "projection": [
+          258,
+          58847,
+          6416301,
+          0,
+          0,
+          1086329,
+          69756,
+          80374600
+        ],
+        "keys": [
+          258,
+          5036,
+          733065,
+          0,
+          0,
+          344154,
+          8939,
+          5952700
+        ],
+        "variants": [
+          258,
+          72514,
+          5838197,
+          1917,
+          0,
+          975602,
+          173368,
+          92572800
+        ],
+        "record": [
+          258,
+          151,
+          125720,
+          0,
+          0,
+          125720,
+          6768,
+          2449300
+        ],
+        "index": [
+          1,
+          339,
+          308424,
+          0,
+          0,
+          139264,
+          139424,
+          2610500
+        ],
+        "frontend": [
+          1,
+          48221,
+          27908167,
+          60,
+          0,
+          2928677,
+          2928689,
+          39385600
+        ]
+      },
+      "host": {
+        "run_decode": [
+          1,
+          700,
+          765899,
+          60,
+          0,
+          758955,
+          758955,
+          647300
+        ],
+        "run_validate": [
+          1,
+          31197,
+          5827387,
+          0,
+          0,
+          243040,
+          3110950,
+          73384000
+        ],
+        "run_apply": [
+          1,
+          4876,
+          614853,
+          0,
+          0,
+          -501904,
+          0,
+          6476100
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          26371,
+          5162898,
+          0,
+          0,
+          -230352,
+          3426196,
+          30526300
+        ],
+        "compare": [
+          1,
+          33015,
+          3706465,
+          0,
+          0,
+          2048,
+          33704,
+          23126200
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 77637,
+        "bytes": 1237,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 21206,
+        "compile_us": 83052,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 201,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 0,
+          "computed": 45,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 3992,
+          "frontend_us": 33817,
+          "memo_hits": 0,
+          "misses": {},
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 68,
+          "reused_matches": 258,
+          "reused_paints": 4346,
+          "reused_projections": 258,
+          "shared_inline": 45,
+          "styles_us": 44650,
+          "variant_us": 0
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 10,
+        "scan_us": 252,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 11205
+      },
+      "action": "restore",
+      "view_us": 11205,
+      "round": 2,
+      "key": "component-tree",
+      "reused_matches": 258,
+      "reused_projections": 258,
+      "cascades": 0,
+      "shared_inline": 45,
+      "frontend_us": 33817,
+      "control_ms": 198.1344,
+      "probe_ms": 212.2307,
+      "rust_calls": 0,
+      "payload": 1237,
+      "control_styles_us": 44650,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          23822600
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1511500
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          407900
+        ],
+        "projection": [
+          258,
+          5327,
+          1063769,
+          0,
+          0,
+          1063769,
+          11322,
+          1166000
+        ],
+        "keys": [
+          258,
+          4960,
+          716945,
+          0,
+          0,
+          345314,
+          8939,
+          5041000
+        ],
+        "variants": [
+          258,
+          0,
+          0,
+          0,
+          0,
+          -94440,
+          0,
+          82800
+        ],
+        "record": [
+          258,
+          151,
+          125720,
+          0,
+          0,
+          125720,
+          6768,
+          1422100
+        ],
+        "index": [
+          1,
+          278,
+          175432,
+          0,
+          0,
+          73728,
+          73888,
+          2246300
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          36541700
+        ]
+      },
+      "host": {
+        "run_decode": [
+          1,
+          700,
+          750959,
+          60,
+          0,
+          743175,
+          743175,
+          549400
+        ],
+        "run_validate": [
+          1,
+          31016,
+          5784955,
+          0,
+          0,
+          225664,
+          3093574,
+          72234400
+        ],
+        "run_apply": [
+          1,
+          4694,
+          571629,
+          0,
+          0,
+          -526696,
+          0,
+          6383300
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20426,
+          3548117,
+          0,
+          0,
+          19648,
+          3294100,
+          12395200
+        ],
+        "compare": [
+          1,
+          32835,
+          3692605,
+          0,
+          0,
+          2048,
+          33242,
+          22634800
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 3430,
+        "bytes": 101,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": true,
+          "reset": false
+        },
+        "compare_us": 840,
+        "compile_us": 123705,
+        "encode_us": 2,
+        "full_bytes": 2170374,
+        "host_us": 365,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 2,
+          "computed": 46,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 5970,
+          "frontend_us": 44925,
+          "memo_hits": 0,
+          "misses": {
+            "rules": 1
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 67,
+          "reused_matches": 258,
+          "reused_paints": 4344,
+          "reused_projections": 257,
+          "shared_inline": 45,
+          "styles_us": 71738,
+          "variant_us": 796
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 1,
+        "scan_us": 22279,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 19503
+      },
+      "action": "edit",
+      "view_us": 19503,
+      "round": 3,
+      "key": "page-css",
+      "reused_matches": 258,
+      "reused_projections": 257,
+      "cascades": 2,
+      "shared_inline": 45,
+      "frontend_us": 44925,
+      "control_ms": 206.5913,
+      "probe_ms": 161.9308,
+      "rust_calls": 0,
+      "payload": 101,
+      "control_styles_us": 71738,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          24674700
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1592100
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          493100
+        ],
+        "projection": [
+          258,
+          5339,
+          1068690,
+          0,
+          0,
+          1063769,
+          11322,
+          1581400
+        ],
+        "keys": [
+          258,
+          4993,
+          719639,
+          0,
+          0,
+          345578,
+          8939,
+          5501400
+        ],
+        "variants": [
+          258,
+          547,
+          33672,
+          2,
+          0,
+          -83618,
+          14254,
+          624800
+        ],
+        "record": [
+          258,
+          269,
+          130307,
+          3,
+          0,
+          125824,
+          6264,
+          1605900
+        ],
+        "index": [
+          1,
+          311,
+          177862,
+          0,
+          0,
+          73728,
+          76158,
+          2527700
+        ],
+        "frontend": [
+          1,
+          45989,
+          27641382,
+          60,
+          0,
+          2826149,
+          2826161,
+          39958900
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          11,
+          1931,
+          0,
+          0,
+          1003,
+          1259,
+          105700
+        ],
+        "local_validate": [
+          1,
+          5,
+          1440,
+          1,
+          0,
+          1264,
+          1440,
+          442900
+        ],
+        "local_apply": [
+          1,
+          34,
+          13019,
+          0,
+          0,
+          707,
+          3344,
+          1640100
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20781,
+          3602836,
+          0,
+          0,
+          23488,
+          3306500,
+          15481600
+        ],
+        "compare": [
+          1,
+          384,
+          25337,
+          0,
+          0,
+          128,
+          11551,
+          767900
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 2808,
+        "bytes": 101,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 822,
+        "compile_us": 147389,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 282,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 2,
+          "computed": 46,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 5227,
+          "frontend_us": 65078,
+          "memo_hits": 0,
+          "misses": {
+            "rules": 1
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 67,
+          "reused_matches": 258,
+          "reused_paints": 4344,
+          "reused_projections": 257,
+          "shared_inline": 45,
+          "styles_us": 76066,
+          "variant_us": 732
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 2,
+        "scan_us": 565,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 15626
+      },
+      "action": "restore",
+      "view_us": 15626,
+      "round": 3,
+      "key": "page-css",
+      "reused_matches": 258,
+      "reused_projections": 257,
+      "cascades": 2,
+      "shared_inline": 45,
+      "frontend_us": 65078,
+      "control_ms": 197.8647,
+      "probe_ms": 140.8532,
+      "rust_calls": 0,
+      "payload": 101,
+      "control_styles_us": 76066,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          25428600
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1701400
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          493900
+        ],
+        "projection": [
+          258,
+          5339,
+          1068690,
+          0,
+          0,
+          1063769,
+          11322,
+          1463900
+        ],
+        "keys": [
+          258,
+          4993,
+          719639,
+          0,
+          0,
+          345578,
+          8939,
+          5593000
+        ],
+        "variants": [
+          258,
+          547,
+          33672,
+          2,
+          0,
+          -83618,
+          14254,
+          641400
+        ],
+        "record": [
+          258,
+          269,
+          130307,
+          3,
+          0,
+          125824,
+          6264,
+          1634400
+        ],
+        "index": [
+          1,
+          311,
+          177862,
+          0,
+          0,
+          73728,
+          76158,
+          2434000
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          36607800
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          11,
+          1931,
+          0,
+          0,
+          1003,
+          1259,
+          52500
+        ],
+        "local_validate": [
+          1,
+          5,
+          1440,
+          1,
+          0,
+          1264,
+          1440,
+          439200
+        ],
+        "local_apply": [
+          1,
+          31,
+          11123,
+          0,
+          0,
+          -2801,
+          3344,
+          1664200
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20781,
+          3602836,
+          0,
+          0,
+          23488,
+          3306500,
+          13030300
+        ],
+        "compare": [
+          1,
+          384,
+          25337,
+          0,
+          0,
+          128,
+          11551,
+          663200
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 17716,
+        "bytes": 1564,
+        "changes": {
+          "causes": [
+            "style"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 96667,
+        "compile_us": 117034,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 253,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 0,
+          "computed": 60,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 4741,
+          "frontend_us": 39289,
+          "memo_hits": 0,
+          "misses": {},
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 2100,
+          "reused": 53,
+          "reused_matches": 258,
+          "reused_paints": 4346,
+          "reused_projections": 258,
+          "shared_inline": 45,
+          "styles_us": 72266,
+          "variant_us": 0
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 3,
+        "scan_us": 256,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 13080
+      },
+      "action": "edit",
+      "view_us": 13080,
+      "round": 3,
+      "key": "component-css",
+      "reused_matches": 258,
+      "reused_projections": 258,
+      "cascades": 0,
+      "shared_inline": 45,
+      "frontend_us": 39289,
+      "control_ms": 270.8545,
+      "probe_ms": 281.1132,
+      "rust_calls": 0,
+      "payload": 1564,
+      "control_styles_us": 72266,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          24669400
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1628900
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          473000
+        ],
+        "projection": [
+          258,
+          5327,
+          1063769,
+          0,
+          0,
+          1063769,
+          11322,
+          1305300
+        ],
+        "keys": [
+          258,
+          119598,
+          10777758,
+          2115,
+          0,
+          10248887,
+          923106,
+          26554200
+        ],
+        "variants": [
+          258,
+          0,
+          0,
+          0,
+          0,
+          -94440,
+          0,
+          92400
+        ],
+        "record": [
+          258,
+          12862,
+          7908460,
+          0,
+          0,
+          3029840,
+          273704,
+          9867900
+        ],
+        "index": [
+          1,
+          375,
+          183088,
+          0,
+          0,
+          73832,
+          77505,
+          2440600
+        ],
+        "frontend": [
+          1,
+          50382,
+          28161661,
+          60,
+          0,
+          2980579,
+          2980591,
+          39290100
+        ],
+        "minimum_nested": [
+          15,
+          113885,
+          10003630,
+          2115,
+          0,
+          9903405,
+          912667,
+          20754100
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          79,
+          22938,
+          0,
+          0,
+          13946,
+          18266,
+          233200
+        ],
+        "local_validate": [
+          1,
+          65,
+          284316,
+          40,
+          0,
+          208556,
+          208732,
+          1259000
+        ],
+        "local_apply": [
+          1,
+          10479,
+          1236294,
+          0,
+          0,
+          276638,
+          278174,
+          15968500
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20441,
+          3581541,
+          0,
+          0,
+          -2060800,
+          3221877,
+          13904000
+        ],
+        "compare": [
+          1,
+          75715,
+          5584697,
+          0,
+          0,
+          2048,
+          17729,
+          100074400
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 8300,
+        "bytes": 1564,
+        "changes": {
+          "causes": [
+            "style"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 90164,
+        "compile_us": 105629,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 214,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 0,
+          "computed": 60,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 4179,
+          "frontend_us": 35812,
+          "memo_hits": 0,
+          "misses": {},
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 2100,
+          "reused": 53,
+          "reused_matches": 258,
+          "reused_paints": 4346,
+          "reused_projections": 258,
+          "shared_inline": 45,
+          "styles_us": 65001,
+          "variant_us": 0
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 4,
+        "scan_us": 300,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 11732
+      },
+      "action": "restore",
+      "view_us": 11732,
+      "round": 3,
+      "key": "component-css",
+      "reused_matches": 258,
+      "reused_projections": 258,
+      "cascades": 0,
+      "shared_inline": 45,
+      "frontend_us": 35812,
+      "control_ms": 240.7315,
+      "probe_ms": 261.6989,
+      "rust_calls": 0,
+      "payload": 1564,
+      "control_styles_us": 65001,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          23677300
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1509900
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          385500
+        ],
+        "projection": [
+          258,
+          5327,
+          1063769,
+          0,
+          0,
+          1063769,
+          11322,
+          1162700
+        ],
+        "keys": [
+          258,
+          119598,
+          10777758,
+          2115,
+          0,
+          10248887,
+          923106,
+          21602700
+        ],
+        "variants": [
+          258,
+          0,
+          0,
+          0,
+          0,
+          -94440,
+          0,
+          64000
+        ],
+        "record": [
+          258,
+          12862,
+          7908460,
+          0,
+          0,
+          3029840,
+          273704,
+          8587300
+        ],
+        "index": [
+          1,
+          375,
+          183088,
+          0,
+          0,
+          73832,
+          77505,
+          2340300
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          37050300
+        ],
+        "minimum_nested": [
+          15,
+          113885,
+          10003630,
+          2115,
+          0,
+          9903405,
+          912667,
+          16323100
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          79,
+          22938,
+          0,
+          0,
+          13946,
+          18266,
+          221100
+        ],
+        "local_validate": [
+          1,
+          63,
+          174448,
+          40,
+          0,
+          98688,
+          98864,
+          1157300
+        ],
+        "local_apply": [
+          1,
+          3792,
+          524238,
+          0,
+          0,
+          -355474,
+          0,
+          7525000
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20440,
+          3581173,
+          0,
+          0,
+          -2060800,
+          3221877,
+          13876900
+        ],
+        "compare": [
+          1,
+          75715,
+          5584697,
+          0,
+          0,
+          2048,
+          17729,
+          103404200
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 8500,
+        "bytes": 841,
+        "changes": {
+          "causes": [
+            "style"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 46330,
+        "compile_us": 1857965,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 219,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 4149,
+          "computed": 105,
+          "converged": 90,
+          "css_warnings": false,
+          "finish_us": 4772,
+          "frontend_us": 39173,
+          "memo_hits": 0,
+          "misses": {
+            "parent": 45,
+            "rules": 15
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 8,
+          "reused_matches": 0,
+          "reused_paints": 797,
+          "reused_projections": 0,
+          "shared_inline": 45,
+          "styles_us": 1813332,
+          "variant_us": 1421617
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 5,
+        "scan_us": 284,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 335242
+      },
+      "action": "edit",
+      "view_us": 335242,
+      "round": 3,
+      "key": "padding",
+      "reused_matches": 0,
+      "reused_projections": 0,
+      "cascades": 4149,
+      "shared_inline": 45,
+      "frontend_us": 39173,
+      "control_ms": 2277.1659,
+      "probe_ms": 2529.9421,
+      "rust_calls": 0,
+      "payload": 841,
+      "control_styles_us": 1813332,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          26726800
+        ],
+        "selectors": [
+          258,
+          2786,
+          175492,
+          0,
+          34830,
+          69988,
+          1420,
+          77052300
+        ],
+        "dependencies": [
+          258,
+          7449,
+          481314,
+          0,
+          0,
+          171397,
+          187093,
+          36380100
+        ],
+        "projection": [
+          258,
+          180875,
+          20643382,
+          0,
+          0,
+          1063889,
+          81927,
+          266988900
+        ],
+        "keys": [
+          258,
+          5621,
+          723240,
+          0,
+          0,
+          294954,
+          10538,
+          7581300
+        ],
+        "variants": [
+          258,
+          1726929,
+          121974328,
+          13194,
+          0,
+          17218342,
+          1876636,
+          1603806800
+        ],
+        "record": [
+          258,
+          914,
+          167932,
+          15,
+          0,
+          125512,
+          6264,
+          7755300
+        ],
+        "index": [
+          1,
+          326,
+          179209,
+          0,
+          0,
+          73728,
+          77505,
+          2238000
+        ],
+        "frontend": [
+          1,
+          50381,
+          28160957,
+          60,
+          0,
+          2980227,
+          2980239,
+          39188200
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          48,
+          12399,
+          0,
+          0,
+          7439,
+          9711,
+          142000
+        ],
+        "local_validate": [
+          1,
+          40,
+          86960,
+          20,
+          0,
+          49344,
+          49520,
+          650500
+        ],
+        "local_apply": [
+          1,
+          4594,
+          559145,
+          0,
+          0,
+          141961,
+          143497,
+          8360700
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          165994,
+          40678848,
+          0,
+          0,
+          1440112,
+          7437886,
+          357746700
+        ],
+        "compare": [
+          1,
+          38633,
+          2800505,
+          0,
+          0,
+          1024,
+          15722,
+          51157600
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 14627,
+        "bytes": 841,
+        "changes": {
+          "causes": [
+            "style"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 49403,
+        "compile_us": 1898483,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 235,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 4149,
+          "computed": 105,
+          "converged": 90,
+          "css_warnings": false,
+          "finish_us": 4528,
+          "frontend_us": 34002,
+          "memo_hits": 0,
+          "misses": {
+            "parent": 45,
+            "rules": 15
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 8,
+          "reused_matches": 0,
+          "reused_paints": 797,
+          "reused_projections": 0,
+          "shared_inline": 45,
+          "styles_us": 1859305,
+          "variant_us": 1457376
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 6,
+        "scan_us": 301,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 349114
+      },
+      "action": "restore",
+      "view_us": 349114,
+      "round": 3,
+      "key": "padding",
+      "reused_matches": 0,
+      "reused_projections": 0,
+      "cascades": 4149,
+      "shared_inline": 45,
+      "frontend_us": 34002,
+      "control_ms": 2341.5993,
+      "probe_ms": 2482.522,
+      "rust_calls": 0,
+      "payload": 841,
+      "control_styles_us": 1859305,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          25769400
+        ],
+        "selectors": [
+          258,
+          2786,
+          175492,
+          0,
+          34830,
+          69988,
+          1420,
+          74344000
+        ],
+        "dependencies": [
+          258,
+          7452,
+          482418,
+          0,
+          0,
+          171397,
+          188197,
+          36805100
+        ],
+        "projection": [
+          258,
+          180875,
+          20643382,
+          0,
+          0,
+          1063889,
+          81927,
+          257401700
+        ],
+        "keys": [
+          258,
+          5621,
+          723240,
+          0,
+          0,
+          294954,
+          10538,
+          6970100
+        ],
+        "variants": [
+          258,
+          1726932,
+          121975432,
+          13194,
+          0,
+          17219446,
+          1876636,
+          1558781000
+        ],
+        "record": [
+          258,
+          914,
+          167932,
+          15,
+          0,
+          125512,
+          6264,
+          7810800
+        ],
+        "index": [
+          1,
+          326,
+          179209,
+          0,
+          0,
+          73728,
+          77505,
+          2293800
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          39061300
+        ]
+      },
+      "host": {
+        "local_parse": [
+          1,
+          48,
+          12399,
+          0,
+          0,
+          7439,
+          9711,
+          145000
+        ],
+        "local_validate": [
+          1,
+          40,
+          86960,
+          20,
+          0,
+          49344,
+          49520,
+          686400
+        ],
+        "local_apply": [
+          1,
+          8531,
+          676945,
+          0,
+          0,
+          -181799,
+          0,
+          14674100
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          165993,
+          40678480,
+          0,
+          0,
+          1440112,
+          7437518,
+          339823400
+        ],
+        "compare": [
+          1,
+          38633,
+          2800505,
+          0,
+          0,
+          1024,
+          15722,
+          49051900
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 77191,
+        "bytes": 16,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 1973,
+        "compile_us": 87781,
+        "encode_us": 1,
+        "full_bytes": 2170377,
+        "host_us": 228,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 14,
+          "computed": 52,
+          "converged": 51,
+          "css_warnings": false,
+          "finish_us": 4085,
+          "frontend_us": 34212,
+          "memo_hits": 0,
+          "misses": {
+            "parent": 6,
+            "rules": 1
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 61,
+          "reused_matches": 258,
+          "reused_paints": 4332,
+          "reused_projections": 242,
+          "shared_inline": 45,
+          "styles_us": 48823,
+          "variant_us": 1518
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 7,
+        "scan_us": 312,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 13079
+      },
+      "action": "edit",
+      "view_us": 13079,
+      "round": 3,
+      "key": "page-text",
+      "reused_matches": 258,
+      "reused_projections": 242,
+      "cascades": 14,
+      "shared_inline": 45,
+      "frontend_us": 34212,
+      "control_ms": 192.2847,
+      "probe_ms": 204.3689,
+      "rust_calls": 0,
+      "payload": 16,
+      "control_styles_us": 48823,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          23931200
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1593900
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          432700
+        ],
+        "projection": [
+          258,
+          5519,
+          1144041,
+          0,
+          0,
+          1063769,
+          11322,
+          3438100
+        ],
+        "keys": [
+          258,
+          4987,
+          719543,
+          0,
+          0,
+          345482,
+          8939,
+          5533000
+        ],
+        "variants": [
+          258,
+          1693,
+          166692,
+          14,
+          0,
+          -33557,
+          14254,
+          1682600
+        ],
+        "record": [
+          258,
+          190,
+          127218,
+          1,
+          0,
+          125720,
+          6264,
+          1493700
+        ],
+        "index": [
+          1,
+          319,
+          178343,
+          0,
+          0,
+          73832,
+          76158,
+          2317900
+        ],
+        "frontend": [
+          1,
+          45989,
+          27641406,
+          60,
+          0,
+          2826161,
+          2826173,
+          36978400
+        ]
+      },
+      "host": {
+        "run_decode": [
+          1,
+          19,
+          531125,
+          1,
+          0,
+          530963,
+          530963,
+          365500
+        ],
+        "run_validate": [
+          1,
+          31066,
+          5797225,
+          0,
+          0,
+          225670,
+          3093672,
+          74556800
+        ],
+        "run_apply": [
+          1,
+          4680,
+          571372,
+          0,
+          0,
+          -517708,
+          0,
+          6300500
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          21395,
+          3718548,
+          0,
+          0,
+          30512,
+          3326317,
+          14284100
+        ],
+        "compare": [
+          1,
+          542,
+          57045,
+          0,
+          0,
+          16,
+          28634,
+          2078500
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 76170,
+        "bytes": 13,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 2007,
+        "compile_us": 89032,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 212,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 14,
+          "computed": 52,
+          "converged": 51,
+          "css_warnings": false,
+          "finish_us": 4228,
+          "frontend_us": 33890,
+          "memo_hits": 0,
+          "misses": {
+            "parent": 6,
+            "rules": 1
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 61,
+          "reused_matches": 258,
+          "reused_paints": 4332,
+          "reused_projections": 242,
+          "shared_inline": 45,
+          "styles_us": 50251,
+          "variant_us": 1543
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 8,
+        "scan_us": 277,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 12874
+      },
+      "action": "restore",
+      "view_us": 12874,
+      "round": 3,
+      "key": "page-text",
+      "reused_matches": 258,
+      "reused_projections": 242,
+      "cascades": 14,
+      "shared_inline": 45,
+      "frontend_us": 33890,
+      "control_ms": 191.1053,
+      "probe_ms": 199.5498,
+      "rust_calls": 0,
+      "payload": 13,
+      "control_styles_us": 50251,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          23706500
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1481100
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          387200
+        ],
+        "projection": [
+          258,
+          5519,
+          1144041,
+          0,
+          0,
+          1063769,
+          11322,
+          2772200
+        ],
+        "keys": [
+          258,
+          4987,
+          719543,
+          0,
+          0,
+          345482,
+          8939,
+          5456300
+        ],
+        "variants": [
+          258,
+          1693,
+          166692,
+          14,
+          0,
+          -33557,
+          14254,
+          1710800
+        ],
+        "record": [
+          258,
+          190,
+          127218,
+          1,
+          0,
+          125720,
+          6264,
+          1477300
+        ],
+        "index": [
+          1,
+          319,
+          178343,
+          0,
+          0,
+          73832,
+          76158,
+          2296600
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          36193100
+        ]
+      },
+      "host": {
+        "run_decode": [
+          1,
+          19,
+          531125,
+          1,
+          0,
+          530960,
+          530960,
+          344500
+        ],
+        "run_validate": [
+          1,
+          31016,
+          5784955,
+          0,
+          0,
+          225664,
+          3093574,
+          72806000
+        ],
+        "run_apply": [
+          1,
+          4680,
+          571357,
+          0,
+          0,
+          -520132,
+          0,
+          6405800
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          21396,
+          3718916,
+          0,
+          0,
+          30512,
+          3326685,
+          15300100
+        ],
+        "compare": [
+          1,
+          542,
+          57042,
+          0,
+          0,
+          16,
+          28628,
+          2442200
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 78437,
+        "bytes": 1237,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 21875,
+        "compile_us": 335194,
+        "encode_us": 1,
+        "full_bytes": 2171934,
+        "host_us": 221,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 261,
+          "computed": 60,
+          "converged": 60,
+          "css_warnings": true,
+          "finish_us": 4200,
+          "frontend_us": 38107,
+          "memo_hits": 0,
+          "misses": {
+            "inputs": 15
+          },
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 53,
+          "reused_matches": 121,
+          "reused_paints": 4085,
+          "reused_projections": 121,
+          "shared_inline": 45,
+          "styles_us": 292112,
+          "variant_us": 88793
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 9,
+        "scan_us": 253,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 30402
+      },
+      "action": "edit",
+      "view_us": 30402,
+      "round": 3,
+      "key": "component-tree",
+      "reused_matches": 121,
+      "reused_projections": 121,
+      "cascades": 261,
+      "shared_inline": 45,
+      "frontend_us": 38107,
+      "control_ms": 470.5926,
+      "probe_ms": 501.011,
+      "rust_calls": 0,
+      "payload": 1237,
+      "control_styles_us": 292112,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          25029800
+        ],
+        "selectors": [
+          258,
+          3048,
+          295524,
+          0,
+          18495,
+          127716,
+          12384,
+          39686500
+        ],
+        "dependencies": [
+          258,
+          8052,
+          502098,
+          0,
+          0,
+          197621,
+          188197,
+          41169600
+        ],
+        "projection": [
+          258,
+          58847,
+          6416301,
+          0,
+          0,
+          1086329,
+          69756,
+          81409500
+        ],
+        "keys": [
+          258,
+          5036,
+          733065,
+          0,
+          0,
+          344154,
+          8939,
+          6038200
+        ],
+        "variants": [
+          258,
+          72514,
+          5838197,
+          1917,
+          0,
+          975602,
+          173368,
+          94716700
+        ],
+        "record": [
+          258,
+          151,
+          125720,
+          0,
+          0,
+          125720,
+          6768,
+          2386000
+        ],
+        "index": [
+          1,
+          339,
+          308424,
+          0,
+          0,
+          139264,
+          139424,
+          2603000
+        ],
+        "frontend": [
+          1,
+          48221,
+          27908167,
+          60,
+          0,
+          2928677,
+          2928689,
+          40016800
+        ]
+      },
+      "host": {
+        "run_decode": [
+          1,
+          700,
+          765899,
+          60,
+          0,
+          758955,
+          758955,
+          902400
+        ],
+        "run_validate": [
+          1,
+          31197,
+          5827387,
+          0,
+          0,
+          243040,
+          3110950,
+          76860100
+        ],
+        "run_apply": [
+          1,
+          4876,
+          614853,
+          0,
+          0,
+          -501904,
+          0,
+          6571000
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          26371,
+          5162898,
+          0,
+          0,
+          -230352,
+          3425828,
+          30883500
+        ],
+        "compare": [
+          1,
+          33015,
+          3706465,
+          0,
+          0,
+          2048,
+          33704,
+          23263200
+        ]
+      }
+    },
+    {
+      "normal": {
+        "accepted": true,
+        "ack_us": 79688,
+        "bytes": 1237,
+        "changes": {
+          "causes": [
+            "component"
+          ],
+          "indexes": false,
+          "reset": false
+        },
+        "compare_us": 21766,
+        "compile_us": 83929,
+        "encode_us": 1,
+        "full_bytes": 2170374,
+        "host_us": 217,
+        "local": true,
+        "lower": {
+          "budget_exceeded": false,
+          "cascades": 0,
+          "computed": 45,
+          "converged": 45,
+          "css_warnings": false,
+          "finish_us": 4257,
+          "frontend_us": 33940,
+          "memo_hits": 0,
+          "misses": {},
+          "moved_matches": 0,
+          "moved_tables": 0,
+          "patched_variants": 0,
+          "reused": 68,
+          "reused_matches": 258,
+          "reused_paints": 4346,
+          "reused_projections": 258,
+          "shared_inline": 45,
+          "styles_us": 45019,
+          "variant_us": 0
+        },
+        "paint_attempt": false,
+        "paint_delta": false,
+        "revision": 10,
+        "scan_us": 289,
+        "sent": true,
+        "snapshot": false,
+        "view_us": 11291
+      },
+      "action": "restore",
+      "view_us": 11291,
+      "round": 3,
+      "key": "component-tree",
+      "reused_matches": 258,
+      "reused_projections": 258,
+      "cascades": 0,
+      "shared_inline": 45,
+      "frontend_us": 33940,
+      "control_ms": 202.4599,
+      "probe_ms": 217.3702,
+      "rust_calls": 0,
+      "payload": 1237,
+      "control_styles_us": 45019,
+      "cli": {
+        "prepare": [
+          258,
+          2134,
+          216258,
+          0,
+          0,
+          199874,
+          1071,
+          24888800
+        ],
+        "selectors": [
+          258,
+          2222,
+          128740,
+          0,
+          0,
+          53188,
+          1244,
+          1557100
+        ],
+        "dependencies": [
+          258,
+          3518,
+          152489,
+          0,
+          0,
+          152489,
+          2302,
+          471300
+        ],
+        "projection": [
+          258,
+          5327,
+          1063769,
+          0,
+          0,
+          1063769,
+          11322,
+          1260100
+        ],
+        "keys": [
+          258,
+          4960,
+          716945,
+          0,
+          0,
+          345314,
+          8939,
+          5510100
+        ],
+        "variants": [
+          258,
+          0,
+          0,
+          0,
+          0,
+          -94440,
+          0,
+          75100
+        ],
+        "record": [
+          258,
+          151,
+          125720,
+          0,
+          0,
+          125720,
+          6768,
+          1557000
+        ],
+        "index": [
+          1,
+          278,
+          175432,
+          0,
+          0,
+          73728,
+          73888,
+          2331200
+        ],
+        "frontend": [
+          1,
+          45873,
+          27619896,
+          60,
+          0,
+          2821316,
+          2821328,
+          36445100
+        ]
+      },
+      "host": {
+        "run_decode": [
+          1,
+          700,
+          750959,
+          60,
+          0,
+          743175,
+          743175,
+          750600
+        ],
+        "run_validate": [
+          1,
+          31016,
+          5784955,
+          0,
+          0,
+          225664,
+          3093574,
+          72466600
+        ],
+        "run_apply": [
+          1,
+          4694,
+          571629,
+          0,
+          0,
+          -526696,
+          0,
+          7578800
+        ]
+      },
+      "wire": {
+        "view": [
+          1,
+          20427,
+          3548485,
+          0,
+          0,
+          19648,
+          3294100,
+          12486500
+        ],
+        "compare": [
+          1,
+          32835,
+          3692605,
+          0,
+          0,
+          2048,
+          33242,
+          23759500
+        ]
+      }
+    }
+  ],
+  "component_probe": [
+    {
+      "case": "button-full",
+      "median_ns": "1125300",
+      "p95_ns": "1196100",
+      "requested_bytes": "280052",
+      "allocations": "2398",
+      "tree_clones": "0",
+      "key_clones": "0",
+      "shared_refs": "0"
+    },
+    {
+      "case": "button-no-css",
+      "median_ns": "719200",
+      "p95_ns": "842000",
+      "requested_bytes": "106040",
+      "allocations": "1216",
+      "tree_clones": "0",
+      "key_clones": "0",
+      "shared_refs": "0"
+    },
+    {
+      "case": "button-css-warm",
+      "median_ns": "121900",
+      "p95_ns": "142300",
+      "requested_bytes": "110409",
+      "allocations": "1038",
+      "tree_clones": "0",
+      "key_clones": "0",
+      "shared_refs": "0"
+    },
+    {
+      "case": "button-css-new",
+      "median_ns": "3082600",
+      "p95_ns": "3144100",
+      "requested_bytes": "598280",
+      "allocations": "4925",
+      "tree_clones": "0",
+      "key_clones": "0",
+      "shared_refs": "0"
+    }
+  ]
+}

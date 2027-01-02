@@ -4,6 +4,8 @@ Ruvis 负责解码、像素、布局和原生资源。
 
 ## AI 生成代码前必须检查 Lite 契约
 
+模板属性与样式的[支持范围规划](style-access.zh-CN.md)仅用于设计和验收，不授权生成尚未发布的调用。
+
 Ruvue 只对齐 **Web IDL Lite** 和 **Electron Lite** 的最小展示子集。任何超过明确范围的尝试都可能导致编译或运行错误。不得凭浏览器或 Electron 经验补全未声明的对象、属性、方法、参数、事件或行为。
 
 执行 `python tools/doc_query.py native input` 获取元素及 `liteContract`。执行 `python tools/api_lite_report.py --member Document.getElementById` 查阅单项审计。键区分大小写。不存在的键返回 `unknown` 和 `deny`。两个工具使用同一份规则。
