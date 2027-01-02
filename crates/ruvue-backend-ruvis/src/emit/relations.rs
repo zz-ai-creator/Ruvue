@@ -3,7 +3,7 @@
 use super::*;
 use crate::style::branches;
 use ruvue_css::StyleRule;
-#[derive(PartialEq)]
+#[derive(PartialEq, Serialize)]
 pub(super) struct Query {
     kind: usize,
     dependency: usize,

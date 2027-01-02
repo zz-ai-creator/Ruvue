@@ -695,6 +695,46 @@ mod tests {
     }
 
     #[test]
+    fn watch_analysis_reuses_only_valid_dependencies() {
+        use std::fs;
+        let dir = std::env::temp_dir().join(format!("watch-analysis-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("App.rv");
+        let mut revision = WatchRevision::default();
+        for (class, selector, value, color, reuse) in [
+            ("a", "a", "12px", "#112233", false),
+            ("a", "a", "14px", "#112233", true),
+            ("a", "a", "14px", "#334455", true),
+            ("a", "a", "var(--pad, 14px)", "#334455", false),
+            ("a", "b", "var(--pad, 14px)", "#334455", false),
+            ("b", "b", "var(--pad, 14px)", "#334455", false),
+            ("b", "b", "inherit", "#334455", false),
+        ] {
+            fs::write(&path,format!(r#"<template><window><div class="{class}"><span>Child</span></div><div>Other</div></window></template>
+<script lang="rust">type State=i32;</script>
+<style>.{selector}{{padding:{value};color:{color}}}</style>"#)).unwrap();
+            let (program, mut next) = revision.compile(&path, None, Default::default()).unwrap();
+            assert_eq!(next.timings.reused_matches > 0, reuse, "{selector} {value}");
+            assert_eq!(next.timings.reused_projections > 0, reuse);
+            let frame = program.watch_frame("software", &mut next).unwrap();
+            let clean = crate::compile_watch(&path, None)
+                .unwrap()
+                .development_ir("software", "desktop")
+                .unwrap();
+            assert_eq!(
+                frame
+                    .program()
+                    .development_ir("software", "desktop")
+                    .unwrap(),
+                clean
+            );
+            revision = next;
+        }
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
     fn watch_literal_minima_and_inline_content_match_clean_cascades() {
         use std::fs;
         let dir = std::env::temp_dir().join(format!("watch-minimum-{}", std::process::id()));

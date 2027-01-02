@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 
 #[derive(Default)]
 pub struct WatchRevision {
+    analysis_key: Vec<u8>,
+    analysis: BTreeMap<usize, Analysis>,
     rules: Vec<StyleRule>,
     environment: Option<Environment>,
     rows: BTreeMap<usize, Row>,
@@ -18,6 +20,8 @@ pub struct WatchTimings {
     pub styles_us: u128,
     pub finish_us: u128,
     pub reused: usize,
+    pub reused_matches: usize,
+    pub reused_projections: usize,
     pub reused_paints: usize,
     pub computed: usize,
     pub variant_us: u128,
@@ -114,6 +118,11 @@ fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
 // Inline runs have independent selector trees. Include skipped compiler fields
 // explicitly and delimit subtrees by arity. Never use this key for sibling sharing.
 pub(super) fn inline_key(node: &UiNode, out: &mut Vec<u8>) {
+    node_key(node, out).expect("inline inputs");
+    inline_children_key(node, out);
+}
+
+fn node_key(node: &UiNode, out: &mut impl std::io::Write) -> serde_json::Result<()> {
     let UiNode {
         scopes,
         component_sites,
@@ -153,8 +162,9 @@ pub(super) fn inline_key(node: &UiNode, out: &mut Vec<u8>) {
             inline_children.len(),
         ),
     )
-    .expect("inline inputs");
-    for child in inline_children.iter().chain(children) {
+}
+fn inline_children_key(node: &UiNode, out: &mut Vec<u8>) {
+    for child in node.inline_children.iter().chain(&node.children) {
         // Like run_paints, only span children have a cascade of their own.
         // Literal and interpolation content is rebuilt by the binding pass.
         if child.tag == "span" {
@@ -318,6 +328,8 @@ impl WatchRevision {
 pub(super) struct Pass<'a> {
     pub previous: &'a WatchRevision,
     pub next: WatchRevision,
+    analysis_bytes: usize,
+    reuse_analysis: bool,
     same: Vec<bool>,
     shifted: BTreeSet<usize>,
     layout_only: BTreeSet<usize>,
@@ -333,6 +345,8 @@ impl<'a> Pass<'a> {
                 structure: previous.structure.clone(),
                 ..Default::default()
             },
+            analysis_bytes: 0,
+            reuse_analysis: false,
             same: vec![],
             shifted: BTreeSet::new(),
             layout_only: BTreeSet::new(),
@@ -372,6 +386,8 @@ impl<'a> Pass<'a> {
     }
     fn disable(&mut self) {
         self.next.timings.budget_exceeded = true;
+        self.next.analysis.clear();
+        self.next.analysis_key = Vec::new();
         self.next.rows.clear();
         self.stable.clear();
         self.layout_only.clear();
@@ -468,6 +484,12 @@ impl<'a> Pass<'a> {
             return;
         };
         self.remaining = left;
+        // Cascade rows have priority over optional analysis metadata.
+        if self.analysis_bytes > left {
+            self.next.analysis.clear();
+            self.next.analysis_key = Vec::new();
+            self.analysis_bytes = 0;
+        }
         // Descendants read both static states and live variants. Group flags
         // are derived from lookup and the (separately checked) environment.
         let converged = !hit
@@ -511,10 +533,152 @@ impl<'a> Pass<'a> {
     }
     pub fn finish(&mut self, rules: Vec<StyleRule>) {
         if !self.enabled() || ruvue_compiler::css_diagnostics::has_warnings() {
+            self.next.analysis.clear();
+            self.next.analysis_key = Vec::new();
             self.next.rows.clear();
             self.next.environment = None;
         } else {
             self.next.rules = rules;
+        }
+    }
+}
+
+// Matching and token reachability precede the per-owner cascade cache.
+// Keep only indices into the current rules, never borrowed declaration data.
+pub(super) struct Analysis {
+    pub selected: Vec<usize>,
+    pub unreachable: Vec<usize>,
+    pub mask: usize,
+    pub reads: Option<Vec<String>>,
+    pub parent: Option<usize>,
+    pub projection: crate::style::ParentInputs,
+}
+
+// Literal edits cannot introduce inheritance or token reads. Keep the full
+// rule comparison for every other field, including selector order and scope.
+fn same_dependencies(a: &StyleRule, b: &StyleRule) -> bool {
+    let mut normalized = a.clone();
+    for (x, y) in normalized.values.iter_mut().zip(&b.values) {
+        if x.source == y.source {
+            continue;
+        }
+        let literal = |s: &str| {
+            s.strip_suffix("px")
+                .is_some_and(|n| n.parse::<u16>().is_ok())
+                || s.strip_prefix('#').is_some_and(|v| {
+                    matches!(v.len(), 3 | 4 | 6 | 8) && v.bytes().all(|c| c.is_ascii_hexdigit())
+                })
+        };
+        if x.name.starts_with("--") || !literal(&x.source) || !literal(&y.source) {
+            return false;
+        }
+        x.source.clone_from(&y.source);
+        x.value.clone_from(&y.value);
+    }
+    same_rule(&normalized, b)
+}
+impl<'a> Pass<'a> {
+    pub fn index_tree(
+        &mut self,
+        root: &UiNode,
+        relations: &[relations::Query],
+        rules: &[StyleRule],
+    ) {
+        struct Key(Vec<u8>, usize);
+        impl std::io::Write for Key {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                if bytes.len() > self.1 - self.0.len() {
+                    return Err(std::io::ErrorKind::WriteZero.into());
+                }
+                self.0.extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        fn visit(n: &UiNode, key: &mut Key) -> serde_json::Result<()> {
+            node_key(n, key)?;
+            for c in n.inline_children.iter().chain(&n.children) {
+                visit(c, key)?;
+            }
+            Ok(())
+        }
+        let mut key = Key(Vec::new(), self.remaining);
+        if serde_json::to_writer(&mut key, relations)
+            .and_then(|_| visit(root, &mut key))
+            .is_err()
+        {
+            return;
+        }
+        let key = key.0;
+        if key.capacity() > self.remaining {
+            return;
+        };
+        self.analysis_bytes = key.capacity();
+        self.reuse_analysis = self.previous.analysis_key == key
+            && self.previous.rules.len() == rules.len()
+            && self.previous.environment == self.next.environment
+            && rules
+                .iter()
+                .zip(&self.previous.rules)
+                .enumerate()
+                .all(|(i, (a, b))| self.same[i] || same_dependencies(a, b));
+        self.next.analysis_key = key;
+    }
+
+    pub fn analysis(&mut self, id: usize) -> Option<&'a Analysis> {
+        if !self.reuse_analysis || !self.enabled() {
+            return None;
+        }
+        let row = self.previous.analysis.get(&id)?;
+        self.next.timings.reused_matches += 1;
+        Some(row)
+    }
+
+    pub fn project(
+        &mut self,
+        row: &Analysis,
+        parent: Option<usize>,
+    ) -> Option<crate::style::ParentInputs> {
+        // parent_fields also reads local declarations. A layout-only change
+        // on the parent is insufficient proof of identical projection keys.
+        if row.parent != parent
+            || parent.is_some_and(|p| !self.stable.contains(&p))
+            || row.selected.iter().any(|&i| !self.same[i])
+        {
+            return None;
+        }
+        self.next.timings.reused_projections += 1;
+        Some(row.projection.clone())
+    }
+
+    pub fn retain_analysis(&mut self, id: usize, row: Analysis) {
+        if !self.enabled() || self.next.analysis_key.is_empty() {
+            return;
+        }
+        let p = &row.projection;
+        let cost = size_of::<Analysis>()
+            + 128
+            + (row.selected.capacity()
+                + row.unreachable.capacity()
+                + p.ids.capacity()
+                + p.values.capacity())
+                * size_of::<usize>()
+            + row
+                .reads
+                .iter()
+                .flatten()
+                .map(|s| size_of::<String>() + s.capacity())
+                .sum::<usize>()
+            + p.paths
+                .iter()
+                .flatten()
+                .map(|s| 320 + s.capacity())
+                .sum::<usize>();
+        if cost <= self.remaining.saturating_sub(self.analysis_bytes) {
+            self.analysis_bytes += cost;
+            self.next.analysis.insert(id, row);
         }
     }
 }

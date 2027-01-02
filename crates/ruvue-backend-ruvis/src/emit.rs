@@ -374,6 +374,7 @@ fn lower_with_features(
     });
     if let Some(session) = revision.as_deref_mut() {
         session.begin(&ui, &rules, system);
+        session.index_tree(&component.root, &relations, &rules);
     }
     // A single simple class is a necessary local condition. Keep all
     // complex selectors on the existing matching path, including escaped names.
@@ -878,100 +879,113 @@ impl StaticUi {
         let mut selected_rules = Vec::new();
         let mut unreachable = Vec::new();
         let mut predicates = std::collections::BTreeSet::new();
-        if node.attributes.iter().any(|a| a.role == Role::SelectorBool) {
+        let dynamic_predicates = node.attributes.iter().any(|a| a.role == Role::SelectorBool);
+        if dynamic_predicates {
             relations::collect_predicates(node, relations, &mut predicates);
         }
-        let mut applicable: Vec<_> = rules
-            .iter()
-            .enumerate()
-            .filter(|(index, rule)| {
-                if node.inline_children.is_empty()
-                    && simple[*index].is_some_and(|name| !classes.contains(name))
-                {
-                    return false;
-                }
-                if matches!(
-                    node.source_tag.as_str(),
-                    "$before"
-                        | "$after"
-                        | "$details-content"
-                        | "$progress-track"
-                        | "$progress-value"
-                ) && !rule.class.ends_with(&format!("@{}", node.source_tag))
-                {
-                    return false;
-                }
-                // A universal descendant cannot activate a state if a required
-                // class anywhere in its selector is absent from the entire template.
-                // Keep the unfiltered rules for class binding validation.
-                if rule
-                    .class
-                    .split_whitespace()
-                    .chain(
-                        rule.css_scope
-                            .iter()
-                            .flat_map(|bounds| bounds.root.split_whitespace()),
-                    )
-                    .any(|part| {
-                        crate::style::selector(part).0.split('.').any(|atom| {
-                            !atom.is_empty()
-                                && !atom.starts_with('@')
-                                && !crate::style::matches_atom(node, atom, |name| {
-                                    possible.contains(name)
-                                })
-                        })
-                    })
-                {
-                    return false;
-                }
-                let mut matched = false;
-                let local_scope = rule.scope.is_none_or(|id| node.scopes.contains(&id));
-                for (part_index, part) in rule.class.split_whitespace().enumerate() {
-                    if !local_scope && rule.local_prefix.is_none_or(|count| part_index < count) {
-                        continue;
-                    }
-                    let (name, flag) = crate::style::selector(part);
-                    if name
-                        .split('.')
-                        .all(|atom| crate::style::matches_atom(node, atom, |v| classes.contains(v)))
+        let track = !dynamic_predicates && node.source_tag != "$viewport";
+        let prior_analysis = revision
+            .as_deref_mut()
+            .filter(|_| track)
+            .and_then(|r| r.analysis(id));
+        let mut applicable: Vec<_> = if let Some(old) = prior_analysis {
+            selected_rules.clone_from(&old.selected);
+            unreachable.clone_from(&old.unreachable);
+            state_mask = old.mask;
+            selected_rules.iter().map(|&i| &rules[i]).collect()
+        } else {
+            rules
+                .iter()
+                .enumerate()
+                .filter(|(index, rule)| {
+                    if node.inline_children.is_empty()
+                        && simple[*index].is_some_and(|name| !classes.contains(name))
                     {
-                        // A prefix in a different branch must not introduce state
-                        // or media variants here. Include dynamic and inline targets
-                        // and leave scoped boundaries and logical paths intact.
-                        if !matched
-                            && !nested_styles
-                            && rule.css_scope.is_none()
-                            && rule.scope_boundary.is_none()
-                            && !rule.class.contains("@via(")
-                            && let Some((_, last)) = rule.class.rsplit_once(' ')
-                            && !crate::style::can_continue(node, last, None)
-                        {
-                            unreachable.push(*index);
-                            return false;
-                        }
-                        // Collect comparisons only on a matching compound in
-                        // the correct scope. Another component can bind the
-                        // same ARIA attribute with a different value type.
-                        relations::collect_tests(node, name, &mut predicates);
-                        state_mask |= flag
-                            | name
-                                .split('.')
-                                .map(crate::style::predicate_mask)
-                                .fold(0, |a, b| a | b);
-                        matched = true;
+                        return false;
                     }
-                }
-                matched || nested_styles
-            })
-            .map(|(index, rule)| {
-                if let Some(r) = revision.as_deref_mut()
-                    && node.source_tag != "$viewport"
-                {
-                    r.select(&mut selected_rules, index);
-                }
-                rule
-            })
-            .collect();
+                    if matches!(
+                        node.source_tag.as_str(),
+                        "$before"
+                            | "$after"
+                            | "$details-content"
+                            | "$progress-track"
+                            | "$progress-value"
+                    ) && !rule.class.ends_with(&format!("@{}", node.source_tag))
+                    {
+                        return false;
+                    }
+                    // A universal descendant cannot activate a state if a required
+                    // class anywhere in its selector is absent from the entire template.
+                    // Keep the unfiltered rules for class binding validation.
+                    if rule
+                        .class
+                        .split_whitespace()
+                        .chain(
+                            rule.css_scope
+                                .iter()
+                                .flat_map(|bounds| bounds.root.split_whitespace()),
+                        )
+                        .any(|part| {
+                            crate::style::selector(part).0.split('.').any(|atom| {
+                                !atom.is_empty()
+                                    && !atom.starts_with('@')
+                                    && !crate::style::matches_atom(node, atom, |name| {
+                                        possible.contains(name)
+                                    })
+                            })
+                        })
+                    {
+                        return false;
+                    }
+                    let mut matched = false;
+                    let local_scope = rule.scope.is_none_or(|id| node.scopes.contains(&id));
+                    for (part_index, part) in rule.class.split_whitespace().enumerate() {
+                        if !local_scope && rule.local_prefix.is_none_or(|count| part_index < count)
+                        {
+                            continue;
+                        }
+                        let (name, flag) = crate::style::selector(part);
+                        if name.split('.').all(|atom| {
+                            crate::style::matches_atom(node, atom, |v| classes.contains(v))
+                        }) {
+                            // A prefix in a different branch must not introduce state
+                            // or media variants here. Include dynamic and inline targets
+                            // and leave scoped boundaries and logical paths intact.
+                            if !matched
+                                && !nested_styles
+                                && rule.css_scope.is_none()
+                                && rule.scope_boundary.is_none()
+                                && !rule.class.contains("@via(")
+                                && let Some((_, last)) = rule.class.rsplit_once(' ')
+                                && !crate::style::can_continue(node, last, None)
+                            {
+                                unreachable.push(*index);
+                                return false;
+                            }
+                            // Collect comparisons only on a matching compound in
+                            // the correct scope. Another component can bind the
+                            // same ARIA attribute with a different value type.
+                            relations::collect_tests(node, name, &mut predicates);
+                            state_mask |= flag
+                                | name
+                                    .split('.')
+                                    .map(crate::style::predicate_mask)
+                                    .fold(0, |a, b| a | b);
+                            matched = true;
+                        }
+                    }
+                    matched || nested_styles
+                })
+                .map(|(index, rule)| {
+                    if let Some(r) = revision.as_deref_mut()
+                        && node.source_tag != "$viewport"
+                    {
+                        r.select(&mut selected_rules, index);
+                    }
+                    rule
+                })
+                .collect()
+        };
         // Leaving native button appearance exposes an active UA border
         // even when the author supplies no :active rule.
         if node.source_tag == "button"
@@ -1061,18 +1075,19 @@ impl StaticUi {
             node.source_tag.as_str(),
             "$details-content" | "$progress-track"
         );
-        let reads = if disclosure {
+        let reads = if let Some(old) = prior_analysis {
+            old.reads.clone()
+        } else if disclosure {
             None
         } else {
             crate::style::subtree_tokens(node, rules)
         };
-        let crate::style::ParentInputs {
-            ignores_geometry,
-            ids: mut inherited_ids,
-            paths,
-            values,
-            passive,
-        } = if let Some(i) = parent {
+        let parent_owner = parent.map(|i| self.nodes[i].style_owner);
+        let projected =
+            prior_analysis.and_then(|old| revision.as_deref_mut()?.project(old, parent_owner));
+        let projection = if let Some(saved) = projected {
+            saved
+        } else if let Some(i) = parent {
             if disclosure {
                 crate::style::ParentInputs {
                     ids: (0..self.nodes[i].live_styles.len()).collect(),
@@ -1093,6 +1108,26 @@ impl StaticUi {
                 ..Default::default()
             }
         };
+        if let Some(r) = revision.as_deref_mut().filter(|_| track) {
+            r.retain_analysis(
+                id,
+                revision::Analysis {
+                    selected: selected_rules.clone(),
+                    unreachable: unreachable.clone(),
+                    mask: state_mask,
+                    reads: reads.clone(),
+                    parent: parent_owner,
+                    projection: projection.clone(),
+                },
+            );
+        }
+        let crate::style::ParentInputs {
+            ignores_geometry,
+            ids: mut inherited_ids,
+            paths,
+            values,
+            passive,
+        } = projection;
         // Keep class bit order but exclude the instance-specific script paths.
         // Inline runs carry their own selector trees and cannot use this key.
         let mut inputs = Vec::new();

@@ -1003,7 +1003,7 @@ fn inherited_ids(
     .ids
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct ParentInputs {
     pub ignores_geometry: bool,
     pub ids: Vec<usize>,
