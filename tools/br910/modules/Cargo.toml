@@ -1,0 +1,15 @@
+[workspace]
+
+[package]
+name = "module-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+ruvue-compiler = { path = "../../../crates/ruvue-compiler" }
+ruvue-css = { path = "../../../crates/ruvue-css" }
+stats_alloc = "=0.1.10"
+
+[profile.dev]
+debug = 0
