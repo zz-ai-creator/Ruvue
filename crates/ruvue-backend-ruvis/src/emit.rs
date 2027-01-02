@@ -1171,10 +1171,15 @@ impl StaticUi {
                 ignores_geometry,
                 &inputs,
                 &selected_rules,
+                (!node.root
+                    && node.inline_children.is_empty()
+                    && matches!(node.source_tag.as_str(), "button" | "div" | "span")
+                    && !node.attributes.iter().any(|a| a.name == "style"))
+                .then_some(&applicable),
             )
         });
-        let hit = prior.is_some();
-        let (styles, live_styles, lookup) = if let Some(t) = prior {
+        let hit = matches!(prior, Some((_, true)));
+        let (styles, live_styles, lookup) = if let Some((t, _)) = prior {
             inherited_ids = t.inherited;
             (t.styles, t.live, t.lookup)
         } else if owner != id {
@@ -1289,6 +1294,8 @@ impl StaticUi {
                 && bands > 1
                 && crate::style::CascadeMemo::simple_context(node, &applicable)
                 && !applicable.iter().any(|r| viewport_sensitive_keyframes(r));
+            let started = revision.is_some().then(std::time::Instant::now);
+            let mut memo_hits = 0;
             let mut work = 0;
             let mut slots = Vec::new();
             // If both appearances reach the same resolved parent styles and
@@ -1489,6 +1496,7 @@ impl StaticUi {
                                     // descendant paths still require their own lookup rows.
                                     work += 1;
                                     if let Some(m) = &mut memo {
+                                        memo_hits += m.hits;
                                         work -= std::mem::take(&mut m.hits);
                                     }
                                     // The viewport needs the authored scheme even when the
@@ -1567,6 +1575,11 @@ impl StaticUi {
                         ..0f32.into()
                     },
                 )?);
+            }
+            if let (Some(r), Some(started)) = (revision.as_mut(), started) {
+                r.next.timings.variant_us += started.elapsed().as_micros();
+                r.next.timings.cascades += work;
+                r.next.timings.memo_hits += memo_hits;
             }
             for id in &mut inherited_ids {
                 if let Some(&first) = redirects.get(id) {

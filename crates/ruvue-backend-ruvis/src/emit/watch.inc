@@ -178,15 +178,27 @@ impl WindowState {
                     println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);
                     return Ok(());
                 }
-                let parsed = serde_json::from_str::<(Vec<usize>,Wire)>(body);
+                let parsed = serde_json::from_str::<(Vec<usize>,Vec<(usize,usize)>,Wire)>(body);
                 let current = document();
-                let candidate = parsed.ok().and_then(|(keep,mut wire)| {
+                let candidate = parsed.ok().and_then(|(keep,rows,mut wire)| {
+                    let total=wire.nodes.len().checked_add(rows.len())?;
                     let count = wire.styles.len().checked_add(keep.len())?;
-                    if watch.snapshot_required || keep.is_empty()
+                    if total>65536 || watch.snapshot_required || (keep.is_empty() && rows.is_empty())
+                        || rows.windows(2).any(|p|p[0].0>=p[1].0)
+                        || rows.iter().any(|&(i,_)|i>=total || i>=current.nodes.len())
                         || keep.windows(2).any(|p|p[0]>=p[1])
                         || keep.iter().any(|&i|i>=count || i>=current.styles.len() || self.live.style_edits.contains_key(&i)) {
                         return None;
                     }
+                    let mut rows=rows.into_iter().peekable();
+                    let mut changed=wire.nodes.into_iter();
+                    wire.nodes=(0..total).map(|i| {
+                        if let Some((_,byte))=rows.next_if(|r|r.0==i) {
+                            let mut node=(*current.nodes[i]).clone();
+                            node.bindings.byte=byte;
+                            node
+                        } else {changed.next().unwrap()}
+                    }).collect();
                     let mut keep=keep.into_iter().peekable();
                     let mut changed=wire.styles.into_iter();
                     wire.styles=(0..count).map(|i| {
@@ -246,7 +258,11 @@ impl WindowState {
         };
         let watch = self.watch.as_mut().unwrap();
         if result.is_ok() {
-            if input.starts_with('%') {
+            if input.starts_with('+') {
+                // Repeated leaves share Arc nodes. Before a subsequent deep copy
+                // require a fully budgeted snapshot, including every new leaf.
+                watch.paint_bound=rvui::LIMIT;
+            } else if input.starts_with('%') {
                 watch.paint_bound += input.len();
             } else if !input.starts_with(['!','~','+','^']) {
                 watch.paint_bound = input.len();

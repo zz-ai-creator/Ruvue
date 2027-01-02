@@ -100,14 +100,43 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         resolved = ruvue_build::Renderer::resolve(o.ruvis_path.as_deref())?;
         &resolved
     };
-    let compiled = ruvue_backend_ruvis::compile_for_renderer(
-        &o.entry,
-        cmd == "test" && !watching,
-        o.project.as_ref().map(|p| p.resolver()),
-        eligible || watching,
-        watching,
-        renderer.features,
-    );
+    // Subscribe before resolving imports. A queued write during startup forces
+    // the regular rescan, including the missing-import and manifest paths.
+    let subscription = o.watch.then(|| subscribe(o)).transpose()?;
+    let mut startup;
+    let o = if o.watch {
+        startup = o.clone();
+        startup.project = o
+            .project
+            .as_ref()
+            .map(|p| p.refresh_indexes())
+            .transpose()?;
+        &startup
+    } else {
+        o
+    };
+    let mut initial_styles = ruvue_backend_ruvis::WatchRevision::default();
+    let compiled = if o.watch {
+        initial_styles
+            .compile(
+                &o.entry,
+                o.project.as_ref().map(|p| p.resolver()),
+                renderer.features,
+            )
+            .map(|(program, styles)| {
+                initial_styles = styles;
+                program
+            })
+    } else {
+        ruvue_backend_ruvis::compile_for_renderer(
+            &o.entry,
+            cmd == "test" && !watching,
+            o.project.as_ref().map(|p| p.resolver()),
+            eligible || watching,
+            watching,
+            renderer.features,
+        )
+    };
     let program = match compiled {
         Ok(p) => p,
         Err(e) if o.json || o.css_reference => {
@@ -611,8 +640,16 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                                 .arg((n.round() as u32).to_string());
                         }
                     }
-                    let status = if o.watch {
-                        watch(o, &mut child, program, &code, document.as_ref().unwrap())?
+                    let status = if let Some(subscription) = subscription {
+                        watch(
+                            o,
+                            subscription,
+                            initial_styles,
+                            &mut child,
+                            program,
+                            &code,
+                            document.as_ref().unwrap(),
+                        )?
                     } else {
                         execute_host(&mut child, document.as_deref(), false)?.status
                     };
@@ -673,8 +710,62 @@ fn source(
     out.push_str(&host_tail(p, offline, probe, false));
     out
 }
+struct Subscription {
+    _watcher: notify::RecommendedWatcher,
+    changed: std::sync::mpsc::Receiver<()>,
+    eof: std::sync::mpsc::SyncSender<()>,
+}
+fn subscribe(o: &Options) -> Result<Subscription> {
+    use notify::{RecursiveMode, Watcher};
+    let (wake, changed) = std::sync::mpsc::sync_channel(1);
+    let eof = wake.clone();
+    let tracked_indexes = o
+        .project
+        .as_ref()
+        .map(|p| p.watch_indexes())
+        .unwrap_or_default();
+    let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+        // Retain creation/rename events for unresolved imports. Ignore unrelated
+        // build output and log writes even when the previous compile failed.
+        if let Ok(e) = &event
+            && !inputs::wakes(e, &tracked_indexes)
+        {
+            return;
+        }
+        if let Err(err) = event {
+            eprintln!("Watch error {err}");
+        }
+        let _ = wake.try_send(());
+    })?;
+    // Subscribe before the initial snapshot. The resolver's package boundary
+    // includes imports that are currently missing or in a sibling directory.
+    let mut roots = std::collections::BTreeSet::new();
+    if let Some(p) = &o.project {
+        for id in p.reachable() {
+            roots.insert(p.packages[id].root.clone());
+        }
+    } else {
+        let dir = o.entry.parent().unwrap_or(Path::new("."));
+        let resolver = ruvue_compiler::Resolver::standalone(dir);
+        roots.insert(resolver.package(dir)?.root.clone());
+    }
+    for root in roots
+        .iter()
+        .filter(|r| !r.ancestors().skip(1).any(|p| roots.contains(p)))
+    {
+        watcher.watch(root, RecursiveMode::Recursive)?;
+    }
+    Ok(Subscription {
+        _watcher: watcher,
+        changed,
+        eof,
+    })
+}
+
 fn watch(
     o: &Options,
+    subscription: Subscription,
+    mut styles: ruvue_backend_ruvis::WatchRevision,
     cmd: &mut Command,
     program: Program,
     code: &str,
@@ -684,7 +775,11 @@ fn watch(
     use std::time::Instant;
     use std::{io::Write, process::Stdio, time::Duration};
     let audit = env::var_os("RUVUE_WATCH_AUDIT").is_some();
-    let mut styles = WatchRevision::default();
+    let Subscription {
+        _watcher,
+        changed,
+        eof,
+    } = subscription;
     let indexes = o
         .project
         .as_ref()
@@ -708,6 +803,7 @@ fn watch(
     let mut overlays = std::collections::BTreeSet::new();
     let mut revision = 0;
     let mut invalidated = false;
+    let mut startup_pending = true;
     let mut invalid = String::new();
     let child = std::sync::Arc::new(shared_child::SharedChild::spawn(
         cmd.env("RUVUE_VIEW_WATCH", "1")
@@ -719,45 +815,9 @@ fn watch(
         use std::io::{BufRead, BufReader};
         let output = child.take_stdout().unwrap();
         let prefix = format!("@ruvue-watch {session} ");
-        use notify::{RecursiveMode, Watcher};
-        let (wake, changed) = std::sync::mpsc::sync_channel(1);
-        let eof = wake.clone();
         let ended = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let exited = ended.clone();
         let (send, acks) = std::sync::mpsc::channel();
-        let tracked_indexes = indexes.clone();
-        let mut watcher =
-            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-                // Retain creation/rename events for unresolved imports. Ignore unrelated
-                // build output and log writes even when the previous compile failed.
-                if let Ok(e) = &event
-                    && !inputs::wakes(e, &tracked_indexes)
-                {
-                    return;
-                }
-                if let Err(err) = event {
-                    eprintln!("Watch error {err}");
-                }
-                let _ = wake.try_send(());
-            })?;
-        // Subscribe before the initial snapshot. The resolver's package boundary
-        // includes imports that are currently missing or in a sibling directory.
-        let mut roots = std::collections::BTreeSet::new();
-        if let Some(p) = &o.project {
-            for id in p.reachable() {
-                roots.insert(p.packages[id].root.clone());
-            }
-        } else {
-            let dir = o.entry.parent().unwrap_or(Path::new("."));
-            let resolver = ruvue_compiler::Resolver::standalone(dir);
-            roots.insert(resolver.package(dir)?.root.clone());
-        }
-        for root in roots
-            .iter()
-            .filter(|r| !r.ancestors().skip(1).any(|p| roots.contains(p)))
-        {
-            watcher.watch(root, RecursiveMode::Recursive)?;
-        }
         let process = child.clone();
         let exit_tx = send.clone();
         std::thread::spawn(move || {
@@ -786,6 +846,19 @@ fn watch(
             }
         });
         let mut input = child.take_stdin().unwrap();
+        // Seed fingerprints once. Any notification since subscription must be
+        // handled even if the final bytes equal this first scan (edit/revert).
+        let start = Instant::now();
+        let _ = tracked.scan(false);
+        if changed.try_recv().is_ok() {
+            invalidated = true;
+            tracked.rescan = true;
+        } else if audit {
+            eprintln!(
+                "ruvue-compile {}",
+                json!({"revision":0,"accepted":true,"sent":false,"startup":true,"bytes":0,"scan_us":start.elapsed().as_micros(),"compile_us":0})
+            );
+        }
         input.write_all(initial)?;
         input.write_all(b"\n")?;
         loop {
@@ -796,9 +869,20 @@ fn watch(
                 return Ok(child.wait()?);
             }
             let start = Instant::now();
-            let Some(changes) = tracked.scan(invalidated) else {
+            // A delayed notification can refer to bytes already seen while
+            // seeding the digest map but newer than the compiled program.
+            let Some(mut changes) = tracked.scan(invalidated).or_else(|| {
+                if startup_pending {
+                    tracked.scan(true)
+                } else {
+                    None
+                }
+            }) else {
                 continue;
             };
+            if startup_pending {
+                changes.indexes |= !indexes.is_empty();
+            }
             invalidated = true;
             let failed = |stage: &str| {
                 if audit {
@@ -981,6 +1065,7 @@ fn watch(
                         serde_json::from_slice(body)?;
                     overlays.extend(edits.into_iter().map(|e| e.slot));
                 }
+                startup_pending = false;
                 styles = next;
                 // The compiler rereads sources after scanning. A queued edit
                 // followed by a revert can have the same digest as the scan

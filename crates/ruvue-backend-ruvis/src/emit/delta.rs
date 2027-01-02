@@ -191,9 +191,6 @@ impl WatchFrame {
                 changed.push(serde_json::from_str::<&RawValue>(paint).ok()?);
             }
         }
-        if saved < 4096 {
-            return None;
-        }
         let mut header = self.structure.header.clone();
         header["strings"] = serde_json::json!(self.program.ui.resources);
         let rows = self
@@ -211,15 +208,61 @@ impl WatchFrame {
         }
         header["nodes"] = nodes.into();
         version(&mut header);
+        // A retained row always refers to the same absolute index. Rebind
+        // source offsets even after a compact text or repeated-leaf update.
+        let nodes = header["nodes"].as_array_mut()?;
+        let mut retained_nodes = Vec::new();
+        let mut previous = old
+            .structure
+            .runs
+            .iter()
+            .flat_map(|(n, row)| std::iter::repeat_n(row.as_ref(), *n));
+        let mut current = self
+            .structure
+            .runs
+            .iter()
+            .flat_map(|(n, row)| std::iter::repeat_n(row.as_ref(), *n));
+        let mut out = 0;
+        for i in 0..nodes.len() {
+            let link = &self.program.links[i];
+            let row = current.next()?;
+            if previous.next() == Some(row)
+                && link.image.is_none()
+                && link.background_image.is_none()
+                && link.fonts.is_empty()
+                && let Some(prior) = old.links.get(i)
+                && (link == prior || {
+                    let mut bindings = serde_json::to_value(prior).ok()?;
+                    bindings["byte"] = link.byte.into();
+                    bindings == nodes[i]["bindings"]
+                })
+            {
+                saved += serde_json::to_vec(&nodes[i]).ok()?.len();
+                retained_nodes.push((i, link.byte));
+            } else {
+                nodes.swap(i, out);
+                out += 1;
+            }
+        }
+        nodes.truncate(out);
+        if saved < 4096 {
+            return None;
+        }
+        let node_commas = retained_nodes.len().saturating_sub(usize::from(out == 0));
         #[derive(serde::Serialize)]
         struct PartialView<'a> {
             #[serde(flatten)]
             header: serde_json::Value,
             styles: Vec<&'a RawValue>,
         }
-        let commas = retained.len() - usize::from(changed.is_empty());
+        let commas = retained
+            .len()
+            .saturating_sub(usize::from(changed.is_empty()))
+            + node_commas;
         let mut bytes = b"%[".to_vec();
         serde_json::to_writer(&mut bytes, &retained).ok()?;
+        bytes.push(b',');
+        serde_json::to_writer(&mut bytes, &retained_nodes).ok()?;
         bytes.push(b',');
         let start = bytes.len();
         serde_json::to_writer(
@@ -652,6 +695,62 @@ mod tests {
     }
 
     #[test]
+    fn watch_literal_minima_and_inline_content_match_clean_cascades() {
+        use std::fs;
+        let dir = std::env::temp_dir().join(format!("watch-minimum-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("App.rv");
+        let mut revision = WatchRevision::default();
+        for (width, hover, text, expected) in [
+            ("30px", "40px", "A", false),
+            ("32px", "40px", "A", true),
+            ("40px", "40px", "A", false),
+            ("31px", "40px", "A", false),
+            ("31px", "40px", "Longer", false),
+            ("31px", "var(--w, 40px)", "Longer", false),
+            ("32px", "var(--w, 40px)", "Longer", false),
+        ] {
+            fs::write(&path,format!(r#"<template><window><button>Button</button><div>Before <span>{text}</span> after</div></window></template>
+<script lang="rust">type State=i32;</script>
+<style>button{{min-width:{width}}}button:hover{{min-width:{hover}}}</style>"#)).unwrap();
+            let (p, mut next) = revision.compile(&path, None, Default::default()).unwrap();
+            assert_eq!(
+                next.timings.patched_variants > 0,
+                expected,
+                "{width} {hover}"
+            );
+            let frame = p.watch_frame("software", &mut next).unwrap();
+            let clean = crate::compile_watch(&path, None)
+                .unwrap()
+                .development_ir("software", "desktop")
+                .unwrap();
+            assert_eq!(
+                frame
+                    .program()
+                    .development_ir("software", "desktop")
+                    .unwrap(),
+                clean
+            );
+            let paints = clean["styles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.to_string())
+                .collect::<Vec<_>>();
+            assert!(
+                frame
+                    .paints
+                    .iter()
+                    .map(|p| p.as_ref())
+                    .eq(paints.iter().map(String::as_str))
+            );
+            revision = next;
+        }
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
     fn watch_shifted_source_keeps_background_origin() {
         use std::fs;
         let dir = std::env::temp_dir().join(format!("watch-background-{}", std::process::id()));
@@ -725,9 +824,22 @@ mod tests {
             if let Some(old) = &state {
                 let (body, n) = frame.paint_delta(old, &[0].into(), |_| {}).unwrap();
                 assert_eq!(size, n);
-                let (slots, mut doc): (Vec<usize>, Value) =
+                let (slots, rows, mut doc): (Vec<usize>, Vec<(usize, usize)>, Value) =
                     serde_json::from_slice(&body[1..]).unwrap();
                 assert!(!slots.contains(&0));
+                assert!(!rows.is_empty());
+                for (i, offset) in rows {
+                    let row = old
+                        .structure
+                        .runs
+                        .iter()
+                        .flat_map(|(n, row)| std::iter::repeat_n(row.as_ref(), *n))
+                        .nth(i)
+                        .unwrap();
+                    let mut node = Program::node_record(row, &old.links[i]).unwrap();
+                    node["bindings"]["byte"] = offset.into();
+                    doc["nodes"].as_array_mut().unwrap().insert(i, node);
+                }
                 for i in slots {
                     doc["styles"]
                         .as_array_mut()

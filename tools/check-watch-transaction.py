@@ -173,8 +173,17 @@ fn revision_transaction(){
     // accumulated paint budget without allocating an oversized document.
     let mut partial:serde_json::Value=serde_json::from_str(body).unwrap();
     partial["styles"].as_array_mut().unwrap().remove(0);
-    let packet=format!("%{}",serde_json::json!([[0],partial]));
-    message(3,&format!("%{}",serde_json::json!([[0,0],partial])));
+    let first_node=partial["nodes"].as_array_mut().unwrap().remove(0);
+    let offset=first_node["bindings"]["byte"].as_u64().unwrap()+1;
+    let packet=format!("%{}",serde_json::json!([[0],[[0,offset]],partial]));
+    for rows in [serde_json::json!([[0,0],[0,1]]),serde_json::json!([[999999,0]])] {
+        message(3,&format!("%{}",serde_json::json!([[0],rows,partial])));
+        state.reload(&mut scene).unwrap();
+        assert!(state.watch.as_ref().unwrap().snapshot_required);
+        assert_eq!(state.watch.as_ref().unwrap().revisions,3);
+        state.watch.as_mut().unwrap().snapshot_required=false;
+    }
+    message(3,&format!("%{}",serde_json::json!([[0,0],[],partial])));
     state.reload(&mut scene).unwrap();
     assert!(state.watch.as_ref().unwrap().snapshot_required);
     message(3,&packet);
@@ -187,6 +196,7 @@ fn revision_transaction(){
     state.reload(&mut scene).unwrap();
     flush(&mut state,&mut scene);
     assert_eq!(state.watch.as_ref().unwrap().revisions,5);
+    assert_eq!(document().nodes[0].bindings.byte,offset as usize);
     assert_eq!(scene.editor(h).unwrap().text(),"abc");
     state.watch.as_mut().unwrap().paint_bound=rvui::LIMIT;
     message(5,&packet);

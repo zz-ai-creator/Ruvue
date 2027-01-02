@@ -1,15 +1,15 @@
 {
-  "baseline": "Rufluent f95b2d7 tools/dev-audit-sample.json",
+  "baseline": "Ruvue fe2863a8 tools/br910/watch-sample.json",
   "daily": [
     {
       "case": "initial",
       "action": "cold",
-      "wall_ms": 81092.46,
-      "verify_ms": 469.14,
-      "cli_ms": 30294.28,
-      "prepare_ms": 12930.63,
-      "build_ms": 37314.47,
-      "smoke_ms": 236.08,
+      "wall_ms": 80377.21,
+      "verify_ms": 455.23,
+      "cli_ms": 30507.51,
+      "prepare_ms": 13234.73,
+      "build_ms": 36094.51,
+      "smoke_ms": 202.15,
       "prepared": [
         "rufluent",
         "rufluent-buttons",
@@ -18,9 +18,9 @@
       "reused": 0,
       "rustc": 263,
       "links": 50,
-      "link_ms": 9474.8,
-      "total_mib": 2110.08,
-      "changed_mib": 2105.97,
+      "link_ms": 9284.8,
+      "total_mib": 2110.91,
+      "changed_mib": 2106.8,
       "calls": null,
       "changed": [
         "crates/rufluent/target/ruvue/exports.cache",
@@ -40,18 +40,18 @@
     {
       "case": "idle",
       "action": "warm",
-      "wall_ms": 926.46,
-      "verify_ms": 401.66,
-      "cli_ms": 300.06,
-      "prepare_ms": 105.07,
-      "build_ms": 1.17,
-      "smoke_ms": 196.71,
+      "wall_ms": 878.04,
+      "verify_ms": 365.95,
+      "cli_ms": 295.78,
+      "prepare_ms": 99.6,
+      "build_ms": 1.16,
+      "smoke_ms": 202.04,
       "prepared": [],
       "reused": null,
       "rustc": 0,
       "links": 0,
       "link_ms": 0,
-      "total_mib": 2110.08,
+      "total_mib": 2110.91,
       "changed_mib": 0.02,
       "calls": [],
       "changed": []
@@ -59,12 +59,12 @@
     {
       "case": "page-css",
       "action": "edit",
-      "wall_ms": 5259.3,
-      "verify_ms": 362.39,
-      "cli_ms": 303.26,
-      "prepare_ms": 4163.16,
-      "build_ms": 334.56,
-      "smoke_ms": 188.23,
+      "wall_ms": 5359.13,
+      "verify_ms": 370.13,
+      "cli_ms": 296.66,
+      "prepare_ms": 4267.09,
+      "build_ms": 332.73,
+      "smoke_ms": 187.69,
       "prepared": [
         "rufluent-buttons"
       ],
@@ -72,7 +72,7 @@
       "rustc": 0,
       "links": 0,
       "link_ms": 0,
-      "total_mib": 2110.08,
+      "total_mib": 2110.91,
       "changed_mib": 3.51,
       "calls": [],
       "changed": [
@@ -83,12 +83,12 @@
     {
       "case": "page-css",
       "action": "restore",
-      "wall_ms": 5354.72,
-      "verify_ms": 421.84,
-      "cli_ms": 305.82,
-      "prepare_ms": 4158.5,
-      "build_ms": 359.78,
-      "smoke_ms": 189.5,
+      "wall_ms": 5351.48,
+      "verify_ms": 370.16,
+      "cli_ms": 296.19,
+      "prepare_ms": 4260.58,
+      "build_ms": 328.86,
+      "smoke_ms": 198.49,
       "prepared": [
         "rufluent-buttons"
       ],
@@ -96,7 +96,7 @@
       "rustc": 0,
       "links": 0,
       "link_ms": 0,
-      "total_mib": 2110.08,
+      "total_mib": 2110.91,
       "changed_mib": 3.51,
       "calls": [],
       "changed": [
@@ -107,12 +107,12 @@
     {
       "case": "component-css",
       "action": "edit",
-      "wall_ms": 5597.2,
-      "verify_ms": 364.7,
-      "cli_ms": 299.48,
-      "prepare_ms": 4404.06,
-      "build_ms": 431.96,
-      "smoke_ms": 216.78,
+      "wall_ms": 5596.84,
+      "verify_ms": 362.88,
+      "cli_ms": 297.62,
+      "prepare_ms": 4498.98,
+      "build_ms": 342.94,
+      "smoke_ms": 184.01,
       "prepared": [
         "rufluent",
         "rufluent-buttons"
@@ -121,7 +121,7 @@
       "rustc": 0,
       "links": 0,
       "link_ms": 0,
-      "total_mib": 2110.08,
+      "total_mib": 2110.91,
       "changed_mib": 3.51,
       "calls": [],
       "changed": [
@@ -133,12 +133,12 @@
     {
       "case": "component-css",
       "action": "restore",
-      "wall_ms": 5364.12,
-      "verify_ms": 381.63,
-      "cli_ms": 294.47,
-      "prepare_ms": 4249.55,
-      "build_ms": 333.56,
-      "smoke_ms": 183.65,
+      "wall_ms": 5587.13,
+      "verify_ms": 360.34,
+      "cli_ms": 297.19,
+      "prepare_ms": 4474.48,
+      "build_ms": 344.67,
+      "smoke_ms": 184.18,
       "prepared": [
         "rufluent",
         "rufluent-buttons"
@@ -147,7 +147,7 @@
       "rustc": 0,
       "links": 0,
       "link_ms": 0,
-      "total_mib": 2110.08,
+      "total_mib": 2110.91,
       "changed_mib": 3.51,
       "calls": [],
       "changed": [
@@ -159,12 +159,12 @@
     {
       "case": "page-text",
       "action": "edit",
-      "wall_ms": 5208.71,
-      "verify_ms": 357.15,
-      "cli_ms": 285.49,
-      "prepare_ms": 4140.56,
-      "build_ms": 337.7,
-      "smoke_ms": 186.97,
+      "wall_ms": 5213.92,
+      "verify_ms": 358.55,
+      "cli_ms": 293.21,
+      "prepare_ms": 4133.78,
+      "build_ms": 334.68,
+      "smoke_ms": 184.89,
       "prepared": [
         "rufluent-buttons"
       ],
@@ -172,7 +172,7 @@
       "rustc": 0,
       "links": 0,
       "link_ms": 0,
-      "total_mib": 2110.08,
+      "total_mib": 2110.91,
       "changed_mib": 3.51,
       "calls": [],
       "changed": [
@@ -183,12 +183,12 @@
     {
       "case": "page-text",
       "action": "restore",
-      "wall_ms": 5312.12,
-      "verify_ms": 403.7,
-      "cli_ms": 296.44,
-      "prepare_ms": 4167.03,
-      "build_ms": 340.02,
-      "smoke_ms": 181.76,
+      "wall_ms": 5365.19,
+      "verify_ms": 407.39,
+      "cli_ms": 297.41,
+      "prepare_ms": 4215.88,
+      "build_ms": 334.82,
+      "smoke_ms": 187.11,
       "prepared": [
         "rufluent-buttons"
       ],
@@ -196,7 +196,7 @@
       "rustc": 0,
       "links": 0,
       "link_ms": 0,
-      "total_mib": 2110.08,
+      "total_mib": 2110.91,
       "changed_mib": 3.51,
       "calls": [],
       "changed": [
@@ -207,12 +207,12 @@
     {
       "case": "component-tree",
       "action": "edit",
-      "wall_ms": 5736.96,
-      "verify_ms": 374.26,
-      "cli_ms": 289.87,
-      "prepare_ms": 4645.81,
-      "build_ms": 331.51,
-      "smoke_ms": 190.79,
+      "wall_ms": 5791.07,
+      "verify_ms": 360.4,
+      "cli_ms": 295.0,
+      "prepare_ms": 4716.27,
+      "build_ms": 329.47,
+      "smoke_ms": 182.97,
       "prepared": [
         "rufluent",
         "rufluent-buttons"
@@ -221,7 +221,7 @@
       "rustc": 0,
       "links": 0,
       "link_ms": 0,
-      "total_mib": 2110.08,
+      "total_mib": 2110.91,
       "changed_mib": 3.51,
       "calls": [],
       "changed": [
@@ -233,12 +233,12 @@
     {
       "case": "component-tree",
       "action": "restore",
-      "wall_ms": 5407.4,
-      "verify_ms": 361.38,
-      "cli_ms": 293.88,
-      "prepare_ms": 4294.19,
-      "build_ms": 356.86,
-      "smoke_ms": 210.53,
+      "wall_ms": 5649.98,
+      "verify_ms": 359.32,
+      "cli_ms": 288.45,
+      "prepare_ms": 4564.66,
+      "build_ms": 339.97,
+      "smoke_ms": 190.07,
       "prepared": [
         "rufluent",
         "rufluent-buttons"
@@ -247,7 +247,7 @@
       "rustc": 0,
       "links": 0,
       "link_ms": 0,
-      "total_mib": 2110.08,
+      "total_mib": 2110.91,
       "changed_mib": 3.51,
       "calls": [],
       "changed": [
@@ -259,12 +259,12 @@
     {
       "case": "prop",
       "action": "edit",
-      "wall_ms": 8807.66,
-      "verify_ms": 358.52,
-      "cli_ms": 291.46,
-      "prepare_ms": 4436.31,
-      "build_ms": 3630.3,
-      "smoke_ms": 205.31,
+      "wall_ms": 8722.33,
+      "verify_ms": 354.78,
+      "cli_ms": 295.16,
+      "prepare_ms": 4351.18,
+      "build_ms": 3580.76,
+      "smoke_ms": 194.02,
       "prepared": [
         "rufluent",
         "rufluent-buttons"
@@ -272,25 +272,25 @@
       "reused": 246,
       "rustc": 3,
       "links": 1,
-      "link_ms": 939.3,
-      "total_mib": 2108.81,
-      "changed_mib": 258.93,
+      "link_ms": 900.6,
+      "total_mib": 2109.64,
+      "changed_mib": 258.71,
       "calls": [
         [
           "rufluent",
-          263.7113
+          261.4934
         ],
         [
           "rufluent_dev_host",
-          2138.3986
+          2127.2508
         ],
         [
           "link",
-          939.2682
+          900.5941
         ],
         [
           "rufluent_buttons",
-          1121.9858
+          1092.8826
         ]
       ],
       "changed": [
@@ -307,12 +307,12 @@
     {
       "case": "prop",
       "action": "restore",
-      "wall_ms": 8642.67,
-      "verify_ms": 356.25,
-      "cli_ms": 291.98,
-      "prepare_ms": 4301.83,
-      "build_ms": 3591.71,
-      "smoke_ms": 196.03,
+      "wall_ms": 8659.16,
+      "verify_ms": 367.13,
+      "cli_ms": 297.11,
+      "prepare_ms": 4341.19,
+      "build_ms": 3555.37,
+      "smoke_ms": 191.0,
       "prepared": [
         "rufluent",
         "rufluent-buttons"
@@ -320,25 +320,25 @@
       "reused": 246,
       "rustc": 3,
       "links": 1,
-      "link_ms": 891.6,
-      "total_mib": 2108.8,
-      "changed_mib": 258.93,
+      "link_ms": 871.2,
+      "total_mib": 2109.62,
+      "changed_mib": 258.7,
       "calls": [
         [
           "rufluent",
-          251.9471
+          256.4458
         ],
         [
           "rufluent_dev_host",
-          2134.1011
+          2121.9664
         ],
         [
           "link",
-          891.6081
+          871.2484
         ],
         [
           "rufluent_buttons",
-          1077.6378
+          1057.8582
         ]
       ],
       "changed": [
@@ -355,62 +355,32 @@
   ],
   "watch_cold": {
     "key": "start",
-    "ms": 42358.4514,
-    "pid": 3856,
+    "pid": 8932,
+    "ms": 40991.7027,
     "rustc": 141,
     "links": 26
   },
-  "watch_mib": 1344.42,
+  "watch_mib": 1345.09,
   "watch": [
     {
       "key": "start",
-      "pid": 3920,
-      "ms": 4546.91,
+      "pid": 17524,
+      "ms": 4773.6723,
       "calls": []
     },
     {
       "key": "scan",
       "info": {
         "accepted": true,
-        "ack_us": 0,
         "bytes": 0,
-        "changes": {
-          "causes": [
-            "component",
-            "index",
-            "style"
-          ],
-          "indexes": true,
-          "reset": true
-        },
-        "compare_us": 2637,
-        "compile_us": 2230412,
-        "encode_us": 1,
-        "full_bytes": 2170374,
-        "host_us": 223,
-        "local": false,
-        "lower": {
-          "budget_exceeded": false,
-          "computed": 113,
-          "converged": 0,
-          "finish_us": 4734,
-          "frontend_us": 118137,
-          "misses": {
-            "new": 113
-          },
-          "reused": 0,
-          "reused_paints": 0,
-          "styles_us": 2106919
-        },
-        "paint_attempt": false,
-        "paint_delta": false,
+        "compile_us": 0,
         "revision": 0,
-        "scan_us": 19422,
+        "scan_us": 318,
         "sent": false,
-        "snapshot": false,
-        "view_us": 389661
+        "startup": true
       },
-      "ms": 2520.1663,
+      "ms": 0.318,
+      "ready_ms": 4773.6723,
       "calls": []
     },
     {
@@ -418,50 +388,54 @@
       "action": "edit",
       "info": {
         "accepted": true,
-        "ack_us": 2812,
+        "ack_us": 2960,
         "bytes": 190,
         "changes": {
           "causes": [
             "component"
           ],
-          "indexes": false,
+          "indexes": true,
           "reset": false
         },
-        "compare_us": 675,
-        "compile_us": 660981,
-        "encode_us": 0,
+        "compare_us": 715,
+        "compile_us": 666303,
+        "encode_us": 2,
         "full_bytes": 2170374,
-        "host_us": 216,
+        "host_us": 228,
         "local": true,
         "lower": {
           "budget_exceeded": false,
+          "cascades": 2,
           "computed": 1,
           "converged": 0,
-          "finish_us": 4346,
-          "frontend_us": 109357,
+          "finish_us": 4081,
+          "frontend_us": 108975,
+          "memo_hits": 0,
           "misses": {
             "rules": 1
           },
+          "patched_variants": 0,
           "reused": 112,
           "reused_paints": 4344,
-          "styles_us": 546648
+          "styles_us": 552597,
+          "variant_us": 578
         },
         "paint_attempt": false,
         "paint_delta": false,
         "revision": 1,
-        "scan_us": 297,
+        "scan_us": 18460,
         "sent": true,
         "snapshot": false,
-        "view_us": 12071
+        "view_us": 12087
       },
-      "present_ms": 705.8761,
-      "receipt_ms": 680.098,
+      "present_ms": 728.3967,
+      "receipt_ms": 703.4978,
       "calls": [],
       "host": {
         "bytes": 190,
-        "decode_us": 103,
-        "trial_us": 460,
-        "apply_us": 1701,
+        "decode_us": 114,
+        "trial_us": 484,
+        "apply_us": 1651,
         "prior_refs": 0,
         "reused": 138,
         "mounted": 138,
@@ -474,7 +448,7 @@
       "action": "restore",
       "info": {
         "accepted": true,
-        "ack_us": 2751,
+        "ack_us": 2768,
         "bytes": 190,
         "changes": {
           "causes": [
@@ -483,41 +457,45 @@
           "indexes": false,
           "reset": false
         },
-        "compare_us": 840,
-        "compile_us": 659044,
+        "compare_us": 667,
+        "compile_us": 633371,
         "encode_us": 1,
         "full_bytes": 2170374,
-        "host_us": 220,
+        "host_us": 215,
         "local": true,
         "lower": {
           "budget_exceeded": false,
+          "cascades": 2,
           "computed": 1,
           "converged": 0,
-          "finish_us": 4188,
-          "frontend_us": 106791,
+          "finish_us": 3883,
+          "frontend_us": 106741,
+          "memo_hits": 0,
           "misses": {
             "rules": 1
           },
+          "patched_variants": 0,
           "reused": 112,
           "reused_paints": 4344,
-          "styles_us": 547412
+          "styles_us": 522084,
+          "variant_us": 554
         },
         "paint_attempt": false,
         "paint_delta": false,
         "revision": 2,
-        "scan_us": 260,
+        "scan_us": 298,
         "sent": true,
         "snapshot": false,
-        "view_us": 12994
+        "view_us": 11621
       },
-      "present_ms": 705.0537,
-      "receipt_ms": 678.5457,
+      "present_ms": 676.7189,
+      "receipt_ms": 652.5734,
       "calls": [],
       "host": {
         "bytes": 190,
-        "decode_us": 53,
-        "trial_us": 468,
-        "apply_us": 1734,
+        "decode_us": 62,
+        "trial_us": 446,
+        "apply_us": 1560,
         "prior_refs": 0,
         "reused": 138,
         "mounted": 138,
@@ -530,7 +508,7 @@
       "action": "edit",
       "info": {
         "accepted": true,
-        "ack_us": 18784,
+        "ack_us": 19160,
         "bytes": 27988,
         "changes": {
           "causes": [
@@ -539,42 +517,45 @@
           "indexes": false,
           "reset": false
         },
-        "compare_us": 90409,
-        "compile_us": 2042138,
-        "encode_us": 0,
+        "compare_us": 98625,
+        "compile_us": 911716,
+        "encode_us": 1,
         "full_bytes": 2170374,
-        "host_us": 220,
+        "host_us": 213,
         "local": true,
         "lower": {
           "budget_exceeded": false,
+          "cascades": 1188,
           "computed": 45,
           "converged": 30,
-          "finish_us": 4154,
-          "frontend_us": 108403,
+          "finish_us": 4165,
+          "frontend_us": 107918,
+          "memo_hits": 0,
           "misses": {
-            "parent": 30,
-            "rules": 15
+            "parent": 30
           },
+          "patched_variants": 2100,
           "reused": 68,
           "reused_paints": 1058,
-          "styles_us": 1928832
+          "styles_us": 798973,
+          "variant_us": 215654
         },
         "paint_attempt": false,
         "paint_delta": false,
         "revision": 3,
-        "scan_us": 318,
+        "scan_us": 251,
         "sent": true,
         "snapshot": false,
-        "view_us": 300279
+        "view_us": 317217
       },
-      "present_ms": 2476.7105,
-      "receipt_ms": 2455.0602,
+      "present_ms": 1373.1055,
+      "receipt_ms": 1349.4889,
       "calls": [],
       "host": {
         "bytes": 27988,
-        "decode_us": 1575,
-        "trial_us": 1630,
-        "apply_us": 14849,
+        "decode_us": 1621,
+        "trial_us": 1794,
+        "apply_us": 15093,
         "prior_refs": 0,
         "reused": 138,
         "mounted": 138,
@@ -587,7 +568,7 @@
       "action": "restore",
       "info": {
         "accepted": true,
-        "ack_us": 10553,
+        "ack_us": 10550,
         "bytes": 27988,
         "changes": {
           "causes": [
@@ -596,42 +577,45 @@
           "indexes": false,
           "reset": false
         },
-        "compare_us": 96631,
-        "compile_us": 2121406,
+        "compare_us": 98919,
+        "compile_us": 899557,
         "encode_us": 1,
         "full_bytes": 2170374,
-        "host_us": 219,
+        "host_us": 233,
         "local": true,
         "lower": {
           "budget_exceeded": false,
+          "cascades": 1188,
           "computed": 45,
           "converged": 30,
-          "finish_us": 4284,
-          "frontend_us": 107458,
+          "finish_us": 4125,
+          "frontend_us": 106391,
+          "memo_hits": 0,
           "misses": {
-            "parent": 30,
-            "rules": 15
+            "parent": 30
           },
+          "patched_variants": 2100,
           "reused": 68,
           "reused_paints": 1058,
-          "styles_us": 2009017
+          "styles_us": 788385,
+          "variant_us": 213016
         },
         "paint_attempt": false,
         "paint_delta": false,
         "revision": 4,
-        "scan_us": 344,
+        "scan_us": 265,
         "sent": true,
         "snapshot": false,
-        "view_us": 321724
+        "view_us": 320779
       },
-      "present_ms": 2576.0894,
-      "receipt_ms": 2553.8293,
+      "present_ms": 1356.1002,
+      "receipt_ms": 1333.1497,
       "calls": [],
       "host": {
         "bytes": 27988,
-        "decode_us": 1724,
-        "trial_us": 1782,
-        "apply_us": 6455,
+        "decode_us": 1699,
+        "trial_us": 1813,
+        "apply_us": 6413,
         "prior_refs": 0,
         "reused": 138,
         "mounted": 138,
@@ -644,8 +628,8 @@
       "action": "edit",
       "info": {
         "accepted": true,
-        "ack_us": 212294,
-        "bytes": 1593921,
+        "ack_us": 191695,
+        "bytes": 937333,
         "changes": {
           "causes": [
             "component"
@@ -654,42 +638,45 @@
           "reset": false
         },
         "compare_us": 7,
-        "compile_us": 658916,
-        "encode_us": 64010,
+        "compile_us": 654961,
+        "encode_us": 65798,
         "full_bytes": 2170377,
-        "host_us": 214,
+        "host_us": 215,
         "local": false,
         "lower": {
           "budget_exceeded": false,
-          "computed": 8,
-          "converged": 7,
-          "finish_us": 4195,
-          "frontend_us": 107013,
+          "cascades": 14,
+          "computed": 7,
+          "converged": 6,
+          "finish_us": 4213,
+          "frontend_us": 106748,
+          "memo_hits": 0,
           "misses": {
-            "inputs": 1,
-            "parent": 1,
-            "rules": 6
+            "parent": 6,
+            "rules": 1
           },
-          "reused": 105,
-          "reused_paints": 4320,
-          "styles_us": 547079
+          "patched_variants": 0,
+          "reused": 106,
+          "reused_paints": 4332,
+          "styles_us": 543340,
+          "variant_us": 1836
         },
         "paint_attempt": true,
         "paint_delta": true,
         "revision": 5,
-        "scan_us": 242,
+        "scan_us": 358,
         "sent": true,
         "snapshot": false,
-        "view_us": 14870
+        "view_us": 13272
       },
-      "present_ms": 961.7902,
-      "receipt_ms": 953.4907,
+      "present_ms": 937.5127,
+      "receipt_ms": 928.5357,
       "calls": [],
       "host": {
-        "bytes": 1593921,
-        "decode_us": 57063,
-        "trial_us": 74092,
-        "apply_us": 73149,
+        "bytes": 937333,
+        "decode_us": 40480,
+        "trial_us": 73903,
+        "apply_us": 72342,
         "prior_refs": 0,
         "reused": 138,
         "mounted": 138,
@@ -701,8 +688,8 @@
       "action": "restore",
       "info": {
         "accepted": true,
-        "ack_us": 187065,
-        "bytes": 809056,
+        "ack_us": 164110,
+        "bytes": 152468,
         "changes": {
           "causes": [
             "component"
@@ -711,42 +698,45 @@
           "reset": false
         },
         "compare_us": 8,
-        "compile_us": 662635,
-        "encode_us": 46985,
+        "compile_us": 738077,
+        "encode_us": 50721,
         "full_bytes": 2170374,
-        "host_us": 211,
+        "host_us": 222,
         "local": false,
         "lower": {
           "budget_exceeded": false,
-          "computed": 8,
-          "converged": 7,
-          "finish_us": 4128,
-          "frontend_us": 107303,
+          "cascades": 14,
+          "computed": 7,
+          "converged": 6,
+          "finish_us": 4232,
+          "frontend_us": 132260,
+          "memo_hits": 0,
           "misses": {
-            "inputs": 1,
-            "parent": 1,
-            "rules": 6
+            "parent": 6,
+            "rules": 1
           },
-          "reused": 105,
-          "reused_paints": 4320,
-          "styles_us": 550554
+          "patched_variants": 0,
+          "reused": 106,
+          "reused_paints": 4332,
+          "styles_us": 600917,
+          "variant_us": 2072
         },
         "paint_attempt": true,
         "paint_delta": true,
         "revision": 6,
-        "scan_us": 269,
+        "scan_us": 310,
         "sent": true,
         "snapshot": false,
-        "view_us": 15006
+        "view_us": 13299
       },
-      "present_ms": 922.5983,
-      "receipt_ms": 914.4539,
+      "present_ms": 977.1055,
+      "receipt_ms": 969.1625,
       "calls": [],
       "host": {
-        "bytes": 809056,
-        "decode_us": 37446,
-        "trial_us": 72176,
-        "apply_us": 72992,
+        "bytes": 152468,
+        "decode_us": 21032,
+        "trial_us": 71733,
+        "apply_us": 70142,
         "prior_refs": 0,
         "reused": 138,
         "mounted": 138,
@@ -758,8 +748,8 @@
       "action": "edit",
       "info": {
         "accepted": true,
-        "ack_us": 192258,
-        "bytes": 810196,
+        "ack_us": 174563,
+        "bytes": 290372,
         "changes": {
           "causes": [
             "component"
@@ -767,41 +757,45 @@
           "indexes": false,
           "reset": false
         },
-        "compare_us": 8,
-        "compile_us": 1021708,
-        "encode_us": 46921,
+        "compare_us": 7,
+        "compile_us": 1011416,
+        "encode_us": 56617,
         "full_bytes": 2171514,
-        "host_us": 223,
+        "host_us": 269,
         "local": false,
         "lower": {
           "budget_exceeded": false,
+          "cascades": 1044,
           "computed": 60,
           "converged": 60,
-          "finish_us": 4236,
-          "frontend_us": 111051,
+          "finish_us": 4498,
+          "frontend_us": 109724,
+          "memo_hits": 0,
           "misses": {
             "inputs": 60
           },
+          "patched_variants": 0,
           "reused": 53,
           "reused_paints": 3302,
-          "styles_us": 905771
+          "styles_us": 896486,
+          "variant_us": 333709
         },
         "paint_attempt": true,
         "paint_delta": true,
         "revision": 7,
-        "scan_us": 316,
+        "scan_us": 290,
         "sent": true,
         "snapshot": false,
-        "view_us": 76116
+        "view_us": 75486
       },
-      "present_ms": 1399.4075,
-      "receipt_ms": 1341.7519,
+      "present_ms": 1379.5981,
+      "receipt_ms": 1322.6446,
       "calls": [],
       "host": {
-        "bytes": 810196,
-        "decode_us": 37292,
-        "trial_us": 71878,
-        "apply_us": 78852,
+        "bytes": 290372,
+        "decode_us": 24096,
+        "trial_us": 71929,
+        "apply_us": 76620,
         "prior_refs": 0,
         "reused": 78,
         "mounted": 138,
@@ -813,8 +807,8 @@
       "action": "restore",
       "info": {
         "accepted": true,
-        "ack_us": 187514,
-        "bytes": 809056,
+        "ack_us": 176399,
+        "bytes": 289232,
         "changes": {
           "causes": [
             "component"
@@ -822,41 +816,45 @@
           "indexes": false,
           "reset": false
         },
-        "compare_us": 6,
-        "compile_us": 726387,
-        "encode_us": 44343,
+        "compare_us": 7,
+        "compile_us": 739951,
+        "encode_us": 56789,
         "full_bytes": 2170374,
-        "host_us": 224,
+        "host_us": 218,
         "local": false,
         "lower": {
           "budget_exceeded": false,
+          "cascades": 1044,
           "computed": 60,
           "converged": 60,
-          "finish_us": 4213,
-          "frontend_us": 107312,
+          "finish_us": 4179,
+          "frontend_us": 106095,
+          "memo_hits": 0,
           "misses": {
             "inputs": 60
           },
+          "patched_variants": 0,
           "reused": 53,
           "reused_paints": 3302,
-          "styles_us": 614158
+          "styles_us": 629030,
+          "variant_us": 84567
         },
         "paint_attempt": true,
         "paint_delta": true,
         "revision": 8,
-        "scan_us": 306,
+        "scan_us": 549,
         "sent": true,
         "snapshot": false,
-        "view_us": 72143
+        "view_us": 74943
       },
-      "present_ms": 1089.9915,
-      "receipt_ms": 1033.7918,
+      "present_ms": 1108.5941,
+      "receipt_ms": 1051.9506,
       "calls": [],
       "host": {
-        "bytes": 809056,
-        "decode_us": 35538,
-        "trial_us": 70698,
-        "apply_us": 77116,
+        "bytes": 289232,
+        "decode_us": 23874,
+        "trial_us": 73787,
+        "apply_us": 76756,
         "prior_refs": 0,
         "reused": 78,
         "mounted": 138,
@@ -875,11 +873,11 @@
           "indexes": false,
           "reset": false
         },
-        "elapsed_us": 741386,
+        "elapsed_us": 743975,
         "failed": "restart"
       },
       "present_ms": null,
-      "receipt_ms": 743.9438,
+      "receipt_ms": 746.9456,
       "calls": []
     },
     {
@@ -897,35 +895,39 @@
           "indexes": true,
           "reset": true
         },
-        "compare_us": 2537,
-        "compile_us": 2165152,
+        "compare_us": 2518,
+        "compile_us": 2177552,
         "encode_us": 1,
         "full_bytes": 2170374,
-        "host_us": 215,
+        "host_us": 209,
         "local": false,
         "lower": {
           "budget_exceeded": false,
+          "cascades": 4948,
           "computed": 113,
           "converged": 0,
-          "finish_us": 4679,
-          "frontend_us": 108098,
+          "finish_us": 4175,
+          "frontend_us": 106194,
+          "memo_hits": 0,
           "misses": {
             "new": 113
           },
+          "patched_variants": 0,
           "reused": 0,
           "reused_paints": 0,
-          "styles_us": 2051768
+          "styles_us": 2066601,
+          "variant_us": 1525071
         },
         "paint_attempt": false,
         "paint_delta": false,
         "revision": 8,
-        "scan_us": 18315,
+        "scan_us": 18625,
         "sent": false,
         "snapshot": false,
-        "view_us": 387850
+        "view_us": 378743
       },
       "present_ms": null,
-      "receipt_ms": 2576.4108,
+      "receipt_ms": 2581.258,
       "calls": []
     }
   ]

@@ -1775,6 +1775,34 @@ impl Style {
         }
         adjusted == *other
     }
+    // The caller proves that every candidate for this minimum is a distinct
+    // fixed literal. Preserve all unaffected variants and their lookup IDs.
+    pub(super) fn update_minimum(&mut self, name: &str, old: &str, new: &str) -> Option<()> {
+        let path = match name {
+            "min-width" => "min_size.width",
+            "min-height" => "min_size.height",
+            _ => return None,
+        };
+        if self.has_animation_input()
+            || self.viewport.contains_key(path)
+            || self.comparisons.contains_key(path)
+        {
+            return None;
+        }
+        let before = length(old, true)?;
+        let after = length(new, true)?;
+        let layout = self.layout.get(path);
+        if self.computed_lengths.get(name).is_some_and(|v| v == old) {
+            if layout != Some(&before) {
+                return None;
+            }
+            self.layout.insert(path.into(), after);
+            self.computed_lengths.insert(name.into(), new.to_owned());
+        } else if layout == Some(&before) || layout == Some(&after) {
+            return None;
+        }
+        Some(())
+    }
     fn inherited(parent: Option<&Self>) -> Self {
         let mut style = Style::default();
         if let Some(p) = parent {

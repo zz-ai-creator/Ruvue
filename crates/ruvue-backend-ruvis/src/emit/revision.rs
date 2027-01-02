@@ -20,6 +20,10 @@ pub struct WatchTimings {
     pub reused: usize,
     pub reused_paints: usize,
     pub computed: usize,
+    pub variant_us: u128,
+    pub cascades: usize,
+    pub memo_hits: usize,
+    pub patched_variants: usize,
     pub misses: BTreeMap<&'static str, usize>,
     pub converged: usize,
     pub budget_exceeded: bool,
@@ -151,7 +155,26 @@ pub(super) fn inline_key(node: &UiNode, out: &mut Vec<u8>) {
     )
     .expect("inline inputs");
     for child in inline_children.iter().chain(children) {
-        inline_key(child, out);
+        // Like run_paints, only span children have a cascade of their own.
+        // Literal and interpolation content is rebuilt by the binding pass.
+        if child.tag == "span" {
+            inline_key(child, out);
+        } else {
+            serde_json::to_writer(
+                &mut *out,
+                &(
+                    &child.tag,
+                    &child.source_tag,
+                    &child.scopes,
+                    child
+                        .attributes
+                        .iter()
+                        .map(|a| (&a.name, &a.role, &a.value, &a.spelling))
+                        .collect::<Vec<_>>(),
+                ),
+            )
+            .expect("inline leaf");
+        }
     }
 }
 
@@ -161,6 +184,81 @@ pub(super) struct Tables {
     pub live: Arc<[crate::style::Style]>,
     pub lookup: Arc<Lookup>,
     pub inherited: Vec<usize>,
+}
+
+// A watch-only substitution is valid when a single literal changes, cascade
+// ordering is identical, and the old computed token identifies its winner.
+// Do not let two previously distinct states coalesce or split.
+fn literal_minimum(
+    row: &Row,
+    previous: &[StyleRule],
+    rules: &[usize],
+    current: &[&StyleRule],
+    same: &[bool],
+) -> Option<Tables> {
+    if rules.len() != current.len() {
+        return None;
+    }
+    let mut edits = rules
+        .iter()
+        .zip(current)
+        .filter(|(i, _)| same.get(**i) != Some(&true));
+    let (&index, &rule) = edits.next()?;
+    if edits.next().is_some() {
+        return None;
+    }
+    let old = previous.get(index)?;
+    let mut normalized = rule.clone();
+    let pos = rule
+        .values
+        .iter()
+        .zip(&old.values)
+        .position(|(a, b)| a.source != b.source)?;
+    let a = &old.values[pos];
+    let b = &rule.values[pos];
+    if !matches!(a.name.as_str(), "min-width" | "min-height") || a.name != b.name {
+        return None;
+    }
+    normalized.values[pos].source.clone_from(&a.source);
+    normalized.values[pos].value.clone_from(&a.value);
+    if !same_rule(&normalized, old) {
+        return None;
+    }
+    let pixels = |raw: &str| {
+        let n = raw.strip_suffix("px")?.parse::<u16>().ok()?;
+        (n <= 4096 && raw == format!("{n}px")).then_some(n)
+    };
+    let before = pixels(&a.source)?;
+    let after = pixels(&b.source)?;
+    for r in current {
+        if r.starting || r.css_scope.is_some() {
+            return None;
+        }
+        for d in &r.values {
+            if d.keyframes.is_some()
+                || d.name.starts_with("animation")
+                || matches!(
+                    d.name.as_str(),
+                    "min-block-size" | "min-inline-size" | "all"
+                )
+            {
+                return None;
+            }
+            if d.name == a.name && !std::ptr::eq(d, b) {
+                let value = pixels(&d.source)?;
+                if value == before || value == after {
+                    return None;
+                }
+            }
+        }
+    }
+    let mut tables = row.tables.clone();
+    for list in [&mut tables.live, &mut tables.styles] {
+        for style in Arc::make_mut(list) {
+            style.update_minimum(&a.name, &a.source, &b.source)?;
+        }
+    }
+    Some(tables)
 }
 
 struct Row {
@@ -294,7 +392,8 @@ impl<'a> Pass<'a> {
         ignores_geometry: bool,
         inputs: &[u8],
         rules: &[usize],
-    ) -> Option<Tables> {
+        literal_rules: Option<&[&StyleRule]>,
+    ) -> Option<(Tables, bool)> {
         let miss = match self.previous.rows.get(&id) {
             _ if !self.enabled() => "budget",
             _ if inputs.is_empty() => "uncached",
@@ -302,7 +401,6 @@ impl<'a> Pass<'a> {
             _ if self.previous.environment != self.next.environment => "environment",
             Some(row) if row.inputs != inputs => "inputs",
             Some(row) if row.rules != rules => "selectors",
-            _ if !rules.iter().all(|&i| self.same.get(i) == Some(&true)) => "rules",
             // URL resolution and flex diagnostics use absolute source locations.
             Some(row)
                 if !self.shifted.is_empty()
@@ -326,7 +424,17 @@ impl<'a> Pass<'a> {
             {
                 "parent"
             }
-            Some(row) => return Some(row.tables.clone()),
+            Some(row) if !rules.iter().all(|&i| self.same.get(i) == Some(&true)) => {
+                if let Some(current) = literal_rules
+                    && let Some(tables) =
+                        literal_minimum(row, &self.previous.rules, rules, current, &self.same)
+                {
+                    self.next.timings.patched_variants += tables.live.len();
+                    return Some((tables, false));
+                }
+                "rules"
+            }
+            Some(row) => return Some((row.tables.clone(), true)),
         };
         *self.next.timings.misses.entry(miss).or_default() += 1;
         None

@@ -83,17 +83,19 @@ def measure(root):
     )
     try:
         threading.Thread(target=read_events, args=(proc.stderr, events), daemon=True).start()
-        kind, first = events.get(timeout=480)
-        if kind != "present" or first[1] != 0:
-            raise RuntimeError("Missing initial presentation")
+        initial = {}
+        for _ in range(2):
+            kind, event = events.get(timeout=480)
+            if kind == "exit" or kind in initial:
+                raise RuntimeError(f"Unexpected startup event {kind}")
+            initial[kind] = event
+        first = initial["present"]
+        scanned, scan = initial["compile"]
+        if first[1] != 0 or scan["sent"] or scan["revision"] or not scan["accepted"]:
+            raise RuntimeError("Unexpected initial scan or presentation")
         report(key="start", pid=first[0], ms=(first[2] - start) / 1e6)
-        kind, initial = events.get(timeout=45)
-        if kind != "compile":
-            raise RuntimeError("Missing initial scan")
-        scanned, scan = initial
-        if scan["sent"] or scan["revision"] or not scan["accepted"]:
-            raise RuntimeError("Unexpected initial scan")
-        report(key="scan", info=scan, ms=(scanned - first[2]) / 1e6)
+        report(key="scan", info=scan, ms=scan["scan_us"] / 1000,
+               ready_ms=(max(scanned, first[2]) - start) / 1e6)
         revision = 0
         for key, path, before, after in edits:
             original = path.read_bytes()

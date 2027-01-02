@@ -69,7 +69,7 @@ pub struct Bridge {
 }
 
 pub type Lookup = ((usize, usize, usize), usize);
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(Default))]
 pub struct Node<B = Bindings> {
     pub source_tag: String,
@@ -96,7 +96,7 @@ pub struct Node<B = Bindings> {
     #[serde(default)]
     pub styles: Vec<usize>,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Image {
     pub literal: Option<String>,
     pub paths: BTreeMap<String, (String, Option<String>)>,
@@ -105,7 +105,7 @@ pub struct Image {
 #[serde(transparent)]
 pub struct DragMode(pub Option<(bool, String)>);
 
-#[derive(Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct FontSource {
     pub family: String,
     pub min: u16,
@@ -127,13 +127,13 @@ impl FontSource {
             && other.min <= self.max
     }
 }
-#[derive(Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct FontFile {
     pub key: String,
     pub path: Option<String>,
     pub copy: bool,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(Default))]
 pub struct Bindings {
     #[serde(default)]
