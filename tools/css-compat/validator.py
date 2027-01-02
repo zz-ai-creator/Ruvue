@@ -24,7 +24,7 @@ def prepare(browser, out, options):
   <div class="indicator"></div>
 </div></div>"""
     if hint:
-        markup = markup.replace("</div>", '<span class="validator-hint">Hint</span></div>')
+        markup = markup.removesuffix("</div>") + '<span class="validator-hint">Hint</span></div>'
     css = """:root {--color-error:#be2353;}
 body {margin:0;}
 .comparison-root {font-family:Calibri;overflow-wrap:normal}

@@ -19,6 +19,61 @@ from verify import inventory, manifest, ROOT
 
 
 class BatchTests(unittest.TestCase):
+    def test_reference_integrity(self):
+        from reference import BASE, Observations, unique
+        import shutil
+        cases, _ = run.plan([])
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            json.loads('{"x":1,"x":2}', object_pairs_hook=unique)
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "copy"
+            shutil.copytree(BASE, root)
+            log = Observations(root, None, False)
+            manifest = log.inspect(cases)
+            self.assertEqual((len(cases), manifest["frames"]), (168, 277))
+            with self.assertRaisesRegex(ValueError, "case inventory"):
+                log.inspect(dict(list(cases.items())[1:]))
+            with patch("reference.environment", return_value={"fonts": {}}):
+                with self.assertRaisesRegex(ValueError, "font"):
+                    log.load(cases)
+            with patch("reference.fingerprint", return_value="changed"):
+                with self.assertRaisesRegex(ValueError, "Stale"):
+                    log.inspect(cases)
+            frame = next((root/"frames").glob("*.png"))
+            frame.write_bytes(b"corrupted")
+            with self.assertRaises(ValueError):
+                log.inspect(cases)
+            frame.unlink()
+            with self.assertRaises(FileNotFoundError):
+                log.inspect(cases)
+
+    def test_automatic_profile_checks_fonts_and_ci(self):
+        import reference
+        env = json.loads((reference.BASE/"manifest.json").read_bytes())["environment"]
+        with patch.dict(os.environ, {"WINDIR":"windows"}, clear=True), \
+                patch.object(sys, "platform", "win32"), patch.object(Path, "is_file", return_value=True), \
+                patch.object(reference, "environment", return_value=env):
+            self.assertTrue(reference.prefer_baseline())
+            with patch.object(reference, "environment", return_value=dict(env, fonts={})):
+                self.assertFalse(reference.prefer_baseline())
+            os.environ["CI"] = "true"
+            self.assertFalse(reference.prefer_baseline())
+
+    def test_reference_call_contract(self):
+        from reference import BrowserObject, Observations
+        from types import SimpleNamespace
+        with TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            log = Observations(work,work,True)
+            page = BrowserObject(log,0,SimpleNamespace(evaluate=lambda expr: {"x":1,"y":2}))
+            page.evaluate("rect")
+            log.cursor = 0
+            log.recording = False
+            self.assertEqual(BrowserObject(log,0,None).evaluate("rect"), {"x":1,"y":2})
+            log.cursor = 0
+            with self.assertRaisesRegex(ValueError, "input changed"):
+                page.evaluate("other")
+
     def test_seed_loads_seal_with_css_inventory_already_imported(self):
         # pool.snapshot loads fixtures in this process, where verify is the CSS suite.
         from ruvis_snapshot import renderer_revision

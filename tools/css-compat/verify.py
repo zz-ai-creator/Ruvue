@@ -256,22 +256,34 @@ def batch_cli(env):
     return Path(binary).resolve(strict=True)
 
 
-def seal_batch(out, cli, browser, env, trace, selected):
+def seal_batch(out, cli, browser, env, trace, selected, artifact=None):
     build_env = env.copy()
     if trace:
         trace_file = out / "batch-cli.rustc"
         trace_file.write_bytes(b"")
         build_env["TRACE_FILE"] = str(trace_file)
     start = time.monotonic()
-    debug = ROOT / "target/shared/debug/ruvue.exe" if env.get("RUVUE_PART") == "batch" else batch_cli(build_env)
+    if env.get("RUVUE_PART") == "batch":
+        debug = ROOT / "target/shared/debug/ruvue.exe"
+    elif artifact:
+        debug = Path(artifact[0]).resolve(strict=True)
+        if digest(debug) != artifact[1]:
+            raise ValueError("Debug CLI changed after build")
+    else:
+        debug = batch_cli(build_env)
     cli_build = dict(seconds=time.monotonic() - start, rustc=counts(trace_file) if trace else None)
     fingerprint = digest(debug)
     folder = ROOT / "target/css-batch"
     receipt = out / "batch-receipt.json"
     receipt.unlink(missing_ok=True)
+    from batch.reference import BASE, prefer_baseline
+    source = ["--browser", browser]
+    if prefer_baseline() and not env.get("RUVUE_PART") and set(selected) == {
+            k for k,v in manifest().items() if v != "isolated"}:
+        source = ["--baseline", BASE]
     command = [sys.executable, "-X", "utf8", HERE / "batch/run.py", debug,
-               "--browser", browser, "--seal", cli, "--out", folder, "--receipt", receipt]
-    for label in selected:
+               *source, "--seal", cli, "--out", folder, "--receipt", receipt]
+    for label in (selected if source[0] == "--browser" else []):
         command.extend(["--case", label])
     run_gate(out, "batch", command, False, env, trace)
     # Read only the run created by this command, never a previous pass.
@@ -319,6 +331,7 @@ def main():
     parser.add_argument("--browser", required=True, type=Path)
     stylo_preflight.options(parser)
     parser.set_defaults(stylo=os.getenv("RUVUE_CSS_PREFLIGHT") or None)
+    parser.add_argument("--debug-artifact", nargs=2, metavar=("PATH", "SHA256"))
     args = parser.parse_args()
     cli = args.cli.resolve(strict=True)
     browser = args.browser.resolve(strict=True)
@@ -345,7 +358,7 @@ def main():
     selected = {name: contracts[name] for name, _, _ in gates if contracts[name] != "isolated"}
     part = os.getenv("RUVUE_PART")
     if part == "batch":
-        batch = seal_batch(out, cli, browser, env, trace, selected)
+        batch = seal_batch(out, cli, browser, env, trace, selected, args.debug_artifact)
         summary.write_text(json.dumps(dict(batch=batch, cli_sha256=fingerprint,
                                            contracts_sha256=digest(snapshot))), encoding="utf8")
         return
@@ -355,7 +368,7 @@ def main():
     for label, command, registry in gates:
         if label in selected:
             if batch is None:
-                batch = seal_batch(out, cli, browser, env, trace, selected)
+                batch = seal_batch(out, cli, browser, env, trace, selected, args.debug_artifact)
                 checked.extend(batch["groups"])
             continue
         run_gate(out, label, command, registry, env, trace)

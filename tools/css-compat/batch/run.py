@@ -598,6 +598,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path, nargs="?")
     parser.add_argument("--browser", type=Path)
+    parser.add_argument("--prefer-baseline", action="store_true")
+    parser.add_argument("--baseline", type=Path, help="Strict offline replay of a complete visual manifest")
     parser.add_argument("--case", action="append")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--engine", choices=["native"], default="native")
@@ -617,8 +619,13 @@ def main():
     if args.list:
         print(json.dumps(dict(cases=cases, isolated=isolated), indent=2))
         return
-    if not args.cli or not args.browser:
-        parser.error("Pass a debug CLI and --browser")
+    import reference
+    if args.prefer_baseline and reference.prefer_baseline():
+        args.browser, args.baseline = None, reference.BASE
+    if not args.cli or not (args.browser or args.baseline):
+        parser.error("Pass a debug CLI and --browser or --baseline")
+    if args.baseline and args.browser:
+        parser.error("Choose either a live browser or a baseline")
     start = time.monotonic()
     cli = args.cli.resolve(strict=True)
     out = args.out.resolve()
@@ -633,7 +640,17 @@ def main():
     print(work, flush=True)
     try:
         checksum = os.getenv("RUVUE_BATCH_REFERENCES") if args.seal and os.getenv("RUVUE_PART") == "batch" else None
-        inputs, paints = browser_inputs(args.browser, cases, work, report, checksum)
+        if args.baseline:
+            os.environ.setdefault("RUVUE_VISUAL_PROFILE", browser_case.PROFILE)
+            os.environ.setdefault("RUVUE_LOCAL_WARP", "10.0.19041.5794")
+            # Replay the complete ordered oracle, even when running a selected native subset.
+            inputs, paints = reference.prepare(sys.modules[__name__], plan([])[0], work, report, args.baseline)
+            by_name = {item["id"]:item for item in inputs}
+            inputs = [by_name[name] for name in cases]
+            report["inputs"] = {name:report["inputs"][name] for name in cases}
+            report["baseline"] = digest((args.baseline / "manifest.json").read_bytes())
+        else:
+            inputs, paints = browser_inputs(args.browser, cases, work, report, checksum)
         report["referenceSeconds"] = time.monotonic() - start
         if args.seal:
             seal(cli, args.seal.resolve(strict=True), inputs, cases, out, work, paints, report)
@@ -662,6 +679,10 @@ def main():
                           (report, report.get("generated", {})))
         print(report["status"], len(report["inputs"]), "cases", total_hosts, "hosts",
               round(report["seconds"], 3), "s")
+    if args.baseline and not args.receipt and report["status"] == "passed" and not os.getenv("CI"):
+        for frame in work.rglob("*.png"):
+            if frame.parent != work / "font-prime" and not frame.name.startswith("raw-"):
+                frame.unlink()
     if args.receipt:
         with args.receipt.open("x", encoding="utf8") as stream:
             json.dump(dict(directory=str(work)), stream)

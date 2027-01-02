@@ -122,36 +122,27 @@ class Planner(unittest.TestCase):
         self.assertEqual(ci.matrix(self.meta, ["Cargo.toml"])["include"], matrix)
         self.assertEqual(ci.matrix(self.meta, ["crates/ruvue-css/src/lib.rs"])["include"][0]["module"], "syntax")
 
-    def test_pass_key(self):
-        cmd = ["cargo", "test", "--locked", "-p", "ruvue-web"]
-        with tempfile.TemporaryDirectory() as tmp, patch.object(v, "ROOT", Path(tmp)), \
-                patch.object(v, "output", side_effect=lambda *a: "input" if a[0] == "git" else "v1"), \
-                patch.object(v.os, "environ", {"PATH": os.environ["PATH"]}), \
-                patch.object(v.Path, "home", return_value=Path(tmp)):
-            f = v.ROOT / "input"
-            f.write_bytes(b"a")
-            key = v.key_for(cmd)
-            self.assertTrue(key)
-            self.assertEqual(key, v.key_for(cmd))
-            f.write_bytes(b"b")
-            self.assertNotEqual(key, v.key_for(cmd))
-            f.write_bytes(b"a")
-            config = v.ROOT / ".cargo/config.toml"
-            config.parent.mkdir()
-            config.write_text("[profile.dev]\ndebug = 0")
-            daily = v.key_for(cmd)
-            self.assertTrue(daily)
-            self.assertNotEqual(key, daily)
-            config.write_text("[profile.dev]\ndebug = 2")
-            self.assertNotEqual(daily, v.key_for(cmd))
-            config.write_text("[build]\nrustflags = []")
-            self.assertIsNone(v.key_for(cmd))
-            config.unlink()
-            os.environ["RUSTFLAGS"] = "changed"
-            self.assertNotEqual(key, v.key_for(cmd))
-            self.assertIsNone(v.key_for(cmd[:-1] + ["ruvue-cli"]))
-            os.environ["CI"] = "true"
-            self.assertIsNone(v.key_for(cmd))
+    def test_debug_cli_handoff(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "ruvue.exe"
+            dest = Path(tmp) / "private"
+            dest.mkdir()
+            source.write_bytes(b"debug")
+            source.chmod(0o755)
+            artifacts = {str(source): v.hashlib.sha256(b"debug").hexdigest()}
+            saved, _ = v.preserve_debug_cli(artifacts, dest)
+            if os.name != "nt":
+                self.assertTrue(Path(saved).stat().st_mode & 0o111)
+            source.write_bytes(b"relinked")
+            self.assertEqual(Path(saved).read_bytes(), b"debug")
+            with self.assertRaisesRegex(RuntimeError, "CLI changed"):
+                v.preserve_debug_cli(artifacts, dest)
+
+    def test_leaf_always_runs(self):
+        for package in ("ruvue-web", "ruvue-parser", "ruvue-view", "ruvue-css"):
+            plain = self.plan("L1", [package])
+            self.assertEqual(plain, self.plan("L1", [package], reuse=True))
+            self.assertIn(package, dict(plain[1])["modules"])
 
 
 if __name__ == "__main__":
