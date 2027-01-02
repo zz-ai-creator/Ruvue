@@ -64,7 +64,7 @@ WINDOW = r"""
 }
 """
 
-def build(source,ruvis,out):
+def generate(source,ruvis,out):
     prepare(source,ruvis,out)
     file=out/"main.rs"
     s=file.read_text(encoding="utf8").replace('fn main() { startup::mark("main");','fn unused_main() { startup::mark("main");')
@@ -73,12 +73,27 @@ def build(source,ruvis,out):
     b=s.index('let rows=[(state.live.mounted[&first]',a)
     s=s[:a]+s[b:s.index('meter::run("binding"',b)]+s[s.index('let token=state.live.mounted.iter()',b):s.index('meter::run("class"',b)]+WINDOW+s[s.index('mod meter {',b):]
     file.write_text(s,encoding="utf8")
+
+
+def build(source,ruvis,out):
+    from meter_stage import stage
+    work = stage(generate,source,ruvis,out)
     target=Path(os.environ["RUVUE_CACHE_DIR"]).resolve()/"ruvis/cargo"
-    subprocess.run(["cargo","build","--release","--target-dir",target],cwd=out,check=True)
+    import json, time
+    started = time.perf_counter()
+    result = subprocess.run(["cargo", "build", "--release", "--target-dir", target,
+                             "--message-format=json-render-diagnostics"],
+                            cwd=work, stdout=subprocess.PIPE, check=True)
+    messages = (json.loads(line) for line in result.stdout.splitlines())
+    hits = [m["fresh"] for m in messages if m["reason"] == "compiler-artifact"]
+    print(json.dumps(dict(seconds=time.perf_counter()-started, fresh=sum(hits), artifacts=len(hits))))
     import shutil,tomllib
-    name=tomllib.loads((out/"Cargo.toml").read_text())["package"]["name"]
+    name=tomllib.loads((work/"Cargo.toml").read_text())["package"]["name"]
     for item in (name+".exe","icudtl.dat"):
         shutil.copyfile(target/"release"/item,out/item)
+    if work != out:
+        from meter_stage import publish
+        publish(out.parent)
     return out/(name+".exe")
 
 if __name__=="__main__":

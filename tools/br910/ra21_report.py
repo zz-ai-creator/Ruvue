@@ -37,18 +37,22 @@ def report(frames):
 
 if __name__ == "__main__":
     before, after, dest = [Path(p).resolve() for p in sys.argv[1:]]
-    if before == after:
-        raise ValueError("expected separate baseline and candidate directories")
-    import hashlib
-    results = {"sha256": [hashlib.sha256(next(p.glob("*.exe")).read_bytes()).hexdigest()
-                          for p in (before, after)]}
-    for cpu in (False, True):
-        groups = {before: [], after: []}
-        devices = set()
-        for folder in (before,after,after,before)*2:
-            device, frames = collect(folder,cpu)
-            devices.add(device)
-            groups[folder].extend(frames)
-        device, = devices
-        results[device] = {name: report(groups[p]) for name,p in zip(("before","after"),groups)}
-    dest.write_text(json.dumps(results,indent=2)+"\n", encoding="utf8")
+    from contextlib import ExitStack
+    from meter_stage import lock_inputs
+    with ExitStack() as stack:
+        lock_inputs(stack, before.parent, after.parent)
+        if before == after:
+            raise ValueError("expected separate baseline and candidate directories")
+        import hashlib
+        results = {"sha256": [hashlib.sha256(next(p.glob("*.exe")).read_bytes()).hexdigest()
+                              for p in (before, after)]}
+        for cpu in (False, True):
+            groups = {before: [], after: []}
+            devices = set()
+            for folder in (before,after,after,before)*2:
+                device, frames = collect(folder,cpu)
+                devices.add(device)
+                groups[folder].extend(frames)
+            device, = devices
+            results[device] = {name: report(groups[p]) for name,p in zip(("before","after"),groups)}
+        dest.write_text(json.dumps(results,indent=2)+"\n", encoding="utf8")

@@ -82,9 +82,10 @@ if __name__=="__main__":
     source,ruvis,out=map(lambda v:Path(v).resolve(),sys.argv[1:4])
     baseline=sys.argv[4:]==["--baseline"]
     assert baseline or len(sys.argv)==4
-    prepare(source,ruvis,out)
+    from meter_stage import stage
+    work = stage(prepare, source, ruvis, out)
     if baseline:
-        file=out/"main.rs"
+        file=work/"main.rs"
         file.write_text(file.read_text(encoding="utf8").replace("compared>=40","compared==0"),encoding="utf8")
     target=Path(os.environ["RUVUE_CACHE_DIR"]).resolve()/"ruvis/cargo"
     cmd=["cargo","test","--target-dir",target,"revision_transaction","--","--nocapture"]
@@ -97,6 +98,17 @@ if __name__=="__main__":
             if mode=="gpu":
                 env["RA20_GPU"]="1"
             with (out.parent/(mode+".log")).open("w",encoding="utf8") as log:
-                subprocess.run(cmd,cwd=out,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
+                subprocess.run(cmd,cwd=work,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
             hashes[mode]=[hashlib.sha256((Path(scratch)/str(i)).read_bytes()).hexdigest() for i in range(1,49)]
+    if work != out:
+        log = (out.parent/"gpu.log").read_text(encoding="utf8")
+        exe = Path(re.search(r"Running unittests main.rs \((.*\.exe)\)",log).group(1))
+        if not exe.resolve().is_relative_to(target.resolve()):
+            raise ValueError("test executable outside Cargo target")
+        shutil.copyfile(exe,out/"meter.exe")
+        shutil.copyfile(target/"debug/icudtl.dat",out/"icudtl.dat")
+        (out/"meter.sha256").write_text(hashlib.sha256((out/"meter.exe").read_bytes()).hexdigest())
     (out.parent/"pixels.json").write_text(json.dumps(hashes,indent=2)+"\n",encoding="utf8")
+    if work != out:
+        from meter_stage import publish
+        publish(out.parent)
