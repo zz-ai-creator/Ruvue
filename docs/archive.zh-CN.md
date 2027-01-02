@@ -73,7 +73,7 @@
 - [模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
 - [Ruvue 整体编程模型](architecture/programming-model.zh-CN.md) · `architecture/programming-model.zh-CN.md`
 - [模板属性和样式访问范围规划](architecture/style-access.zh-CN.md) · `architecture/style-access.zh-CN.md`
-- [RA0–RA2 属性与样式审计](architecture/style-audit.zh-CN.md) · `architecture/style-audit.zh-CN.md`
+- [模板属性响应式、样式类型与精准 HMR 计划](architecture/style-audit.zh-CN.md) · `architecture/style-audit.zh-CN.md`
 - [WR0–WR8 WebRef 标准归属审计](architecture/webref-audit.zh-CN.md) · `architecture/webref-audit.zh-CN.md`
 
 ## 样式与布局 (9)
