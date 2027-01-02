@@ -1,6 +1,5 @@
 """Offline RA audit. Evidence only. Never an API permission source."""
 import json
-import re
 from collections import Counter
 from pathlib import Path
 
@@ -16,12 +15,10 @@ def build():
     cap = json.loads(read("docs/reference/capabilities.json"))
     probes = json.loads(read("docs/reference/css-probes.json"))
     assert probes["count"] == len(probes["probes"]) == cap["cssContract"]["count"]
-    live = read("crates/ruvue-backend-ruvis/src/emit/live.rs")
-    block = live.split("const INLINE_STYLE_KEYS:", 1)[1].split("];", 1)[0]
-    dynamic = set(re.findall(r'"([a-z-]+)"', block))
-    assert "background" in dynamic and "background-color" in read("crates/ruvue-compiler/src/template.rs")
-    dynamic.add("background-color")
-    motion = cap["cssLite"]
+    properties = cap["propertyRegistry"]["properties"]
+    assert cap["propertyRegistry"]["grantsAccess"] is False
+    assert all(properties[r["property"]]["probe"] == i for i, r in enumerate(probes["probes"]))
+    dynamic = {k for k, v in properties.items() if "inlineSlot" in v}
     allowed = set(cap["liteContract"]["allowedMembers"])
     rows = []
     def add(kind, name, static="-", reactive="-", web="-", animation="-", hmr="-", **extra):
@@ -49,20 +46,20 @@ def build():
     slots = {"background", "background-color", "min-width", "min-height", "gap",
              "column-gap", "row-gap", "margin", "padding"}
     slots.update(f"{k}-{side}" for k in ["margin", "padding"] for side in ["left", "right", "top", "bottom"])
-    custom = set(rust["customPropertyBindings"]["targets"])
-    all_css = custom | dynamic | slots | set(motion["animations"]) | set(motion["transitions"])
+    assert slots <= properties.keys()
     evidence = {}
     for source, entries, field in [("frozen", probes["probes"], "outcome"),
                                    ("examples", cap["cssProbes"], "status")]:
         for index, p in enumerate(entries):
             evidence.setdefault(p["property"], []).append([source, index, p[field]])
-    for prop in sorted(all_css | set(evidence) | {"--*", "z-index"}):
+    assert evidence.keys() <= properties.keys()
+    for prop, spec in sorted(properties.items()):
         refs = evidence.get(prop, [])
-        anim = [k for k in ("animations", "transitions") if prop in motion[k]]
+        anim = [k for k in ("animations", "transitions") if spec.get(k.removesuffix("s"))]
         add("css", prop, sorted({r[2] for r in refs}) or "?",
             "key" if prop in dynamic else "custom-subset" if prop == "--*" else "?",
             "snapshot" if prop in {"width", "height", "opacity", "z-index"} else "?",
-            anim or "?", "slot-candidate" if prop in slots else "?", refs=refs, variableTarget=prop in custom)
+            anim or "?", "slot-candidate" if prop in slots else "?", refs=refs, variableTarget=spec.get("scalar", False))
 
     targets = {
         "DOM": {"Element": "classList className getAttribute setAttribute removeAttribute",

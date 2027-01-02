@@ -13,6 +13,18 @@ pub(super) fn policy() -> &'static Value {
     &POLICY
 }
 
+fn released(profile: &str, key: &str) -> bool {
+    let qualified = format!("{profile}.{key}");
+    policy()["profiles"][format!("ruvue::{profile}")]["released"] == true
+        && policy()["allowedMembers"]
+            .as_array()
+            .is_some_and(|members| {
+                members
+                    .iter()
+                    .any(|m| m.as_str() == Some(qualified.as_str()))
+            })
+}
+
 pub(super) fn enum_names(name: &str) -> Value {
     Value::Array(
         RUST[name]["variants"]
@@ -376,7 +388,10 @@ fn describe_parameter(p: &mut Value, key: &str) {
             p["maxBytes"] = RUST["FontFace::MAX_BYTES"].clone();
             p["validationExample"] = json!({"byteLength":1});
         }
-        "&FontFace" => p["validationExample"] = json!({"rustType":"FontFace"}),
+        "&FontFace" => {
+            p["placeholder"] = json!({"rustType":"FontFace"});
+            p["validationExample"] = p["placeholder"].clone();
+        }
         "Point" | "Rectangle" => {
             let mut fields = serde_json::Map::new();
             for name in ["x","y","width","height"] {
@@ -542,7 +557,6 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
                 })
                 && !separator
         }),
-        "Option<&Menu>" => v.is_null() || *v == json!({"rustType":"Menu"}),
         "String" if p["maxUtf16"].is_number() => v.as_str().is_some_and(|s| {
             s.encode_utf16().count() as u64 <= p["maxUtf16"].as_u64().unwrap_or(0)
                 && !s.contains(char::from(0))
@@ -559,16 +573,9 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
             p["min"].as_u64().is_some_and(|min| n >= min)
                 && p["max"].as_u64().is_some_and(|max| n <= max)
         }),
-        "impl FnOnce () + Send + 'static" => *v == json!({"rustType":"ReadyCallback"}),
-        "ListenerId" => *v == p["placeholder"],
-        t if t.starts_with("impl Fn (") && t.contains("LifecycleEvent") => *v == p["placeholder"],
-        "WindowId" => *v == p["placeholder"],
-        "&BrowserWindow" => *v == json!({"rustType":"BrowserWindow"}),
-        "Option<WindowId>" => {
-            (p["nullable"] == true && v.is_null())
-                || (p["placeholder"].is_object() && *v == p["placeholder"])
+        _ if p["placeholder"].is_object() => {
+            *v == p["placeholder"] || (p["nullable"] == true && v.is_null())
         }
-        "&FontFace" => *v == json!({"rustType":"FontFace"}),
         "String" => v.as_str().is_some_and(|s| {
             p["maxBytes"].as_u64().is_some_and(|m| s.len() as u64 <= m)
                 && (p["nul"] != false || !s.contains('\0'))
@@ -577,7 +584,10 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
         "&str" => v
             .as_str()
             .is_some_and(|s| p.get("syntax").is_none() || ruvue_web::Selector::parse(s).is_ok()),
-        "usize" => v.as_u64().is_some_and(|n| n <= p["max"].as_u64().unwrap()),
+        "usize" => v.as_u64().is_some_and(|n| {
+            p["min"].as_u64().is_some_and(|min| n >= min)
+                && p["max"].as_u64().is_some_and(|max| n <= max)
+        }),
         "Option<f64>" => v.is_null() || v.as_f64().is_some_and(f64::is_finite),
         _ => v.is_string() && p["allowed"].as_array().is_some_and(|a| a.contains(v)),
     };
@@ -642,8 +652,7 @@ impl<'de> serde::Deserialize<'de> for Strict {
     }
 }
 
-fn check(signature: &Value, args: &str, platform: &str) -> std::result::Result<(), String> {
-    let values: Vec<Strict> = serde_json::from_str(args).map_err(|e| e.to_string())?;
+fn check(signature: &Value, values: &[Strict], platform: &str) -> std::result::Result<(), String> {
     let params = signature["parameters"]
         .as_array()
         .ok_or("missing signature")?;
@@ -659,7 +668,12 @@ fn check(signature: &Value, args: &str, platform: &str) -> std::result::Result<(
         validate(p, &v.0, p["name"].as_str().unwrap())?;
         if p["type"] == "BrowserWindowOptions"
             && v.0["show"] == false
-            && (v.0["modal"] == true || PLATFORMS[platform]["hidden_frame"] != true)
+            && (p["fields"]["show"]["falseExcludes"]
+                .as_str()
+                .is_none_or(|field| v.0[field] == true)
+                || p["fields"]["show"]["falseRequires"]
+                    .as_str()
+                    .is_none_or(|feature| PLATFORMS[platform][feature] != true))
         {
             return Err("Unsupported".into());
         }
@@ -883,13 +897,7 @@ fn member(name: Option<&str>, args: Option<&str>, api: &Value, platform: &str) -
             return Ok(out);
         }
         let needs = requires(key);
-        let published = policy()["allowedMembers"]
-            .as_array()
-            .unwrap()
-            .contains(&json!(format!(
-                "{}.{key}",
-                if desktop { "electron" } else { "web" }
-            )));
+        let published = released(if profile == "native" { "web" } else { profile }, key);
         let supported = |os: &str| {
             published
                 && PLATFORMS
@@ -905,6 +913,9 @@ fn member(name: Option<&str>, args: Option<&str>, api: &Value, platform: &str) -
         out["platform"] = json!({"target":platform,"requires":needs,"driverAvailable":supported(platform),"matrix":matrix,"scope":"static driver prerequisites only; no guarantee of runtime availability or verification"});
         out["module"] = meta[0].clone();
         out["declaredBy"] = meta[1].clone();
+        if key == "Element.setSelectionRange" {
+            out["standardReceivers"] = json!([meta[1], "HTMLTextAreaElement"]);
+        }
         out["auditStatus"] = meta[2].clone();
         out["member"] = key.as_str().into();
         if let Some((owner, _)) = path.split_once(".event.")
@@ -1019,7 +1030,7 @@ fn member(name: Option<&str>, args: Option<&str>, api: &Value, platform: &str) -
         };
         if let Some(record) = record {
             let desc = native(key, &record);
-            let sig = &desc["overloads"][0];
+
             if path != key {
                 let parts = &path[key.len() + 1..];
                 let mut split = parts.split('.');
@@ -1068,31 +1079,34 @@ fn member(name: Option<&str>, args: Option<&str>, api: &Value, platform: &str) -
                 }
             }
             out["nativeBinding"] = desc.clone();
-            let declared = policy()["profiles"][format!("ruvue::{profile}")]["released"] == true
-                && policy()["allowedMembers"]
-                    .as_array()
-                    .unwrap()
-                    .contains(&json!(format!("{profile}.{key}")));
-            let native_reviewed = profile == "native"
-                && policy()["allowedMembers"]
-                    .as_array()
-                    .unwrap()
-                    .contains(&json!(format!("web.{key}")));
-            if (native_reviewed || declared) && desc["reviewed"] == true {
+            if published && desc["reviewed"] == true {
                 if let Some(args) = args {
                     if !supported(platform) {
                         out["reason"] = "Unsupported".into();
                         return Ok(out);
                     }
-                    let selected = if module == "url"
-                        && desc["overloads"].as_array().unwrap().len() == 2
-                        && serde_json::from_str::<Vec<Strict>>(args).is_ok_and(|a| !a.is_empty())
-                    {
-                        &desc["overloads"][1]
-                    } else {
-                        sig
+                    let values = match serde_json::from_str::<Vec<Strict>>(args) {
+                        Ok(values) => values,
+                        Err(e) => {
+                            out["reason"] = e.to_string().into();
+                            return Ok(out);
+                        }
                     };
-                    match check(selected, args, platform) {
+                    let mut candidates =
+                        desc["overloads"].as_array().unwrap().iter().filter(|sig| {
+                            sig["parameters"]
+                                .as_array()
+                                .is_some_and(|p| p.len() == values.len())
+                        });
+                    let Some(selected) = candidates.next() else {
+                        out["reason"] = "invalid positional argument count".into();
+                        return Ok(out);
+                    };
+                    if candidates.next().is_some() {
+                        out["reason"] = "ambiguous overload".into();
+                        return Ok(out);
+                    }
+                    match check(selected, &values, platform) {
                         Ok(()) => {
                             out["binding"] = selected["binding"].clone();
                             out["decision"] = "allow".into();

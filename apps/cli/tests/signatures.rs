@@ -296,6 +296,22 @@ fn api(args: &[&str], success: bool) -> Value {
 
 #[test]
 fn deny_unreleased_unknown_and_unreviewed_calls() {
+    let range = api(&["web.Element.setSelectionRange"], true);
+    assert_eq!(
+        range["standardReceivers"],
+        serde_json::json!(["HTMLInputElement", "HTMLTextAreaElement"])
+    );
+    for (member, args) in [
+        ("web.URL.href", "[null,null]"),
+        ("web.URL.href", "[1]"),
+        ("web.Element.scrollTo", r#"[{"left":2,"left":3}]"#),
+        ("web.Element.setSelectionRange", r#"[-1,0,"Forward"]"#),
+    ] {
+        assert_eq!(
+            api(&[member, "--arguments", args], false)["decision"],
+            "deny"
+        );
+    }
     for (name, args) in [
         ("web.URL", r#"["asset:///a",null]"#),
         ("web.URL.href", "[]"),

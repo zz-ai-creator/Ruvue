@@ -561,6 +561,42 @@ fn stages(property: &str, accepted: bool) -> Value {
     evidence
 }
 
+/// One row per spelling. A probe is evidence about a single fixture, never a general grant.
+pub(crate) fn registry(cap: &Value) -> Value {
+    use ruvue_compiler::properties::*;
+    let mut rows = serde_json::Map::new();
+    for (index, (name, ..)) in PROBES.iter().enumerate() {
+        assert!(
+            rows.insert((*name).into(), json!({"probe":index}))
+                .is_none()
+        );
+    }
+    for &(name, canonical) in DECLARATION_ALIASES.iter().chain(LOGICAL_SIZES) {
+        rows.entry(name).or_insert_with(|| json!({}))["declarationKey"] = canonical.into();
+    }
+    for &name in INLINE_STYLE_KEYS {
+        rows.entry(name).or_insert_with(|| json!({}))["inlineSlot"] = name.into();
+    }
+    for &(name, slot) in INLINE_SLOTS {
+        rows.entry(name).or_insert_with(|| json!({}))["inlineSlot"] = slot.into();
+    }
+    for (field, list) in [
+        ("animation", &cap["cssLite"]["animations"]),
+        ("transition", &cap["cssLite"]["transitions"]),
+        (
+            "scalar",
+            &cap["rustView"]["customPropertyBindings"]["targets"],
+        ),
+    ] {
+        for name in list.as_array().unwrap() {
+            rows.entry(name.as_str().unwrap())
+                .or_insert_with(|| json!({}))[field] = true.into();
+        }
+    }
+    rows.insert("--*".into(), json!({"customFamily":true}));
+    json!({"grantsAccess":false,"probeSource":"cssContract.probes","properties":rows})
+}
+
 pub(crate) fn contract() -> Value {
     let mut contract = index();
     contract["probes"] = Value::Array(

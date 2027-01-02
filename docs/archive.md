@@ -26,7 +26,7 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Preview .rv in VS Code](guide/vscode.md) · `guide/vscode.md`
 - [Build and test a task list](guide/workflow.md) · `guide/workflow.md`
 
-## Architecture (10)
+## Architecture (13)
 
 - [Rust 原生多窗口运行时](architecture/ap-model.zh-CN.md) · `architecture/ap-model.zh-CN.md`
 - [原生能力与 Web 脚本契约](architecture/api-contract.zh-CN.md) · `architecture/api-contract.zh-CN.md`
@@ -38,6 +38,9 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [原生离线验收](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
 - [模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
 - [Ruvue 整体编程模型](architecture/programming-model.zh-CN.md) · `architecture/programming-model.zh-CN.md`
+- [模板属性和样式访问范围规划](architecture/style-access.zh-CN.md) · `architecture/style-access.zh-CN.md`
+- [RA0–RA2 属性与样式审计](architecture/style-audit.zh-CN.md) · `architecture/style-audit.zh-CN.md`
+- [WR0–WR5 WebRef 标准归属审计](architecture/webref-audit.zh-CN.md) · `architecture/webref-audit.zh-CN.md`
 
 ## Compatibility (1)
 
@@ -62,8 +65,10 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Ruvue Web API 标准化规范](web-api-standard.zh-CN.md) · `web-api-standard.zh-CN.md`
 - [Web APIs and native extensions](web-api.md) · `web-api.md`
 
-## Data and schemas (4)
+## Data and schemas (6)
 
+- [style-matrix.json](architecture/style-matrix.json) · `architecture/style-matrix.json`
+- [webref-audit.json](architecture/webref-audit.json) · `architecture/webref-audit.json`
 - [css-gallery.json](media/css-gallery.json) · `media/css-gallery.json`
 - [capabilities.json](reference/capabilities.json) · `reference/capabilities.json`
 - [css-probes.json](reference/css-probes.json) · `reference/css-probes.json`

@@ -496,6 +496,25 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             data["content"] = json!({"text":false,"elements":true,"mixed":false});
         }
     }
+    // Sparse exceptions only. Ordinary names and template aliases already live in this contract.
+    let mut state = serde_json::Map::new();
+    for field in data["attributes"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+    {
+        use elements::AttributeTarget::*;
+        let name = field.trim_start_matches(':');
+        let target = match elements::attribute_target(tag, name) {
+            Default { initial, current } => json!({"content":initial,"current":current}),
+            State(current) => json!({"content":null,"current":current}),
+            Content => continue,
+        };
+        state.insert(name.to_owned(), target);
+    }
+    if !state.is_empty() {
+        data["attributeState"] = state.into();
+    }
     data["cssContract"] = crate::css_contract::tag_ref(tag);
     Some(data)
 }

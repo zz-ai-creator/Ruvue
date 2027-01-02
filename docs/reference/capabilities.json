@@ -5439,6 +5439,20 @@
         "ariaLabel": "aria-label",
         "className": "class"
       },
+      "attributeState": {
+        "checked": {
+          "content": "defaultChecked",
+          "current": "checked"
+        },
+        "indeterminate": {
+          "content": null,
+          "current": "indeterminate"
+        },
+        "value": {
+          "content": "defaultValue",
+          "current": "value"
+        }
+      },
       "attributes": [
         "name",
         "v-model",
@@ -6339,6 +6353,12 @@
       "semantics": "html-subset"
     },
     "option": {
+      "attributeState": {
+        "selected": {
+          "content": "defaultSelected",
+          "current": "selected"
+        }
+      },
       "attributes": [
         "value",
         "selected",
@@ -7744,6 +7764,12 @@
         "ariaHidden": "aria-hidden",
         "ariaLabel": "aria-label",
         "className": "class"
+      },
+      "attributeState": {
+        "value": {
+          "content": null,
+          "current": "value"
+        }
       },
       "attributes": [
         "name",
@@ -14370,6 +14396,1686 @@
         "move",
         "resize"
       ]
+    }
+  },
+  "propertyRegistry": {
+    "grantsAccess": false,
+    "probeSource": "cssContract.probes",
+    "properties": {
+      "--*": {
+        "customFamily": true
+      },
+      "-moz-appearance": {
+        "declarationKey": "appearance"
+      },
+      "-moz-box-sizing": {
+        "declarationKey": "box-sizing"
+      },
+      "-moz-user-select": {
+        "declarationKey": "user-select"
+      },
+      "-ms-user-select": {
+        "declarationKey": "user-select"
+      },
+      "-webkit-align-content": {
+        "declarationKey": "align-content"
+      },
+      "-webkit-align-items": {
+        "declarationKey": "align-items"
+      },
+      "-webkit-align-self": {
+        "declarationKey": "align-self"
+      },
+      "-webkit-appearance": {
+        "declarationKey": "appearance"
+      },
+      "-webkit-border-radius": {
+        "declarationKey": "border-radius"
+      },
+      "-webkit-box-shadow": {
+        "declarationKey": "box-shadow"
+      },
+      "-webkit-box-sizing": {
+        "declarationKey": "box-sizing"
+      },
+      "-webkit-flex": {
+        "declarationKey": "flex"
+      },
+      "-webkit-flex-basis": {
+        "declarationKey": "flex-basis"
+      },
+      "-webkit-flex-direction": {
+        "declarationKey": "flex-direction"
+      },
+      "-webkit-flex-flow": {
+        "declarationKey": "flex-flow"
+      },
+      "-webkit-flex-grow": {
+        "declarationKey": "flex-grow"
+      },
+      "-webkit-flex-shrink": {
+        "declarationKey": "flex-shrink"
+      },
+      "-webkit-flex-wrap": {
+        "declarationKey": "flex-wrap"
+      },
+      "-webkit-justify-content": {
+        "declarationKey": "justify-content"
+      },
+      "-webkit-order": {
+        "declarationKey": "order"
+      },
+      "-webkit-transform": {
+        "declarationKey": "transform"
+      },
+      "-webkit-transform-origin": {
+        "declarationKey": "transform-origin"
+      },
+      "-webkit-transition": {
+        "declarationKey": "transition"
+      },
+      "-webkit-user-select": {
+        "declarationKey": "user-select"
+      },
+      "accent-color": {
+        "probe": 0
+      },
+      "align-content": {
+        "probe": 1
+      },
+      "align-items": {
+        "probe": 2
+      },
+      "align-self": {
+        "probe": 3
+      },
+      "alignment-baseline": {
+        "probe": 4
+      },
+      "all": {
+        "probe": 5
+      },
+      "animation": {
+        "probe": 6
+      },
+      "animation-composition": {
+        "probe": 7
+      },
+      "animation-delay": {
+        "probe": 8
+      },
+      "animation-direction": {
+        "probe": 9
+      },
+      "animation-duration": {
+        "inlineSlot": "animation-duration",
+        "probe": 10
+      },
+      "animation-fill-mode": {
+        "probe": 11
+      },
+      "animation-iteration-count": {
+        "probe": 12
+      },
+      "animation-name": {
+        "probe": 13
+      },
+      "animation-play-state": {
+        "probe": 14
+      },
+      "animation-timing-function": {
+        "probe": 15
+      },
+      "animation-trigger": {
+        "probe": 16
+      },
+      "appearance": {
+        "probe": 17
+      },
+      "aspect-ratio": {
+        "probe": 18
+      },
+      "backdrop-filter": {
+        "probe": 19
+      },
+      "backface-visibility": {
+        "probe": 20
+      },
+      "background": {
+        "inlineSlot": "background",
+        "probe": 21
+      },
+      "background-attachment": {
+        "probe": 22
+      },
+      "background-blend-mode": {
+        "probe": 23
+      },
+      "background-clip": {
+        "probe": 24
+      },
+      "background-color": {
+        "animation": true,
+        "inlineSlot": "background",
+        "probe": 25,
+        "transition": true
+      },
+      "background-image": {
+        "animation": true,
+        "inlineSlot": "background-image",
+        "probe": 26,
+        "transition": true
+      },
+      "background-origin": {
+        "probe": 27
+      },
+      "background-position": {
+        "probe": 28
+      },
+      "background-position-x": {
+        "probe": 29
+      },
+      "background-position-y": {
+        "probe": 30
+      },
+      "background-repeat": {
+        "probe": 31
+      },
+      "background-size": {
+        "probe": 32
+      },
+      "baseline-shift": {
+        "probe": 33
+      },
+      "baseline-source": {
+        "probe": 34
+      },
+      "block-size": {
+        "declarationKey": "height",
+        "probe": 35
+      },
+      "border": {
+        "probe": 36
+      },
+      "border-block": {
+        "probe": 37
+      },
+      "border-block-color": {
+        "probe": 38
+      },
+      "border-block-end": {
+        "probe": 39
+      },
+      "border-block-end-color": {
+        "probe": 40
+      },
+      "border-block-end-style": {
+        "probe": 41
+      },
+      "border-block-end-width": {
+        "probe": 42
+      },
+      "border-block-start": {
+        "probe": 43
+      },
+      "border-block-start-color": {
+        "probe": 44
+      },
+      "border-block-start-style": {
+        "probe": 45
+      },
+      "border-block-start-width": {
+        "probe": 46
+      },
+      "border-block-style": {
+        "probe": 47
+      },
+      "border-block-width": {
+        "probe": 48
+      },
+      "border-bottom": {
+        "probe": 49
+      },
+      "border-bottom-color": {
+        "probe": 50
+      },
+      "border-bottom-left-radius": {
+        "probe": 51
+      },
+      "border-bottom-right-radius": {
+        "probe": 52
+      },
+      "border-bottom-style": {
+        "probe": 53
+      },
+      "border-bottom-width": {
+        "probe": 54
+      },
+      "border-collapse": {
+        "probe": 55
+      },
+      "border-color": {
+        "animation": true,
+        "probe": 56,
+        "transition": true
+      },
+      "border-end-end-radius": {
+        "probe": 57
+      },
+      "border-end-start-radius": {
+        "probe": 58
+      },
+      "border-image": {
+        "probe": 59
+      },
+      "border-image-outset": {
+        "probe": 60
+      },
+      "border-image-repeat": {
+        "probe": 61
+      },
+      "border-image-slice": {
+        "probe": 62
+      },
+      "border-image-source": {
+        "probe": 63
+      },
+      "border-image-width": {
+        "probe": 64
+      },
+      "border-inline": {
+        "probe": 65
+      },
+      "border-inline-color": {
+        "probe": 66
+      },
+      "border-inline-end": {
+        "probe": 67
+      },
+      "border-inline-end-color": {
+        "probe": 68
+      },
+      "border-inline-end-style": {
+        "probe": 69
+      },
+      "border-inline-end-width": {
+        "probe": 70
+      },
+      "border-inline-start": {
+        "probe": 71
+      },
+      "border-inline-start-color": {
+        "probe": 72
+      },
+      "border-inline-start-style": {
+        "probe": 73
+      },
+      "border-inline-start-width": {
+        "probe": 74
+      },
+      "border-inline-style": {
+        "probe": 75
+      },
+      "border-inline-width": {
+        "probe": 76
+      },
+      "border-left": {
+        "probe": 77
+      },
+      "border-left-color": {
+        "probe": 78
+      },
+      "border-left-style": {
+        "probe": 79
+      },
+      "border-left-width": {
+        "probe": 80
+      },
+      "border-radius": {
+        "animation": true,
+        "inlineSlot": "border-radius",
+        "probe": 81,
+        "transition": true
+      },
+      "border-right": {
+        "probe": 82
+      },
+      "border-right-color": {
+        "probe": 83
+      },
+      "border-right-style": {
+        "probe": 84
+      },
+      "border-right-width": {
+        "probe": 85
+      },
+      "border-shape": {
+        "probe": 86
+      },
+      "border-spacing": {
+        "probe": 87
+      },
+      "border-start-end-radius": {
+        "probe": 88
+      },
+      "border-start-start-radius": {
+        "probe": 89
+      },
+      "border-style": {
+        "probe": 90
+      },
+      "border-top": {
+        "probe": 91
+      },
+      "border-top-color": {
+        "probe": 92
+      },
+      "border-top-left-radius": {
+        "probe": 93
+      },
+      "border-top-right-radius": {
+        "probe": 94
+      },
+      "border-top-style": {
+        "probe": 95
+      },
+      "border-top-width": {
+        "probe": 96
+      },
+      "border-width": {
+        "probe": 97
+      },
+      "bottom": {
+        "animation": true,
+        "inlineSlot": "bottom",
+        "probe": 98,
+        "scalar": true,
+        "transition": true
+      },
+      "box-decoration-break": {
+        "probe": 99
+      },
+      "box-shadow": {
+        "animation": true,
+        "probe": 100,
+        "transition": true
+      },
+      "box-sizing": {
+        "probe": 101
+      },
+      "break-after": {
+        "probe": 102
+      },
+      "break-before": {
+        "probe": 103
+      },
+      "break-inside": {
+        "probe": 104
+      },
+      "caption-side": {
+        "probe": 105
+      },
+      "caret": {
+        "probe": 106
+      },
+      "caret-animation": {
+        "probe": 107
+      },
+      "caret-color": {
+        "probe": 108
+      },
+      "caret-shape": {
+        "probe": 109
+      },
+      "clear": {
+        "probe": 110
+      },
+      "clip-path": {
+        "probe": 111
+      },
+      "clip-rule": {
+        "probe": 112
+      },
+      "color": {
+        "animation": true,
+        "inlineSlot": "color",
+        "probe": 113,
+        "transition": true
+      },
+      "color-interpolation": {
+        "probe": 114
+      },
+      "color-interpolation-filters": {
+        "probe": 115
+      },
+      "color-scheme": {
+        "probe": 116
+      },
+      "column-count": {
+        "probe": 117
+      },
+      "column-fill": {
+        "probe": 118
+      },
+      "column-gap": {
+        "animation": true,
+        "probe": 119,
+        "scalar": true,
+        "transition": true
+      },
+      "column-height": {
+        "probe": 120
+      },
+      "column-rule": {
+        "probe": 121
+      },
+      "column-rule-color": {
+        "probe": 122
+      },
+      "column-rule-style": {
+        "probe": 123
+      },
+      "column-rule-width": {
+        "probe": 124
+      },
+      "column-span": {
+        "probe": 125
+      },
+      "column-width": {
+        "probe": 126
+      },
+      "column-wrap": {
+        "probe": 127
+      },
+      "columns": {
+        "probe": 128
+      },
+      "contain": {
+        "probe": 129
+      },
+      "contain-intrinsic-block-size": {
+        "probe": 130
+      },
+      "contain-intrinsic-height": {
+        "probe": 131
+      },
+      "contain-intrinsic-inline-size": {
+        "probe": 132
+      },
+      "contain-intrinsic-size": {
+        "probe": 133
+      },
+      "contain-intrinsic-width": {
+        "probe": 134
+      },
+      "container": {
+        "probe": 135
+      },
+      "container-name": {
+        "probe": 136
+      },
+      "container-type": {
+        "probe": 137
+      },
+      "content": {
+        "probe": 138
+      },
+      "content-visibility": {
+        "probe": 139
+      },
+      "corner-block-end-shape": {
+        "probe": 140
+      },
+      "corner-block-start-shape": {
+        "probe": 141
+      },
+      "corner-bottom-left-shape": {
+        "probe": 142
+      },
+      "corner-bottom-right-shape": {
+        "probe": 143
+      },
+      "corner-bottom-shape": {
+        "probe": 144
+      },
+      "corner-end-end-shape": {
+        "probe": 145
+      },
+      "corner-end-start-shape": {
+        "probe": 146
+      },
+      "corner-inline-end-shape": {
+        "probe": 147
+      },
+      "corner-inline-start-shape": {
+        "probe": 148
+      },
+      "corner-left-shape": {
+        "probe": 149
+      },
+      "corner-right-shape": {
+        "probe": 150
+      },
+      "corner-shape": {
+        "probe": 151
+      },
+      "corner-start-end-shape": {
+        "probe": 152
+      },
+      "corner-start-start-shape": {
+        "probe": 153
+      },
+      "corner-top-left-shape": {
+        "probe": 154
+      },
+      "corner-top-right-shape": {
+        "probe": 155
+      },
+      "corner-top-shape": {
+        "probe": 156
+      },
+      "counter-increment": {
+        "probe": 157
+      },
+      "counter-reset": {
+        "probe": 158
+      },
+      "counter-set": {
+        "probe": 159
+      },
+      "cursor": {
+        "probe": 160
+      },
+      "cx": {
+        "probe": 161
+      },
+      "cy": {
+        "probe": 162
+      },
+      "d": {
+        "animation": true,
+        "probe": 163,
+        "transition": true
+      },
+      "direction": {
+        "probe": 164
+      },
+      "display": {
+        "probe": 165
+      },
+      "dominant-baseline": {
+        "probe": 166
+      },
+      "dynamic-range-limit": {
+        "probe": 167
+      },
+      "empty-cells": {
+        "probe": 168
+      },
+      "fill": {
+        "probe": 169
+      },
+      "fill-opacity": {
+        "probe": 170
+      },
+      "fill-rule": {
+        "probe": 171
+      },
+      "filter": {
+        "probe": 172
+      },
+      "flex": {
+        "probe": 173
+      },
+      "flex-basis": {
+        "inlineSlot": "flex-basis",
+        "probe": 174,
+        "scalar": true
+      },
+      "flex-direction": {
+        "probe": 175
+      },
+      "flex-flow": {
+        "probe": 176
+      },
+      "flex-grow": {
+        "inlineSlot": "flex-grow",
+        "probe": 177,
+        "scalar": true
+      },
+      "flex-line-count": {
+        "probe": 178
+      },
+      "flex-shrink": {
+        "inlineSlot": "flex-shrink",
+        "probe": 179,
+        "scalar": true
+      },
+      "flex-wrap": {
+        "probe": 180
+      },
+      "float": {
+        "probe": 181
+      },
+      "flood-color": {
+        "probe": 182
+      },
+      "flood-opacity": {
+        "probe": 183
+      },
+      "font": {
+        "probe": 184
+      },
+      "font-family": {
+        "probe": 185
+      },
+      "font-feature-settings": {
+        "probe": 186
+      },
+      "font-kerning": {
+        "probe": 187
+      },
+      "font-language-override": {
+        "probe": 188
+      },
+      "font-optical-sizing": {
+        "probe": 189
+      },
+      "font-palette": {
+        "probe": 190
+      },
+      "font-size": {
+        "probe": 191
+      },
+      "font-size-adjust": {
+        "probe": 192
+      },
+      "font-style": {
+        "probe": 193
+      },
+      "font-synthesis": {
+        "probe": 194
+      },
+      "font-synthesis-small-caps": {
+        "probe": 195
+      },
+      "font-synthesis-style": {
+        "probe": 196
+      },
+      "font-synthesis-weight": {
+        "probe": 197
+      },
+      "font-variant": {
+        "probe": 198
+      },
+      "font-variant-alternates": {
+        "probe": 199
+      },
+      "font-variant-caps": {
+        "probe": 200
+      },
+      "font-variant-east-asian": {
+        "probe": 201
+      },
+      "font-variant-emoji": {
+        "probe": 202
+      },
+      "font-variant-ligatures": {
+        "probe": 203
+      },
+      "font-variant-numeric": {
+        "probe": 204
+      },
+      "font-variant-position": {
+        "probe": 205
+      },
+      "font-variation-settings": {
+        "probe": 206
+      },
+      "font-weight": {
+        "probe": 207
+      },
+      "forced-color-adjust": {
+        "probe": 208
+      },
+      "frame-sizing": {
+        "probe": 209
+      },
+      "gap": {
+        "inlineSlot": "gap",
+        "probe": 210
+      },
+      "grid": {
+        "probe": 211
+      },
+      "grid-area": {
+        "probe": 212
+      },
+      "grid-auto-columns": {
+        "probe": 213
+      },
+      "grid-auto-flow": {
+        "probe": 214
+      },
+      "grid-auto-rows": {
+        "probe": 215
+      },
+      "grid-column": {
+        "probe": 216
+      },
+      "grid-column-end": {
+        "probe": 217
+      },
+      "grid-column-gap": {
+        "declarationKey": "column-gap"
+      },
+      "grid-column-start": {
+        "probe": 218
+      },
+      "grid-gap": {
+        "declarationKey": "gap"
+      },
+      "grid-row": {
+        "probe": 219
+      },
+      "grid-row-end": {
+        "probe": 220
+      },
+      "grid-row-gap": {
+        "declarationKey": "row-gap"
+      },
+      "grid-row-start": {
+        "probe": 221
+      },
+      "grid-template": {
+        "probe": 222
+      },
+      "grid-template-areas": {
+        "probe": 223
+      },
+      "grid-template-columns": {
+        "probe": 224
+      },
+      "grid-template-rows": {
+        "probe": 225
+      },
+      "hanging-punctuation": {
+        "probe": 226
+      },
+      "height": {
+        "animation": true,
+        "inlineSlot": "height",
+        "probe": 227,
+        "scalar": true,
+        "transition": true
+      },
+      "hyphenate-character": {
+        "probe": 228
+      },
+      "hyphenate-limit-chars": {
+        "probe": 229
+      },
+      "hyphens": {
+        "probe": 230
+      },
+      "image-orientation": {
+        "probe": 231
+      },
+      "image-rendering": {
+        "probe": 232
+      },
+      "initial-letter": {
+        "probe": 233
+      },
+      "inline-size": {
+        "declarationKey": "width",
+        "probe": 234
+      },
+      "inset": {
+        "probe": 235
+      },
+      "inset-block": {
+        "probe": 236
+      },
+      "inset-block-end": {
+        "probe": 237
+      },
+      "inset-block-start": {
+        "probe": 238
+      },
+      "inset-inline": {
+        "probe": 239
+      },
+      "inset-inline-end": {
+        "probe": 240
+      },
+      "inset-inline-start": {
+        "probe": 241
+      },
+      "interactivity": {
+        "probe": 242
+      },
+      "interest-delay": {
+        "probe": 243
+      },
+      "interest-delay-end": {
+        "probe": 244
+      },
+      "interest-delay-start": {
+        "probe": 245
+      },
+      "isolation": {
+        "probe": 246
+      },
+      "justify-content": {
+        "probe": 247
+      },
+      "justify-items": {
+        "probe": 248
+      },
+      "justify-self": {
+        "probe": 249
+      },
+      "left": {
+        "animation": true,
+        "inlineSlot": "left",
+        "probe": 250,
+        "scalar": true,
+        "transition": true
+      },
+      "letter-spacing": {
+        "probe": 251
+      },
+      "lighting-color": {
+        "probe": 252
+      },
+      "line-break": {
+        "probe": 253
+      },
+      "line-clamp": {
+        "probe": 254
+      },
+      "line-height": {
+        "probe": 255
+      },
+      "list-style": {
+        "probe": 256
+      },
+      "list-style-image": {
+        "probe": 257
+      },
+      "list-style-position": {
+        "probe": 258
+      },
+      "list-style-type": {
+        "probe": 259
+      },
+      "margin": {
+        "animation": true,
+        "inlineSlot": "margin",
+        "probe": 260,
+        "transition": true
+      },
+      "margin-block": {
+        "probe": 261
+      },
+      "margin-block-end": {
+        "probe": 262
+      },
+      "margin-block-start": {
+        "probe": 263
+      },
+      "margin-bottom": {
+        "probe": 264,
+        "scalar": true
+      },
+      "margin-inline": {
+        "probe": 265
+      },
+      "margin-inline-end": {
+        "probe": 266
+      },
+      "margin-inline-start": {
+        "probe": 267
+      },
+      "margin-left": {
+        "probe": 268,
+        "scalar": true
+      },
+      "margin-right": {
+        "probe": 269,
+        "scalar": true
+      },
+      "margin-top": {
+        "probe": 270,
+        "scalar": true
+      },
+      "marker": {
+        "probe": 271
+      },
+      "marker-end": {
+        "probe": 272
+      },
+      "marker-mid": {
+        "probe": 273
+      },
+      "marker-start": {
+        "probe": 274
+      },
+      "mask": {
+        "probe": 275
+      },
+      "mask-border": {
+        "probe": 276
+      },
+      "mask-border-mode": {
+        "probe": 277
+      },
+      "mask-border-outset": {
+        "probe": 278
+      },
+      "mask-border-repeat": {
+        "probe": 279
+      },
+      "mask-border-slice": {
+        "probe": 280
+      },
+      "mask-border-source": {
+        "probe": 281
+      },
+      "mask-border-width": {
+        "probe": 282
+      },
+      "mask-clip": {
+        "probe": 283
+      },
+      "mask-composite": {
+        "probe": 284
+      },
+      "mask-image": {
+        "probe": 285
+      },
+      "mask-mode": {
+        "probe": 286
+      },
+      "mask-origin": {
+        "probe": 287
+      },
+      "mask-position": {
+        "probe": 288
+      },
+      "mask-repeat": {
+        "probe": 289
+      },
+      "mask-size": {
+        "probe": 290
+      },
+      "mask-type": {
+        "probe": 291
+      },
+      "math-depth": {
+        "probe": 292
+      },
+      "math-style": {
+        "probe": 293
+      },
+      "max-block-size": {
+        "declarationKey": "max-height",
+        "probe": 294
+      },
+      "max-height": {
+        "inlineSlot": "max-height",
+        "probe": 295,
+        "scalar": true
+      },
+      "max-inline-size": {
+        "declarationKey": "max-width",
+        "probe": 296
+      },
+      "max-width": {
+        "inlineSlot": "max-width",
+        "probe": 297,
+        "scalar": true
+      },
+      "min-block-size": {
+        "declarationKey": "min-height",
+        "probe": 298
+      },
+      "min-height": {
+        "inlineSlot": "min-height",
+        "probe": 299,
+        "scalar": true
+      },
+      "min-inline-size": {
+        "declarationKey": "min-width",
+        "probe": 300
+      },
+      "min-width": {
+        "inlineSlot": "min-width",
+        "probe": 301,
+        "scalar": true
+      },
+      "mix-blend-mode": {
+        "probe": 302
+      },
+      "object-fit": {
+        "probe": 303
+      },
+      "object-position": {
+        "probe": 304
+      },
+      "offset": {
+        "probe": 305
+      },
+      "offset-anchor": {
+        "probe": 306
+      },
+      "offset-distance": {
+        "animation": true,
+        "probe": 307,
+        "transition": true
+      },
+      "offset-path": {
+        "probe": 308
+      },
+      "offset-position": {
+        "probe": 309
+      },
+      "offset-rotate": {
+        "probe": 310
+      },
+      "opacity": {
+        "animation": true,
+        "probe": 311,
+        "transition": true
+      },
+      "order": {
+        "probe": 312
+      },
+      "orphans": {
+        "probe": 313
+      },
+      "outline": {
+        "probe": 314
+      },
+      "outline-color": {
+        "probe": 315
+      },
+      "outline-offset": {
+        "probe": 316
+      },
+      "outline-style": {
+        "probe": 317
+      },
+      "outline-width": {
+        "probe": 318
+      },
+      "overflow": {
+        "probe": 319
+      },
+      "overflow-anchor": {
+        "probe": 320
+      },
+      "overflow-block": {
+        "declarationKey": "overflow-y",
+        "probe": 321
+      },
+      "overflow-clip-margin": {
+        "probe": 322
+      },
+      "overflow-inline": {
+        "declarationKey": "overflow-x",
+        "probe": 323
+      },
+      "overflow-wrap": {
+        "probe": 324
+      },
+      "overflow-x": {
+        "probe": 325
+      },
+      "overflow-y": {
+        "probe": 326
+      },
+      "overscroll-behavior": {
+        "probe": 327
+      },
+      "overscroll-behavior-block": {
+        "probe": 328
+      },
+      "overscroll-behavior-inline": {
+        "probe": 329
+      },
+      "overscroll-behavior-x": {
+        "probe": 330
+      },
+      "overscroll-behavior-y": {
+        "probe": 331
+      },
+      "padding": {
+        "animation": true,
+        "inlineSlot": "padding",
+        "probe": 332,
+        "transition": true
+      },
+      "padding-block": {
+        "probe": 333
+      },
+      "padding-block-end": {
+        "probe": 334
+      },
+      "padding-block-start": {
+        "probe": 335
+      },
+      "padding-bottom": {
+        "probe": 336,
+        "scalar": true
+      },
+      "padding-inline": {
+        "probe": 337
+      },
+      "padding-inline-end": {
+        "probe": 338
+      },
+      "padding-inline-start": {
+        "probe": 339
+      },
+      "padding-left": {
+        "probe": 340,
+        "scalar": true
+      },
+      "padding-right": {
+        "probe": 341,
+        "scalar": true
+      },
+      "padding-top": {
+        "probe": 342,
+        "scalar": true
+      },
+      "page": {
+        "probe": 343
+      },
+      "paint-order": {
+        "probe": 344
+      },
+      "path-length": {
+        "probe": 345
+      },
+      "perspective": {
+        "probe": 346
+      },
+      "perspective-origin": {
+        "probe": 347
+      },
+      "place-content": {
+        "probe": 348
+      },
+      "place-items": {
+        "probe": 349
+      },
+      "place-self": {
+        "probe": 350
+      },
+      "pointer-events": {
+        "probe": 351
+      },
+      "position": {
+        "probe": 352
+      },
+      "print-color-adjust": {
+        "probe": 353
+      },
+      "quotes": {
+        "probe": 354
+      },
+      "r": {
+        "probe": 355
+      },
+      "reading-flow": {
+        "probe": 356
+      },
+      "reading-order": {
+        "probe": 357
+      },
+      "resize": {
+        "probe": 358
+      },
+      "right": {
+        "animation": true,
+        "inlineSlot": "right",
+        "probe": 359,
+        "scalar": true,
+        "transition": true
+      },
+      "rotate": {
+        "animation": true,
+        "probe": 360,
+        "transition": true
+      },
+      "row-gap": {
+        "animation": true,
+        "probe": 361,
+        "scalar": true,
+        "transition": true
+      },
+      "ruby-align": {
+        "probe": 362
+      },
+      "ruby-overhang": {
+        "probe": 363
+      },
+      "ruby-position": {
+        "probe": 364
+      },
+      "rx": {
+        "probe": 365
+      },
+      "ry": {
+        "probe": 366
+      },
+      "scale": {
+        "animation": true,
+        "probe": 367,
+        "transition": true
+      },
+      "scroll-axis-lock": {
+        "probe": 368
+      },
+      "scroll-behavior": {
+        "probe": 369
+      },
+      "scroll-margin": {
+        "probe": 370
+      },
+      "scroll-margin-block": {
+        "probe": 371
+      },
+      "scroll-margin-block-end": {
+        "probe": 372
+      },
+      "scroll-margin-block-start": {
+        "probe": 373
+      },
+      "scroll-margin-bottom": {
+        "probe": 374
+      },
+      "scroll-margin-inline": {
+        "probe": 375
+      },
+      "scroll-margin-inline-end": {
+        "probe": 376
+      },
+      "scroll-margin-inline-start": {
+        "probe": 377
+      },
+      "scroll-margin-left": {
+        "probe": 378
+      },
+      "scroll-margin-right": {
+        "probe": 379
+      },
+      "scroll-margin-top": {
+        "probe": 380
+      },
+      "scroll-marker-group": {
+        "probe": 381
+      },
+      "scroll-padding": {
+        "probe": 382
+      },
+      "scroll-padding-block": {
+        "probe": 383
+      },
+      "scroll-padding-block-end": {
+        "probe": 384
+      },
+      "scroll-padding-block-start": {
+        "probe": 385
+      },
+      "scroll-padding-bottom": {
+        "probe": 386
+      },
+      "scroll-padding-inline": {
+        "probe": 387
+      },
+      "scroll-padding-inline-end": {
+        "probe": 388
+      },
+      "scroll-padding-inline-start": {
+        "probe": 389
+      },
+      "scroll-padding-left": {
+        "probe": 390
+      },
+      "scroll-padding-right": {
+        "probe": 391
+      },
+      "scroll-padding-top": {
+        "probe": 392
+      },
+      "scroll-snap-align": {
+        "probe": 393
+      },
+      "scroll-snap-stop": {
+        "probe": 394
+      },
+      "scroll-snap-type": {
+        "probe": 395
+      },
+      "scroll-target-group": {
+        "probe": 396
+      },
+      "scrollbar-color": {
+        "probe": 397
+      },
+      "scrollbar-gutter": {
+        "probe": 398
+      },
+      "scrollbar-width": {
+        "probe": 399
+      },
+      "shape-image-threshold": {
+        "probe": 400
+      },
+      "shape-margin": {
+        "probe": 401
+      },
+      "shape-outside": {
+        "probe": 402
+      },
+      "shape-rendering": {
+        "probe": 403
+      },
+      "stop-color": {
+        "probe": 404
+      },
+      "stop-opacity": {
+        "probe": 405
+      },
+      "stroke": {
+        "probe": 406
+      },
+      "stroke-dasharray": {
+        "probe": 407
+      },
+      "stroke-dashoffset": {
+        "probe": 408
+      },
+      "stroke-linecap": {
+        "probe": 409
+      },
+      "stroke-linejoin": {
+        "probe": 410
+      },
+      "stroke-miterlimit": {
+        "probe": 411
+      },
+      "stroke-opacity": {
+        "probe": 412
+      },
+      "stroke-width": {
+        "probe": 413
+      },
+      "tab-size": {
+        "probe": 414
+      },
+      "table-layout": {
+        "probe": 415
+      },
+      "text-align": {
+        "probe": 416
+      },
+      "text-align-last": {
+        "probe": 417
+      },
+      "text-anchor": {
+        "probe": 418
+      },
+      "text-autospace": {
+        "probe": 419
+      },
+      "text-autospace-size": {
+        "probe": 420
+      },
+      "text-box": {
+        "probe": 421
+      },
+      "text-box-edge": {
+        "probe": 422
+      },
+      "text-box-trim": {
+        "probe": 423
+      },
+      "text-combine-upright": {
+        "probe": 424
+      },
+      "text-decoration": {
+        "probe": 425
+      },
+      "text-decoration-color": {
+        "probe": 426
+      },
+      "text-decoration-inset": {
+        "probe": 427
+      },
+      "text-decoration-line": {
+        "probe": 428
+      },
+      "text-decoration-skip-ink": {
+        "probe": 429
+      },
+      "text-decoration-skip-spaces": {
+        "probe": 430
+      },
+      "text-decoration-style": {
+        "probe": 431
+      },
+      "text-decoration-thickness": {
+        "probe": 432
+      },
+      "text-emphasis": {
+        "probe": 433
+      },
+      "text-emphasis-color": {
+        "probe": 434
+      },
+      "text-emphasis-position": {
+        "probe": 435
+      },
+      "text-emphasis-style": {
+        "probe": 436
+      },
+      "text-fit": {
+        "probe": 437
+      },
+      "text-indent": {
+        "probe": 438
+      },
+      "text-justify": {
+        "probe": 439
+      },
+      "text-orientation": {
+        "probe": 440
+      },
+      "text-overflow": {
+        "probe": 441
+      },
+      "text-rendering": {
+        "probe": 442
+      },
+      "text-shadow": {
+        "probe": 443
+      },
+      "text-transform": {
+        "probe": 444
+      },
+      "text-underline-offset": {
+        "probe": 445
+      },
+      "text-underline-position": {
+        "probe": 446
+      },
+      "text-wrap": {
+        "probe": 447
+      },
+      "text-wrap-mode": {
+        "probe": 448
+      },
+      "text-wrap-style": {
+        "probe": 449
+      },
+      "timeline-trigger": {
+        "probe": 450
+      },
+      "timeline-trigger-activation-range": {
+        "probe": 451
+      },
+      "timeline-trigger-activation-range-end": {
+        "probe": 452
+      },
+      "timeline-trigger-activation-range-start": {
+        "probe": 453
+      },
+      "timeline-trigger-active-range": {
+        "probe": 454
+      },
+      "timeline-trigger-active-range-end": {
+        "probe": 455
+      },
+      "timeline-trigger-active-range-start": {
+        "probe": 456
+      },
+      "timeline-trigger-name": {
+        "probe": 457
+      },
+      "timeline-trigger-source": {
+        "probe": 458
+      },
+      "top": {
+        "animation": true,
+        "inlineSlot": "top",
+        "probe": 459,
+        "scalar": true,
+        "transition": true
+      },
+      "touch-action": {
+        "probe": 460
+      },
+      "transform": {
+        "animation": true,
+        "inlineSlot": "transform",
+        "probe": 461,
+        "transition": true
+      },
+      "transform-box": {
+        "probe": 462
+      },
+      "transform-origin": {
+        "animation": true,
+        "probe": 463,
+        "transition": true
+      },
+      "transform-style": {
+        "probe": 464
+      },
+      "transition": {
+        "probe": 465
+      },
+      "transition-behavior": {
+        "probe": 466
+      },
+      "transition-delay": {
+        "probe": 467
+      },
+      "transition-duration": {
+        "probe": 468
+      },
+      "transition-property": {
+        "probe": 469
+      },
+      "transition-timing-function": {
+        "probe": 470
+      },
+      "translate": {
+        "animation": true,
+        "probe": 471,
+        "transition": true
+      },
+      "trigger-scope": {
+        "probe": 472
+      },
+      "unicode-bidi": {
+        "probe": 473
+      },
+      "user-select": {
+        "probe": 474
+      },
+      "vector-effect": {
+        "probe": 475
+      },
+      "vertical-align": {
+        "probe": 476
+      },
+      "view-transition-class": {
+        "probe": 477
+      },
+      "view-transition-group": {
+        "probe": 478
+      },
+      "view-transition-name": {
+        "probe": 479
+      },
+      "view-transition-scope": {
+        "probe": 480
+      },
+      "visibility": {
+        "probe": 481
+      },
+      "white-space": {
+        "probe": 482
+      },
+      "white-space-collapse": {
+        "probe": 483
+      },
+      "widows": {
+        "probe": 484
+      },
+      "width": {
+        "animation": true,
+        "inlineSlot": "width",
+        "probe": 485,
+        "scalar": true,
+        "transition": true
+      },
+      "will-change": {
+        "probe": 486
+      },
+      "window-drag": {
+        "probe": 487
+      },
+      "word-break": {
+        "probe": 488
+      },
+      "word-spacing": {
+        "probe": 489
+      },
+      "word-wrap": {
+        "probe": 490
+      },
+      "writing-mode": {
+        "probe": 491
+      },
+      "x": {
+        "probe": 492
+      },
+      "y": {
+        "probe": 493
+      },
+      "z-index": {
+        "probe": 494
+      },
+      "zoom": {
+        "probe": 495
+      }
     }
   },
   "rustView": {

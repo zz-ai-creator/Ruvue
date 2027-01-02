@@ -49,6 +49,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         "capabilities" => {
             let mut data = capabilities();
             data["cssContract"] = crate::css_contract::contract();
+            data["propertyRegistry"] = crate::css_contract::registry(&data);
             return Ok(data);
         }
         "api" => {

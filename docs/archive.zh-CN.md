@@ -49,14 +49,16 @@
 - [解析器 API](reference/parser.zh-CN.md) · `reference/parser.zh-CN.md`
 - [Rust 组件语法](reference/syntax.zh-CN.md) · `reference/syntax.zh-CN.md`
 
-## 数据与结构定义 (4)
+## 数据与结构定义 (6)
 
+- [style-matrix.json](architecture/style-matrix.json) · `architecture/style-matrix.json`
+- [webref-audit.json](architecture/webref-audit.json) · `architecture/webref-audit.json`
 - [css-gallery.json](media/css-gallery.json) · `media/css-gallery.json`
 - [capabilities.json](reference/capabilities.json) · `reference/capabilities.json`
 - [css-probes.json](reference/css-probes.json) · `reference/css-probes.json`
 - [ruvue.schema.json](ruvue.schema.json) · `ruvue.schema.json`
 
-## 架构 (10)
+## 架构 (13)
 
 - [Rust 原生多窗口运行时](architecture/ap-model.zh-CN.md) · `architecture/ap-model.zh-CN.md`
 - [原生能力与 Web 脚本契约](architecture/api-contract.zh-CN.md) · `architecture/api-contract.zh-CN.md`
@@ -68,6 +70,9 @@
 - [原生离线验收](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
 - [模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
 - [Ruvue 整体编程模型](architecture/programming-model.zh-CN.md) · `architecture/programming-model.zh-CN.md`
+- [模板属性和样式访问范围规划](architecture/style-access.zh-CN.md) · `architecture/style-access.zh-CN.md`
+- [RA0–RA2 属性与样式审计](architecture/style-audit.zh-CN.md) · `architecture/style-audit.zh-CN.md`
+- [WR0–WR5 WebRef 标准归属审计](architecture/webref-audit.zh-CN.md) · `architecture/webref-audit.zh-CN.md`
 
 ## 样式与布局 (9)
 

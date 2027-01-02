@@ -217,7 +217,7 @@ if not any(p["status"] == "rejected" for p in probes) or not any(
         p["property"] == "width" and p["status"] == "accepted" for p in probes):
     raise SystemExit("CSS probe controls failed")
 
-keys = "schemaVersion liteContract contract displayResources eventContract elements elementContracts directives cssLite dynamicStyles commands rustView nativeHost keyboard complexScripts".split()
+keys = "schemaVersion propertyRegistry liteContract contract displayResources eventContract elements elementContracts directives cssLite dynamicStyles commands rustView nativeHost keyboard complexScripts".split()
 data = {k: cap[k] for k in keys}
 css_contract = cap["cssContract"]
 records = css_contract["probes"]

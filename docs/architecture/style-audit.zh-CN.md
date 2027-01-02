@@ -2,7 +2,7 @@
 
 基线为 Ruvue 002cf5f6 和 Ruvis 8d56202。两边 crates 快照相同。仅做源码与已提交证据盘点，未重新执行行为测试。范围为展示和必要交互，不统计完整浏览器规范覆盖率。
 
-审计期间 Ruvue main 新增 60ee1188，仅修正 ruvis-snapshot.sha256 的 paint.rs 清单项。当前分支尚未包含该修正。建议下次联编前先同步。
+WR3–WR5 复验已采用 Ruvue 60ee1188 的 paint.rs 清单修正。
 
 ## RA0 范围与判定
 
@@ -10,11 +10,11 @@
 
 ## RA1 五维矩阵
 
-[机器矩阵](style-matrix.json)由 [离线脚本](../../tools/style_matrix_audit.py) 生成。根目录运行 python tools/style_matrix_audit.py。输入是已提交的 [能力快照](../reference/capabilities.json)、[单声明探针](../reference/css-probes.json) 和宿主源码。矩阵只供审计，永远不参与授权。生成代码须遵守 [Lite 契约](api-contract.zh-CN.md)。
+[机器矩阵](style-matrix.json)由 [离线脚本](../../tools/style_matrix_audit.py) 生成。根目录运行 python tools/style_matrix_audit.py。输入是已提交的 [能力快照](../reference/capabilities.json)、[单声明探针](../reference/css-probes.json) 和 CLI 从共享属性表导出的 propertyRegistry。矩阵只供审计，永远不参与授权。生成代码须遵守 [Lite 契约](api-contract.zh-CN.md)。
 
 - 2172 行元素与属性族组合。static 的 listed 表示 attributes 中出现原名。reactive 的 colon 表示明确列出带冒号形式，共 324 项。syntax 是 361 个事件或指令语法项。其余 1487 项未见对应冒号标记，不等于拒绝。通配符、别名和透传须回查原契约，不把 data-* 展开成无限多个属性。
 - Vue 20 行。rustView.directives 列出 10 项，顶层仅 6 项，差额为 v-else、v-else-if、v-text、v-slot。两层范围要分别查。另 5 项模板机制为受限子集，5 项上游指令无清单证据。静态对象键、类条件上限 8、组件声明优先及根属性透传见 rustView 和 [语言规范](../language.zh-CN.md)。
-- CSS 502 行为属性名及自定义属性族并集。refs 的 frozen 和 examples 分别指向 probes 与 cssProbes 的零基下标，保留全部 496 和 167 条样本。冻结探针 233 条部分接受、248 条拒绝、15 条重置拒绝。不可将一条声明的解析结果提升为所有值可绘制。cursor、flex-direction、flex-flow、flex-wrap、user-select 有多种观察结果，需按标签和值查证。
+- CSS 524 行（含此前未枚举的 22 个解析器前缀拼写）为属性名及自定义属性族并集。refs 的 frozen 和 examples 分别指向 probes 与 cssProbes 的零基下标，保留全部 496 和 167 条样本。冻结探针 233 条部分接受、248 条拒绝、15 条重置拒绝。不可将一条声明的解析结果提升为所有值可绘制。cursor、flex-direction、flex-flow、flex-wrap、user-select 有多种观察结果，需按标签和值查证。
 - reactive 的 key 是 22 个发射键加 background-color 规范化入口，不能推断任意单位和标签。variableTarget 是 23 个变量计算目标，与直接绑定各自判定。custom-subset 仅涵盖受限数值、px、百分比及指定数学表达式。class 和 style 根绑定也受控件及视口限制。
 - web 的 snapshot 仅表示 Rust 原生 StyleSnapshot 中存在宽高、透明度、层级等字段。DOM 14、CSSOM 19、Typed OM 30 项候选均未在快照的 web 精确成员列表中命中。not-listed 不否认已有原生方法。references/dom.rs 中有 get_attribute、class_list、class_name，DomTokenList 只读。references.rs 的 computed_style 返回可空快照。effects.rs 有原生动画入口。不得由此推导出可写 CSSOM 或 Typed OM。
 - animation 分列 animations 和 transitions，两表各 24 个名称。hmr 的 slot-candidate 是 17 个可能降低到边距、间距、最小尺寸或纯色槽的名称，不保证能用快速路径。inline-subset 仅指匿名单层全段包装的 class。其余可能通过结构差量或快照更新。? 为证据不足，- 为本行未建模。所有观察均不等于运行验收通过。
@@ -35,7 +35,7 @@
 |ruvue-css/src/lib.rs 的 Measure、Declaration、StyleRule|声明来源、f64 单位和规则元数据|不能直接充当计算值或可写对象|
 |ruvue-compiler/src/template.rs 与 rust.rs|静态键、别名、作用域及组件契约|background-color 在模板与 runtime.inc 都做规范化，需同一测试源|
 |ruvue-view/src/binary/scalar.rs 与 backend 的 style/measures.rs|CssScalar、CssStep 表达缺失、非法、f32 数值和变量运算|CSS_MEASURES 和变量目标应由同一属性定义校验，保留精度边界|
-|ruvue-backend-ruvis/src/emit/live.rs、runtime.inc|INLINE_STYLE_KEYS 已注入运行时，Inline 解析及应用|值域、标签限制、重要性和默认值散落在多处。优先统一校验，避免再复制一套 Typed OM 值|
+|ruvue-css/src/properties.rs、ruvue-backend-ruvis/src/emit/live.rs、runtime.inc|INLINE_STYLE_KEYS 已注入运行时，Inline 解析及应用|值域、标签限制、重要性和默认值散落在多处。优先统一校验，避免再复制一套 Typed OM 值|
 |style/motion/value.rs、emit/motion.inc 与 CLI css_contract.rs|端点解析、轨道生成、公开清单|max-height 路径和清单不一致。先验证插值和布局，再决定开放|
 |emit/revision.rs、delta.rs、style_update.inc 与 watch_wire.rs|计算依赖、差量编码、安全事务|比较时重复解析 JSON。边名和数值限制应共享描述；宿主仍独立验证不可信输入|
 

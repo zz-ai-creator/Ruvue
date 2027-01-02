@@ -1,6 +1,6 @@
-# WR0–WR2 WebRef 标准归属审计
+# WR0–WR5 WebRef 标准归属审计
 
-基于 Ruvue 002cf5f6 的 [能力快照](../reference/capabilities.json) 与 [RA 矩阵](style-matrix.json)。[逐项差异](webref-audit.json) 只用于审计。公开能力继续由同版 CLI、Lite 参数约束和宿主条件判定。本轮未运行应用或重新采集 CLI 快照。
+基于 standard-api 的 [能力快照](../reference/capabilities.json) 与 [RA 矩阵](style-matrix.json)。[逐项差异](webref-audit.json) 只用于审计。公开能力继续由同版 CLI、Lite 参数约束和宿主条件判定。WR3–WR5 已重新采集 CLI 快照。
 
 ## WR0 固定输入
 
@@ -25,7 +25,7 @@ npm 缓存已具备锁定包时可加 --offline。日常 Cargo 构建无需这�
 | 分母 | 命中 | 解读 |
 |---|---:|---|
 | 本地标签 | 70/75（93.3%） | 仅 HTML 规范条目。svg、switch、text 在 SVG2 有同名项，不能推断命名空间或原生控件语义。drawing、surface 独立登记 |
-| CSS 矩阵 | 501/502（99.8%） | 余项 --* 是自定义属性族。包含被拒绝探针 |
+| CSS 矩阵 | 519/524（99.0%） | 余项为 --* 自定义属性族、3 个 -moz- 拼写及 -ms-user-select。包含被拒绝探针 |
 | Web Lite 白名单 | 42/43（97.7%） | Element.setSelectionRange 应核对 HTMLInputElement 和 HTMLTextAreaElement，复核密码框、UTF-16 边界及失败返回 |
 | 事件清单 | 75/76（98.7%） | search 无命中。全目标接口集合差异 14 项，其中 input 在本地额外列出 Event，需要按控件和触发场景核验 |
 | 模板事件去重 | 19/19（100%） | 301 行，去除 Vue 修饰符。未证明目标、取消与传播一致 |
@@ -33,12 +33,19 @@ npm 缓存已具备锁定包时可加 --offline。日常 Cargo 构建无需这�
 
 2172 行标签组合另有 Vue 指令 60 行和待核对属性 1811 行（83 种名称）。内容属性、别名、ARIA、通配符和 IDL 反射需分开判定。20 项 Vue 候选和 70 个 Electron 成员独立管理。
 
-CSS 静态证据按属性归并为仅接受 233、仅拒绝 248、reset-rejected 15、接受与拒绝并存 2、接受与警告并存 3、未知 1。24 项有响应式线索，24 项有动画线索，4 项快照读取，17 项 HMR 候选。各列可重叠，未知不等于不支持。具体标签、值和来源取 RA 矩阵 refs。禁止把上述比例用于声明浏览器兼容性或开放新成员。
+CSS 静态证据按属性归并为仅接受 233、仅拒绝 248、reset-rejected 15、接受与拒绝并存 2、接受与警告并存 3、未知 23。24 项有响应式线索，24 项有动画线索，4 项快照读取，17 项 HMR 候选。各列可重叠，未知不等于不支持。具体标签、值和来源取 RA 矩阵 refs。禁止把上述比例用于声明浏览器兼容性或开放新成员。
 
-## 迁移顺序
+## WR3–WR5 契约
 
-1. WR3 先按标准所有者、参数、宿主和目标拆开选区与事件差异。每条转换都要有正反用例。未审核默认拒绝。
-2. WR4 以 501 个具体名称为入口，单列自定义属性族，复用已有探针逐值验证解析、级联、布局和绘制。确认等价后才替换手写定义。
-3. WR5 按命名空间及元素核对 83 种属性，区分初始值、当前值、反射与 Vue 绑定。先验证 input、textarea、checked 和 value。
-4. WR6 逐目标比对事件接口、默认行为、时序与解绑，逐签名核对 Web Lite。候选项不自动开放。
-5. WR7–WR8 由已审核契约生成 CLI 和文档，固定规范与 WPT 版本，加入漂移检查。行为与渲染继续独立验收。
+Lite 按 profile 发布状态、精确白名单、平台和已审核的 Rust 签名判断。参数校验仅接受完整位置数组，严格 JSON 解析一次，按参数个数唯一选择签名，拒绝重复字段与未声明值。查询 web.Element.setSelectionRange 的 standardReceivers 可查看标准接收者，未新增接口或放宽参数。
+
+ruvue capabilities --json 的 propertyRegistry.properties 为唯一聚合入口。probe 是 cssContract.probes 的零基索引，declarationKey 表示当前静态解析器的归一化结果，inlineSlot 是运行时样式槽。两个字段不能互换。scalar 表示允许标量变量绑定的目标。animation 和 transition 来自 cssLite。缺失的字段不表示已获准。解析器、模板编译器与生成宿主共用 ruvue-css/src/properties.rs 中的对应规则，无需在应用中加载 JSON。
+
+模板编译与 inspect 共享属性别名。attributeState 仅列出初始值和当前状态有区别的情况。按 [HTML input](https://html.spec.whatwg.org/multipage/input.html) 和 [option](https://html.spec.whatwg.org/multipage/form-elements.html#the-option-element) 区分 defaultChecked、defaultValue、defaultSelected 与当前值。textarea.value 和 input.indeterminate 只标当前状态。具体 input 类型和脏值标志仍影响行为。
+
+报告 attributeRelations 将 1811 个标签属性组合归为 Web IDL 显式 Reflect 1080、仅有同名或对应 IDL 属性 468、原生 75、dataset 族 68、默认与当前值 3、仅当前值 2、未确定 115。原生 canvas 不参与 HTML 归属推断。仅 IDL 属性与未确定项保留人工核对，禁止按名称推导可写性。详见 [HTML 属性反射](https://html.spec.whatwg.org/multipage/common-dom-interfaces.html#reflecting-content-attributes-in-idl-attributes)。
+
+## 后续迁移
+
+1. WR6 逐目标比对事件接口、默认行为、时序与解绑，逐签名核对 Web Lite。候选项不自动开放。
+2. WR7–WR8 由已审核契约生成 CLI 和文档，固定规范与 WPT 版本，加入漂移检查。行为与渲染继续独立验收。

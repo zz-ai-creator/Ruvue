@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 use serde::Serialize;
 mod css;
+pub mod properties;
 pub mod font_variants;
 pub mod perceptual;
 pub mod relative;

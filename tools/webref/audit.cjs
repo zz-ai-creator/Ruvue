@@ -74,6 +74,75 @@ function lookup(db, name) {
   return hits;
 }
 
+// Follow inheritance and mixins without treating an IDL name as a template spelling.
+function reflections(db, owner) {
+  const map = new Map();
+  const seen = new Set();
+  function visit(type) {
+    if (!type || seen.has(type)) return;
+    seen.add(type);
+    for (const d of db.idl[type] ?? []) {
+      for (const m of d.members ?? []) {
+        if (m.type !== 'attribute') continue;
+        const reflect = m.extAttrs.find(a=>a.name==='Reflect');
+        if (!reflect) continue;
+        const content = reflect.rhs ? JSON.parse(reflect.rhs.value) : m.name.toLowerCase();
+        if (!map.has(content)) map.set(content, new Set());
+        map.get(content).add(m.name);
+      }
+      visit(d.inheritance);
+    }
+    for (const link of db.includes[type] ?? []) visit(link.includes);
+  }
+  visit(owner);
+  return map;
+}
+
+function attributeRelations(db,cap,attributes) {
+  const links = {};
+  const counts = {};
+  const tables = new Map();
+  for (const [name,tags] of Object.entries(attributes)) {
+    const groups = new Map();
+    for (const tag of tags) {
+      const contract = cap.elementContracts[tag];
+      const spec = tag === 'svg' ? 'SVG2' : 'html';
+      const owner = contract.semantics === 'native' ? undefined :
+        db.tags[tag]?.find(t=>t.spec===spec)?.interface;
+      const content = contract.attributeAliases?.[name] ?? name;
+      const state = contract.attributeState?.[content];
+      let relation = {kind:'unresolved'};
+      if (!owner) relation = {kind:'native'};
+      else if (name==='data-*') relation = {kind:'dataset-family'};
+      else {
+        if (!tables.has(owner)) tables.set(owner,reflections(db,owner));
+        const reflected = sorted(tables.get(owner).get(content) ?? []);
+        if (state) {
+          assert(lookup(db,owner+'.'+state.current).some(h=>h[2]==='attribute'),tag+'.'+name);
+          if (state.content) assert.deepEqual(reflected,[state.content],tag+'.'+name);
+          else assert.equal(reflected.length,0,tag+'.'+name);
+          relation = {kind:state.content?'default-and-current':'current-only',...state};
+        } else if (reflected.length) {
+          relation = {kind:'idl-reflect',members:reflected};
+        } else {
+          // Some standard relations are defined by prose without a [Reflect] annotation.
+          const member = ({class:'className',tabindex:'tabIndex',datetime:'dateTime',
+            popovertarget:'popoverTargetElement',popovertargetaction:'popoverTargetAction'})[content] ?? content;
+          if (lookup(db,owner+'.'+member).some(h=>h[2]==='attribute'))
+            relation = {kind:'idl-attribute-only',member};
+        }
+      }
+      if (content!==name) relation.aliasOf = content;
+      const key = JSON.stringify(relation);
+      if (!groups.has(key)) groups.set(key,{...relation,tags:[]});
+      groups.get(key).tags.push(tag);
+      counts[relation.kind] = (counts[relation.kind] ?? 0)+1;
+    }
+    links[name] = [...groups.values()];
+  }
+  return {counts,links};
+}
+
 function audit(db) {
   const cap = read('../../docs/reference/capabilities.json');
   const matrix = read('../../docs/architecture/style-matrix.json');
@@ -81,6 +150,12 @@ function audit(db) {
     'import sys,json;sys.path.insert(0,"..");import style_matrix_audit as m;print(json.dumps(m.build()))']));
   assert.deepEqual(matrix,current,'refresh style-matrix.json');
   const properties = group(db.css.properties,'name');
+  assert.deepEqual(cap.liteContract,read('../../apps/cli/src/lite-policy.json'));
+  const registry = cap.propertyRegistry.properties;
+  for (const [name,row] of Object.entries(registry)) {
+    if (row.declarationKey) assert(registry[row.declarationKey],name);
+    if (row.inlineSlot) assert.equal(registry[row.inlineSlot]?.inlineSlot,row.inlineSlot,name);
+  }
   const groups = {};
   function compare(kind, items, resolve) {
     const entries = sorted(items);
@@ -139,7 +214,7 @@ function audit(db) {
     referenceKinds:['inheritance','includes.target','includes.mixin','element.interface','event.interface','event.target'],
     inventory:{idlNames:Object.keys(db.idl).length,cssProperties:Object.keys(properties).length,
       tagNames:Object.keys(db.tags).length,eventNames:Object.keys(db.events).length},
-    groups,cssEvidence,members,ownerCandidates,allTargetInterfaceDifferences,unverifiedAttributes:attributes,bindingRows:bindings.length,
+    groups,cssEvidence,members,ownerCandidates,allTargetInterfaceDifferences,attributeRelations:attributeRelations(db,cap,attributes),bindingRows:bindings.length,
     outsideWebRef:{directives,vue:names('vue'),otherMembers:allowed.filter(x=>!x.startsWith('web.'))}};
 }
 
@@ -150,6 +225,9 @@ index().then(db=>{
   assert(lookup(db,'HTMLElement.classList').length);
   assert(lookup(db,'Element.scrollTo').length >= 2);
   const report = JSON.parse(JSON.stringify(audit(db)));
+  for (const relation of Object.values(report.attributeRelations.links).flat()) {
+    if (relation.tags.includes('canvas')) assert.equal(relation.kind,'native');
+  }
   assert.equal(report.groups.boundEvent.missing.includes('submit.prevent'),false);
   const file = '../../docs/architecture/webref-audit.json';
   if (process.argv.includes('--check')) assert.deepEqual(read(file),report);

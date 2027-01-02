@@ -368,7 +368,7 @@ impl EqualityAtoms {
 #[test]
 fn equality_candidates_follow_scopes_and_appended_rules() {
     let mut rules = crate::compile(
-        r#"<template><window><div/></window></template><style>.a{width:1px}</style>"#,
+        r#"<template><div/></template><style>.a{width:1px}</style>"#,
         std::path::Path::new("."),
     )
     .unwrap()
@@ -468,10 +468,12 @@ fn css_key(name: &str) -> String {
         }
         result.push(c.to_ascii_lowercase());
     }
-    if result == "background-color" {
-        return "background".into();
+    let slot = css::properties::inline_slot(&result);
+    if slot == result {
+        result
+    } else {
+        slot.to_owned()
     }
-    result
 }
 
 fn literal_options(expr: &Expression<'_>, src: &str, guard: &str) -> Option<Vec<(String, String)>> {

@@ -5,6 +5,7 @@ pub mod event_binding;
 
 /// Public element vocabulary for native templates and tooling.
 pub mod elements;
+pub use ruvue_css::properties;
 mod flow;
 pub use flow::Flow;
 use ruvue_css::{self as css, Keyframes, StyleRule};

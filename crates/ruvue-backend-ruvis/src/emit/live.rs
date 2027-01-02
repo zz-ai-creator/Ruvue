@@ -3795,30 +3795,7 @@ mod development;
 pub use delta::{WatchFrame, WatchState};
 pub use development::LibraryPart;
 
-const INLINE_STYLE_KEYS: &[&str] = &[
-    "transform",
-    "border-radius",
-    "width",
-    "height",
-    "min-width",
-    "max-width",
-    "min-height",
-    "max-height",
-    "left",
-    "top",
-    "right",
-    "bottom",
-    "gap",
-    "padding",
-    "margin",
-    "flex-basis",
-    "flex-grow",
-    "flex-shrink",
-    "animation-duration",
-    "background",
-    "background-image",
-    "color",
-];
+use ruvue_css::properties::INLINE_STYLE_KEYS;
 
 fn runtime(ui: &StaticUi, links: &[Link], shared: bool, pooled: bool) -> String {
     let inset = ui
