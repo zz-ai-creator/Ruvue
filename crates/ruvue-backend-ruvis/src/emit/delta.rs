@@ -78,6 +78,14 @@ pub struct WatchState {
     size: usize,
 }
 
+impl WatchState {
+    /// Shared canonical bytes of an accepted watch paint, for tracking
+    /// reversible overlays across acknowledged edits.
+    pub fn paint(&self, slot: usize) -> Option<&Arc<str>> {
+        self.paints.get(slot)
+    }
+}
+
 pub struct WatchFrame {
     program: Program,
     structure: Arc<Structure>,
@@ -819,6 +827,50 @@ mod tests {
                 assert_eq!(size, n)
             }
             state = Some(frame.accept(size));
+            prior = next;
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn watch_reuses_only_unaffected_sibling_subtrees() {
+        use std::fs;
+        let dir = std::env::temp_dir().join(format!("watch-sibling-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("App.rv");
+        let mut prior = WatchRevision::default();
+        for (extra, reuse) in [
+            ("", false),
+            ("<span>more</span>", true),
+            ("<span class=\"new\">more</span>", false),
+        ] {
+            fs::write(&path,format!(r#"<template><window><div class="a"><button>stable</button></div><div class="b">body{extra}</div></window></template>
+<script lang="rust">type State=i32;</script>
+<style>.a{{color:#223344}}.b{{padding:2px}}</style>"#)).unwrap();
+            let (program, mut next) = prior.compile(&path, None, Default::default()).unwrap();
+            assert_eq!(next.timings.reused_matches > 0, reuse, "{extra}");
+            if reuse {
+                assert!(next.timings.reused_matches < program.ui.nodes.len())
+            }
+            let frame = program.watch_frame("software", &mut next).unwrap();
+            let clean = crate::compile_watch(&path, None)
+                .unwrap()
+                .development_ir("software", "desktop")
+                .unwrap();
+            assert_eq!(
+                frame
+                    .program()
+                    .development_ir("software", "desktop")
+                    .unwrap(),
+                clean
+            );
+            assert!(
+                frame.paints.iter().map(|p| p.as_ref()).eq(clean["styles"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.to_string()))
+            );
             prior = next;
         }
         fs::remove_dir_all(dir).unwrap();

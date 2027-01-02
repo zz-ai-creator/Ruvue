@@ -92,10 +92,10 @@ impl ViewUpdates {
 struct TextProbe {
     scene:Scene,
     labels:Vec<(Handle,usize)>,
-    backgrounds:Vec<(Handle,usize)>,
+    backgrounds:Vec<(Handle,usize,bool)>,
 }
 impl TextProbe {
-    fn capture(scene:Scene,live:&Live,doc:&Document)->Option<Box<Self>>{
+    fn capture(scene:Scene,live:&Live,doc:&Document,active:&Live)->Option<Box<Self>>{
         if scene.pixel_bytes()>8<<20 || live.mounted.len()!=doc.nodes.len(){return None;}
         let mut labels=Vec::new();
         let mut backgrounds=Vec::new();
@@ -107,7 +107,7 @@ impl TextProbe {
                 labels.push((m.handle,*slots.get(name)?));
             }
             let id=paint_slot(doc,key.0,m.variant);
-            if doc.styles[id].background.is_some(){backgrounds.push((m.handle,id));}
+            if doc.styles[id].background.is_some(){backgrounds.push((m.handle,id,active.style_edits.get(&id).is_some_and(|e|e.background.is_some())));}
         }
         Some(Box::new(Self{scene,labels,backgrounds}))
     }
@@ -120,8 +120,13 @@ impl TextProbe {
             let (Visual::Text(old,size,weight,ink),_)=self.scene.properties(h).ok()? else{return None};
             if old!=s{changes.push(Change::Visual(h,Visual::Text(s.clone(),*size,*weight,*ink)));}
         }
-        for &(h,id) in &self.backgrounds {
-            if let Some(rgb)=live.style_edits.get(&id).and_then(|e|e.background){
+        for &mut (h,id,ref mut overridden) in &mut self.backgrounds {
+            let current=live.style_edits.get(&id).and_then(|e|e.background);
+            // A parked trial can outlive a complete edit/revert cycle. Only
+            // previously overridden opaque panels need their base RGB restored.
+            if *overridden || current.is_some(){
+                let rgb=current.or_else(||document().styles[id].background)?;
+                *overridden=current.is_some();
                 let (Visual::Panel(_,radius),_)=self.scene.properties(h).ok()? else{return None};
                 changes.push(Change::Visual(h,Visual::Panel(ui::Ink::Rgb(rgb),*radius)));
             }
@@ -321,9 +326,13 @@ impl WindowState {
             last=Some((i,j));
         }
         let doc=Arc::new(Document{nodes:Arc::new(nodes),..(*old).clone()});
-        let next=std::panic::catch_unwind(||candidate(doc.clone(),Live::new))
+        // Only run bindings changed. Rebind against the accepted immutable
+        // blocks; the trial and published templates share the same table.
+        let specs=std::panic::catch_unwind(std::panic::AssertUnwindSafe(||candidate(doc.clone(),||
+            table(doc.nodes.iter().zip(self.live.specs.iter()).map(|(node,t)|template(node,t.block.clone())))
+        )))
             .map_err(|_|"Invalid literal binding or symbol budget exceeded".to_owned())?;
-        let mut trial=Live::with_specs(next.specs.clone());
+        let mut trial=Live::with_specs(specs.clone());
         trial.style_edits=std::mem::take(&mut self.live.style_edits);
         let valid=candidate(doc.clone(),||{
             let mut model=Model{graphics:self.bridge.tasks.graphics().clone(),..Default::default()};
@@ -333,7 +342,7 @@ impl WindowState {
         self.live.style_edits=std::mem::take(&mut trial.style_edits);
         valid.map_err(|e|e.to_string())?;
         *DOCUMENT.get().unwrap().write().unwrap()=doc;
-        self.live.specs=next.specs;
+        self.live.specs=specs;
         self.live.invalidate_templates();
         self.sync(scene);
         if std::env::var_os("RUVUE_WATCH_AUDIT").is_some(){
@@ -405,7 +414,7 @@ impl WindowState {
                         return Err(WorkerError::Script("Cached probe differs from fresh render".into()));
                     }
                 }else if cacheable{
-                    probe=TextProbe::capture(fresh,&trial,&doc);
+                    probe=TextProbe::capture(fresh,&trial,&doc,&self.live);
                 }
             }
             let mut guard=DOCUMENT.get().unwrap().try_write().map_err(|_|WorkerError::Busy)?;

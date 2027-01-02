@@ -372,9 +372,10 @@ fn lower_with_features(
                         .any(|f| f.source.contains("light-dark("))
             })
     });
+    let possible = template_classes(&component.root);
     if let Some(session) = revision.as_deref_mut() {
         session.begin(&ui, &rules, system);
-        session.index_tree(&component.root, &relations, &rules);
+        session.index_tree(&component.root, &relations, &rules, &possible);
     }
     // A single simple class is a necessary local condition. Keep all
     // complex selectors on the existing matching path, including escaped names.
@@ -397,7 +398,7 @@ fn lower_with_features(
         &rules,
         &mut BTreeMap::new(),
         &relations,
-        &template_classes(&component.root),
+        &possible,
         &simple,
         system,
         &mut revision,

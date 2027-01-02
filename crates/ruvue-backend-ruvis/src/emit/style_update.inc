@@ -224,6 +224,16 @@ impl Live {
             if edit.background.is_some() {
                 row.background = edit.background;
             }
+            // Compare against the immutable document, including dormant slots.
+            // Omitted edges decode to the same zero used for removal above.
+            let base=&doc.styles[id];
+            row.edges.retain(|name,v|match (base.layout.get(name),v){
+                (Some(rvui::LayoutValue::Literal(a)),rvui::LayoutValue::Literal(b))=>a!=b,
+                (None,rvui::LayoutValue::Literal(b))=>b!="length(0)",
+                _=>true,
+            });
+            if row.background==base.background{row.background=None;}
+            if row.edges.is_empty() && row.background.is_none(){self.style_edits.remove(&id);}
         }
         if std::env::var_os("RUVUE_WATCH_AUDIT").is_some() {
             eprintln!(

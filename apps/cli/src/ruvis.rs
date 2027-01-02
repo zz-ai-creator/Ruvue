@@ -800,7 +800,7 @@ fn watch(
             .as_nanos(),
         ruvue_backend_ruvis::watch_wire::checksum(code.as_bytes())
     );
-    let mut overlays = std::collections::BTreeSet::new();
+    let mut overlays = std::collections::BTreeMap::new();
     let mut revision = 0;
     let mut invalidated = false;
     let mut startup_pending = true;
@@ -966,7 +966,9 @@ fn watch(
                 serde_json::to_vec(&view).map_err(|e| e.to_string())
             };
             let direct = direct.or_else(|| {
-                frame_data.paint_delta(&accepted, &overlays, |view| tracked.version_resources(view))
+                frame_data.paint_delta(&accepted, &overlays.keys().copied().collect(), |view| {
+                    tracked.version_resources(view)
+                })
             });
             let paint_delta = direct
                 .as_ref()
@@ -1058,21 +1060,32 @@ fn watch(
                 );
             }
             if success {
-                if snapshot.is_some() || paint_delta {
-                    overlays.clear();
-                } else if let Some(body) = patch.as_deref().and_then(|v| v.strip_prefix(b"!")) {
-                    let edits: Vec<ruvue_backend_ruvis::watch_wire::StyleEdit> =
-                        serde_json::from_slice(body)?;
-                    overlays.extend(edits.into_iter().map(|e| e.slot));
-                }
-                startup_pending = false;
-                styles = next;
                 // The compiler rereads sources after scanning. A queued edit
                 // followed by a revert can have the same digest as the scan
                 // while the candidate was built from the intermediate text.
                 invalidated = changed.try_recv().is_ok();
                 tracked.accept(&frame_data.program().sources, invalidated);
-                accepted = frame_data.accept(size);
+                let new_state = frame_data.accept(size);
+                if snapshot.is_some() || paint_delta {
+                    overlays.clear();
+                } else if let Some(body) = patch.as_deref().and_then(|v| v.strip_prefix(b"!")) {
+                    let edits: Vec<ruvue_backend_ruvis::watch_wire::StyleEdit> =
+                        serde_json::from_slice(body)?;
+                    // Keep only the original Arc for each outstanding overlay.
+                    // Never promote a rejected edit to the comparison base.
+                    for edit in edits {
+                        let slot = edit.slot;
+                        let original = overlays.entry(slot).or_insert_with(|| {
+                            accepted.paint(slot).expect("accepted slot").clone()
+                        });
+                        if new_state.paint(slot) == Some(&*original) {
+                            overlays.remove(&slot);
+                        }
+                    }
+                }
+                startup_pending = false;
+                styles = next;
+                accepted = new_state;
             }
         }
     })();

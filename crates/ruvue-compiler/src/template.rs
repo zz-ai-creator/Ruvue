@@ -322,6 +322,78 @@ struct SuppliedSlot {
     children: Vec<UiNode>,
     used: bool,
 }
+// During binding lowering rules are append-only. Retain only the last
+// scope, and rebuild on any insertion (including generated bound styles).
+struct EqualityAtoms {
+    count: usize,
+    scopes: Vec<usize>,
+    names: BTreeSet<String>,
+}
+impl EqualityAtoms {
+    fn candidates(
+        index: &mut Option<Self>,
+        styles: &[StyleRule],
+        scopes: &[usize],
+        prefix: &str,
+    ) -> Vec<String> {
+        if index
+            .as_ref()
+            .is_none_or(|e| e.count != styles.len() || e.scopes != scopes)
+        {
+            let names = styles
+                .iter()
+                .filter(|r| r.scope.is_none_or(|id| scopes.contains(&id)))
+                .flat_map(|r| r.class.split_whitespace())
+                .flat_map(|c| selector_subject(c).split(['.', ',', '(', ')', '&']))
+                .filter(|s| s.starts_with("@[") && s.ends_with(']') && s.contains('='))
+                .map(str::to_owned)
+                .collect();
+            *index = Some(EqualityAtoms {
+                count: styles.len(),
+                scopes: scopes.to_vec(),
+                names,
+            });
+        }
+        index
+            .as_ref()
+            .unwrap()
+            .names
+            .iter()
+            .filter(|atom| atom.starts_with(prefix))
+            .cloned()
+            .collect()
+    }
+}
+
+#[test]
+fn equality_candidates_follow_scopes_and_appended_rules() {
+    let mut rules = crate::compile(
+        r#"<template><window><div/></window></template><style>.a{width:1px}</style>"#,
+        std::path::Path::new("."),
+    )
+    .unwrap()
+    .styles;
+    let mut rule = rules.pop().unwrap();
+    rule.class = "@[data-size=small]".into();
+    rule.scope = Some(1);
+    let mut styles = vec![rule.clone()];
+    let mut cache = None;
+    for scope in [1, 2, 1] {
+        let indexed = EqualityAtoms::candidates(&mut cache, &styles, &[scope], "@[data-size=");
+        assert_eq!(indexed.len(), usize::from(scope == 1));
+        assert_eq!(
+            indexed,
+            EqualityAtoms::candidates(&mut None, &styles, &[scope], "@[data-size=")
+        );
+    }
+    rule.class = "@[data-size=large]".into();
+    styles.push(rule);
+    assert_eq!(
+        EqualityAtoms::candidates(&mut cache, &styles, &[1], "@[data-size=").len(),
+        2
+    );
+}
+
 struct Pass<'s> {
     rust: Option<&'s mut rust::Module>,
     setup: &'s mut Setup,
@@ -330,6 +402,7 @@ struct Pass<'s> {
     ancestor_input: bool,
     outlets: Vec<BTreeMap<String, SuppliedSlot>>,
     styles: &'s mut Vec<StyleRule>,
+    equality: Option<EqualityAtoms>,
 }
 impl Pass<'_> {
     fn condition(&mut self, src: &str, at: usize) -> Result<String> {
@@ -1514,17 +1587,12 @@ impl Pass<'_> {
                     // Project only equality selectors that occur in this component.
                     // Reuse the existing live boolean variants and their inherited tokens.
                     let prefix = format!("@[{}=", a.name);
-                    let candidates: BTreeSet<String> = self
-                        .styles
-                        .iter()
-                        .filter(|r| r.scope.is_none_or(|id| n.scopes.contains(&id)))
-                        .flat_map(|r| r.class.split_whitespace())
-                        .flat_map(|compound| {
-                            selector_subject(compound).split(['.', ',', '(', ')', '&'])
-                        })
-                        .filter(|atom| atom.starts_with(&prefix) && atom.ends_with(']'))
-                        .map(str::to_owned)
-                        .collect();
+                    let candidates = EqualityAtoms::candidates(
+                        &mut self.equality,
+                        self.styles,
+                        &n.scopes,
+                        &prefix,
+                    );
                     if candidates.is_empty() {
                         // A data attribute can be consumed solely by delegated listeners.
                         a.value = self.expression(&a.value, a.byte, Some(ValueType::String))?;
@@ -2296,6 +2364,7 @@ fn lower(
         setup: &mut c.setup,
         lookup: &mut lookup,
         styles: &mut c.styles,
+        equality: None,
         ancestor_input,
         outlets: vec![BTreeMap::new()],
     }

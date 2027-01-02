@@ -6,6 +6,8 @@ use std::collections::BTreeSet;
 #[derive(Default)]
 pub struct WatchRevision {
     analysis_key: Vec<u8>,
+    // Slices of one preorder key, in StaticUi::push order (no copied subtrees).
+    subtrees: Vec<std::ops::Range<usize>>,
     analysis: BTreeMap<usize, Analysis>,
     rules: Vec<StyleRule>,
     environment: Option<Environment>,
@@ -378,6 +380,7 @@ pub(super) struct Pass<'a> {
     pub previous: &'a WatchRevision,
     pub next: WatchRevision,
     analysis_bytes: usize,
+    identical_tree: bool,
     reuse_analysis: bool,
     same: Vec<bool>,
     shifted: BTreeSet<usize>,
@@ -397,6 +400,7 @@ impl<'a> Pass<'a> {
                 ..Default::default()
             },
             analysis_bytes: 0,
+            identical_tree: false,
             reuse_analysis: false,
             same: vec![],
             shifted: BTreeSet::new(),
@@ -441,6 +445,7 @@ impl<'a> Pass<'a> {
         self.next.timings.budget_exceeded = true;
         self.next.analysis.clear();
         self.next.analysis_key = Vec::new();
+        self.next.subtrees = Vec::new();
         self.next.rows.clear();
         self.stable.clear();
         self.layout_only.clear();
@@ -544,6 +549,7 @@ impl<'a> Pass<'a> {
         if self.analysis_bytes > left {
             self.next.analysis.clear();
             self.next.analysis_key = Vec::new();
+            self.next.subtrees = Vec::new();
             self.analysis_bytes = 0;
         }
         // Descendants read both static states and live variants. Group flags
@@ -602,6 +608,7 @@ impl<'a> Pass<'a> {
         if !self.enabled() || ruvue_compiler::css_diagnostics::has_warnings() {
             self.next.analysis.clear();
             self.next.analysis_key = Vec::new();
+            self.next.subtrees = Vec::new();
             self.next.rows.clear();
             self.next.environment = None;
         } else {
@@ -655,6 +662,7 @@ impl<'a> Pass<'a> {
         root: &UiNode,
         relations: &[relations::Query],
         rules: &[StyleRule],
+        possible: &BTreeSet<&str>,
     ) {
         struct Key(Vec<u8>, usize);
         impl std::io::Write for Key {
@@ -669,26 +677,50 @@ impl<'a> Pass<'a> {
                 Ok(())
             }
         }
-        fn visit(n: &UiNode, key: &mut Key) -> serde_json::Result<()> {
+        fn visit(
+            n: &UiNode,
+            key: &mut Key,
+            rows: &mut Vec<std::ops::Range<usize>>,
+            mounted: bool,
+        ) -> serde_json::Result<()> {
+            let id = rows.len();
+            if mounted {
+                rows.push(key.0.len()..0)
+            }
             node_key(n, key, true)?;
-            for c in n.inline_children.iter().chain(&n.children) {
-                visit(c, key)?;
+            for c in &n.inline_children {
+                visit(c, key, rows, false)?;
+            }
+            for c in &n.children {
+                visit(c, key, rows, mounted && c.content.is_none())?;
+            }
+            if mounted {
+                rows[id].end = key.0.len();
             }
             Ok(())
         }
         let mut key = Key(Vec::new(), self.remaining);
-        if serde_json::to_writer(&mut key, relations)
-            .and_then(|_| visit(root, &mut key))
+        let mut rows = Vec::new();
+        if serde_json::to_writer(&mut key, &(relations, possible))
+            .and_then(|_| visit(root, &mut key, &mut rows, true))
             .is_err()
         {
             return;
         }
         let key = key.0;
-        if key.capacity() > self.remaining {
+        let cost = key.capacity() + rows.capacity() * size_of::<std::ops::Range<usize>>();
+        if cost > self.remaining {
             return;
         };
-        self.analysis_bytes = key.capacity();
-        self.reuse_analysis = self.previous.analysis_key == key
+        self.analysis_bytes = cost;
+        // Relation bindings and possible classes are global matching inputs.
+        // Compare the local subtree separately, so a sibling edit need not
+        // invalidate an otherwise identical row.
+        self.reuse_analysis = self
+            .previous
+            .subtrees
+            .first()
+            .is_some_and(|r| self.previous.analysis_key[..r.start] == key[..rows[0].start])
             && self.previous.rules.len() == rules.len()
             && self.previous.environment == self.next.environment
             && rules
@@ -696,6 +728,7 @@ impl<'a> Pass<'a> {
                 .zip(&self.previous.rules)
                 .enumerate()
                 .all(|(i, (a, b))| self.same[i] || same_dependencies(a, b));
+        self.identical_tree = self.reuse_analysis && self.previous.analysis_key == key;
         if self.reuse_analysis {
             for (i, (new, old)) in rules.iter().zip(&self.previous.rules).enumerate() {
                 if !self.same[i]
@@ -710,6 +743,7 @@ impl<'a> Pass<'a> {
                 }
             }
         }
+        self.next.subtrees = rows;
         self.next.analysis_key = key;
     }
 
@@ -718,6 +752,13 @@ impl<'a> Pass<'a> {
             return None;
         }
         let row = self.previous.analysis.get(&id)?;
+        let old = self.previous.subtrees.get(id)?;
+        let new = self.next.subtrees.get(id)?;
+        if !self.identical_tree
+            && self.previous.analysis_key[old.clone()] != self.next.analysis_key[new.clone()]
+        {
+            return None;
+        }
         self.next.timings.reused_matches += 1;
         Some(row)
     }
