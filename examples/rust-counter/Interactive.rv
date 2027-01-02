@@ -1,5 +1,4 @@
-<template>
-  <window title="Counter" width="320px" height="340px">
+<template title="Counter" width="320px" height="340px">
     <div class="stack">
       <text v-if="count === 0">Ready</text>
       <text v-else-if="count === 1">First</text>
@@ -11,8 +10,7 @@
       <button @focus="focused()" @click="increment()">Increment</button>
       <button :disabled="count === 0" @click="reset()">Reset</button>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State {

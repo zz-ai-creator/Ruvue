@@ -92,7 +92,7 @@ entry="src/App.rv"
 scenario="test.json"
 """)
     write(app / "src/main.rs", "fn main() {}")
-    write(app / "src/App.rv", """<template><window width="280px" height="160px"><Counter/></window></template>
+    write(app / "src/App.rv", """<template width="280px" height="160px"><Counter/></template>
 <script lang="rust">
 use edit_kit::views::Counter;
 #[derive(Default)]

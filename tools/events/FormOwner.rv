@@ -9,8 +9,7 @@ impl State {
     fn unexpected(&mut self){self.log.push_str(" !");}
 }
 </script>
-<template>
-  <window width="640px" height="460px" @invalid.capture="invalid($event.target.id)">
+<template width="640px" height="460px" @invalid.capture="invalid($event.target.id)">
     <input form="main" id="first" aria-label="First" v-model="first" required/>
     <form id="main" aria-label="Main" @submit.prevent="submit($event.submitter.id)">
       <input form="other" id="last" aria-label="Last" v-model="last" required/>
@@ -23,8 +22,7 @@ impl State {
     <button form="main" id="draft" formnovalidate>Draft</button>
     <button form="main" type="reset">Reset</button>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 form { display:flex; flex-direction:column; gap:6px; }
 input, button { width:160px; height:34px; }

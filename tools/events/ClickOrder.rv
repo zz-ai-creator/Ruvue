@@ -1,9 +1,9 @@
-<template><window width="450px" height="280px">
+<template width="450px" height="280px">
  <button id="trigger" @click="run">Run</button>
  <input type="checkbox" id="box" aria-label="Check" :checked="selected" :indeterminate="mixed"
     @click="press" @input="input" @change="change" @sample="sample"/>
  <text>Log {{ log }}.</text>
-</window></template>
+</template>
 <script lang="rust">
 #[derive(Default)]
 struct State { selected:bool, log:String }

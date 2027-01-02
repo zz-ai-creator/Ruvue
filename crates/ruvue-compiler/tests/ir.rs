@@ -88,7 +88,7 @@ fn script_languages_are_rejected_at_the_component_boundary() {
         "setup lang='js'",
         "lang='javascript'",
     ] {
-        let src = format!("<script {attrs}>const n=1</script><template><window/></template>");
+        let src = format!("<script {attrs}>const n=1</script><template></template>");
         let dir = std::path::Path::new(".");
         let e = compile_with_resolver(&src, dir, &Resolver::standalone(dir))
             .err()
@@ -111,24 +111,24 @@ fn examples_without_backend() {
         "rust-counter/Counter",
     ] {
         let path = dir.join(format!("{file}.rv"));
-        let ui = compile(
+        let ui = ruvue_compiler::compile_entry(
             &std::fs::read_to_string(&path).unwrap(),
             path.parent().unwrap(),
         )
         .unwrap();
-        assert_eq!(ui.root.tag, "window");
+        assert_eq!(ui.root.tag, "$document");
     }
 }
 
 #[test]
 fn built_in_aliases_do_not_rewrite_component_props_or_case_sensitive_values() {
     let c = compile(
-        r#"<template><window>
+        r#"<template><div>
       <Label className="Keep" readOnly="Original" ariaLabel="Preserve"/>
       <label htmlFor="UserID" className="Contact">Email</label>
       <input TYPE="EMAIL" ID="UserID" data-Status="Ready" ariaLabel="Email" readOnly="READONLY"/>
       <figure><figcaption>Photo</figcaption></figure>
-    </window></template>"#,
+    </div></template>"#,
         Path::new("."),
     )
     .unwrap();

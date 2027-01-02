@@ -1,12 +1,10 @@
-<template>
-  <window title="Scoped notes" width="400px" height="380px">
+<template title="Scoped notes" width="400px" height="380px">
     <div id="first"><input aria-label="First" v-model="first" /></div>
     <div id="second" class="panel"><input class="editor" aria-label="Second" v-model="second" /></div>
     <button @click="edit()">Select emoji</button>
     <button @click="read()">Read result</button>
     <text id="summary">{{ status }}</text>
-  </window>
-</template>
+  </template>
 
 <script lang="rust">
 struct State { first:String, second:String, status:String, selected:String }

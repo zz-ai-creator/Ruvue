@@ -1,12 +1,10 @@
-<template>
-  <window title="Delivery estimate" width="360px" height="200px">
+<template title="Delivery estimate" width="360px" height="200px">
     <div class="estimate">
       <text>Items {{ items }}</text>
       <text>{{ delivery }}</text>
       <button @click="add()">Add item</button>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 type State = u32;
 

@@ -6,11 +6,9 @@ impl State {
     fn flip(&mut self){self.alert=!self.alert}
 }
 </script>
-<template>
-  <window width="420px" height="300px">
+<template width="420px" height="300px">
     <div :role="kind" aria-labelledby="title" aria-modal="true">
       <span id="title">Details</span>
       <button @click="flip()">Switch</button>
     </div>
-  </window>
-</template>
+  </template>

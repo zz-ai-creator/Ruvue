@@ -7,11 +7,9 @@
 运行[计数器示例](../../examples/languages/Rust.rv)，点击按钮后按空格，计数从 0 变为 2。
 
 ```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
+<template title="Counter" width="320px" height="180px">
     <button @click="add()">Count {{ count }}</button>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State {

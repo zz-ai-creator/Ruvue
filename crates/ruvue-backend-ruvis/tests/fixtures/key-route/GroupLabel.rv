@@ -7,8 +7,7 @@ impl State {
     fn choose(&mut self) {  }
 }
 </script>
-<template>
-  <window width="320px" height="320px" class="page">
+<template width="320px" height="320px" class="page">
     <label id="caption" :for="target" class="caption"><text>Format</text></label>
     <input v-model="entry" id="entry" aria-label="Entry"/>
     <button @click="retarget()">Move</button>
@@ -18,8 +17,7 @@ impl State {
     <text id="hint">Choose one</text>
     <OptionalFlag/>
     <OptionalFlag :disabled="false"/>
-  </window>
-</template>
+  </template>
 <style scoped>
 .page { display: flex; flex-direction: column; }
 .caption { width: 100px; height: 32px; }

@@ -8,13 +8,11 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="760px" height="200px">
+<template width="760px" height="200px">
     <div class="box" :class="{ stopped: stopped }" @transitionstart="record('s',$event.propertyName,$event.elapsedTime,$event.pseudoElement)" @transitionrun="record('r',$event.propertyName,$event.elapsedTime,$event.pseudoElement)" @transitionend="record('e',$event.propertyName,$event.elapsedTime,$event.pseudoElement)" @transitioncancel="record('c',$event.propertyName,$event.elapsedTime,$event.pseudoElement)"/>
     <button @click="stop()">Flip</button>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .box{width:48px;height:48px;background-color:red;opacity:1;transition:opacity 200ms linear 20ms;}
 .stopped{opacity:0;}

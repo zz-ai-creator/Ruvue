@@ -1,5 +1,4 @@
-<template>
-  <window width="360px" height="240px">
+<template width="360px" height="240px">
     <button @click="cycle()">Cycle</button>
     <div role="tree" aria-label="Work" aria-multiselectable="true">
       <div role="treeitem" tabindex="0" aria-level="1" aria-posinset="1" aria-setsize="-1" :aria-selected="selection" :aria-expanded="opened" aria-checked="mixed">
@@ -10,8 +9,7 @@
       </div>
     </div>
     <button>After</button>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { phase: i32, open: bool }

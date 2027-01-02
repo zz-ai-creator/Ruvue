@@ -1,5 +1,4 @@
-<template>
-  <window width="420px" height="460px">
+<template width="420px" height="460px">
     <ul><li>Item</li></ul>
     <ol><li>Ordered</li></ol>
     <fieldset aria-label="Group">
@@ -13,8 +12,7 @@
     <aside aria-hidden="True">Visible</aside>
     <figure className="photo" data-state="READY"><figcaption>Photo</figcaption></figure>
     <p><em>Italic</em><u>Line</u><small>Small</small><time datetime="2026">Time</time></p>
-  </window>
-</template>
+  </template>
 <style>
 figure.photo[data-state="READY"] { margin: 0; width: 100px; height: 20px; background: #123456; }
 time[datetime="2026"] {color: #123456;}

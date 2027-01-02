@@ -1,6 +1,6 @@
 # Ruvue 整体编程模型
 
-**首批引用与桌面命令已迁移。** 原始审计基线为 standard-api 的 bfb7b926。当前文档由 tasks.host().document() 获取，默认视图由 document.default_view() 获取。当前桌面窗口由 tasks.host().browser_window() 借用，仅接受标题与全屏请求，返回值只表示投递。关闭和显示器扩展字段仍未开放。当前使用方法见[挂载 API](../web-api.zh-CN.md)和[原生宿主](../guide/native-host.zh-CN.md)，现状与迁移范围见[逐项盘点](api-inventory.zh-CN.md)。本决策不解除功能冻结。
+**首批引用与桌面命令已迁移。** 原始审计基线为 standard-api 的 bfb7b926。当前文档由 tasks.host().document() 获取，默认视图由 document.default_view() 获取。当前桌面窗口由 tasks.host().browser_window() 获取可克隆的弱句柄。创建、客户区尺寸、标题、全屏和关闭请求均区分受理与完成，详见[原生宿主](../guide/native-host.zh-CN.md)。当前使用方法见[挂载 API](../web-api.zh-CN.md)和[原生宿主](../guide/native-host.zh-CN.md)，现状与迁移范围见[逐项盘点](api-inventory.zh-CN.md)。本决策不解除功能冻结。
 
 [标准归属、所有权与字体底座审计](display-scope-audit.zh-CN.md) 记录现有能力、验证证据和迁移前置条件。
 
@@ -13,7 +13,7 @@ Ruvis、Ruvue、Rufluent 只承担界面呈现、直接交互及二者必要的�
 | 归属 | 允许的最小职责 | 不承担 |
 |---|---|---|
 | Ruvis | 绘制、文字排版、合成、窗口、输入、无障碍所需的原生能力。按需优先委托 Skia | 浏览器环境、媒体播放引擎、通用系统服务 |
-| Ruvue | HTML、CSS、Vue 的展示子集，文档、布局、事件、编辑、动画、窗口及显示器。菜单和托盘仅评估可见界面与交互事件 | 文件读写、目录遍历、网络请求、下载、存储、进程控制、通用 IPC、后台任务平台 |
+| Ruvue | HTML、CSS、Vue 的展示子集，文档、布局、事件、编辑、动画、窗口及显示器。菜单和托盘限可见界面与交互事件 | 文件读写、目录遍历、网络请求、下载、存储、进程控制、通用 IPC、后台任务平台 |
 | Rufluent | 可复用组件、主题、交互、可访问性。通过属性接收展示数据，通过事件回传意图 | 业务数据获取、持久化、账户与业务流程、代应用执行命令 |
 | 应用 | 自选 Rust 库或自行实现所有非展示能力，提供数据、资源和必要的回调 | 无须经过三库提供的文件、网络或服务包装层 |
 
@@ -23,6 +23,8 @@ Ruvis、Ruvue、Rufluent 只承担界面呈现、直接交互及二者必要的�
 - **迁移处置。** SA0–SA7 先按成员标明保留、暂缓或移出，再判断标准归属。SA26、SA35 移除通用剪贴板目标，SA36–SA37 只评估展示子集。SA43 报告单列范围外项，不以这些项拉低或抬高匹配度。历史实现仅作审计证据，后续移出时同步迁移调用方和测试，不留兼容别名。本次不删除代码。
 
 ## 两个标准入口
+
+当前可用范围见[多窗口运行时](ap-model.zh-CN.md)和机器契约。下表是职责规划。共享服务和 Signal 由 `ruvue::app` 提供，属于原生状态机制。
 
 应用按操作对象选入口。页面内容使用 `ruvue::web`，桌面应用和系统窗口使用 `ruvue::electron`。Lite 表示有明确边界的规范子集，不增加 lite 模块、运行时或第三个窗口入口。Vue 只规定组件、模板与响应式语法。应用仍是原生 Rust，使用同一份状态、逻辑树和渲染资源，无需浏览器、Node 或脚本引擎。
 
@@ -43,8 +45,8 @@ fn find_editor(document: &web::Document) -> Option<web::Element> {
     document.get_element_by_id("editor")
 }
 
-fn minimize(window: &electron::BrowserWindow) -> Result<(), electron::Error> {
-    window.minimize()
+fn close(window: &electron::BrowserWindow) -> Result<(), electron::WindowError> {
+    window.close()
 }
 ```
 
@@ -62,7 +64,7 @@ Web 和 Electron 决定术语、对象归属和可观察行为。Rust 方法、�
 | `document.activeElement`、`element.scrollTop` | `document.active_element()`、`element.scroll_top()` | 实时属性用同名读取方法，不额外增加 get |
 | `element.scrollTop = y` | `element.set_scroll_top(y)` | 仅可写属性提供 set_ 方法，遵守原属性写入行为 |
 | `new BrowserWindow(options)`、`win.setTitle(title)` | `BrowserWindow::new(options)`、`win.set_title(title)` | 构造器使用 new，已有标准方法仅分词 |
-| `app.whenReady()`、`screen.getPrimaryDisplay()` | `app.when_ready()`、`screen.get_primary_display()` | 保留对象边界，等待结果按契约使用 .await |
+| `app.whenReady()`、`screen.getPrimaryDisplay()` | `app.when_ready()`、`screen.get_primary_display()` | 就绪使用回调，屏幕查询同步读取观测 |
 | `nativeTheme`、`backgroundColor` | `native_theme`、`background_color` | Rust 对象变量和选项字段分词，外部协议键照原样传输 |
 
 普通值使用字段，关键字用 `r#type` 等原始标识符。重载、缩写或属性写入出现同名冲突时先审定参数类型及语义，不能自动合并不同操作。尚未解决的项保持未开放。迁移不提供 camelCase 别名、旧路径转发或重复的 getter。
@@ -78,13 +80,13 @@ Web 和 Electron 决定术语、对象归属和可观察行为。Rust 方法、�
 | 当前来源 | 实际行为及风险 | 迁移决定 |
 |---|---|---|
 | [引用](../../crates/ruvue-runtime/src/app/references.rs) | `tasks.host().document()`、Document、Element、Window 绑定 Host 和实例身份 | 公开 Document、Element、Window，复用原句柄。节点比较依据所属文档及实例，不凭 id 或样式相等 |
-| [宿主](../../crates/ruvue-runtime/src/app.rs) | `Host::browser_window()` 借用当前窗口，NativeContext 的 window 访问宿主资源 | 命令类型留内部。窗口访问和文档视图分离，禁止把命令布尔值当成执行成功 |
+| [宿主](../../crates/ruvue-runtime/src/app.rs) | `Host::browser_window()` 获取当前窗口弱句柄，NativeContext 的 window 访问宿主资源 | 命令类型留内部。窗口访问和文档视图分离，禁止把命令布尔值当成执行成功 |
 | [监听器生成](../../crates/ruvue-compiler/src/rust/listener.rs) | 按 web::Element 或完整限定路径识别参数，模板同步监听与订阅 drain 的时机不同 | 类型识别、生成路径和运行时派发一起切换。测试限定路径、同名业务类型、捕获和同步取消 |
-| [桌面句柄](../../crates/ruvue-runtime/src/app/windows.rs) 与 [宿主生成](../../crates/ruvue-backend-ruvis/src/emit/desktop.inc) | WindowLease、WindowInfo、WindowSnapshot、Monitor、OpenWindow 按同入口和独立 Worker 管理。latest 快照、异步消息和受限父子关系不能直接满足 Electron | 保持单一资源所有者。基于窗口身份验证权限及关闭状态，禁止把快照当同步系统查询 |
+| [桌面句柄](../../crates/ruvue-runtime/src/app/windows.rs) 与 [宿主生成](../../crates/ruvue-backend-ruvis/src/emit/desktop.inc) | WindowLease、WindowInfo、WindowSnapshot、Monitor、BrowserWindowOptions 按同入口和独立 Worker 管理。latest 快照、异步消息和受限父子关系不能直接满足 Electron | 保持单一资源所有者。基于窗口身份验证权限及关闭状态，禁止把快照当同步系统查询 |
 | [CLI](../../apps/cli/src/web_api.rs) | 接口登记混合构造器、成员、观察扩展及原生操作。同步读取可能只取上次提交值 | 标准名、Rust 路径、可用性、数值单位、时序及验证证据分别登记 |
 | [事件契约](../events-standard.zh-CN.md) | 事件清单含多个接口与宿主触发条件 | 事件字段、来源、传播与默认动作逐项验证，事件名存在不代表所有控件均能触发 |
 
-宿主修订 10 下，Web 请求队列容量 256，接受期限 1000 ms，接受后仍可能等待 UI。桌面事件容量 128，须具备 desktop-events 能力。窗口数上限 64，消息上限 65536 字节。保留现有限制的诊断，不能将其解释为上游标准保证。锁内不调用用户回调，不能让等待 UI 的线程同时承担完成该请求所需的派发。
+宿主修订 14 下，Web 请求队列容量 256，接受期限 1000 ms，接受后仍可能等待 UI。桌面事件容量 128，须具备 desktop-events 能力。窗口数上限 64，消息上限 65536 字节。保留现有限制的诊断，不能将其解释为上游标准保证。锁内不调用用户回调，不能让等待 UI 的线程同时承担完成该请求所需的派发。
 
 ## Web IDL Lite
 
@@ -121,9 +123,32 @@ Electron 是桌面行为参照。以下是候选范围，当前桌面命令均�
 | 首批 [BrowserWindow](https://www.electronjs.org/docs/latest/api/browser-window) 与 [BaseWindow](https://www.electronjs.org/docs/latest/api/base-window) | 创建、标题、显示隐藏、焦点、最小化、最大化、恢复、尺寸约束、全屏、close、closed、isDestroyed | 仅应用就绪后创建。窗口装载 Ruvue 内容，明确无 webContents。请求、实际状态、事件分开。全屏完成以平台事件为准 |
 | 首批 [screen](https://www.electronjs.org/docs/latest/api/screen) | 主显示器、全部显示器、Display 的 id、bounds、workArea、scaleFactor | 现有物理坐标按目标显示器转换，不能简单全局除 DPR。覆盖负原点、跨屏混合 DPI、热插拔及舍入 |
 | 候选 nativeTheme、dialog | 深浅色及变更、父窗口关联的选择界面 | 仅显示与返回选择结果，取消与系统失败分开。不增加文件访问能力 |
-| 暂缓 | Menu、Tray、Notification、NativeImage | 限展示子集，托盘回调只传递点击或菜单选择，不驻留业务服务 |
+| Windows | Menu、Tray | 单层弹出菜单、窗口持有的托盘图标、提示和点击 |
+| 只读 | nativeTheme | 已观测的窗口深色偏好 |
+| 暂缓 | Notification、NativeImage、应用菜单栏 | 不提供后台服务 |
 
-关闭路径必须先发出可取消 close，再按结果释放，最后一次性发出 closed。当前 request_close、guard_close、resolve_close 是协调机制，直接 close 可绕过守卫，不能直接映射 close 或 destroy。测试重复请求、取消后再关、父子窗口及关闭后调用。桌面事件按对象注册和移除，不走 DOM 捕获冒泡。保持 Rust 错误可判别，区分未就绪、已销毁、权限拒绝、平台不支持和队列拒绝。
+### 生命周期与同步取消
+
+`App` 和 `BrowserWindow` 通过 `on`、`once` 注册类型化回调，`off` 按事件与注册返回的 `ListenerId` 移除。每个对象最多 128 项，按注册顺序同步派发，派发中解绑从下一次起生效。一次性监听器在进入回调前移除。回调须满足 Send + Sync，不能阻塞，线程取决于触发方。通知不重放；应用已就绪时 `when_ready` 内联执行。
+
+- 首次成功呈现后依次派发 `AppLifecycle::Ready`、已排队的 `when_ready` 回调、首窗 `WindowLifecycle::ReadyToShow`。这是 Lite 的应用就绪时点。其他窗口各自在首次呈现后通知一次。Windows 子窗可设 `show: false` 隐藏首绘并在回调中调用 `show()`。隐藏模态窗和未适配平台明确拒绝。
+- `close()` 及原生关闭请求先同步派发 `WindowLifecycle::Close`。调用 `prevent_default()` 取消本次请求及正在进行的应用退出。未取消时才进入原生延迟确认机制。强制 `destroy()` 跳过取消。窗口身份注销后派发 `Closed`。
+- `app.quit()` 先同步派发可取消的 `AppLifecycle::BeforeQuit`，再按创建逆序逐窗请求关闭。任何窗口否决会停止剩余步骤，已关闭的窗口不恢复。
+- 主动退出略过 `WindowAllClosed`，自然关闭最后一窗会通知它。随后依次通知 `WillQuit`、`Quit`。Lite 当前不维持零窗口循环，最后两个阶段仅供观察，不能用 `WillQuit` 阻止退出。事件队列供原生观察，不能追溯取消。
+
+```rust,ignore
+use ruvue::electron::{AppLifecycle, BrowserWindow, BrowserWindowOptions, WindowLifecycle};
+let child = BrowserWindow::new(&parent, BrowserWindowOptions {
+    show: false,
+    ..Default::default()
+})?;
+let handle = child.clone();
+child.once(WindowLifecycle::ReadyToShow, move |_| { let _ = handle.show(); })?;
+let token = app.on(AppLifecycle::BeforeQuit, move |event| {
+    if unsaved.load(std::sync::atomic::Ordering::Acquire) { event.prevent_default(); }
+})?;
+app.off(AppLifecycle::BeforeQuit, token)?;
+```
 
 窗口命令中的 decorations、monitor、drag、redraw、updateInterval 按原生语义单独评估。post_window 等受限消息保留宿主权限边界，不仿制进程 IPC。仅评估 WebContents 的焦点编辑命令子集。排除 Node、Chromium、完整 WebContents、preload、session、DevTools、remote 及 JS 进程模型。
 
@@ -170,3 +195,41 @@ Electron 是桌面行为参照。以下是候选范围，当前桌面命令均�
 6. **F5 封版。** 运行库内 Rust 示例、适用的字体行为用例和 CSS 像素对照。Chrome、RVUI、静态交付显式指定同一字体文件和族名，记录文件摘要、字形回退、字号、DPI 与平台。对照度量、换行和像素，并用缺字反例证明能检出回退。记录冷加载、重复加载耗时、内存和字节复制次数。网络字体、系统枚举与未验证格式继续排除。
 
 本轮仅制定计划。各阶段通过后才更新实际能力登记。
+
+## 系统平台特性的适配规则
+
+公共 Rust 签名跨目标保持一致。平台判断按成员及参数组合执行。纯数据构造和校验不依赖桌面环境，例如构建 Menu 模板。弹出菜单和注册托盘要分别判定，不能由一项成功推断另一项可用。
+
+- Ruvis 负责目标平台后端、当前窗口系统与会话能力探测、资源释放和原生回执。优先使用已有跨平台窗口机制，只为差异部分实现平台驱动。
+- Ruvue 负责标准语义、限制和诊断。目标平台或宿主未适配时在入队前返回 `Unsupported`，不建立待完成状态。已适配而宿主尚未就绪使用 `NotReady`，观测值暂缺使用 `Unavailable`。已入队操作失败沿用对应失败事件。禁止静默成功、虚构默认值或自动启动后台服务。
+- 新适配应在现有 Lite 成员契约标明目标、后端条件、所需宿主能力、参数限制与验证状态。CLI 面向指定构建目标查询静态支持范围，运行时以实际宿主为准。交叉编译不能使用构建机环境推断目标能力。
+- 每个适配需覆盖已支持、未适配、宿主未就绪、系统拒绝及销毁清理。编译通过仅证明可构建。平台行为验证通过后再标注实测范围。
+
+当前 Windows 弹出菜单和托盘有原生实现，其他平台未适配。主题读取沿用窗口观测，能否取得值取决于后端。后续逐项扩展，不整个平台一次性宣称支持。
+
+平台适配的唯一入口是 Ruvis 的统一原生接口。Ruvue 消费其能力与结果，映射为标准术语和错误，不按操作系统分派，不直接调用平台 SDK。应用可用相同代码调用同一成员。宿主从 Ruvis desktop-capabilities 1 获取能力，子窗继承同一驱动。弹出菜单、托盘、外框设置、全局光标和工作区分别判定。右键事件触发时机和检查器本地管道也由 Ruvis 选择。
+
+### 平台边界审计
+
+| 领域 | 差异归属 | Ruvue 使用方式 |
+| --- | --- | --- |
+| 菜单、托盘、外框、光标、工作区 | Ruvis desktop 驱动 | 分项读取能力，缺失时返回 Unsupported。菜单模板构造不依赖平台 |
+| 窗口父子关系与模态 | Ruvis 桌面事件循环及原生窗口后端 | 逻辑所有权、输入阻断及级联关闭跨平台。Windows 额外设置原生所有者和禁用状态，不承诺其他平台的系统层级 |
+| 输入、剪贴板、选择文件、辅助功能 | Ruvis 输入、设备及系统驱动 | 依照驱动指定的次键触发阶段派发事件，保留文件路径原生编码和系统失败回执 |
+| 字体、文本、主题、显示、GPU | Ruvis UI、Skia 和原生窗口后端 | 消费观测及渲染器能力，硬件模式需要帧级证明。CSS 参考样式由 Ruvue 定义 |
+| 检查器 | Ruvis 本机凭据通道 | 仅调试宿主显式启用，不支持时不启动监听 |
+
+构建目标、MSVC 链接、ICU 文件部署、缓存安全检查、测试数据及平台专机验收属于工具链。它们不参与应用桌面行为分派。平台名称仅作环境信息，不能代替能力判定。
+
+### BrowserWindow 平台支持
+
+参照 [Electron BaseWindow](https://www.electronjs.org/docs/latest/api/base-window) 和 [winit 0.30.13](https://docs.rs/winit/0.30.13/winit/window/struct.Window.html)。下表以外的平台返回 `Unsupported`。已接入驱动但缺少观测时返回 `Unavailable`。命令成功仅说明已提交。读取以最近一次系统观测为准，调用 `query_snapshot` 可以请求刷新。
+
+| 成员 | 驱动 | Lite 范围 |
+| --- | --- | --- |
+| getTitle、isResizable | Windows、macOS | 标题和调整大小策略。Linux 不用空字符串或最后命令充当读回 |
+| setMinimumSize、setMaximumSize | Windows | 外框宽高各 1–16384 DIP，两个零清除单侧限制。保留另一侧，拒绝交叉限制。按 DPI 和窗口样式换算，客户区至少 1 物理像素，系统可进一步限制 |
+| center | Windows | 当前显示器工作区居中，物理坐标向下取整 |
+| setAlwaysOnTop、isAlwaysOnTop | Windows | 仅普通置顶布尔值，不接受层级，读回系统扩展样式 |
+| setIcon、setSkipTaskbar | Windows | 仅单个 32×32 非预乘 RGBA8 图标和布尔任务栏开关，不接受文件路径 |
+| setOpacity | 暂缓 | 需要独立验证原生合成及透明窗口 |

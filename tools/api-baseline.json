@@ -1,16 +1,16 @@
 {
   "declarations": {
     "ruvis": {
-      "count": 1430,
-      "sha256": "b508236c35b41268c7390a46d3f57e9f2e18d971d46707db6e55077f2d2183f2"
+      "count": 1438,
+      "sha256": "51b5fb2aef08fb11333ad025399e29f51bb32196adb3a121a47aa9511e22f23a"
     },
     "ruvue": {
       "count": 14,
       "sha256": "be91e4a538eadd23c376c51f133837afd15cee0bde2e9fa479b767c7d7157472"
     },
     "ruvue-runtime": {
-      "count": 1121,
-      "sha256": "494cfe1742ae3282fc1685b5dbce2221b228bf8f237ed37fde28163deb09373e"
+      "count": 1245,
+      "sha256": "24a9126b921b86484eaec4d1c2f159517a8aaa5e06254fd2320518b6c9ddb9a6"
     },
     "ruvue-web": {
       "count": 135,
@@ -51,7 +51,7 @@
     "window"
   ],
   "protocol": 1,
-  "renderer": "sha256:c779e3a4a9f633309bd413d7029c0ffae9ed2331fd2170f83cabc1aade232579",
-  "revision": "4fa7e9ecd8abb1e1968bbda75554126fb8986b5f",
+  "renderer": "sha256:2e0b7bd0ab70b31aa860d82562382031008a9285f1c1547846e0dc13a8d1bf95",
+  "revision": "8d56202f520beb6bb8b0a31b77a05ef8b6c7d280",
   "version": "0.2.6"
 }

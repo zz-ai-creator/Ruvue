@@ -431,7 +431,7 @@ impl WatchFrame {
             .iter()
             .zip(&self.program.links)
             .all(|(node, link)| {
-                matches!(node.primitive.as_str(), "window" | "div" | "text")
+                matches!(node.primitive.as_str(), "$document" | "div" | "text")
                     && *link
                         == Link {
                             byte: link.byte,
@@ -739,9 +739,16 @@ mod tests {
                 }
             })
             .collect::<String>();
-        fs::write(&path,format!(r#"<template><window width="800px" height="600px"><div class="hot"></div>{}</window></template>
+        fs::write(
+            &path,
+            format!(
+                r#"<template width="800px" height="600px"><div class="hot"></div>{}</template>
 <script lang="rust">type State=i32;</script>
-<style src="./style.css"></style>"#,siblings)).unwrap();
+<style src="./style.css"></style>"#,
+                siblings
+            ),
+        )
+        .unwrap();
         let mut prior = WatchRevision::default();
         let mut state = None;
         for i in 0..9 {
@@ -1220,7 +1227,7 @@ mod tests {
             ("new", 998, None),
         ] {
             let siblings = r#"<div class="cold"/>"#.repeat(n);
-            fs::write(&path,format!(r#"<template><window><div class="hot">Revision {word} {{{{ state }}}}</div>{siblings}</window></template>
+            fs::write(&path,format!(r#"<template><div class="hot">Revision {word} {{{{ state }}}}</div>{siblings}</template>
 <script lang="rust">type State=i32; fn init()->State{{0}}</script>
 <style>.cold{{width:4px;height:4px}}.hot{{width:200px;height:48px}}</style>"#)).unwrap();
             let (p, mut next) = revision.compile(&path, None, Default::default()).unwrap();
@@ -1237,7 +1244,7 @@ mod tests {
                     .unwrap(),
             )
             .unwrap();
-            assert_eq!(count.with(|c| c.get()), n + 3);
+            assert_eq!(count.with(|c| c.get()), n + 5);
             if let Some((_, size)) = delta {
                 assert_eq!(size, full.len());
                 assert_eq!(encoded, usize::from(expected == Some(b'+')));
@@ -1263,7 +1270,7 @@ mod tests {
             (1000, "change", false),
         ] {
             let siblings = r#"<div class="cold"/>"#.repeat(n);
-            fs::write(&path,format!(r#"<template><window><div class="hot">Revision 0 {{{{ state }}}}</div><div>{siblings}</div><button id="{id}" aria-label="End"/></window></template>
+            fs::write(&path,format!(r#"<template><div class="hot">Revision 0 {{{{ state }}}}</div><div>{siblings}</div><button id="{id}" aria-label="End"/></template>
 <script lang="rust">type State=i32; fn init()->State{{0}}</script>
 <style>.cold{{width:4px;height:4px}}</style>"#)).unwrap();
             let (p, mut next) = revision.compile(&path, None, Default::default()).unwrap();
@@ -1279,7 +1286,7 @@ mod tests {
                     .unwrap(),
             )
             .unwrap();
-            assert_eq!(count.with(|c| c.get()), n + 5);
+            assert_eq!(count.with(|c| c.get()), n + 7);
             if local {
                 assert_eq!(encoded, 1);
             }
@@ -1304,7 +1311,7 @@ mod tests {
         fs::create_dir_all(&root).unwrap();
         let path = root.join("App.rv");
         let css = root.join("style.css");
-        let source = r#"<template><window width="300px" height="260px"><div class="row"><button class="a" @click="step()">A {{ state }}</button><button class="b">B</button><span>Other</span></div></window></template>
+        let source = r#"<template width="300px" height="260px"><div class="row"><button class="a" @click="step()">A {{ state }}</button><button class="b">B</button><span>Other</span></div></template>
 <script lang="rust">type State=i32;
 fn step(n:&mut State){*n+=1;}</script>
 <style src="./style.css"></style>"#;

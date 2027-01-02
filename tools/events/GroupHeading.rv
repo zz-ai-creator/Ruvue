@@ -1,5 +1,4 @@
-<template>
-  <window width="400px" height="280px">
+<template width="400px" height="280px">
     <div>
       <div role="group" :aria-labelledby="caption">
         <span id="title" v-if="visible">Commands</span>
@@ -7,8 +6,7 @@
       </div>
       <button @click="toggle()">Toggle</button>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { visible:bool }

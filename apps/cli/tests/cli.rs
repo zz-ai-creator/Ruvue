@@ -252,7 +252,7 @@ fn defaults_and_explicit_selection_share_one_backend() {
     let dir = fixture("defaults");
     fs::write(
         dir.join("App.vue"),
-        "<template><window><text>Hello</text></window></template>",
+        "<template><text>Hello</text></template>",
     )
     .unwrap();
     let default = cli(&dir, &["ir"], true);
@@ -296,9 +296,7 @@ fn removed_script_entries_are_rejected() {
     for lang in ["js", "ts"] {
         cli(&root, &["new", "app", "--lang", lang], false);
         assert!(!root.join("app").exists());
-        let src = format!(
-            r#"<script setup lang="{lang}">const n=1</script><template><window/></template>"#
-        );
+        let src = format!(r#"<script setup lang="{lang}">const n=1</script><template></template>"#);
         fs::write(root.join("App.rv"), src).unwrap();
         cli(&root, &["check", "App.rv", "--fast"], false);
     }
@@ -397,7 +395,7 @@ fn desktop_renderer_selection_is_explicit() {
     let capabilities = cli(&dir, &["capabilities"], true);
     let names = capabilities["desktopRenderers"].as_array().unwrap();
     assert_eq!(names[0], "software");
-    let gpu = cfg!(windows) && ruvue_build::supports_hardware_reporting();
+    let gpu = ruvue_build::supports_hardware_reporting();
     assert_eq!(names.len(), if gpu { 2 } else { 1 });
     assert_eq!(names.iter().any(|s| s == "gpu"), gpu);
     for command in ["preview", "render", "tree", "test", "check", "emit"] {
@@ -407,7 +405,7 @@ fn desktop_renderer_selection_is_explicit() {
             "--renderer requires build or run"
         );
     }
-    fs::write(dir.join("App.rv"), "<template><window/></template>").unwrap();
+    fs::write(dir.join("App.rv"), "<template></template>").unwrap();
     for command in ["build", "run"] {
         let result = cli(&dir, &[command, "--renderer", "auto"], false);
         assert_eq!(
@@ -421,14 +419,10 @@ fn desktop_renderer_selection_is_explicit() {
                 false,
             );
             let reason = result["diagnostics"][0]["message"].as_str().unwrap();
-            if name == "gpu" && !cfg!(windows) {
-                assert!(reason.contains("GPU desktop rendering requires Windows"));
-            } else {
-                assert!(
-                    reason.contains("Ruvis development crate missing"),
-                    "{reason}"
-                );
-            }
+            assert!(
+                reason.contains("Ruvis development crate missing"),
+                "{reason}"
+            );
         }
     }
     fs::remove_dir_all(dir).unwrap();
@@ -449,7 +443,7 @@ fn package_default_scenario_does_not_conflict_with_matrix() {
         &root,
         "matrix-fixture",
         "entry='src/App.rv'\nscenario='default.json'",
-        "<template><window><text>Test</text></window></template>",
+        "<template><text>Test</text></template>",
     );
     let dir = root.join("matrix-fixture");
     fs::write(dir.join("default.json"), "[]").unwrap();
@@ -508,7 +502,7 @@ fn font_only_package_and_typed_assets() {
         &root,
         "consumer",
         "entry='src/App.rv'\n[dependencies]\nfaces={path='../faces'}",
-        "<script lang=\"rust\">type State=i32;</script><template><window><div/></window></template>",
+        "<script lang=\"rust\">type State=i32;</script><template><div/></template>",
     );
     let consumer = root.join("consumer");
     for private in [false, true] {
@@ -545,7 +539,7 @@ fn workspace_resolves_only_public_components_and_tracks_resources() {
         &root,
         "kit",
         "entry='src/App.rv'\ncomponents={Card='src/Card.rv'}",
-        "<template><window><text>Independent</text></window></template>",
+        "<template><text>Independent</text></template>",
     );
     let kit = root.join("kit/src");
     fs::write(kit.join("Card.rv"),r#"<script lang="rust">use crate::views::Label;type State=i32;</script><template><div><Label/></div></template>"#).unwrap();
@@ -554,7 +548,7 @@ fn workspace_resolves_only_public_components_and_tracks_resources() {
         "<template><text>FromKit</text></template>",
     )
     .unwrap();
-    let body = r#"<script lang="rust">use my_kit::views::Card as Tile;type State=i32;</script><template><window><Tile/></window></template>"#;
+    let body = r#"<script lang="rust">use my_kit::views::Card as Tile;type State=i32;</script><template><Tile/></template>"#;
     package(
         &root,
         "client",
@@ -602,7 +596,7 @@ fn init_preserves_sources_and_tasks_are_explicit() {
     )
     .unwrap();
     fs::write(root.join("src/lib.rs"), "pub fn keep() {}").unwrap();
-    fs::write(root.join("App.vue"), "<template><window/></template>").unwrap();
+    fs::write(root.join("App.vue"), "<template></template>").unwrap();
     fs::write(root.join("AGENTS.md"), "Keep project rules").unwrap();
     cli(&root, &["init"], true);
     assert_eq!(
@@ -639,7 +633,7 @@ fn export_only_package_checks_nested_imports_and_rejects_bad_metadata() {
         &root,
         "kit",
         "components={View='src/View.rv'}",
-        "<template><window/></template>",
+        "<template></template>",
     );
     let kit = root.join("kit");
     let file = kit.join("src/View.rv");
@@ -675,7 +669,7 @@ fn packaged_sources_are_consumable_without_the_original_project() {
         &root,
         "widgets",
         "entry='src/App.rv'\ncomponents={Notice='src/Notice.rv'}",
-        "<template><window><text>DemoOnly</text></window></template>",
+        "<template><text>DemoOnly</text></template>",
     );
     let kit = root.join("widgets");
     fs::create_dir(kit.join("assets")).unwrap();
@@ -701,7 +695,7 @@ fn packaged_sources_are_consumable_without_the_original_project() {
         &root,
         "reader",
         "entry='src/App.rv'\n[dependencies]\nwidgets={path='../output/package/widgets-0.1.0'}",
-        r#"<script lang="rust">use widgets::views::Notice;type State=i32;</script><template><window><Notice/></window></template>"#,
+        r#"<script lang="rust">use widgets::views::Notice;type State=i32;</script><template><Notice/></template>"#,
     );
     let result = cli(&root.join("reader"), &["emit"], true);
     assert_eq!(result["assets"][0]["key"], "widgets@0.1.0/@assets/logo.txt");
@@ -717,7 +711,7 @@ fn named_text_export_projects_text_and_preserves_primitive_scope() {
         &root,
         "kit",
         "components={Text='src/Body.rv'}",
-        "<template><window/></template>",
+        "<template></template>",
     );
     fs::write(
         root.join("kit/src/Body.rv"),
@@ -730,7 +724,7 @@ fn named_text_export_projects_text_and_preserves_primitive_scope() {
         "consumer",
         "entry='src/App.rv'\n[dependencies]\nkit={path='../kit'}",
         r#"<script lang="rust">use kit::views::Text; #[derive(Default)] struct State {count:i32}
-</script><template><window><Text tone="quiet"><text>Projected</text></Text><Text><text>{{count}}</text></Text></window></template>"#,
+</script><template><Text tone="quiet"><text>Projected</text></Text><Text><text>{{count}}</text></Text></template>"#,
     );
     let dir = root.join("consumer");
     let data = cli(&dir, &["inspect", "kit::Text"], true);
@@ -751,20 +745,16 @@ fn builtin_tags_are_case_sensitive() {
         &root,
         "app",
         "entry='src/App.rv'",
-        "<template><Window/></template>",
+        "<template><window/></template>",
     );
     let dir = root.join("app");
     let app = dir.join("src/App.rv");
     assert!(
         cli(&dir, &["check"], false)
             .to_string()
-            .contains("built-in <window>")
+            .contains("Unsupported element <window>")
     );
-    fs::write(
-        &app,
-        "<template><window><Text>Hello</Text></window></template>",
-    )
-    .unwrap();
+    fs::write(&app, "<template><Text>Hello</Text></template>").unwrap();
     assert!(
         cli(&dir, &["check"], false)
             .to_string()
@@ -775,7 +765,7 @@ fn builtin_tags_are_case_sensitive() {
         "<template><div><slot/></div></template>",
     )
     .unwrap();
-    fs::write(&app,r#"<script lang="rust">use crate::views::Frame as Window; type State=i32;</script><template><window><Window><text>Hello</text></Window></window></template>"#).unwrap();
+    fs::write(&app,r#"<script lang="rust">use crate::views::Frame as Window; type State=i32;</script><template><Window><text>Hello</text></Window></template>"#).unwrap();
     cli(&dir, &["emit"], true);
     fs::remove_dir_all(root).unwrap();
 }
@@ -839,10 +829,10 @@ struct State {icon:String,caption:String}
 fn init()->State{State{icon:"tools/mark.svg".into(),caption:"Count 2".into()}}
 impl State {fn change(&mut self){self.icon="ui/local.svg".into();self.caption="Count 3".into();}}
 </script>
-<template><window width="320px" height="240px">
+<template width="320px" height="240px">
 <Tile/><Local/><img :src="icon" alt="Dynamic" width="16px" height="16px"/><img src="tools/mark.svg" alt="Public" width="16px" height="16px"/>
 <button class="action" @click="change()">{{ caption }}</button>
-</window></template><style scoped>@import "tools/theme.css";@import "ui/layout.css";</style>"#,
+</template><style scoped>@import "tools/theme.css";@import "ui/layout.css";</style>"#,
     );
     let shared = root.join("app/shared");
     fs::create_dir(&shared).unwrap();
@@ -962,7 +952,7 @@ fn ui_only_host_contract() {
         let edited = cli(&dir, &guard, false);
         assert_eq!(edited["hostMatches"], false);
         assert_eq!(edited["diagnostics"][0]["code"], "RV9017");
-        fs::write(&entry, "<template><window>").unwrap();
+        fs::write(&entry, "<template>").unwrap();
         cli(&dir, &guard, false);
         fs::write(&entry, original).unwrap();
         cli(&dir, &guard, true);

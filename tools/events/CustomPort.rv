@@ -1,8 +1,8 @@
-<template><window width="400px" height="250px">
+<template width="400px" height="250px">
  <div @notify="seen"><span id="port" @notify="receive" @other="wrong">Target</span></div>
  <button @click="send">Send</button>
  <text>Log {{ log }}.</text>
-</window></template>
+</template>
 <script lang="rust">
 #[derive(Default)]
 struct State { log:String }

@@ -61,7 +61,7 @@ def run(name, lang, engine, content, scenario):
     code = rust
 
     styles = "<style scoped>b { font-weight: 500 }</style>" if name == "blocks" else ""
-    source.write_text(f"<template><window>{content}</window></template>{code}{styles}", encoding="utf8")
+    source.write_text(f"<template>{content}</template>{code}{styles}", encoding="utf8")
     path = prefix.with_suffix(".json")
     path.write_text(json.dumps(scenario), encoding="utf8")
     cmd = [cli, "test", source, "--scenario", path, "--engine", engine, "--json"]

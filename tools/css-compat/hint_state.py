@@ -21,8 +21,8 @@ body {margin:0}
 .field::placeholder {color:green;opacity:1}
 .field:not(:-ms-input-placeholder) {height:52px}
 """
-    (out/"App.rv").write_text('<template><window width="320px" height="160px">' + native +
-                               '</window></template>' + script + '<style src="state.css"></style>',encoding="utf8")
+    (out/"App.rv").write_text('<template width="320px" height="160px">' + native +
+                               '</template>' + script + '<style src="state.css"></style>',encoding="utf8")
     (out/"state.css").write_text(css,encoding="utf8")
     standard = css.replace(":-moz-placeholder",":placeholder-shown").replace(":-ms-input-placeholder",":placeholder-shown")
     steps = []

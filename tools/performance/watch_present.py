@@ -58,8 +58,8 @@ def main():
         content = siblings + extra
         if args.nested:
             content = "<div>" + content + "</div><button aria-label='End'/>"
-        source.write_text(f"""<template><window title="Ruvue watch measurement" width="480px" height="320px">
-<div class="hot">Revision {number} {{{{ state }}}}</div>{content}</window></template>
+        source.write_text(f"""<template title="Ruvue watch measurement" width="480px" height="320px">
+<div class="hot">Revision {number} {{{{ state }}}}</div>{content}</template>
 <script lang="rust">type State=i32; fn init()->State{{0}}</script>
 <style src="./style.css"></style>""", encoding="utf8")
 

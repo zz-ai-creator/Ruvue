@@ -6,12 +6,12 @@ function next() { step.value += 1 }
 function finish() {}
 </script>
 <template>
-  <window width="400px" height="240px">
+  <div data-viewport width="400px" height="240px">
     <button v-if="step === 0" @click="next()">Open</button>
     <button v-if="step === 1" class="moving" @pointerover="over()" @animationend.self="finish()" @click="next()">Moving</button>
     <button v-if="step === 2">Static</button>
     <text>Seen {{ seen }}!</text>
-  </window>
+  </div>
 </template>
 <style>
 button {position:absolute;top:16px;left:16px;width:100px;height:40px;background-color:#ffffff;}

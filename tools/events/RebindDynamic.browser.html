@@ -1,12 +1,12 @@
 <template>
-<window width="480px" height="480px">
+<div data-viewport width="480px" height="480px">
 <button @click="fire">Fire</button>
 <button @click="toggle">Switch</button>
 <button @click="insert">Insert</button>
 <span v-if="shown">Before</span>
 <button id="target" @[kind]="record" @notify.once="first">Target</button>
 <text>Log{{ log }}</text>
-</window>
+</div>
 </template>
 <script>
 const kind=ref("click")

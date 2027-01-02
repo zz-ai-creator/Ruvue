@@ -11,7 +11,7 @@ args = parser.parse_args()
 here = Path(__file__).parent
 fixture = (here / "ScrollFocus.rv").read_text(encoding="utf8")
 style = fixture.split("<style scoped>")[1].split("</style>")[0]
-markup = fixture.split('<window width="320px" height="240px">')[1].split("</window>")[0]
+markup = fixture.split("<template",1)[1].split(">",1)[1].split("</template>")[0]
 markup = markup.replace('<div class="space"/>', '<div class="space"></div>')
 steps = json.loads((here / "scrollfocus.json").read_bytes())
 

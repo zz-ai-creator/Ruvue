@@ -6,12 +6,10 @@ impl State {
     fn summary(&self)->String{format!("Elapsed {}",self.n)}
 }
 </script>
-<template>
-  <window width="800px" height="400px">
+<template width="800px" height="400px">
     <button class="box" @animationend="note($event.elapsedTime)">Move</button>
     <text>{{ summary }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .box {
   position: absolute; left: 320px; top: 80px;

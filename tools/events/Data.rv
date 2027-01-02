@@ -12,8 +12,7 @@ impl State {
     fn message(&self)->String {format!("Log{}",self.log)}
 }
 </script>
-<template>
-  <window width="640px" height="200px">
+<template width="640px" height="200px">
     <div class="region" :draggable="enabled"
         @dragstart.capture="$event.dataTransfer.effectAllowed = 'copyMove'"
         @dragstart="$event.dataTransfer.setData('Text', 'Parcel')"
@@ -23,6 +22,5 @@ impl State {
         @drop.prevent="receive($event.dataTransfer)">Target</div>
     <text>{{ message }}</text>
     <button @click="toggle()">Toggle</button>
-  </window>
-</template>
+  </template>
 <style>.region {width:180px;height:60px;background:#aaaaaa;}</style>

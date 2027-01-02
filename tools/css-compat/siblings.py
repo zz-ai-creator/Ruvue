@@ -23,9 +23,9 @@ def prepare(browser, out, options):
     source = (root / "Siblings.rv").read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
     if ("--flex" in options):
         # Exercise inline-grid blockification separately from inline layout.
-        source = source.replace(b"<style>", b"<style>window {display:flex;flex-direction:column;align-items:flex-start;}")
+        source = source.replace(b"<style>", b"<style>body {display:flex;flex-direction:column;align-items:flex-start;}")
     (out / "App.rv").write_bytes(source)
-    markup = source.decode().split("<template>")[1].split("</template>")[0]
+    markup = source.decode().split("<template",1)[1].split(">",1)[1].split("</template>")[0]
     css = source.decode().split("<style>")[1].split("</style>")[0]
     frames = [
         ("initial", [], False),

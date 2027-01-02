@@ -1,5 +1,4 @@
-<template>
-  <window width="640px" height="280px" class="page">
+<template width="640px" height="280px" class="page">
     <div class="field" aria-label="Field">
       <div class="icon flexLayout" aria-label="Icon" />
       <div class="body flexLayout" aria-label="Body" />
@@ -14,8 +13,7 @@
       <div class="track flexLayout" aria-label="Flexible" />
     </div>
     <div class="meter flexLayout" aria-label="Meter" />
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .page {

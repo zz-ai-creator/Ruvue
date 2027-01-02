@@ -9,11 +9,9 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="400px" height="320px">
+<template width="400px" height="320px">
     <ToggleField label="Missing" @click="consume"/>
     <ToggleField label="Off" :checked="false" @click="consume"/>
     <ToggleField label="On" :checked="true" @click="consume"/>
     <text>Calls {{ count }}</text>
-  </window>
-</template>
+  </template>

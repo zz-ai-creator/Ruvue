@@ -10,8 +10,7 @@ fn edited(s:&mut State,value:String){s.report=format!("Edited {value}")}
 fn record(s:&mut State,label:String,n:i32){s.report=format!("{label} {n}")}
 fn toggle(s:&mut State){s.locked=!s.locked}
 </script>
-<template>
-  <window class="theme" lang="en" dir="ltr" title="Component playground" width="540px" height="440px">
+<template class="theme" lang="en" dir="ltr" title="Component playground" width="540px" height="440px">
     <text class="heading">Profile</text>
     <Entry v-model="username" @update:modelValue="edited" :locked="locked"/>
     <text :text="profile"/>
@@ -26,8 +25,7 @@ fn toggle(s:&mut State){s.locked=!s.locked}
     <text>{{ clicks }}</text>
     <Picker/>
     <Picker/>
-  </window>
-</template>
+  </template>
 <style scoped>
 .theme { background: #f5f8fa; padding: 24px; gap: 10px; color: #132945; font-size: 16px; --accent: #17675f; font-family: "Segoe UI", sans-serif; }
 .heading { font-size: 24px; font-weight: 700; }

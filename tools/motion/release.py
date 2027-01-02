@@ -11,9 +11,9 @@ out.mkdir(exist_ok=True, parents=True)
 (out / "App.rv").write_text("""<script lang="rust">
 type State = ();
 </script>
-<template><window width="160px" height="100px"><button aria-label="Test">Test</button></window></template>
+<template width="160px" height="100px"><button aria-label="Test">Test</button></template>
 <style>
-window { padding: 12px; background: white; }
+body { padding: 12px; background: white; }
 button { width: 100px; height: 40px; background: red; border: none; transition: opacity 100ms; }
 button:active { translate: 0 4px; }
 </style>""")

@@ -9,9 +9,7 @@ fn init() -> State {
     }
 }
 </script>
-<template>
-  <window width="360px" height="240px">
+<template width="360px" height="240px">
     <div v-for="r in rows" :key="r.id"><text>{{ r.title }}</text><text>{{ r.path }}</text></div>
     <div v-for="link in links" :key="link.id"><text>{{ link.name }}</text></div>
-  </window>
-</template>
+  </template>

@@ -1,10 +1,8 @@
-<template>
-  <window title="Web readiness" width="320px" height="240px">
+<template title="Web readiness" width="320px" height="240px">
     <canvas id="plot" class="chart"/>
     <button @click="start()">Start</button>
     <text>observed {{ count }}</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { count:i32 }

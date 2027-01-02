@@ -212,7 +212,7 @@ fn inline_children_key(node: &UiNode, out: &mut Vec<u8>) {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub(super) struct Tables {
     pub styles: Arc<[crate::style::Style]>,
     pub live: Arc<[crate::style::Style]>,
@@ -580,7 +580,10 @@ impl<'a> Pass<'a> {
         } else {
             self.next.timings.computed += 1;
         }
-        if inputs.is_empty() || !self.enabled() {
+        // The viewport reads body paint. Always recalculate it, then compare
+        // its complete output before authorising reuse of any descendant.
+        let viewport = id == 0 && inputs.is_empty();
+        if (inputs.is_empty() && !viewport) || !self.enabled() {
             return;
         }
         // Include the worst-case array of encoded variant references. The

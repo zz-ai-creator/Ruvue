@@ -9,8 +9,7 @@ impl State {
     fn record(&mut self,ty:String){self.log.push_str(&ty);}
 }
 </script>
-<template>
-  <window width="500px" height="400px">
+<template width="500px" height="400px">
     <button @click="insert()">Insert</button>
     <button @click="mount()">Mount</button>
     <button @click="toggle()">Switch</button>
@@ -19,6 +18,5 @@ impl State {
       <button id="target" @click.capture.once="once()" @[name].once="record($event.type)">Target</button>
     </div>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>
 <style scoped>button {height:32px;width:120px;}</style>

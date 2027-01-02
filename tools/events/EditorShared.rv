@@ -53,8 +53,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="700px" height="680px">
+<template width="700px" height="680px">
     <input aria-label="Name" id="name" :class="{ active: active }" v-model="model" @keydown.prevent="key" @input="typed" @change="changed"/>
     <textarea aria-label="Memo" id="memo" :class="{ active: active }" v-model="model" @input="typed" @change="changed"></textarea>
     <div @input="parent">
@@ -72,8 +71,7 @@ impl State {
     <text>Notices {{ notices }}!</text>
     <text>Trace {{ trace }}!</text>
     <text>Other {{ other }}!</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 .active { color: #153456; }
 </style>

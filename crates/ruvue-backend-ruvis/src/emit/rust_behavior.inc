@@ -12,6 +12,7 @@ impl Component for Instance {
     // @lifecycle
     // @task_impl
     fn direct_fields(&self)->bool {true}
+    fn has_getters(&self)->bool { /* @has_getters */ }
     fn is_getter(&self,index:usize)->bool { [/* @getters */].contains(&index) }
     fn update(&mut self,props:&[Scalar])->Result<()>{
         let next=Parameters::from_values(props)?;
@@ -60,7 +61,7 @@ impl Component for Instance {
         }
     }
 }
-pub(in super::super) fn create(values:&[Scalar])->Result<Box<dyn Component>>{
+pub(in super::super) fn create(values:&[Scalar],_host:&super::super::ruvue_runtime::app::Host)->Result<Box<dyn Component>>{
     let params=Parameters::from_values(values)?;
     let state=/* @init */;
     Ok(Box::new(Instance(/* @slot */,params /* @task_init */)))

@@ -1,12 +1,10 @@
-<template>
-  <window title="Counter" width="320px" height="180px">
+<template title="Counter" width="320px" height="180px">
     <div class="stack">
       <text>Count {{ state.count }}</text>
       <text>Double {{ doubled }}</text>
       <button @click="increment()">Increment</button>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State {

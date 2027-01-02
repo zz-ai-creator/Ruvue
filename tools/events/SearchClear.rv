@@ -11,8 +11,7 @@ impl State {
     fn blocked_key(&mut self){self.log.push('K')}
 }
 </script>
-<template>
-  <window width="420px" height="300px">
+<template width="420px" height="300px">
     <button @click="show()">Open</button>
     <text>Result{{ log }}!</text>
     <dialog v-model="opened" width="100%" height="100%" @cancel="cancelled()">
@@ -22,5 +21,4 @@ impl State {
         <text>Seen{{ log }}!</text><text>Query={{ value }}!</text><text>Locked={{ blocked }}!</text>
       </div>
     </dialog>
-  </window>
-</template>
+  </template>

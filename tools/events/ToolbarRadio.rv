@@ -1,5 +1,4 @@
-<template>
-  <window title="Roles" width="300px" height="160px">
+<template title="Roles" width="300px" height="160px">
     <div role="toolbar" aria-label="Format" @click="select">
       <div role="radiogroup" aria-label="Alignment">
         <button type="button" role="radio" id="tags" :aria-checked="checked" :name="group" :value="item" :tabindex="zero">Tags</button>
@@ -9,8 +8,7 @@
       </div>
     </div>
     <span>Selection {{ log }}.</span>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { log: String, checked: bool }

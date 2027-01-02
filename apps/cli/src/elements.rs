@@ -16,16 +16,6 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     let tag = canonical.as_str();
     let layout = ruvue_compiler::elements::layout_tag(tag);
     let (fields, text, elements, mut data) = match layout {
-        "window" => (
-            "title width height tab-boundary @resize @fullscreenchange @fullscreenerror",
-            false,
-            true,
-            json!({
-                "defaults":{"display":"flex","flexDirection":"column","tab-boundary":"exit"},
-                "tabBoundaries":["exit","cycle","stop"],
-                "limitations":["Use one application root. Set window dimensions in integer pixels."]
-            }),
-        ),
         "div" => (
             "@click @keydown @keyup disabled :disabled aria-label accessible-label role aria-modal dismiss-focus aria-pressed aria-expanded aria-selected aria-multiselectable aria-activedescendant aria-controls aria-owns aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex autofocus",
             true,
@@ -331,14 +321,12 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     }
     if !matches!(layout, "br" | "option") {
         add("data-*");
-        if tag != "window" {
-            add("title");
-        }
+        add("title");
         if layout != "span" {
             for key in ["aria-hidden", "aria-busy", "aria-description", ":data-*"] {
                 add(key);
             }
-            if !matches!(tag, "window" | "dialog") {
+            if tag != "dialog" {
                 add("hidden");
                 add(":hidden");
             }
@@ -460,7 +448,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
         data["limitations"].as_array_mut().unwrap().push(json!("Search, email, url and tel use the plain text editor. No validation or special keyboard. Indeterminate controls checkbox presentation independently of the boolean model."));
     }
     if !matches!(layout, "span" | "br" | "option") {
-        data["limitations"].as_array_mut().unwrap().push(json!("Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."));
+        data["limitations"].as_array_mut().unwrap().push(json!("Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip."));
     }
     if matches!(tag, "button" | "div") {
         data["pointerGestures"] = json!({

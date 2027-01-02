@@ -1,0 +1,1 @@
+<template><div>Preview {{value}}</div></template>

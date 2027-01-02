@@ -20,7 +20,7 @@ with sync_playwright() as pw:
         page = browser.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.set_content('<main id="app">' + template.replace("<window ", "<div ").replace("</window>", "</div>") + "</main>")
+        page.set_content('<main id="app">' + template + "</main>")
         if mode == "vue":
             page.add_script_tag(path=str(VUE))
         page.evaluate("""vue=>{

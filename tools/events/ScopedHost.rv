@@ -1,5 +1,4 @@
-<template>
-  <window title="Scoped" width="480px" height="380px">
+<template title="Scoped" width="480px" height="380px">
     <div class="body">
       <ScopedTrigger hint-id="help">
         <template #default="trigger">
@@ -9,8 +8,7 @@
       <ScopedTrigger hint-id="other"><button>Other</button></ScopedTrigger>
       <text>Visits {{ visits }}</text>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::{ScopedTrigger,TriggerButton};
 #[derive(Default)] struct State { visits:i32 }

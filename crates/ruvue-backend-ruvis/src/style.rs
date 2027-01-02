@@ -733,7 +733,7 @@ fn has_computed_reset(key: &str, node: &UiNode, features: crate::RendererFeature
         "box-shadow" => node.tag != "text",
         k if corner_radius(k) || edges::property(k) => true,
         "background-image" => node.tag != "text",
-        "mask-image" | "mask" => node.tag != "window",
+        "mask-image" | "mask" => node.tag != "$document",
         "inset-inline" | "inset-inline-start" | "inset-inline-end" | "inset-block"
         | "inset-block-start" | "inset-block-end" | "left" | "top" | "bottom" | "right"
         | "color" | "opacity" | "font" | "font-size" | "font-family" | "font-weight"
@@ -1499,7 +1499,7 @@ impl CascadeMemo {
         // Synthetic ancestors, nested text, scopes and starting styles have
         // their own cascades and must keep the full environment.
         node.source_tag != "$viewport"
-            && !(node.root && node.source_tag == "window")
+            && !(node.root && node.tag == "$document")
             && !node.inline_children.iter().any(|c| c.tag == "span")
             && !rules.iter().any(|r| r.starting || r.css_scope.is_some())
     }
@@ -2096,8 +2096,8 @@ impl Style {
             return Ok(canvas);
         }
         let document;
-        let parent = if node.root && node.source_tag == "window" && parent.is_none() {
-            let mut ancestor = UiNode {
+        let parent = if node.root && node.tag == "$document" && parent.is_none() {
+            let ancestor = UiNode {
                 imported: false,
                 source_tag: "html".into(),
                 tag: "div".into(),
@@ -2117,22 +2117,12 @@ impl Style {
             // Only environment flags apply to the document ancestors.
             let environment = state & DOCUMENT_ENVIRONMENT;
             let html = Self::cascade(&ancestor, rules, None, &[], environment, viewport, None)?;
-            ancestor.source_tag = "body".into();
-            ancestor.root = false;
-            document = Self::cascade(
-                &ancestor,
-                rules,
-                Some(&html),
-                &[],
-                environment,
-                viewport,
-                None,
-            )?;
+            document = html;
             Some(&document)
         } else {
             parent
         };
-        let font_root = node.source_tag == "html" || node.root && node.source_tag != "window";
+        let font_root = node.source_tag == "html" || node.root && node.tag != "$document";
         let mut style = Self::inherited(parent);
         if node.source_tag == "html" {
             style.basis = [
@@ -2151,12 +2141,6 @@ impl Style {
         style.paths.retain(|path| !path.ends_with('>'));
         if node.source_tag == "html" {
             style.layout.insert("flex_shrink".into(), "0.0".into());
-        }
-        if node.source_tag == "window" && !node.root {
-            style
-                .layout
-                .insert("display".into(), "Display::Block".into());
-            style.visible_overflow = [true; 2];
         }
         style.browser_defaults(node, state);
         if viewport.features.editor_metrics && crate::elements::is_editor(node) {
@@ -4106,7 +4090,7 @@ impl Style {
         // A normal-flow auto block fills its containing block after margins.
         let fills = !style.atomic_inline
             && !node.root
-            && matches!(node.tag.as_str(), "div" | "window" | "form")
+            && matches!(node.tag.as_str(), "div" | "$document" | "form")
             && (node.source_tag == "html" || parent.is_some_and(Self::block_container))
             && style.layout.get("size.width").is_none_or(|x| x == "auto()")
             && !style
@@ -4542,7 +4526,7 @@ impl Style {
                 return Some(());
             }
             "direction" => direction(v)?,
-            "mask-image" | "mask" if node.tag != "window" => {
+            "mask-image" | "mask" if node.tag != "$document" => {
                 let current = self
                     .text_alpha
                     .map_or((self.color.unwrap_or(0), 255), |c| (c >> 8, c as u8));
@@ -4569,7 +4553,7 @@ impl Style {
                 self.effects.opacity = Some((n <= 1.).then_some(n)?);
                 return Some(());
             }
-            "z-index" if node.tag != "window" => {
+            "z-index" if node.tag != "$document" => {
                 self.effects.z = if v == "auto" {
                     None
                 } else {
@@ -4997,7 +4981,7 @@ impl Style {
                         && !node.root
                         && !matches!(
                             node.source_tag.as_str(),
-                            "html" | "body" | "window" | "dialog"
+                            "html" | "body" | "$document" | "dialog"
                         )
                         && node.attribute("popover").is_none() =>
                 {
@@ -5915,9 +5899,9 @@ fn matches_simple(
         // Candidate filtering runs before the two document contexts exist.
         // During the cascade only their own element selectors may match.
         Some("html" | "body" | "root")
-            if node.root && matches!(node.source_tag.as_str(), "window" | "$viewport") =>
+            if node.root && matches!(node.source_tag.as_str(), "body" | "$viewport") =>
         {
-            state.is_none()
+            state.is_none() || (atom == "@body" && node.source_tag == "body")
         }
         Some("root") => node.root || node.source_tag == "html",
         Some("scope" | "scope-self" | "*") => true,
@@ -6182,8 +6166,8 @@ mod selector_list_tests {
 
     #[test]
     fn scoped_rules_use_proximity_after_specificity_and_exclude_the_limit() {
-        let c=ruvue_compiler::compile(r#"<template><window><div class="outer"><div class="inner"><div class="box"/><div class="stop box"><div class="box"/><div class="inner"><div class="box"/></div></div>
-        </div></div></window></template><style>
+        let c=ruvue_compiler::compile_entry(r#"<template><div class="outer"><div class="inner"><div class="box"/><div class="stop box"><div class="box"/><div class="inner"><div class="box"/></div></div>
+        </div></div></template><style>
         @scope (.inner) to (.stop) {
             :scope {padding-top:8px}
             :where(:scope) {padding-left:11px}
@@ -6223,9 +6207,9 @@ mod selector_list_tests {
 
     #[test]
     fn registered_properties_compute_before_dependents_and_reset_on_descendants() {
-        let c=ruvue_compiler::compile(r#"<template><window><div class="box"><div class="inner"/></div></window></template>
+        let c=ruvue_compiler::compile_entry(r#"<template><div class="box"><div class="inner"/></div></template>
         <style>
-        window {--angle:.5turn;--amount:75%;--count:6}
+        body {--angle:.5turn;--amount:75%;--count:6}
         .box {--amount:bad; --ref:var(--amount,20%); width:var(--ref);--angle:inherit;--count:var(--count)}
         .inner {--amount:calc(var(--count) * 1%);width:var(--amount);--mixed:calc(5% + 0px)}
         @property --mixed {syntax:"<percentage>"; inherits:false; initial-value:20%}
@@ -6255,11 +6239,10 @@ mod selector_list_tests {
             r#"syntax:"<percentage>";inherits:true;initial-value:var(--n)"#,
             r#"syntax:"<number>";inherits:false"#,
         ] {
-            let source = format!(
-                "<template><window/></template><style>@property --value {{{invalid}}}</style>"
-            );
+            let source =
+                format!("<template></template><style>@property --value {{{invalid}}}</style>");
             assert!(
-                ruvue_compiler::compile(&source, std::path::Path::new(".")).is_err(),
+                ruvue_compiler::compile_entry(&source, std::path::Path::new(".")).is_err(),
                 "{invalid}"
             );
         }
@@ -6356,7 +6339,7 @@ mod selector_list_tests {
             ("red", false),
             ("var(--wrong,1cqw)", false),
         ] {
-            let mut c=ruvue_compiler::compile(&format!(r#"<template><window><div class="item"/></window></template><style>.item{{width:13px;--x:red;--bad:1;width:{value}}}</style>"#),std::path::Path::new(".")).unwrap();
+            let mut c=ruvue_compiler::compile_entry(&format!(r#"<template><div class="item"/></template><style>.item{{width:13px;--x:red;--bad:1;width:{value}}}</style>"#),std::path::Path::new(".")).unwrap();
             let warnings = ruvue_css::CssWarnings::default();
             for rule in &mut c.styles {
                 rule.origin = Some("dimension.css".into());
@@ -6382,8 +6365,8 @@ mod selector_list_tests {
 
     #[test]
     fn invalid_interaction_variables_use_computed_defaults() {
-        let mut c = ruvue_compiler::compile(r#"<template><window><div class="box"/></window></template>
-          <style>window { cursor: grab; pointer-events:none }
+        let mut c = ruvue_compiler::compile_entry(r#"<template><div class="box"/></template>
+          <style>body { cursor: grab; pointer-events:none }
           .box { cursor: pointer; pointer-events:auto; user-select:none; --empty: ; }
           .box { cursor:var(--missing); pointer-events:var(--empty,auto); user-select:var(--missing); }</style>"#,
           std::path::Path::new(".")).unwrap();
@@ -6415,7 +6398,7 @@ mod selector_list_tests {
 
     #[test]
     fn missing_paint_variables_reset_only_the_winning_properties() {
-        let mut c = ruvue_compiler::compile(r#"<template><window><div class="box"/></window></template>
+        let mut c = ruvue_compiler::compile_entry(r#"<template><div class="box"/></template>
             <style>.box {direction:rtl; color:blue; border:7px solid red; border-radius:9px; box-shadow:1px 2px black; --empty: ;}
             .box {border-width:var(--absent);border-inline-start:var(--empty, solid red);
                 border-color:var(--absent); border-start-end-radius:var(--absent);
@@ -6438,8 +6421,8 @@ mod selector_list_tests {
 
     #[test]
     fn computed_spacing_resets_only_the_affected_axes() {
-        let mut c = ruvue_compiler::compile(
-            r#"<template><window><div class="box"/></window></template>
+        let mut c = ruvue_compiler::compile_entry(
+            r#"<template><div class="box"/></template>
             <style>.box {direction:rtl; margin:10px; padding:12px; gap:4px 8px; --blank: ;}
             .box {margin-inline-start:var(--missing); padding-block:var(--blank); row-gap:unset; padding-left:initial}</style>"#,
             std::path::Path::new("."),
@@ -6467,9 +6450,9 @@ mod selector_list_tests {
 
     #[test]
     fn empty_substitution_resets_external_height_and_inherits_family() {
-        let mut c = ruvue_compiler::compile(
-            r#"<template><window><div class="box"/></window></template>
-            <style>window {font-family:Verdana}
+        let mut c = ruvue_compiler::compile_entry(
+            r#"<template><div class="box"/></template>
+            <style>body {font-family:Verdana}
             .box {--blank: ;font-family:Arial;height:64px}
             .box {font-family:var(--blank,Times);height:var(--blank,24px)}</style>"#,
             std::path::Path::new("."),
@@ -6528,10 +6511,10 @@ mod selector_list_tests {
             "body{font-size:75%;color:blue;--tone:blue} html{font-size:125%;color:red!important;--tone:red}",
         ] {
             let src = format!(
-                r#"<template><window><div/></window></template>
+                r#"<template><div/></template>
                 <style>{css} div {{width:6rem; height:2em; background-color:var(--tone)}}</style>"#
             );
-            let c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+            let c = ruvue_compiler::compile_entry(&src, std::path::Path::new(".")).unwrap();
             let refs = c.styles.iter().collect::<Vec<_>>();
             let host = Style::lower(&c.root, &refs, None, &[], 0, 800.).unwrap();
             assert_eq!(
@@ -6548,8 +6531,8 @@ mod selector_list_tests {
 
     #[test]
     fn document_keywords_restore_parent_tokens_and_reset_font_size() {
-        let c = ruvue_compiler::compile(
-            r#"<template><window><div/></window></template>
+        let c = ruvue_compiler::compile_entry(
+            r#"<template><div/></template>
             <style>html {font-size:20px;--a:red;--b:red}
             body {font-size:initial;--a:blue;--a:inherit;--b:initial}
             div {padding:1em 1rem; color:var(--a); background-color:var(--b,blue)}</style>"#,
@@ -6566,13 +6549,13 @@ mod selector_list_tests {
     }
 
     #[test]
-    fn window_override_preserves_document_rem_and_ancestor_edges() {
-        let c = ruvue_compiler::compile(
-            r#"<template><window><div/></window></template>
+    fn body_override_preserves_document_rem_and_ancestor_edges() {
+        let c = ruvue_compiler::compile_entry(
+            r#"<template><div/></template>
             <style>:root {font-size:1.25rem;--src:red;--snapshot:var(--src)}
-            body {font-size:inherit;--src:blue} window {font-size:1.5rem}
-            html > body > window > div {padding:1rem 1em;background-color:var(--snapshot)}
-            body > div {background-color:blue}</style>"#,
+            body {--src:blue;font-size:1.5rem}
+            html > body > div {padding:1rem 1em;background-color:var(--snapshot)}
+            html > div {background-color:blue}</style>"#,
             std::path::Path::new("."),
         )
         .unwrap();
@@ -6587,8 +6570,8 @@ mod selector_list_tests {
 
     #[test]
     fn document_font_is_inherited_through_a_control_reset() {
-        let c = ruvue_compiler::compile(
-            r#"<template><window><div><button>Text</button></div></window></template>
+        let c = ruvue_compiler::compile_entry(
+            r#"<template><div><button>Text</button></div></template>
             <style>:root {--family: Verdana} body {font-family:var(--family); font-weight:500}
             div {font-weight:600} button {font:inherit}</style>"#,
             std::path::Path::new("."),
@@ -6626,8 +6609,8 @@ mod selector_list_tests {
     }
     #[test]
     fn late_border_color_and_item_blockification() {
-        let c=ruvue_compiler::compile(r#"<template><window><div class="item"/></window></template>
-            <style>window {display:grid} .item {display:inline-grid;border-width:2px;border-color:currentColor;
+        let c=ruvue_compiler::compile_entry(r#"<template><div class="item"/></template>
+            <style>body {display:grid} .item {display:inline-grid;border-width:2px;border-color:currentColor;
             border-style:solid;color:blue} .item:hover { border-style:none }</style>"#,std::path::Path::new(".")).unwrap();
         let refs = c.styles.iter().collect::<Vec<_>>();
         let parent = Style::lower(&c.root, &refs, None, &[], 0, 800.).unwrap();
@@ -6664,8 +6647,8 @@ mod selector_list_tests {
     }
     #[test]
     fn direction_and_concurrent_states_outrank_type_selectors() {
-        let c = ruvue_compiler::compile(
-            r#"<template><window><button class="sample">OK</button></window></template>
+        let c = ruvue_compiler::compile_entry(
+            r#"<template><button class="sample">OK</button></template>
             <style>.sample:dir(ltr){color:red} button.sample {color:blue}
             .sample:active:focus {background-color:red}
             button.sample:focus {background-color:blue}</style>"#,
@@ -6690,10 +6673,10 @@ mod selector_list_tests {
             ("[id=Panel]", 0x008000),
         ] {
             let source = format!(
-                r#"<template><window><button id="Panel" class="sample">Test</button></window></template>
+                r#"<template><button id="Panel" class="sample">Test</button></template>
                 <style>{rule} {{color:red}} button.sample.sample {{color:green}}</style>"#
             );
-            let c = ruvue_compiler::compile(&source, std::path::Path::new(".")).unwrap();
+            let c = ruvue_compiler::compile_entry(&source, std::path::Path::new(".")).unwrap();
             let refs = c.styles.iter().collect::<Vec<_>>();
             let style = Style::lower(&c.root.children[0], &refs, None, &[], 0, 800.).unwrap();
             assert_eq!(style.color, Some(expected), "{rule}");
@@ -6701,8 +6684,8 @@ mod selector_list_tests {
     }
     #[test]
     fn nested_compound_logic_preserves_specificity() {
-        let c = ruvue_compiler::compile(
-            r#"<template><window><button class="sample" disabled>OK</button></window></template>
+        let c = ruvue_compiler::compile_entry(
+            r#"<template><button class="sample" disabled>OK</button></template>
             <style>button:where(.sample):not([title],.other) {color:blue}
             :is(button.sample[disabled],.other) {color:red}
             button.sample { color:green }
@@ -6720,7 +6703,7 @@ mod selector_list_tests {
     }
     #[test]
     fn lang_uses_inherited_subtags_and_local_override() {
-        let c=ruvue_compiler::compile(r#"<template><window><div lang="zh-Hant-TW"><button>One</button><button lang="eng">Two</button></div></window></template>
+        let c=ruvue_compiler::compile_entry(r#"<template><div lang="zh-Hant-TW"><button>One</button><button lang="eng">Two</button></div></template>
             <style>button:lang(en,"ZH-hant"){color:red} button:not(:lang(zh)){color:blue}</style>"#,std::path::Path::new(".")).unwrap();
         let rules = c.styles.iter().collect::<Vec<_>>();
         let group = &c.root.children[0];
@@ -6732,8 +6715,8 @@ mod selector_list_tests {
     }
     #[test]
     fn enabled_is_a_control_state_not_absence_of_disabled() {
-        let c = ruvue_compiler::compile(
-            r#"<template><window><button>Run</button><div/></window></template>
+        let c = ruvue_compiler::compile_entry(
+            r#"<template><button>Run</button><div/></template>
             <style>:enabled {opacity:.5} :not(:enabled){color:blue}</style>"#,
             std::path::Path::new("."),
         )
@@ -6747,7 +6730,7 @@ mod selector_list_tests {
     }
     #[test]
     fn any_link_keeps_attribute_specificity_and_requires_anchor() {
-        let c=ruvue_compiler::compile(r#"<template><window><a href="docs">Read</a><button>More</button></window></template>
+        let c=ruvue_compiler::compile_entry(r#"<template><a href="docs">Read</a><button>More</button></template>
             <style>:any-link{color:red} a{color:green} :where(:any-link){color:blue} button:not(:any-link){color:blue}</style>"#,std::path::Path::new(".")).unwrap();
         let rules = c.styles.iter().collect::<Vec<_>>();
         let color = |node: &UiNode| {
@@ -6763,7 +6746,7 @@ mod selector_list_tests {
     }
     #[test]
     fn selector_lists_keep_function_specificity_and_attributes() {
-        let c=ruvue_compiler::compile(r#"<template><window><button class="sample" disabled>OK</button></window></template>
+        let c=ruvue_compiler::compile_entry(r#"<template><button class="sample" disabled>OK</button></template>
             <style>:where(:root) {font-size:18px} :is(button,[role=button]).sample { color:red }
             button.sample {color:blue} .sample[disabled] {opacity:.5}
             button {background-color:blue} :where(button,[role=button]) {background-color:red}</style>"#,std::path::Path::new(".")).unwrap();
@@ -6784,7 +6767,7 @@ mod selector_list_tests {
 
     #[test]
     fn document_font_and_relative_lengths_follow_computed_sizes() {
-        let c=ruvue_compiler::compile(r#"<template><window><div/></window></template>
+        let c=ruvue_compiler::compile_entry(r#"<template><div/></template>
             <style>html {font-family: Verdana; font-size:125%; --space:.75em}
             div {padding:calc(var(--space) - 1px) 1rem; line-height:150%; font-size:1.2em}</style>"#,std::path::Path::new(".")).unwrap();
         let refs = c.styles.iter().collect::<Vec<_>>();
@@ -7128,9 +7111,9 @@ mod selector_list_tests {
                 ("white-space:normal", true),
             ] {
                 let src = format!(
-                    r#"<template><window><{tag} style="{css}"><span>Open file</span></{tag}></window></template>"#
+                    r#"<template><{tag} style="{css}"><span>Open file</span></{tag}></template>"#
                 );
-                let c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+                let c = ruvue_compiler::compile_entry(&src, std::path::Path::new(".")).unwrap();
                 let refs = c.styles.iter().collect::<Vec<_>>();
                 let node = &c.root.children[0];
                 let parent = Style::lower(node, &refs, None, &[], 0, 640.).unwrap();
@@ -7180,9 +7163,9 @@ mod selector_list_tests {
             ("grid", "button", "display:flex", None),
         ] {
             let src = format!(
-                r#"<template><window><div style="display:{outer}"><{tag} style="{css}">Open file</{tag}></div></window></template>"#
+                r#"<template><div style="display:{outer}"><{tag} style="{css}">Open file</{tag}></div></template>"#
             );
-            let c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+            let c = ruvue_compiler::compile_entry(&src, std::path::Path::new(".")).unwrap();
             let refs = c.styles.iter().collect::<Vec<_>>();
             let node = &c.root.children[0];
             let parent = Style::lower(node, &refs, None, &[], 0, 640.).unwrap();
@@ -7314,7 +7297,7 @@ mod selector_list_tests {
     }
     #[test]
     fn inherited_flex_shorthands_keep_longhand_cascade() {
-        let c = ruvue_compiler::compile(r#"<template><window><div class="parent"><div class="child"/></div></window></template>
+        let c = ruvue_compiler::compile_entry(r#"<template><div class="parent"><div class="child"/></div></template>
         <style>.parent{display:flex;flex-flow:column wrap;flex:2 3 40px;aspect-ratio:2}
         .child{display:flex;flex-flow:inherit;flex-wrap:unset;flex:inherit;flex-shrink:initial;aspect-ratio:inherit}</style>"#,std::path::Path::new(".")).unwrap();
         let refs = c.styles.iter().collect::<Vec<_>>();
@@ -7434,7 +7417,7 @@ mod selector_list_tests {
     }
     #[test]
     fn size_inheritance_uses_computed_units_and_preserves_percentages() {
-        let c = ruvue_compiler::compile(r#"<template><window><div class="parent"><div class="child"/></div></window></template>
+        let c = ruvue_compiler::compile_entry(r#"<template><div class="parent"><div class="child"/></div></template>
         <style>.parent{font-size:20px;width:5em;height:50%;min-inline-size:2em;max-height:50vh}
         .child{font-size:10px;width:75vw;inline-size:inherit;height:inherit;min-width:inherit;max-height:inherit}</style>"#,std::path::Path::new(".")).unwrap();
         let refs = c.styles.iter().collect::<Vec<_>>();
@@ -7511,7 +7494,7 @@ mod selector_list_tests {
 
     #[test]
     fn grid_keywords_keep_line_identity_names_and_implicit_tracks() {
-        let c=ruvue_compiler::compile(r#"<template><window><div class="outer"><div class="inner"/></div></window></template>
+        let c=ruvue_compiler::compile_entry(r#"<template><div class="outer"><div class="inner"/></div></template>
         <style>.outer{display:grid;grid-template-columns:[a] 20px [b] 40px;grid-template-areas:"left right";grid-auto-flow:column dense;grid-auto-rows:24px;grid-column:1 / 4;grid-row:1 / span 3}
         .inner{display:grid;grid:inherit;grid-column:inherit;grid-column-start:2;grid-row:inherit;grid-row-start:2}</style>"#,std::path::Path::new(".")).unwrap();
         let refs = c.styles.iter().collect::<Vec<_>>();
@@ -7573,7 +7556,7 @@ mod selector_list_tests {
 
     #[test]
     fn inherited_spacing_keeps_computed_units_and_updates_longhands() {
-        let c=ruvue_compiler::compile(r#"<template><window><div class="outer"><div class="inner"/></div></window></template>
+        let c=ruvue_compiler::compile_entry(r#"<template><div class="outer"><div class="inner"/></div></template>
         <style>.outer{display:flex;font-size:20px;margin:1em auto -3px 5%;padding:1px 2px 3px 4px;inset:1px auto 6px 8px;gap:7px 9px}
         .inner{display:flex;direction:rtl;font-size:10px;margin-left:10vw;margin:inherit;padding:0;padding-inline:inherit;padding-block-start:inherit;inset:inherit;gap:inherit;column-gap:11px}</style>"#,std::path::Path::new(".")).unwrap();
         let refs = c.styles.iter().collect::<Vec<_>>();

@@ -23,7 +23,7 @@ body {margin:0}
     script = ('<script lang="rust">struct State {toggle:bool} fn init()->State {State{toggle:false}} impl State {}</script>' if ("--script" in options)
               else '<script lang="rust">type State=bool;</script>')
     native = markup.replace('<input ', '<input v-model="' + ("toggle" if ("--script" in options) else "state") + '" ').replace('<div class="pane"', '<div scrollbars="auto" class="pane"')
-    (out/"App.rv").write_text('<template><window width="320px" height="160px">' + native + '</window></template>' + script + '<style>' + css + '</style>', encoding="utf8")
+    (out/"App.rv").write_text('<template width="320px" height="160px">' + native + '</template>' + script + '<style>' + css + '</style>', encoding="utf8")
     steps = []
     with page_for(browser, 320, 160) as page:
         page.set_content("<!doctype html><style>"+css+"</style>"+markup)

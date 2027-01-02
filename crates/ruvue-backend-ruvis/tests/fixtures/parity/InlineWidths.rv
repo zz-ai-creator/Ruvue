@@ -1,13 +1,11 @@
-<template>
-  <window width="320px" height="80px">
+<template width="320px" height="80px">
     <div class="inline">
       <text>One 1</text>
       <text>Two 1</text>
       <text>Off 1</text>
       <text>End 1</text>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .inline {
   display: flex;

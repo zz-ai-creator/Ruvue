@@ -7,13 +7,11 @@ impl State {
     fn message(&self)->String { format!("Log {}",self.log) }
 }
 </script>
-<template>
-  <window width="240px" height="160px">
+<template width="240px" height="160px">
     <div style="width:160px;height:64px;background-color:#3388cc"
          @pointerdown.prevent="record($event.detail)"
          @mousedown="bad()"
          @click.prevent="record($event.detail)"
          @dblclick="record($event.detail)"/>
     <text>{{ message }}</text>
-  </window>
-</template>
+  </template>

@@ -4,8 +4,7 @@ fn init() -> State { State { title: "".into(), submits: 0, resets: 0 } }
 fn submit(s:&mut State) { s.submits += 1; }
 fn reset(s:&mut State) { s.resets += 1; }
 </script>
-<template>
-  <window class="page" width="214px" height="234px">
+<template class="page" width="214px" height="234px">
     <form id="details" class="form" aria-label="Details" @submit.prevent="submit()" @reset="reset()">
       <input id="title" class="field" aria-label="Title" v-model="title" required />
       <button id="submit" class="action" type="submit">Save</button>
@@ -13,8 +12,7 @@ fn reset(s:&mut State) { s.resets += 1; }
     </form>
     <div id="submits" class="value">Sent {{ submits }}</div>
     <div id="resets" class="value">Cleared {{ resets }}</div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .page { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #ffffff; color: #000000; font-family: "Segoe UI", sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; }
 .form { display: flex; flex-direction: column; gap: 8px; }

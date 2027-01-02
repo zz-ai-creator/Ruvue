@@ -7,8 +7,7 @@ impl State {
     fn outer(&mut self){ self.log.push('P'); }
 }
 </script>
-<template>
-  <window width="400px" height="360px">
+<template width="400px" height="360px">
     <button @click="start()">Start</button>
     <div @click="outer()">
       <button @click.once="$event.stopPropagation()" @click="here()">Stop</button>
@@ -27,5 +26,4 @@ impl State {
       </details>
     </div>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>

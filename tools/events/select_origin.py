@@ -25,7 +25,7 @@ with sync_playwright() as pw:
         markup = template
         if mode == "vue-observed":
             markup = markup.replace("<text>Log{{ log }}!</text>","")
-        page.set_content('<main id="app">' + markup.replace("<window ", "<div ").replace("</window>", "</div>") + "</main>")
+        page.set_content('<main id="app">' + markup + "</main>")
         if vue:
             page.add_script_tag(path=str(VUE))
         page.evaluate("""vue=>{

@@ -5,14 +5,12 @@ fn init()->State{State{n:0,status:"Ready".into()}}
 fn noop(){}
 fn changed(s:&mut State,value:i32){s.status=format!("Count {value} parent {}",s.n)}
 </script>
-<template>
-  <window class="page" width="500px" height="300px">
+<template class="page" width="500px" height="300px">
     <Stepper label="Size" v-model:count="n" @update:count="changed">
       <template v-slot:detail><text>Detail</text><text>{{ status }}</text></template>
     </Stepper>
     <button class="flexLayout" disabled aria-label="Unavailable" @click="noop()">Unavailable</button>
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .page { color-scheme: light dark; background: light-dark(#fff, #111); color: light-dark(#111, #fff); padding: 20px; gap: 16px; }

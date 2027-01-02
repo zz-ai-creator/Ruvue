@@ -51,7 +51,7 @@ DOCUMENTS = {
     "relative": (ROOT_RULE + BODY_RULE, (120, 30), (50, 16, 32)),
     "reversed": (BODY_RULE + ROOT_RULE, (120, 30), (50, 16, 32)),
     "inherit": (ROOT_RULE + "body {font-size: inherit; color: inherit;}", (120, 40), (16, 32, 48)),
-    "override": (ROOT_RULE + BODY_RULE + "window {font-size: 1.5rem; color: #201030;}",
+    "override": (ROOT_RULE + BODY_RULE + "body {font-size: 1.5rem; color: #201030;}",
                  (120, 60), (32, 16, 48)),
     "reset": (ROOT_RULE + "body {font-size:initial; --tone:#fff; --tone:inherit; color:unset;}",
               (120, 32), (16, 32, 48)),
@@ -191,10 +191,10 @@ def capture(cli, browser, name, theme, disabled):
         raise RuntimeError("Theme switching must use the native Rust view")
     if (folder / "library.css").read_bytes() != css:
         raise RuntimeError("Stylesheet changed during native run")
-    markup = app.split("<template>")[1].split("</template>")[0]
+    markup = app.split("<template",1)[1].split(">",1)[1].split("</template>")[0]
     layout = app.split("<style>")[1].split("</style>")[0]
     html = ('<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="library.css">'
-            '<style>body{margin:0}window{display:block}' + layout + '</style>' + markup)
+            '<style>body{margin:0}body{display:block}' + layout + '</style>' + markup)
     (folder / "reference.html").write_text(html, encoding="utf8")
     page = browser_case.configure(browser.new_page(viewport=dict(width=size[0], height=size[1]), device_scale_factor=1))
     page.goto((folder / "reference.html").as_uri())

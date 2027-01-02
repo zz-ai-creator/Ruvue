@@ -15,12 +15,10 @@ impl State {
  }
 }
 </script>
-<template>
-  <window width="540px" height="240px">
+<template width="540px" height="240px">
     <button @click="start()">Start</button>
     <div id="outer" @[name].capture="record" @click="record($event)">
       <button id="child" @click.prevent="check($event.target.id,$event,$event.button)">Test</button>
     </div>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>

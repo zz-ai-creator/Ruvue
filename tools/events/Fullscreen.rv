@@ -3,7 +3,7 @@
 struct State { log: String }
 impl State {
     fn enter(&mut self, tasks: &mut Tasks<Self>) {
-        tasks.host().browser_window().set_full_screen(true);
+        let _=tasks.host().browser_window().and_then(|w|w.set_full_screen(true));
     }
     fn changed(&mut self) { self.log.push('C'); }
     fn rejected(&mut self, e: Event) {
@@ -13,9 +13,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="400px" height="200px" @fullscreenchange="changed()" @fullscreenerror="rejected">
+<template width="400px" height="200px" @fullscreenchange="changed()" @fullscreenerror="rejected">
     <button @click="enter()">Enter</button>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>

@@ -4,8 +4,7 @@ fn init()->State{State{username:"Alex".into(),email:"lin@example.com".into(),aut
 fn status(s:&State)->String{format!("{}   /   {}",s.username,if s.autosave{"Autosave on"}else{"Manual save"})}
 fn reset(s:&mut State){*s=State{resets:s.resets+1,..init()}}
 </script>
-<template>
-  <window title="Ruvue Settings" width="520px" height="474px" class="app">
+<template title="Ruvue Settings" width="520px" height="474px" class="app">
     <div class="card">
       <text class="title">Profile settings</text>
       <text class="label">Display name</text>
@@ -18,8 +17,7 @@ fn reset(s:&mut State){*s=State{resets:s.resets+1,..init()}}
       </div>
       <text class="status">{{ status }}</text>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .app { background: #eef0f7; padding: 24px; color: #252746; font-size: 16px; }

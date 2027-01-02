@@ -1,5 +1,4 @@
-<template>
-  <window title="Rust jobs" width="430px" height="470px">
+<template title="Rust jobs" width="430px" height="470px">
     <div class="jobs">
       <input aria-label="Message" v-model="message"/>
       <button @click="convert()">Convert</button>
@@ -12,8 +11,7 @@
         <Clock v-for="name in clocks" :key="name" :label="name"/>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 
 <script lang="rust">
 use crate::views::Clock;

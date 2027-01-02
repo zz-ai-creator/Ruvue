@@ -22,8 +22,7 @@ impl State {
 }
 </script>
 
-<template>
-  <window title="Bitmap output" width="320px" height="240px" class="page">
+<template title="Bitmap output" width="320px" height="240px" class="page">
     <div class="stage">
       <surface v-if="visible" :source="picture" class="picture" />
       <div class="overlay" />
@@ -32,8 +31,7 @@ impl State {
       <button @click="replace()">Publish</button>
       <button @click="toggle()">Toggle</button>
     </div>
-  </window>
-</template>
+  </template>
 ```
 
 Submit tightly packed top-down straight-alpha RGBA8 frames with positive dimensions up to 32 million pixels. A writer holds a weak reference. The latest pending frame replaces any older pending frame. One reader can subscribe at a time. Remounting a live source reuses the retained frame. Stop producer threads when the component is released.

@@ -1,12 +1,10 @@
-<template>
-  <window width="400px" height="320px">
+<template width="400px" height="320px">
     <CollectionLeaf/>
     <CollectionScope :values="pairs"><CollectionLeaf @change="record"/></CollectionScope>
     <button @click="advance()">Advance</button>
     <CollectionSummary :items="names" :pairs="chosen"/>
     <text>Log{{ log }}!</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::{CollectionSummary,CollectionScope,CollectionLeaf};
 #[derive(Default)]

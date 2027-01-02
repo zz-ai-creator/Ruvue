@@ -13,9 +13,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="640px" height="180px">
+<template width="640px" height="180px">
     <textarea aria-label="Memo" v-model="value" @beforeinput="before" @input="after"/>
     <text>Trace{{ log }}|end</text>
-  </window>
-</template>
+  </template>

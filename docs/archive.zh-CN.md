@@ -56,8 +56,9 @@
 - [css-probes.json](reference/css-probes.json) · `reference/css-probes.json`
 - [ruvue.schema.json](ruvue.schema.json) · `ruvue.schema.json`
 
-## 架构 (9)
+## 架构 (10)
 
+- [Rust 原生多窗口运行时](architecture/ap-model.zh-CN.md) · `architecture/ap-model.zh-CN.md`
 - [原生能力与 Web 脚本契约](architecture/api-contract.zh-CN.md) · `architecture/api-contract.zh-CN.md`
 - [双入口迁移盘点](architecture/api-inventory.zh-CN.md) · `architecture/api-inventory.zh-CN.md`
 - [展示资源访问与 URL 契约审计](architecture/display-resources.zh-CN.md) · `architecture/display-resources.zh-CN.md`

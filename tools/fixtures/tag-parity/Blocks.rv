@@ -1,5 +1,4 @@
-<template>
-  <window class="page" width="320px" height="180px">
+<template class="page" width="320px" height="180px">
     <div id="outer" class="outer">
       <div id="first" class="first" />
       <div id="stack" class="stack">
@@ -15,8 +14,7 @@
         <div id="right" class="right" />
       </div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .page { display: block; padding: 10px; background: #ffffff; }
 .outer { padding: 8px; background: #142e46; }

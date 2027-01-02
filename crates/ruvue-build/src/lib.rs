@@ -125,9 +125,6 @@ pub fn compile() -> Result<()> {
     }
     let script = false;
     let gpu = cfg.renderer.backend.as_deref() == Some("gpu");
-    if gpu && env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
-        return Err("GPU rendering requires a Windows desktop host".into());
-    }
     check_hardware_request(gpu)?;
     {
         let (feature, expected) = ("gpu", gpu);
@@ -272,9 +269,7 @@ fn compile_entry(extra: Option<(&str, &str)>) -> Result<()> {
     }
     let engine = cfg.runtime.engine.as_deref().unwrap_or("native");
     let renderer = cfg.renderer.backend.as_deref().unwrap_or("software");
-    if renderer == "gpu" && env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
-        return Err("GPU rendering requires a Windows desktop host".into());
-    }
+    check_hardware_request(renderer == "gpu")?;
     println!("cargo:rerun-if-env-changed=RUVUE_DYNAMIC_VIEW");
     if extra.is_some()
         || env::var("PROFILE").as_deref() == Ok("release")

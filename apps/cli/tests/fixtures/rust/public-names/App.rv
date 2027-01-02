@@ -1,5 +1,4 @@
-<template>
-  <window width="480px" height="320px">
+<template width="480px" height="320px">
     <div class="stack">
       <FileRow fileName="First" @urlChanged="opened">
         <template #footer><button @click="clear()">Clear {{ last }}</button></template>
@@ -7,8 +6,7 @@
       <FileRow file-name="Second" @url-changed="opened"/>
       <text>Last {{ last }}</text>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::FileRow;
 #[derive(Default)]

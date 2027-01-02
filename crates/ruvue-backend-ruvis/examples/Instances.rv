@@ -7,8 +7,7 @@ fn remove(s:&mut State){s.items.retain(|name|name!="Alpha")}
 fn restore(s:&mut State){s.items.push("Alpha".into())}
 fn toggle(s:&mut State){s.visible=!s.visible}
 </script>
-<template>
-  <window title="Instance lifetime" width="540px" height="400px" class="page">
+<template title="Instance lifetime" width="540px" height="400px" class="page">
     <div class="tools">
       <div class="flexLayout" @click="reverse()"><text>Reverse</text></div>
       <div class="flexLayout" @click="remove()"><text>Remove</text></div>
@@ -17,8 +16,7 @@ fn toggle(s:&mut State){s.visible=!s.visible}
     </div>
     <Counter v-for="row in items" :key="row" :caption="row"/>
     <Counter v-if="visible" caption="Other"/>
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .page { padding: 22px; gap: 14px; font-size: 16px; background: #edf3f6; }

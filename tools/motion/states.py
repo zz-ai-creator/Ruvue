@@ -20,7 +20,7 @@ impl State {
     fn hide(&mut self) { self.hidden = !self.hidden; }
 }
 </script>
-<template><window width="320px" height="340px" class="stage">
+<template width="320px" height="340px" class="stage">
 <div class="bar t" :class="{ on: on, extra: extra }"/>
 <div class="bar a" :class="{ stop: stop }"/>
 <div class="bar b" :class="{ stop: stop }"/>
@@ -29,7 +29,7 @@ impl State {
 <button aria-label="More" @click="more()">More</button>
 <button aria-label="Hold" @click="hold()">Hold</button>
 <button aria-label="Hide" @click="hide()">Hide</button>
-</window></template>
+</template>
 <style>
 .stage {display:flex;flex-direction:column;gap:10px;background:#fff}
 .bar {width:20px;height:20px;background:#000}

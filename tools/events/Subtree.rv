@@ -25,8 +25,7 @@ impl State {
  fn detach(&mut self){self.active=!self.active;}
 }
 </script>
-<template>
-<window width="500px" height="520px">
+<template width="500px" height="520px">
  <div id="box" class="sample" v-if="active" v-show="!hidden">
    <div v-for="item in rows" :key="item.id" :id="item.id"><button v-if="nested" :disabled="locked">Child</button></div>
  </div>
@@ -35,6 +34,5 @@ impl State {
  <button @click="nest()">Nest</button><button @click="hide()">Hide</button>
  <button @click="stop()">Stop</button><button @click="detach()">Detach</button>
  <text>Seen{{ log }}</text>
-</window>
 </template>
 <style>.sample {box-sizing:border-box;width:100px;height:40px;padding:4px;border:1px solid black;}</style>

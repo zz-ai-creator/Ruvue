@@ -1,5 +1,4 @@
-<template>
-  <window title="Inspect notes" width="420px" height="460px">
+<template title="Inspect notes" width="420px" height="460px">
     <div id="panel" @scroll="scrolled($event.target.scrollTop)" class="panel">
       <text id="caption">Notes</text>
       <div id="marker" style="height: 12px; flex-shrink: 0;"/>
@@ -12,8 +11,7 @@
     <button @click="copy()">Cut offline</button>
     <button @click="verify()">Check text</button>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use app::{Reply, ScrollAlignment, ScrollBehavior, ScrollIntoViewOptions, ScrollOptions};
 #[derive(Default)]

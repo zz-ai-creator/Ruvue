@@ -8,12 +8,10 @@ impl State {
     fn message(&self)->String {format!("Log{}",self.log)}
 }
 </script>
-<template>
-  <window width="320px" height="180px">
+<template width="320px" height="180px">
     <details @beforetoggle="unexpected()" @toggle="changed($event.oldState,$event.newState)">
       <summary @click="blocked()" @click.prevent.once="blocked()">More</summary>
       <div><text>Details body</text></div>
     </details>
     <text>{{ message }}</text>
-  </window>
-</template>
+  </template>

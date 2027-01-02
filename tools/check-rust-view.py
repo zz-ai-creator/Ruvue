@@ -103,12 +103,12 @@ def main():
                 assert error in row["error"]["message"], row
             return row
 
-        template = """<template><window width="240px" height="120px">
+        template = """<template width="240px" height="120px">
   <div>
     <text class="row">Count {{ state }}</text>
     <button @click="add()">Add</button>
   </div>
-</window></template>
+</template>
 """
         module = """<script lang="rust">
 type State = i32;

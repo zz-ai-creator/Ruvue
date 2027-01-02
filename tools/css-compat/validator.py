@@ -17,22 +17,22 @@ def prepare(browser, out, options):
     sheet = (root / "node_modules/daisyui/components/validator.css").read_bytes()
     assert hashlib.sha256(sheet).hexdigest() == "843265dd6992cd3a2abd06319d7a28dd00509b06322c9edc79a06f99efa24e42"
     (out / "validator.css").write_bytes(sheet)
-    markup = """<window width="320px" height="200px">
+    markup = """<div class="comparison-root">
 <input type="checkbox" aria-label="Toggle" v-model="state.invalid"/>
 <div class="validator">
   <input aria-label="Field" class="field" :aria-invalid="state.invalid" v-model="state.text"/>
   <div class="indicator"></div>
-</div></window>"""
+</div></div>"""
     if hint:
-        markup = markup.replace("</window>", '<span class="validator-hint">Hint</span></window>')
+        markup = markup.replace("</div>", '<span class="validator-hint">Hint</span></div>')
     css = """:root {--color-error:#be2353;}
 body {margin:0;}
-window {font-family:Calibri;overflow-wrap:normal}
-window,.validator {display:flex;flex-direction:column;align-items:flex-start;}
+.comparison-root {font-family:Calibri;overflow-wrap:normal}
+.comparison-root,.validator {display:flex;flex-direction:column;align-items:flex-start;}
 input {margin:0;width:100px;height:32px;box-sizing:border-box;}
 .indicator {width:100px;height:32px;background:var(--input-color,#196ac4);}"""
     (out / "App.rv").write_text(
-        f'<template>{markup}</template><script lang="rust">#[derive(Default)] struct State {{invalid:bool,text:String}}</script>'
+        f'<template width="320px" height="200px">{markup}</template><script lang="rust">#[derive(Default)] struct State {{invalid:bool,text:String}}</script>'
         f'<style src="validator.css"></style><style>{css}</style>', encoding="utf8")
     steps = []
     zones = {}

@@ -15,14 +15,14 @@ def prepare(browser, out, options):
     sheet = (root / "node_modules/daisyui/components/menu.css").read_bytes()
     assert hashlib.sha256(sheet).hexdigest() == "1fd72fdef8a3f7f780c5f99e4ae2fef3073a14ae5e4d85a84cdd5a48ceb91784"
     (out / "menu.css").write_bytes(sheet)
-    markup = """<window width="320px" height="200px">
+    markup = """<div class="comparison-root">
 <ul class="menu"><li><button class="menu-active">Item</button></li></ul>
-</window>"""
+</div>"""
     css = """:root {--depth:1;--color-neutral:red;--color-neutral-content:white;
 --size-field:0.25rem;--radius-field:0px;--color-base-content:black;}
 body,ul {margin:0;}
 button {width:120px;height:40px;box-sizing:border-box;}"""
-    (out / "App.rv").write_text(f'<template>{markup}</template><style src="menu.css"></style><style>{css}</style>', encoding="utf8")
+    (out / "App.rv").write_text(f'<template width="320px" height="200px">{markup}</template><style src="menu.css"></style><style>{css}</style>', encoding="utf8")
     frames = [("initial","pointerMove"), ("hover","pointerMove"), ("press","pointerDown"), ("release","pointerUp")]
     steps = []
     with page_for(browser, 320, 200) as page:

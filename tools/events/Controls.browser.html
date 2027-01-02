@@ -6,7 +6,7 @@ function here(){log.value+="T"}
 function outer(){log.value+="P"}
 </script>
 <template>
-  <window width="400px" height="360px">
+  <div data-viewport width="400px" height="360px">
     <button @click="start()">Start</button>
     <div @click="outer()">
       <button @click.once="$event.stopPropagation()" @click="here()">Stop</button>
@@ -25,5 +25,5 @@ function outer(){log.value+="P"}
       </details>
     </div>
     <text>Log{{ log }}</text>
-  </window>
+  </div>
 </template>

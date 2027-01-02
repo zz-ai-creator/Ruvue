@@ -19,9 +19,9 @@ body {margin:0}
 .stage:has(:checked) .box {box-shadow:0 0 inset red,OFFSET currentColor;color:#d34125}
 """.replace("OFFSET", "0 0 0 4px" if ("--spread" in options) else "-4px 0")
     (out / "App.rv").write_text(
-        '<template><window width="200px" height="140px">' +
+        '<template width="200px" height="140px">' +
         markup.replace('<input ', '<input v-model="state" ') +
-        '</window></template><script lang="rust">type State=bool;</script><style>' +
+        '</template><script lang="rust">type State=bool;</script><style>' +
         css + '</style>', encoding="utf8")
     steps = []
     frames = ["base", "changed", "reset"]

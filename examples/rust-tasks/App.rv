@@ -1,5 +1,4 @@
-<template>
-  <window class="app" title="Tasks" width="440px" height="440px">
+<template class="app" title="Tasks" width="440px" height="440px">
     <div class="stack">
       <Entry v-model="draft" :label="form.label" @submit="add">
         <template #heading><text class="title">{{ form.label }} ({{ tasks.length }})</text></template>
@@ -13,8 +12,7 @@
         <button @click="remove(task.id)">Remove {{ task.title }}</button>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 
 <script lang="rust">
 use crate::views::Entry;

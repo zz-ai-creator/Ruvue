@@ -1,5 +1,4 @@
-<template>
-  <window title="Listeners" width="480px" height="600px">
+<template title="Listeners" width="480px" height="600px">
     <div id="parent" class="pad">
       <button v-for="item in rows" :key="item.key" class="pad" @click="activate()">{{ item.key }}</button>
     </div>
@@ -13,8 +12,7 @@
     <button @click="restore()">Restore</button>
     <text>{{ status }}</text>
     <text>Activations {{ activations }}</text>
-  </window>
-</template>
+  </template>
 <style>.pad { width: 180px; height: 80px; }</style>
 <script lang="rust">
 use app::{Chord, Listener, Reply};

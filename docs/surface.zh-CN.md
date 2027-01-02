@@ -22,8 +22,7 @@ impl State {
 }
 </script>
 
-<template>
-  <window title="Bitmap output" width="320px" height="240px" class="page">
+<template title="Bitmap output" width="320px" height="240px" class="page">
     <div class="stage">
       <surface v-if="visible" :source="picture" class="picture" />
       <div class="overlay" />
@@ -32,8 +31,7 @@ impl State {
       <button @click="replace()">Publish</button>
       <button @click="toggle()">Toggle</button>
     </div>
-  </window>
-</template>
+  </template>
 ```
 
 - writer 接收从上到下、紧密排列、非预乘 Alpha 的 RGBA8。宽高均为正数，总计不超过 3200 万像素，每像素四字节。错误帧不会覆盖上一帧。

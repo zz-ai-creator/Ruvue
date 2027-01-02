@@ -1,10 +1,8 @@
-<template>
-  <window class="page" width="288px" height="180px">
+<template class="page" width="288px" height="180px">
     <p id="intro" class="paragraph">First <span class="accent">Second</span><br/>Next line</p>
     <hr id="line" class="line" />
     <p id="description" class="paragraph">Please <span class="strong">read this carefully</span> before changing your settings.</p>
-  </window>
-</template>
+  </template>
 <style scoped>
 .page { display: block; padding: 12px; background: #ffffff; color: #000000; font-family: "Segoe UI", sans-serif; font-size: 14px; font-weight: 400; line-height: 20px; }
 .paragraph { margin: 0; line-height: 20px; }

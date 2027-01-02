@@ -34,7 +34,7 @@ pub(crate) fn capabilities() -> Value {
         .keys()
         .collect::<Vec<_>>();
 
-    let renderers: &[&str] = if cfg!(windows) && ruvue_build::supports_hardware_reporting() {
+    let renderers: &[&str] = if ruvue_build::supports_hardware_reporting() {
         &["software", "gpu"]
     } else {
         &["software"]
@@ -97,6 +97,23 @@ pub(crate) fn capabilities() -> Value {
             "linking": false,
         },
     });
+    rust_view["windowRuntime"] = json!({
+        "identity":"opaque run and serial, never resolve display strings",
+        "capacity":{"windows":64,"eventsPerWindow":128,"appEvents":128,"messageBytes":65536},
+        "messages":"opener/child only, reject at 127 queued events, reserve close slot",
+        "quit":"reverse creation order, cancellable per window, no rollback of closed windows",
+        "termination":"last window retires services, WindowAllClosed only outside quit, then Quit",
+        "unsupported":["before-quit","will-quit","independent event loops"]
+    });
+    rust_view["signals"] = json!({
+        "rust":"app::Signal<T>","scope":"shared handle, App::provide/shared for per-run stores",
+        "read":{"get":"clone value","snapshot":"Arc<T>","subscribe":"projected Rust getter only"},
+        "write":{"set":"PartialEq, distinct only","update":"Clone, atomic, always publishes, no locks or signal access in callback"},
+        "batch":"app::batch, outermost thread-local wake coalescing, values immediately visible",
+        "delivery":"one lazy task route per view, latest value, no automatic subscriptions in actions or init",
+        "lifetime":"dependencies replaced on getter evaluation and removed on unmount"
+    });
+    rust_view["template"] = json!({"content":["empty","text","element","component","fragment"],"requiredRoot":false,"document":["html","body"],"launch":["title","width","height"],"entryInitializer":"init(&app::Host)","fragmentFallthrough":false,"templateAttributes":"document only, excluded when imported"});
     rust_view["componentRoot"] = json!({
         "class": true,
         "style": true,
@@ -190,14 +207,16 @@ pub(crate) fn capabilities() -> Value {
             "numericLength":"logical-px"}
     });
     capabilities["nativeHost"] = json!({
-        "revision":10,"rust":"Tasks::host","rendererVersion":"0.2.6",
+        "revision":14,"driver":{"requires":"desktop-capabilities 1","source":"ruvis::desktop::capabilities","unsupported":"Unsupported","missingObservation":"Unavailable"},"rust":"Tasks::host","rendererVersion":"0.2.6",
         "document":web_api::document(),
-        "desktop":{"eventsRequires":"desktop-events 1","registryEvents":true,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
+        "desktop":{"frameRequires":"desktop-frame 1","screen":{"rust":"BrowserWindow::screen()","scope":"window observation stream","displayId":"event loop, stable across enumeration reorder","coordinates":"desktop DIP, anchored at primary display","refresh":"query_snapshot, no polling","windowsOnly":["cursor","work_area","set_bounds","set_position","set_size"]},"eventsRequires":"desktop-events 1","registryEvents":true,"instances":"compiled component factories selected at entry initialization, independent workers","shared":"App::provide/shared per run","messages":["Text","Bytes","Integer","Flag"],"watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, destroy bypasses guard","coordinates":"DIP client, physical snapshot","observation":"WindowSnapshot"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"contextBatch":{"method":"Element::submit_canvas","limit":128,"result":"bool","commands":"Vec<Paint>"},"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
         "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"runtime":["native"],
         "rustTasks":["after","every","debounce","throttle","cancel","pending","after_frame","on_notify","after_action","set_timeout_action","watch_host","on_web_ready","listen_document","click","dispatch_event","latest","ordered"],
-        "window":{"desktopOnly":true,"returns":"queued","commands":["title","minimize","maximize","restore","visible","focus","close","fullscreen","decorations","resizable","resize","limits","monitor","drag","redraw","updateInterval"]},
+        "shell":{"requires":"desktop-shell 1","platform":"Windows","menu":"flat pointer popup, no roles, scripts or submenus","tray":"window-owned, one icon, no background service","events":["menuClosed","menuFailed","trayReady","trayClick","trayFailed","trayRemoved"]},
+        "nativeTheme":{"rust":"BrowserWindow::native_theme()","source":"window observation","events":["nativeThemeUpdated"],"override":false},
+        "window":{"desktopOnly":true,"commandResult":"queued, not completion","observationResult":"latest native snapshot or registry, missing state is Unavailable","transitionEvents":["displayAdded","displayRemoved","displayMetricsChanged","show","hide","focus","blur","minimize","restore","maximize","unmaximize","enterFullScreen","leaveFullScreen","move","resize"],"observations":["get_bounds","get_content_bounds","get_position","get_size","get_content_size","is_destroyed","is_visible","is_focused","is_minimized","is_maximized","is_full_screen","get_parent_window","get_child_windows"],"commands":["set_bounds","set_position","set_size","show","hide","focus","minimize","restore","maximize","unmaximize","set_resizable","set_title","set_content_size","close","destroy","set_full_screen","request_redraw","query_snapshot","guard_close","resolve_close","post_message"]},
         "clipboard":{"methods":["readText","writeText"],"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
         "collection":{"target":"empty div","key":"u32","range":"zero-based half-open","maxRows":100000,"maxCells":65536},
         "diagnostics":{"scope":"window","samples":"latest","unit":"ns","default":false},

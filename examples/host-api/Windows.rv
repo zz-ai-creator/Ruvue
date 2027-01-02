@@ -1,5 +1,6 @@
-<template>
-  <window title="Windows lab" width="420px" height="440px">
+<template title="Windows lab" width="420px" height="540px">
+    <ChildPanel v-if="standalone"/>
+    <template v-if="controls">
     <button @click="observe()">Observe</button>
     <button @click="query()">Query</button>
     <button @click="guard()">Guard</button>
@@ -14,63 +15,172 @@
     <button @click="increment()">Count</button>
     <button @click="resize()">Resize</button>
     <button @click="close()">Close</button>
+    <button @click="quit()">Quit</button>
+    <button @click="panel()">Panel</button>
+    <div style="display:flex;flex-direction:row">
+    <button @click="theme()">Theme</button>
+    <button @click="popup()">Popup</button>
+    <button @click="tray()">Tray</button>
+    </div>
+    <button @click="frame()">Frame</button>
+    <button @click="display()">Display</button>
+    <button @click="control()">Control child</button>
+    <button @click="burst()">Burst</button>
     <text>Count {{ count }}</text>
-  </window>
-</template>
+    <button @click="observe()">Live {{ shared_count }}</button>
+    </template>
+  </template>
 <script lang="rust">
-use app::{Host, OpenWindow, WindowEvent};
-struct State { count: i32, peer: String }
-fn init() -> State { State { count: 0, peer: String::new() } }
-fn title(h: &Host, text: String) { h.browser_window().set_title(text); }
+use app::Host;
+use crate::views::ChildPanel;
+use std::sync::Arc;
+use electron::{BrowserWindow, BrowserWindowOptions, WindowEvent};
+struct State { icon:Option<electron::Tray>, step:usize, shared:Arc<app::Signal<i32>>,standalone:bool,controls:bool, count: i32, peer: Option<electron::WindowId> }
+fn init(host:&Host) -> State {
+    let mut standalone=false;
+    let mut shared=Arc::new(app::Signal::new(0));
+    if let Ok(w)=host.browser_window(){
+        let app=w.app().unwrap();
+        let info=w.info().unwrap();
+        if info.opener.is_none(){app.provide(shared.clone()).unwrap();}else{shared=app.shared().unwrap();}
+        standalone=info.data=="Panel";
+    }
+    State { icon:None, step:0, shared,standalone, controls:!standalone, count:0, peer:None }
+}
+fn title(h: &Host, text: String) { let _=h.browser_window().and_then(|w|w.set_title(text)); }
+fn actions()->electron::Menu{
+    use electron::MenuItem;
+    electron::Menu::build_from_template(vec![
+        MenuItem{id:7,label:"Inspect".into(),enabled:true},
+        MenuItem{id:0,label:String::new(),enabled:false},
+        MenuItem{id:9,label:"Unavailable".into(),enabled:false},
+    ]).unwrap()
+}
 impl State {
+    fn theme(&mut self,tasks:&mut Tasks<Self>){
+        let Ok(w)=tasks.host().browser_window() else{return};
+        if let Ok(dark)=w.native_theme().should_use_dark_colors(){let _=w.set_title(format!("Dark {dark}"));}
+    }
+    fn popup(&mut self,tasks:&mut Tasks<Self>){
+        let Ok(w)=tasks.host().browser_window() else{return};
+        if let Some(peer)=self.peer.and_then(|id|w.app().ok()?.from_id(id)){
+            let _=tasks.after("menu-peer",500,move |_|{let _=peer.set_title("Peer active".into());});
+        }
+        if let Err(e)=actions().popup(&w){let _=w.set_title(format!("Popup {e}"));}
+    }
+    fn tray(&mut self,tasks:&mut Tasks<Self>){
+        let Ok(w)=tasks.host().browser_window() else{return};
+        if let Some(mut tray)=self.icon.take(){let _=tray.destroy();return;}
+        let pixels=[40u8,115,225,255].repeat(32*32);
+        match electron::Tray::new(&w,pixels){
+            Ok(tray)=>{
+                let _=tray.set_tool_tip("Ruvue window".into());
+                let _=tray.set_context_menu(Some(&actions()));
+                self.icon=Some(tray);
+            }
+            Err(e)=>{let _=w.set_title(format!("Tray {e}"));}
+        }
+    }
+    fn frame(&mut self,tasks:&mut Tasks<Self>) {
+        let Ok(win)=tasks.host().browser_window() else{return};
+        let Ok(primary)=win.screen().get_primary_display() else{return};
+        let Ok(area)=primary.work_area() else{return};
+        let bounds=electron::Rectangle{x:area.x+24,y:area.y+32,width:520,height:500};
+        if win.set_bounds(bounds).is_ok(){let _=win.set_title(format!("Frame {} {}",bounds.x,bounds.y));}
+    }
+    fn display(&mut self,tasks:&mut Tasks<Self>) {
+        let Ok(win)=tasks.host().browser_window() else{return};
+        let Ok(bounds)=win.get_bounds() else{return};
+        let screen=win.screen();
+        let Ok(display)=screen.get_display_matching(bounds) else{return};
+        let Ok(outputs)=screen.get_all_displays() else{return};
+        if outputs.iter().any(|d|d.id()==display.id()) && win.get_content_bounds().is_ok(){
+            let _=win.set_title(format!("Display {} {} {} {} {}",bounds.x,bounds.y,bounds.width,bounds.height,outputs.len()));
+        }
+    }
+    fn control(&mut self, tasks:&mut Tasks<Self>) {
+        let Ok(win)=tasks.host().browser_window() else{return};
+        let Ok(children)=win.get_child_windows() else{return};
+        let Some(child)=children.last() else{return};
+        if child.get_parent_window().ok().flatten().map(|p|p.id())!=Some(win.id()){return;}
+        let result=match self.step {
+            0=>child.hide(),
+            1=>child.show(),
+            2=>child.maximize(),
+            3=>child.minimize(),
+            4=>child.restore(),
+            5=>child.unmaximize(),
+            6=>child.minimize(),
+            7=>child.restore(),
+            8=>child.set_resizable(false),
+            _=>child.set_resizable(true),
+        };
+        if result.is_ok(){
+            self.step=(self.step+1)%10;
+            title(tasks.host(),format!("Control {}",self.step));
+        }
+    }
+    fn burst(&mut self) {
+        app::batch(|| {
+            for _ in 0..10_000 { self.shared.update(|n| *n+=1); }
+        });
+    }
+    fn shared_count(&self)->i32 {self.shared.get()}
     fn observe(&mut self, tasks: &mut Tasks<Self>) {
         let h = tasks.host();
-        let Some(info) = h.window_info() else { return };
-        let native = h.window_state().map(|s| format!("{}x{}@{} {} {} {}",
+        let Ok(w)=h.browser_window() else { return }; let Ok(info)=w.info() else{return};
+        let native = w.snapshot().ok().map(|s| format!("{}x{}@{} {} {} {}",
             s.size[0], s.size[1], s.scale, s.monitors.len(), s.owner.is_some(), s.modal))
             .unwrap_or_else(|| "unavailable".into());
-        title(h, format!("{} {} {} {}", info.id, info.opener.as_deref().unwrap_or("-"), info.data, native));
+        title(h, format!("{} {} {} {}", info.id, info.opener.map(|id|id.to_string()).unwrap_or_else(||"-".into()), info.data, native));
     }
     fn query(&mut self, tasks: &mut Tasks<Self>) {
         let h = tasks.host();
-        title(h, format!("Query {}", h.query_window()));
+        title(h, format!("Query {}", h.browser_window().and_then(|w|w.query_snapshot()).is_ok()));
     }
     fn guard(&mut self, tasks: &mut Tasks<Self>) {
         let h = tasks.host();
-        title(h, format!("Guard {}", h.guard_close(true)));
+        title(h, format!("Guard {}", h.browser_window().and_then(|w|w.guard_close(true)).is_ok()));
     }
-    fn request(&mut self, tasks: &mut Tasks<Self>) { tasks.host().request_close(); }
+    fn request(&mut self, tasks: &mut Tasks<Self>) { let _=tasks.host().browser_window().and_then(|w|w.close()); }
     fn decide(&self, h: &Host, allow: bool) {
-        if let Some(id) = h.window_info().and_then(|w| w.pending_close) {
-            title(h, format!("Resolved {}", h.resolve_close(&id, allow)));
+        let Ok(w)=h.browser_window() else{return}; if let Some(id)=w.info().ok().and_then(|w|w.pending_close){
+            title(h, format!("Resolved {}", w.resolve_close(id,allow).is_ok()));
         }
     }
     fn keep(&mut self, tasks: &mut Tasks<Self>) { self.decide(tasks.host(), false); }
     fn approve(&mut self, tasks: &mut Tasks<Self>) { self.decide(tasks.host(), true); }
     fn open(&mut self, h: &Host, name: &str, owned: bool, modal: bool) {
-        if let Some(id) = h.open_window(OpenWindow {
-            title: name.into(), size: [420,440], owned, modal, data: name.into()
-        }) { self.peer = id; }
+        let Ok(w)=h.browser_window() else{return}; if let Ok(child)=BrowserWindow::new(&w,BrowserWindowOptions {
+            show:true,title: name.into(), width:420,height:540,parent:owned.then_some(w.id()),modal, data: name.into()
+        }) { self.step=0; self.peer=Some(child.id()); }
     }
+    fn panel(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Panel",true,false); }
     fn child(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Child",true,false); }
     fn modal(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Modal",true,true); }
     fn independent(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Independent",false,false); }
     fn send(&mut self, tasks: &mut Tasks<Self>) {
         let h = tasks.host();
-        if let Some(w) = h.window_info() {
-            let peer = w.opener.as_deref().unwrap_or(&self.peer);
-            title(h, format!("Sent {}", h.post_window(peer, "Hello")));
+        let Ok(win)=h.browser_window() else{return}; if let Ok(w)=win.info(){
+            let peer = w.opener.or(self.peer);
+            title(h, format!("Sent {}", peer.is_some_and(|id|win.post_message(id,electron::WindowMessage::Text("Hello".into())).is_ok())));
         }
     }
     fn receive(&mut self, tasks: &mut Tasks<Self>) {
         let h = tasks.host();
         let mut messages = Vec::new();
-        for event in h.take_window_events() {
+        for event in h.browser_window().and_then(|w|w.take_events()).unwrap_or_default() {
             match event {
-                WindowEvent::Message {from,body} => messages.push(format!("{from} {body}")),
+                WindowEvent::Message {from,body:electron::WindowMessage::Text(text)} => messages.push(format!("{from} {text}")),
                 WindowEvent::ChildReady {id} => messages.push(format!("Ready {id}")),
                 WindowEvent::ChildClosed {id} => messages.push(format!("Closed {id}")),
                 WindowEvent::CloseRequested {..} => messages.push("Closing".into()),
+                WindowEvent::MenuClosed{selection,..}=>messages.push(format!("Menu {}",selection.unwrap_or_default())),
+                WindowEvent::TrayReady{id}=>messages.push(format!("Tray {id}")),
+                WindowEvent::TrayClick{id}=>messages.push(format!("Click {id}")),
+                WindowEvent::TrayRemoved{id}=>messages.push(format!("Removed {id}")),
+                WindowEvent::TrayFailed{id}=>messages.push(format!("Failed {id}")),
+                WindowEvent::MenuFailed{..}=>messages.push("MenuFailed".into()),
                 WindowEvent::Snapshot => messages.push("Snapshot".into()),
                 _ => {}
             }
@@ -81,7 +191,14 @@ impl State {
         self.count += 1;
         title(tasks.host(), format!("Count {}", self.count));
     }
-    fn resize(&mut self, tasks: &mut Tasks<Self>) { tasks.host().resize_physical([480,480]); }
-    fn close(&mut self, tasks: &mut Tasks<Self>) { tasks.host().force_close(); }
+    fn resize(&mut self, tasks: &mut Tasks<Self>) { let _=tasks.host().browser_window().and_then(|w|w.set_content_size(480,560)); }
+    fn quit(&mut self, tasks: &mut Tasks<Self>) {
+        let Ok(win)=tasks.host().browser_window() else{return};
+        let Ok(app)=win.app() else{return};
+        assert!(app.is_ready());
+        assert!(app.from_id(win.id()).is_some());
+        app.quit().unwrap();
+    }
+    fn close(&mut self, tasks: &mut Tasks<Self>) { let _=tasks.host().browser_window().and_then(|w|w.destroy()); }
 }
 </script>

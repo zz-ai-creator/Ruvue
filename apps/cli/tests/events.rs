@@ -237,7 +237,7 @@ fn boundary_handlers_use_the_event_interface_not_hint_visibility() {
 #[derive(Default)] struct State {{}}
 impl State {{ fn edge(&mut self,event:{ty}) {{}} }}
 </script>
-<template><window><button @{kind}="edge">One</button></window></template>"#
+<template><button @{kind}="edge">One</button></template>"#
             );
             let mut component = ruvue_compiler::compile(&source, Path::new("."))?;
             ruvue_compiler::lower_bindings(&mut component, |_, _| None)
@@ -252,7 +252,7 @@ impl State {{ fn edge(&mut self,event:{ty}) {{}} }}
 fn form_data_arguments_require_the_typed_event_projection() {
     let source = include_str!("../../../tools/events/FormData.rv");
     let compile = |source: &str| {
-        let mut component = ruvue_compiler::compile(source, Path::new("."))?;
+        let mut component = ruvue_compiler::compile_entry(source, Path::new("."))?;
         ruvue_compiler::lower_bindings(&mut component, |_, _| None)
     };
     compile(source).unwrap();

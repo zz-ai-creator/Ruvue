@@ -14,10 +14,8 @@ impl State {
     }
 }
 </script>
-<template>
- <window width="380px" height="260px">
+<template width="380px" height="260px">
   <div @focusout="left"><button>One</button><button>Two</button></div>
   <button>Outside</button>
   <text>Log{{ log }}!</text>
- </window>
-</template>
+ </template>

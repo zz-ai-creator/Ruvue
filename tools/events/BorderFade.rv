@@ -1,10 +1,8 @@
-<template>
-  <window width="200px" height="120px" style="background-color:white">
+<template width="200px" height="120px" style="background-color:white">
     <div class="track" :class="{ faded: faded }" @transitionend="done($event.propertyName)"/>
     <button @click="flip()">Flip</button>
     <text>{{ log }}</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { faded:bool, log:String }

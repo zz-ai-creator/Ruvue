@@ -15,7 +15,7 @@ fn main() {
     for round in 0..8 {
         for kind in ["base", "noop", "css", "template", "rust", "recover"] {
             if kind == "recover" {
-                fs::write(&path, "<template><window>").unwrap();
+                fs::write(&path, "<template>").unwrap();
                 assert!(prior.compile(&path, None, Default::default()).is_err());
             }
             let color = if matches!(kind, "base" | "noop" | "recover") {
@@ -34,9 +34,15 @@ fn main() {
                 format!(".cold{{width:4px;height:4px}}.hot{{background-color:{color}}}"),
             )
             .unwrap();
-            fs::write(&path,format!(r#"<template><window><div class="hot"></div>{siblings}{extra}</window></template>
+            fs::write(
+                &path,
+                format!(
+                    r#"<template><div class="hot"></div>{siblings}{extra}</template>
 <script lang="rust">type State=i32; fn init()->State{{{initial}}}</script>
-<style src="./style.css"></style>"#)).unwrap();
+<style src="./style.css"></style>"#
+                ),
+            )
+            .unwrap();
             let start = Instant::now();
             let (p, mut next) = prior.compile(&path, None, Default::default()).unwrap();
             let compiled = start.elapsed();

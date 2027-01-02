@@ -2,8 +2,7 @@
 struct State {}
 fn init()->State { State {} }
 </script>
-<template>
-  <window class="gallery" width="1040px" height="1072px">
+<template class="gallery" width="1040px" height="1072px">
     <div class="cell">
       <text class="legend">size</text>
       <div class="sample"><div id="size" class="tile size"></div></div>
@@ -116,8 +115,7 @@ fn init()->State { State {} }
       <text class="legend">scheme</text>
       <div class="sample"><div id="scheme" class="tile scheme"></div></div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .gallery { display: grid; grid-template-columns: repeat(4, 244px); grid-auto-rows: 140px; gap: 12px; padding: 14px; background: #e8eeef; }
 .cell { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: #ffffff; border-radius: 8px; }

@@ -9,8 +9,7 @@ impl State {
     fn done(&mut self) { self.choosing = true; self.sub = false; self.open = false }
 }
 </script>
-<template>
-  <window width="400px" height="240px">
+<template width="400px" height="240px">
     <div class="row">
       <button class="item" aria-label="Actions" aria-haspopup="menu" :aria-expanded="open" @click="show()"><text>Actions</text></button>
       <dialog popover="auto" width="120px" height="64px" gap="0px" v-model="open" @toggle="close_root()">
@@ -28,8 +27,7 @@ impl State {
       <button class="item" aria-label="After" @click="done()"><text>After</text></button>
     </div>
     <text>{{ log }}</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 .row { display: flex; flex-direction: row; align-items: flex-start; padding: 16px; gap: 16px; }
 .menu { display: flex; flex-direction: column; }

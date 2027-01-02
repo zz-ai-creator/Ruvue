@@ -1,10 +1,10 @@
 <template>
-  <window width="420px" height="240px">
+  <div data-viewport width="420px" height="240px">
     <button id="leaf">Leaf</button>
     <button @click="install">Install</button>
     <button @click="replay">Replay</button>
     <text>Log{{ log }}!</text>
-  </window>
+  </div>
 </template>
 <script>
 const log=ref("")

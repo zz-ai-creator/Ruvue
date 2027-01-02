@@ -1,4 +1,4 @@
-<template><window width="500px" height="520px">
+<template width="500px" height="520px">
  <button @click="change()">Move</button>
  <button @click="hide()">Hide</button>
  <div id="source">
@@ -9,7 +9,7 @@
  <div id="alt"><button>Alternate</button></div>
  <button>End</button>
  <text>Value {{ value }}!</text>
-</window></template>
+</template>
 <script lang="rust">
 #[derive(Default)]
 struct State { value:String, alt:bool, hidden:bool }

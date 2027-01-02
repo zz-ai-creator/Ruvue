@@ -15,16 +15,14 @@ impl State {
     fn hide(&mut self){self.hidden=!self.hidden;}
 }
 </script>
-<template>
-  <window width="400px" height="300px">
+<template width="400px" height="300px">
     <div class="clip"><div id="box" class="sample" :class="{ wide: wide }" v-show="!hidden"/></div>
     <button @click="start()">Start</button>
     <button @click="change()">Change</button>
     <button @click="hide()">Hide</button>
     <button @click="stop()">Stop</button>
     <text>Seen{{ status }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .clip {position:relative;overflow:hidden;width:100px;height:40px;}
 .sample {position:absolute;left:100px;top:0;width:40px;height:40px;}

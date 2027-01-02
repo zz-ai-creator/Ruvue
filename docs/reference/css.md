@@ -22,7 +22,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - detailsContent · `{"layout": "generated box for body children after summary", "limitations": ["no discrete collapse transition", "no dynamic display:contents switching", "inactive rules can retain an unstyled box"], "selector": "details::details-content", "selectors": "source tree", "verifiedInheritance": ["font-size", "color", "custom properties"]}`
 - dimensionKeywords · `{"logicalAliases": true, "properties": ["width", "height", "min-width", "min-height", "max-width", "max-height"], "scope": "non-root boxes with supported size declarations", "values": ["initial", "inherit", "unset"]}`
 - displayContents · `{"limitations": ["no dynamic switching between contents and a box", "no replaced controls", "no inline formatting context"], "scope": "fixed display on non-root containers", "verified": ["nested flex children", "grid children", "inheritance", "source selectors", "v-show"]}`
-- documentCascade · `{"independentLayout": true, "order": ["html", "body", "window"], "remRoot": "html"}`
+- documentCascade · `{"independentLayout": true, "order": ["html", "body"], "remRoot": "html"}`
 - edgeBorders · `{"edges": ["top", "right", "bottom", "left", "block", "inline", "block-start", "block-end", "inline-start", "inline-end"], "parts": ["width", "style", "color"], "style": ["solid", "none", "hidden"], "writingMode": "horizontal-tb"}`
 - elementPredicates · `{"controls": [":enabled"], "dialogs": [":modal", ":open", ":popover-open"], "editors": [":read-only", ":read-write", "[readonly]"], "language": "inherited literal :lang with subtag prefix", "links": [":any-link"]}`
 - fixedLengths · `px` `in` `cm` `mm` `q` `pt` `pc`

@@ -1,5 +1,4 @@
-<template>
-  <window title="Images" width="448px" height="300px">
+<template title="Images" width="448px" height="300px">
     <div class="stack">
       <img :src="source" id="preview" class="wide" alt="Preview" @error="failed" @load="loaded"/>
       <img :src="source" class="narrow" alt="Preview"/>
@@ -7,8 +6,7 @@
       <button @click="swap()">Switch</button>
       <span>{{ log }}</span>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 
 struct State { source: String, log: String }

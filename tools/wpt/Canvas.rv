@@ -36,9 +36,9 @@ impl State {
     }
 }
 </script>
-<template><window width="240px" height="160px">
+<template width="240px" height="160px">
   <canvas id="plot" class="plot"/>
   <button @click="run()">Run</button>
   <input aria-label="Result" v-model="result" readonly/>
-</window></template>
+</template>
 <style>.plot { width:128px;height:50px; }</style>

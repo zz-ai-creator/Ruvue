@@ -1,5 +1,4 @@
-<template>
-<window width="420px" height="320px">
+<template width="420px" height="320px">
 <button>Before</button>
 <ul role="list">
 <li role="listitem" aria-labelledby="title" aria-describedby="body" tabindex="0" @keydown="key">
@@ -10,7 +9,7 @@
 </ul>
 <button>After</button>
 <div>Log{{ log }}!</div>
-</window></template>
+</template>
 <script lang="rust">
 #[derive(Default)]
 struct State { log:String }

@@ -1,4 +1,4 @@
-<template><window width="360px" height="280px">
+<template width="360px" height="280px">
 <button @click="swap()">Swap</button>
 <div role="tree" aria-label="Library">
 <div role="treeitem" tabindex="0" aria-expanded="true">
@@ -6,7 +6,7 @@
 <div :role="kind" :aria-label="name"><div role="treeitem" tabindex="-1">Private</div><div role="treeitem" tabindex="-1">Downloads</div></div>
 </div>
 <div role="treeitem" tabindex="-1">Recent</div>
-</div></window></template>
+</div></template>
 <script lang="rust">
 struct State {kind:String,name:String}
 fn init()->State { State{kind:"tree".into(),name:"Local".into()} }

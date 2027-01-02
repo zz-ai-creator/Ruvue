@@ -2,8 +2,7 @@
 struct State { status: String }
 fn init() -> State { State { status: "Available".into() } }
 </script>
-<template>
-  <window width="120px" height="120px">
+<template width="120px" height="120px">
     <div role="img" aria-label="Available" class="inner"/>
     <div role="img" aria-label="Portrait" class="outer">
       <div aria-hidden="true">
@@ -11,8 +10,7 @@ fn init() -> State { State { status: "Available".into() } }
         <text>Marker</text>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .outer { width: 80px; height: 80px; }
 .inner { width: 16px; height: 16px; background: #00aa00; }

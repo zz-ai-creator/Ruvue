@@ -1,7 +1,7 @@
 const { parseDocument } = require('htmlparser2')
 
 // Keep Ruvue tag names where possible so type selectors still work.
-const tags = new Set(('window text scroll div span section main header footer article aside nav ' +
+const tags = new Set(('text scroll div span section main header footer article aside nav ' +
   'button input textarea select option label img progress meter ul ol li p strong em small h1 h2 h3 h4 h5 h6 br hr a form').split(' '))
 const omit = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'link', 'meta', 'base'])
 const attributes = new Set(('class id style title placeholder value disabled readonly checked selected multiple ' +
@@ -21,6 +21,28 @@ function staticIcon(node) {
   const attrs = (id ? ' id="' + escape(id) + '"' : '') + (cls ? ' class="' + escape(cls) + '"' : '')
   return '<svg viewBox="' + viewbox + '"' + attrs + '>' +
     paths.map(n => '<path fill="currentColor" d="' + n.attribs.d + '"/>').join('') + '</svg>'
+}
+
+function safeAttributes(tag, props, state, component) {
+  let attrs = tag === 'a' && props.href ? ' data-link' : ''
+  let dimensions = ''
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'width' || key === 'height') {
+      if (/^\d+(?:\.\d+)?(?:px|%|rem|em|vw|vh)?$/.test(value)) {
+        dimensions += key + ':' + value + (/\d$/.test(value) ? 'px' : '') + ';'
+      }
+    } else if (key === 'src' && tag === 'img') {
+      const uri = state.imageUri(value, component.file)
+      if (uri) attrs += ' src="' + escape(uri) + '"'
+    } else if (key === 'type' && tag === 'input' && /^(text|number|checkbox|radio|range|password|search)$/.test(value)) {
+      attrs += ' type="' + value + '"'
+    } else if ((attributes.has(key) && key !== 'style') || /^data-[a-z0-9_-]+$/.test(key)) {
+      attrs += ' ' + key + '="' + escape(value) + '"'
+    }
+  }
+  const style = dimensions + (props.style || '')
+  if (style) attrs += ' style="' + escape(style) + '"'
+  return attrs
 }
 
 function renderNode(node, component, state, depth = 0) {
@@ -49,30 +71,13 @@ function renderNode(node, component, state, depth = 0) {
     const light = node.children.filter(n => n.type !== 'text' || n.data.trim())
       .map(n => renderNode(n, component, state, depth + 1)).join('')
     return `<rv-component class="${host}" style="display:contents"><template shadowrootmode="open"><style>
-      window { box-sizing:border-box } window,scroll { display:block } scroll { overflow:auto }
+      scroll { display:block } scroll { overflow:auto }
       a[data-link] { color:#0000ee; text-decoration:underline }
       ${child.css}</style>${content}</template>${light}</rv-component>`
   }
   const tag = tags.has(node.name) ? node.name : 'div'
   const props = node.attribs
-  let attrs = tag === 'a' && props.href ? ' data-link' : ''
-  let dimensions = ''
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'width' || key === 'height') {
-      if (/^\d+(?:\.\d+)?(?:px|%|rem|em|vw|vh)?$/.test(value)) {
-        dimensions += key + ':' + value + (/\d$/.test(value) ? 'px' : '') + ';'
-      }
-    } else if (key === 'src' && tag === 'img') {
-      const uri = state.imageUri(value, component.file)
-      if (uri) attrs += ' src="' + escape(uri) + '"'
-    } else if (key === 'type' && tag === 'input' && /^(text|number|checkbox|radio|range|password|search)$/.test(value)) {
-      attrs += ' type="' + value + '"'
-    } else if ((attributes.has(key) && key !== 'style') || /^data-[a-z0-9_-]+$/.test(key)) {
-      attrs += ' ' + key + '="' + escape(value) + '"'
-    }
-  }
-  const style = dimensions + (props.style || '')
-  if (style) attrs += ' style="' + escape(style) + '"'
+  const attrs = safeAttributes(tag, props, state, component)
   const open = '<' + tag + attrs + '>'
   if (voidTags.has(tag)) return open
   return open + (children() || escape(props.label || '')) + '</' + tag + '>'
@@ -165,7 +170,7 @@ function documentHtml(component, imageUri = () => '', imageSource = "'none'", fo
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src ${imageSource}; base-uri 'none'; form-action 'none'">
 <style>
-window { box-sizing: border-box }
+body { box-sizing: border-box }
 body { margin: 0; padding: 0; font: initial; font-size: medium; line-height: normal; color: CanvasText; background: Canvas }
 /* Match Windows zh-CN Chrome without inheriting the editor font.
    Keep normal leading and the original 0.67 × 16 × 2.33 heading margins. */
@@ -224,11 +229,11 @@ body:where(.vscode-dark, .vscode-light, .vscode-high-contrast, .vscode-high-cont
                 var(--rv-grip-line) right 2px bottom 2px / 3px 3px no-repeat;
   }
 }
-window, scroll { display: block }
+scroll { display: block }
 scroll { overflow: auto }
 a[data-link] { color:#0000ee; text-decoration:underline }
 ${component.css}
-</style></head><body>${body}</body></html>`
+</style></head><body${safeAttributes('body', component.template.attribs, state, component)}>${body}</body></html>`
 }
 
 module.exports = { preview, previewTree }

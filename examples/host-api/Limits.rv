@@ -1,11 +1,9 @@
-<template>
-  <window title="Host boundaries" width="380px" height="240px">
+<template title="Host boundaries" width="380px" height="240px">
     <input id="locked" aria-label="Read only" v-model="value" readonly/>
     <div v-show="visible"><button id="child" @click="hide()">Hide</button></div>
     <button @click="verify()">Verify</button>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 struct State { value: String, visible: bool, status: String }
 fn init() -> State { State { value: "Locked".into(), visible: true, status: "Ready".into() } }
@@ -20,7 +18,7 @@ impl State {
         assert!(!doc.get_element_by_id("child").unwrap().focus());
         let locked = doc.get_element_by_id("locked").unwrap();
         assert!(locked.read_only() && !locked.insert_text("x".into()));
-        assert!(!host.request_redraw());
+        assert!(host.browser_window().and_then(|w|w.request_redraw()).is_err());
         tasks.after("cancel", 20, |s| s.status = "Unexpected".into()).unwrap();
         tasks.cancel("cancel");
         tasks.after("pending", 10, |s| s.status = "Pending".into()).unwrap();

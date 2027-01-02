@@ -19,11 +19,15 @@ OUT = ROOT / "target/css-seal"
 PYTHON = [sys.executable, "-X", "utf8", "-u"]
 
 
-def run(*args, cwd=ROOT, env=None):
+def run(*args, cwd=ROOT, env=None, stdout=None):
     print("Running", *args, flush=True)
     start = time.monotonic()
     try:
-        subprocess.run(args, cwd=cwd, check=True, env=env)
+        return subprocess.run(args, cwd=cwd, check=True, env=env, stdout=stdout)
+    except subprocess.CalledProcessError as error:
+        if error.stdout:
+            print(error.stdout.decode("utf8", errors="replace")[-3000:])
+        raise
     finally:
         with (OUT / "timings.jsonl").open("a", encoding="utf8") as log:
             print(json.dumps(dict(command=list(map(str, args)), seconds=time.monotonic()-start)), file=log)

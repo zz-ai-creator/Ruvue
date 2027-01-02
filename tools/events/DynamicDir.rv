@@ -1,13 +1,11 @@
-<template>
- <window width="400px" height="280px">
+<template width="400px" height="280px">
   <div dir="rtl"><div :dir="direction">
    <button id="probe" class="sample" @click="read()">Read</button>
    <div dir="ltr"><button id="fixed">Fixed</button></div>
   </div></div>
   <button @click="cycle()">Cycle</button>
   <text>Seen{{ log }}!</text>
- </window>
-</template>
+ </template>
 <style scoped>
 .sample { direction:ltr; height:32px }
 .sample:dir(rtl) { width:120px }

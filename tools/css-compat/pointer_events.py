@@ -39,8 +39,8 @@ struct State { enabled:bool }
 """
         (out/"interaction.css").write_text(css, encoding="utf8")
         style = '<style src="interaction.css"></style>'
-    (out/"App.rv").write_text('<template><window width="320px" height="240px">' + native +
-                              '</window></template>' + script + style,encoding="utf8")
+    (out/"App.rv").write_text('<template width="320px" height="240px">' + native +
+                              '</template>' + script + style,encoding="utf8")
     steps = []
     with page_for(browser, 320, 240) as page:
         page.set_content("<!doctype html><style>"+css+"</style>"+markup)

@@ -16,8 +16,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window title="Counter" width="520px" height="240px" class="app">
+<template title="Counter" width="520px" height="240px" class="app">
     <div class="page">
       <text class="title">Counter</text>
       <text>{{ summary }}</text>
@@ -26,8 +25,7 @@ impl State {
         <div class="action flexLayout" @click="increment()" aria-label="Increment"><text>Increment</text></div>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }

@@ -4,9 +4,9 @@
 
 ```rust
 use ruvue_parser::parse;
-let file = parse(r#"<template><window><text>Hello</text></window></template>
+let file = parse(r#"<template><text>Hello</text></template>
 <style scoped>.title { color: red; }</style>"#).unwrap();
-assert_eq!(file.template.body, "<window><text>Hello</text></window>");
+assert_eq!(file.template.body, "<text>Hello</text>");
 assert_eq!(file.styles[0].attributes, "scoped");
 assert!(file.script.is_none());
 ```

@@ -1,5 +1,4 @@
-<template>
- <window width="400px" height="330px">
+<template width="400px" height="330px">
   <button>Before</button>
   <div role="grid" aria-label="Palette" @keydown="key">
    <div role="row">
@@ -12,8 +11,7 @@
   </div>
   <button>After</button>
   <text>Log {{ log }}!</text>
- </window>
-</template>
+ </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { picked:bool, log:String }

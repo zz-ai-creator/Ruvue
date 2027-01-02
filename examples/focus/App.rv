@@ -1,5 +1,4 @@
-<template>
-  <window title="Still • Focus timer" class="sky" width="960px" height="480px">
+<template title="Still • Focus timer" class="sky" width="960px" height="480px">
     <img class="landscape" src="./lake.svg" alt="" width="960px" height="480px" />
     <div class="controls flex flex-col items-start">
       <img class="sun" src="./sun.svg" alt="" width="34px" height="34px" />
@@ -15,8 +14,7 @@
         <button class="reset" @click="reset()">Reset</button>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 
 <script lang="rust">
 struct State {

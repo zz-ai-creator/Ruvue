@@ -17,8 +17,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="740px" height="450px">
+<template width="740px" height="450px">
     <input aria-label="Field" v-model="title" @beforeinput.prevent.once="cancel()" @input="seen" @change="change()"/>
     <input aria-label="Script" :value="locked" @keydown.prevent="write" @beforeinput="before()" @input="seen" @change="change()"/>
     <textarea aria-label="Memo" v-model="memo" @beforeinput="before()" @input="seen" @change="change()"/>
@@ -27,5 +26,4 @@ impl State {
     <button>End</button>
     <text>Events {{ trace }}!</text>
     <text>Title {{ title }}!</text>
-  </window>
-</template>
+  </template>

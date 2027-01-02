@@ -8,9 +8,9 @@ cli, ruvis = (Path(arg).resolve() for arg in sys.argv[1:])
 out = Path(__file__).resolve().parents[2]/"target/css-details-events"
 out.mkdir(parents=True,exist_ok=True)
 (out/"App.rv").write_text("""<script lang="rust">struct State {log:String} fn init()->State {State{log:"Log".into()}} impl State {fn record(&mut self){self.log += " S";} fn child(&mut self){self.log += " C";}}</script>
-<template><window width="320px" height="240px">
+<template width="320px" height="240px">
 <details open @pointerdown.self="record()"><summary>Toggle</summary><button @pointerdown="child()">Child</button></details>
-<text>{{ log }}</text></window></template>
+<text>{{ log }}</text></template>
 <style>body{margin:0}details{width:240px;display:block}
 summary{height:32px}details::details-content{display:flex;padding:20px;background:blue}
 button{width:80px;height:32px}</style>""",encoding="utf8")

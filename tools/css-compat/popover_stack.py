@@ -35,7 +35,7 @@ if "--attributes" in sys.argv:
 button {width:90px;height:32px}
 section {width:100px;height:44px;margin:0;top:80px;left:0;padding:0;border:0}
 [id=q] {left:110px} [id=r] {left:220px} [id=m] {left:330px}"""
-(out/"App.rv").write_text('<template><window width="480px" height="320px">'+markup+'</window></template><script lang="rust">struct State {count:i32} fn init()->State {State{count:0}} impl State {}</script><style>'+css+'</style>',encoding="utf8")
+(out/"App.rv").write_text('<template width="480px" height="320px">'+markup+'</template><script lang="rust">struct State {count:i32} fn init()->State {State{count:0}} impl State {}</script><style>'+css+'</style>',encoding="utf8")
 steps=[]
 with sync_playwright() as pw:
     app=pw.chromium.launch(executable_path=browser)

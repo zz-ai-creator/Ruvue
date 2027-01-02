@@ -34,8 +34,8 @@ input:focus:invalid {width:124px}
 #[derive(Default)]
 struct State {email:String,consent:bool,other:String,locked:String,disabled:String}
 </script>"""
-    (out / "App.rv").write_text('<template><window width="400px" height="320px">' +
-                                markup + '</window></template>' + script +
+    (out / "App.rv").write_text('<template width="400px" height="320px">' +
+                                markup + '</template>' + script +
                                 '<style>' + css + '</style>', encoding="utf8")
     steps = []
     with page_for(browser, 400, 320) as page:

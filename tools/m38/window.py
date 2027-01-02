@@ -41,8 +41,8 @@ def prime_font_rasterization():
     alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789"
     buttons = "".join(f'<button style="{style}">{alphabet}</button>'
                       for style in ("", "font-family:Calibri"))
-    source.write_text('<template><window width="680px" height="100px"><div>' +
-                      buttons + '</div></window></template><style>button { display:block; width:650px; height:40px; }</style>')
+    source.write_text('<template width="680px" height="100px"><div>' +
+                      buttons + '</div></template><style>button { display:block; width:650px; height:40px; }</style>')
     for scale in (1, 1.25, 2):
         dest = out / f"alphabet-{scale}.png"
         dest.unlink(missing_ok=True)

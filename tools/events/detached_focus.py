@@ -10,7 +10,7 @@ parser.add_argument("--browser", required=True)
 args = parser.parse_args()
 fixture = Path(__file__).with_name("DetachedFocus.browser.html").read_text(encoding="utf8")
 script = fixture.split('<script>', 1)[1].split("</script>", 1)[0]
-buttons = fixture.split("<window", 1)[1].split(">", 1)[1].split("<text>", 1)[0]
+buttons = fixture.split("<div data-viewport", 1)[1].split(">", 1)[1].split("<text>", 1)[0]
 OUT.mkdir(exist_ok=True, parents=True)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=args.browser)

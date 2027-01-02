@@ -26,8 +26,8 @@ def prime_editor_font(cli, work, replay=None):
               "font-family:Arial;font-size:24px;font-style:italic;font-weight:700")
     alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789"
     buttons = "".join(f'<button style="{style}">{alphabet}</button>' for style in styles)
-    source.write_text('<template><window width="1600px" height="480px"><div>' + buttons +
-                      '</div></window></template><style>button { display:block; width:1580px; height:56px; }</style>',
+    source.write_text('<template width="1600px" height="480px"><div>' + buttons +
+                      '</div></template><style>button { display:block; width:1580px; height:56px; }</style>',
                       encoding="utf8")
     shot = folder / "alphabet.png"
     scenario = folder / "steps.json"

@@ -1,5 +1,4 @@
-<template>
-  <window width="480px" height="1500px">
+<template width="480px" height="1500px">
     <div class="stack">
       <button :disabled v-on="{click: () => reverse()}">Reverse</button>
       <button @click="fold()">Fold</button>
@@ -29,8 +28,7 @@
       </template>
       <Tally label="Extra" />
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::Tally;
 struct Item {

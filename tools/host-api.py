@@ -30,11 +30,11 @@ def exercise(entry, engine, scenario):
 # Anonymous rendering boxes must never change element order or exposed ancestry.
 with tempfile.TemporaryDirectory() as folder:
     path = Path(folder)
-    markup = """<template><window width="360px" height="320px">
+    markup = """<template width="360px" height="320px">
     <button @click="check()">Probe</button><text>{{ status }}</text>
     <div class="box" id="empty"/>
     <details open><summary>More</summary><button id="child">Child</button></details>
-    </window></template>
+    </template>
     <style>
     .box { width:20px; height:20px }
     .box::before { content:""; width:4px; height:4px }
@@ -67,12 +67,10 @@ with tempfile.TemporaryDirectory() as folder:
 
     # A generated CSS box cannot own a pointer hit. The native viewport
     # still owns the window's key listener when CSS inserts html/body.
-    event_markup="""<template>
-      <window width="320px" height="240px" @keydown.capture.prevent="key($event.code)">
+    event_markup="""<template width="320px" height="240px" @keydown.capture.prevent="key($event.code)">
         <div id="owner" class="hit" @pointerdown.self="hit()"/>
         <button>Test</button><text>Log {{ message }}</text>
-      </window>
-    </template>
+      </template>
     <style>body{margin:0}.hit{width:80px;height:80px}.hit::before{content:"";width:56px;height:56px}</style>"""
     event_rust="""<script lang="rust">
     #[derive(Default)]
@@ -91,7 +89,12 @@ with tempfile.TemporaryDirectory() as folder:
     exercise(entry, "native", scenario)
 
 cap = run("capabilities")
-assert cap["nativeHost"]["window"]["returns"] == "queued"
+window = cap["nativeHost"]["window"]
+assert window["commandResult"] == "queued, not completion"
+assert "Unavailable" in window["observationResult"]
+assert {"show", "hide", "restore", "unmaximize"} <= set(window["commands"])
+assert {"is_visible", "get_child_windows"} <= set(window["observations"])
+assert {"focus", "blur", "enterFullScreen", "leaveFullScreen"} <= set(window["transitionEvents"])
 exercise(example / "App.rv", "native", example / "smoke.json")
 exercise(example / "Drawing.rv", "native", example / "drawing.json")
 exercise(example / "Scoped.rv", "native", example / "scoped.json")
@@ -107,9 +110,9 @@ exercise(example / "Collections.rv", "native", example / "collections.json")
 exercise(example / "Rows.rv", "native", example / "rows.json")
 with tempfile.TemporaryDirectory() as temp:
     component = (fixtures / "WebReady.rv").read_text(encoding="utf-8")
-    (Path(temp) / "Panel.rv").write_text(component.replace('<window title="Web readiness" width="320px" height="240px">','<div>').replace('</window>', '</div>'),encoding="utf-8")
+    (Path(temp) / "Panel.rv").write_text(component.replace('<template title="Web readiness" width="320px" height="240px">','<template><div>').replace('</template>', '</div></template>'),encoding="utf-8")
     composed = Path(temp) / "Composed.rv"
-    composed.write_text('''<template><window width="320px" height="240px"><Panel/></window></template>
+    composed.write_text('''<template width="320px" height="240px"><Panel/></template>
 <script lang="rust">
 use crate::views::Panel;
 #[derive(Default)]

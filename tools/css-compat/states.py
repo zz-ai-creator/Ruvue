@@ -20,7 +20,7 @@ def compare_browser(browser, out, steps, label, linked=False):
         return
     sheet = out / "library.css"
     source = (out / "App.rv").read_text(encoding="utf8")
-    markup = source.split("<template>")[1].split("</template>")[0]
+    markup = source.split("<template",1)[1].split(">",1)[1].split("</template>")[0]
     with page_for(browser, 400, 240) as page:
         page.set_content("<!doctype html><style>" + sheet.read_text(encoding="utf8") + "</style>" + markup)
         if linked:

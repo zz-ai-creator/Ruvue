@@ -1,5 +1,4 @@
-<template>
-<window width="320px" height="200px">
+<template width="320px" height="200px">
   <div class="group">
     <input type="checkbox" aria-label="Other" v-model="state.other"/>
     <input type="checkbox" aria-label="Source" class="source" v-model="state.source"/>
@@ -11,7 +10,6 @@
     <div class="swap-on" style="background:#be2353;width:32px;height:16px"></div>
     <div class="swap-off" style="background:#138c4b;width:32px;height:16px"></div>
   </div>
-</window>
 </template>
 <script lang="rust">#[derive(Default)] struct State { other:bool, source:bool }</script>
 <style src="library.css"></style>

@@ -15,11 +15,9 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="360px" height="200px">
+<template width="360px" height="200px">
     <button @click="advance()">Change</button>
     <a role="link" :href="destination" :tabindex="order" @click="follow">Jump</a>
     <button>Next</button>
     <div>Clicks {{ clicks }}!</div>
-  </window>
-</template>
+  </template>

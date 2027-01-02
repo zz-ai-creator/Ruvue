@@ -7,11 +7,9 @@
 Run the [counter](../../examples/languages/Rust.rv), click the button and press Space. The count changes from 0 to 2.
 
 ```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
+<template title="Counter" width="320px" height="180px">
     <button @click="add()">Count {{ count }}</button>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State {

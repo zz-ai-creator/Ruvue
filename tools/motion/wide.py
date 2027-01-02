@@ -13,13 +13,13 @@ from playwright.sync_api import sync_playwright
 source = """<script lang="rust">
 type State = ();
 </script>
-<template><window width="240px" height="150px"><div class="parent"><div class="child"/><div class="reset"/><div class="layer"/></div></window></template>
+<template width="240px" height="150px"><div class="parent"><div class="child"/><div class="reset"/><div class="layer"/></div></template>
 <style>
 @layer base, top;
 @keyframes slide { from { translate:0px; } to { translate:80px; } }
 @layer base { .layer { animation:slide 2s linear both; } }
 @layer top { .layer { animation:none; animation:revert-layer; } }
-window { animation:inherit; background:white; }
+body { animation:inherit; background:white; }
 .parent { animation:slide 1s linear both; display:flex; flex-direction:column; width:120px; height:120px; }
 .child, .reset, .layer { width:20px; height:40px; background:#ff0000; }
 .child { animation:inherit; animation-duration:4s; }
@@ -31,8 +31,8 @@ reference = {}
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome")
     page = browser.new_page(viewport={"width": 240, "height": 150})
-    markup = source.split("<template>")[1].split("</template>")[0].replace("/>", "></div>")
-    page.set_content("<style>body{margin:0}window{display:block}</style>" + markup
+    markup = source.split("<template",1)[1].split(">",1)[1].split("</template>")[0].replace("/>", "></div>")
+    page.set_content("<style>body{margin:0}body{display:block}</style>" + markup
                      + "<style>" + source.split("<style>")[1])
     for name, ms in [("start", 0), ("mid", 500), ("end", 1000)]:
         count = page.evaluate("""async ms => {

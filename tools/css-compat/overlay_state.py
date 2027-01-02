@@ -8,7 +8,7 @@ from native_hosts import NativeHosts
 
 def prepare(browser, out, options):
     (out / "App.rv").write_text("""<script lang="rust">struct State {shown:bool,modal:bool} fn init()->State {State{shown:false,modal:false}} impl State {fn reveal(&mut self){ self.shown=true ;} fn showDialog(&mut self){ self.modal=true ;}}</script>
-<template><window width="400px" height="300px">
+<template width="400px" height="300px">
 <div class="stack">
 <button @click="reveal()">Trigger</button>
 <dialog popover="auto" v-model="shown" width="180px" height="100px">
@@ -17,7 +17,7 @@ def prepare(browser, out, options):
 <dialog v-model="modal" width="180px" height="100px">
 <button>Modal</button></dialog>
 </div>
-</window></template>
+</template>
 <style>
 .stack { display:flex;flex-direction:column }
 button {box-sizing:border-box;width:80px;height:32px}

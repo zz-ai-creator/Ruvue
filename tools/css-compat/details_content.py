@@ -31,7 +31,7 @@ details > button:last-child {width:120px}
     details[open] > button:nth-child(2) {font-size:inherit;width:5em;color:inherit;background:currentColor;border:0;border-radius:0}
     details > button:last-child {width:var(--content-width)}
     """
-    source = f'<script lang="rust">type State=bool;</script><template><window width="320px" height="240px">{markup}</window></template><style>{css}</style>'
+    source = f'<script lang="rust">type State=bool;</script><template width="320px" height="240px">{markup}</template><style>{css}</style>'
     (out / "App.rv").write_text(source, encoding="utf8")
     steps = []
     with page_for(browser, 320, 240) as page:

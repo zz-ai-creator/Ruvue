@@ -5,7 +5,7 @@ function input(value){choice.value=value==="b"?"c":value==="d"?"missing":"a";log
 function changed(value){log.value+=" C"+value+"/"+choice.value}
 </script>
 <template>
-  <window width="700px" height="320px">
+  <div data-viewport width="700px" height="320px">
     <select aria-label="Format" :value="choice" @input="input($event.target.value)" @change="changed($event.target.value)">
       <option value="a">Alpha</option>
       <option value="b">Beta</option>
@@ -13,5 +13,5 @@ function changed(value){log.value+=" C"+value+"/"+choice.value}
       <option value="d">Delta</option>
     </select>
     <text>Log{{ log }}!</text>
-  </window>
+  </div>
 </template>

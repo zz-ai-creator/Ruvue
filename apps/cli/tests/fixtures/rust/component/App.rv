@@ -1,11 +1,9 @@
-<template>
-  <window width="340px" height="260px">
+<template width="340px" height="260px">
     <div>
       <ClearField label="Name" @cleared="remember"/>
       <text>{{ caption }}</text>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::ClearField;
 #[derive(Default)]

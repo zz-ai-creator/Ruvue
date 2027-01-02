@@ -135,12 +135,12 @@ def web(browser, source, width, scale, theme, path):
 
 def render_web(browser, source, width, scale, theme, path):
     template = ET.fromstring("<root>" + source.replace("<style scoped>", "<style>") + "</root>")
-    window = template.find("template/window")
-    window.tag = "main"
+    window = template.find("template")
+    window.tag = "body"
     css = template.find("style").text
     markup = ET.tostring(window, encoding="unicode", method="html")
     # Only reset UA defaults and map the native window to the viewport.
-    reset = "*{box-sizing:border-box}body{margin:0}main{width:100vw;height:100vh}"
+    reset = "*{box-sizing:border-box}body{margin:0}body{width:100vw;height:100vh}"
     page = browser.new_page(viewport={"width": width, "height": HEIGHT},
                             device_scale_factor=scale, color_scheme=theme)
     try:
@@ -487,7 +487,7 @@ def inline_deltas(web, nodes):
 def inline_widths(browser, cli, scale, entry, source):
     source = source.replace("<style scoped>", "<style>")
     doc = ET.fromstring("<root>" + source + "</root>")
-    window = doc.find("template/window")
+    window = doc.find("template")
     viewport = {key: int(window.get(key).removesuffix("px")) for key in ("width", "height")}
     for text in window.iter("text"):
         text.tag = "span"
@@ -517,8 +517,8 @@ def inline_widths(browser, cli, scale, entry, source):
 def baseline(browser, cli, scale):
     entry = SOURCE.with_name("Baseline.rv")
     doc = ET.fromstring("<root>" + entry.read_text(encoding="utf-8").replace("<style scoped>", "<style>") + "</root>")
-    window = doc.find("template/window")
-    window.tag = "main"
+    window = doc.find("template")
+    window.tag = "body"
     for text in window:
         text.tag = "span"
     markup = ET.tostring(window, encoding="unicode", method="html")
@@ -546,8 +546,8 @@ def baseline(browser, cli, scale):
 def edges(browser, cli, scale, references=None):
     entry = SOURCE.with_name("Edges.rv")
     doc = ET.fromstring("<root>" + entry.read_text(encoding="utf-8").replace("<style scoped>", "<style>") + "</root>")
-    window = doc.find("template/window")
-    window.tag = "main"
+    window = doc.find("template")
+    window.tag = "body"
     markup = ET.tostring(window, encoding="unicode", method="html")
     page = browser.new_page(viewport={"width": 240, "height": 120}, device_scale_factor=scale)
     states = {"rest": (2, 2), "horizontal": (88, 70), "vertical": (182, 88), "clipped": (88, 88)}

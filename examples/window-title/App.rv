@@ -5,7 +5,7 @@ impl State {
     fn next(&mut self, tasks: &mut Tasks<Self>) {
         self.count += 1;
         let title = format!("Count {}", self.count);
-        self.message = if tasks.host().browser_window().set_title(title) {
+        self.message = if tasks.host().browser_window().and_then(|w| w.set_title(title)).is_ok() {
             "Title queued"
         } else {
             "Window unavailable before first presentation or in an offline host"
@@ -14,15 +14,13 @@ impl State {
 }
 </script>
 
-<template>
-    <window title="Counter" width="440px" height="200px">
+<template title="Counter" width="440px" height="200px">
         <div class="stack">
             <button @click="next()">Increment</button>
             <text>{{ count }}</text>
             <text>{{ message }}</text>
         </div>
-    </window>
-</template>
+    </template>
 
 <style scoped>
 .stack { display: flex; flex-direction: column; gap: 12px; padding: 16px; }

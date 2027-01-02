@@ -12,7 +12,7 @@ function collect(e){
 }
 </script>
 <template>
-  <window width="820px" height="520px" @formdata="collect">
+  <div data-viewport width="820px" height="520px" @formdata="collect">
     <input form="main" aria-label="First" name="tag" v-model="first"/>
     <form id="main" aria-label="Main" @submit.prevent.once="cancel()">
       <input aria-label="Second" name="tag" readonly v-model="second"/>
@@ -28,7 +28,7 @@ function collect(e){
       <button type="submit" name="action" value="send">Send</button>
     </form>
     <text>Log{{ log }}</text>
-  </window>
+  </div>
 </template>
 <style scoped>
 form { display:flex; flex-direction:column; gap:4px; }

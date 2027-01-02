@@ -61,7 +61,7 @@ def main():
         for bad, error in [
             (original.replace("Greeting", "Private"), "does not export"),
             (original.replace("kit::views::Greeting", "base::views::Caption").replace("<Greeting", "<Caption"), "No direct UI dependency"),
-            ("<template><Window/></template>", "built-in <window>"),
+            ("<template><window/></template>", "Unsupported element <window>"),
         ]:
             app.write_text(bad, encoding="utf-8")
             run(base, "build", "--locked", "-p", "sample-reader", reject=error)

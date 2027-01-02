@@ -128,7 +128,7 @@ pub struct StaticUi {
 fn profile() -> Capabilities {
     let mut primitives = BTreeMap::new();
     for (name, lengths, string) in [
-        ("window", &["width", "height"][..], Some("title")),
+        ("$document", &["width", "height"][..], Some("title")),
         ("div", &[][..], None),
         ("text", &[][..], Some("text")),
         ("surface", &[][..], None),
@@ -152,7 +152,7 @@ fn profile() -> Capabilities {
                 },
             );
         }
-        if name == "window" {
+        if name == "$document" {
             contract.properties.insert(
                 "tab-boundary".into(),
                 Property {
@@ -173,7 +173,7 @@ fn profile() -> Capabilities {
     }
     Capabilities {
         version: CAPABILITY_VERSION,
-        roots: ["window".into()].into(),
+        roots: ["$document".into()].into(),
         primitives,
     }
 }
@@ -201,19 +201,18 @@ pub fn compile_with_switches(path: &Path, switches: &[&str]) -> Result<StaticUi,
     })
 }
 
-// Keep native window metadata on the viewport. The authored window
-// remains the selector and event target inside the document.
+// Keep native window metadata on the viewport. The implicit body owns the fragment.
 mod generated;
 fn document_boxes(c: &mut Component) {
     generated::expand(c);
-    if c.root.source_tag != "window" {
+    if c.root.tag != "$document" {
         return;
     }
     let root = &mut c.root;
     let mut viewport = UiNode {
         imported: false,
         source_tag: "$viewport".into(),
-        tag: "window".into(),
+        tag: "$document".into(),
         component_sites: vec![],
         scopes: root.scopes.clone(),
         flow: ruvue_compiler::Flow::Always,
@@ -231,26 +230,6 @@ fn document_boxes(c: &mut Component) {
     html.tag = "div".into();
     html.root = false;
     html.source_tag = "html".into();
-    let mut body = html.clone();
-    body.source_tag = "body".into();
-    // Use the normal selector matcher, including universal and functional
-    // selectors. Avoid changing native window layout for template-only CSS.
-    if !c.styles.iter().any(|rule| {
-        let Some(subject) = rule.class.split_whitespace().next_back() else {
-            return false;
-        };
-        rule.values.iter().any(|d| d.registration.is_none())
-            && !subject.ends_with("::placeholder")
-            && rule.scope.is_none_or(|id| root.scopes.contains(&id))
-            && [&html, &body].into_iter().any(|node| {
-                crate::style::selector(subject)
-                    .0
-                    .split('.')
-                    .all(|atom| crate::style::matches_atom(node, atom, |_| false))
-            })
-    }) {
-        return;
-    }
     (viewport.attributes, root.attributes) = std::mem::take(&mut root.attributes)
         .into_iter()
         // The native root receives keyboard input when focus is empty.
@@ -259,12 +238,20 @@ fn document_boxes(c: &mut Component) {
             matches!(a.name.as_str(), "width" | "height" | "title")
                 || matches!(
                     a.name.split('.').next(),
-                    Some("keydown" | "keyup" | "selectionchange")
+                    Some(
+                        "keydown"
+                            | "keyup"
+                            | "selectionchange"
+                            | "resize"
+                            | "fullscreenchange"
+                            | "fullscreenerror"
+                    )
                 )
         });
     root.tag = "div".into();
     root.root = false;
-    body.children.push(std::mem::replace(root, viewport));
+    root.source_tag = "body".into();
+    let body = std::mem::replace(root, viewport);
     html.children.push(body);
     root.children.push(html);
 }
@@ -1348,6 +1335,7 @@ impl StaticUi {
             // selects the theme. Keep both rows for inline selector trees.
             let separate = system
                 && (parent.is_none()
+                    || node.source_tag == "html"
                     || !node.inline_children.is_empty()
                     || applicable.iter().any(|r| {
                         appearance_query(r) || r.values.iter().any(|d| d.name == "color-scheme")
@@ -2118,9 +2106,9 @@ mod reuse_tests {
     fn viewport_boxes_require_explicit_offsets_and_stable_attachment() {
         let compile = |rules: &str| {
             let src = format!(
-                r#"<template><window><div><div class="note"/></div></window></template><style>{rules}</style>"#
+                r#"<template><div><div class="note"/></div></template><style>{rules}</style>"#
             );
-            let mut c = ruvue_compiler::compile(&src, Path::new(".")).unwrap();
+            let mut c = ruvue_compiler::compile_entry(&src, Path::new(".")).unwrap();
             crate::style::prepare(&mut c.styles);
             lower_with_features(
                 &c,
@@ -2157,14 +2145,14 @@ mod reuse_tests {
 
     #[test]
     fn atomic_lines_partition_style_owners_without_changing_selector_parents() {
-        let src = r#"<template><window>
+        let src = r#"<template>
             <div class="wrap"><div class="a"/><div class="b"/></div>
             <div class="wrap"><div/></div>
             <div class="wrap"><div class="a"/></div>
-            </window></template><style>
+            </template><style>
             .wrap>.a {display:inline-block;color:red;flex:1 1 8px;margin-left:auto;align-self:end} .b {display:inline-grid}
             </style>"#;
-        let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut c = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut c.styles);
         let ui = lower(&c, &[], |at, m| {
             Diagnostic::new(Path::new("Lines.rv"), src, at, m)
@@ -2198,20 +2186,19 @@ mod reuse_tests {
 
     #[test]
     fn generated_focus_border_preserves_span_control_children() {
-        let src = r#"<template><window>
+        let src = r#"<template>
             <span class="choice"><input type="checkbox"/><div class="indicator"/></span>
             <span class="choice"><input type="radio"/><span>Label</span></span>
             <span class="choice">Caption</span>
-        </window></template>
+        </template>
         <style>.choice {display:flex;position:relative}
             .choice:focus-within:input-modality(keyboard)::after {
                 content:""; position:absolute; inset:-2px; pointer-events:none;
             }</style>"#;
-        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut component = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         document_boxes(&mut component);
-        let tags: Vec<Vec<_>> = component
-            .root
+        let tags: Vec<Vec<_>> = component.root.children[0].children[0]
             .children
             .iter()
             .filter(|c| c.tag == "span")
@@ -2230,19 +2217,18 @@ mod reuse_tests {
 
     #[test]
     fn generated_boxes_preserve_button_and_link_children() {
-        let src = r##"<template><window>
+        let src = r##"<template>
             <button class="trigger"><span>Open</span> <span>now</span></button>
             <a class="trigger" href="#page"><span>Read</span> <span>more</span></a>
             <input/>
-        </window></template>
+        </template>
             <style>.trigger::before,.trigger:focus:input-modality(keyboard)::after,input::after {
                 content:""; position:absolute; pointer-events:none;
             }</style>"##;
-        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut component = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         document_boxes(&mut component);
-        let children: Vec<_> = component
-            .root
+        let children: Vec<_> = component.root.children[0].children[0]
             .children
             .iter()
             .filter(|c| c.content.is_none())
@@ -2265,7 +2251,7 @@ mod reuse_tests {
     fn page_background_uses_only_the_document_scheme() {
         for (css, expected) in [
             ("", false),
-            ("window {color-scheme:dark}", false),
+            ("div {color-scheme:dark}", false),
             (
                 "body {color-scheme:dark;background:rgba(10,20,30,0.5)}",
                 false,
@@ -2274,8 +2260,8 @@ mod reuse_tests {
             ("html {color-scheme:dark} body {color-scheme:light}", true),
             (":root {color-scheme:dark}", true),
         ] {
-            let src = format!("<template><window><div/></window></template><style>{css}</style>");
-            let mut component = ruvue_compiler::compile(&src, Path::new(".")).unwrap();
+            let src = format!("<template><div/></template><style>{css}</style>");
+            let mut component = ruvue_compiler::compile_entry(&src, Path::new(".")).unwrap();
             crate::style::prepare(&mut component.styles);
             document_boxes(&mut component);
             let ui = lower(&component, &[], |at, m| {
@@ -2298,11 +2284,11 @@ mod reuse_tests {
 
     #[test]
     fn document_canvas_retains_both_body_paint_variants() {
-        let src = r#"<template><window width="320px" title="Canvas" class="app"><div/></window></template>
+        let src = r#"<template width="320px" title="Canvas" class="app"><div/></template>
         <style>body {background:#123456}
         @media (min-width:300px) { :root {background:#abcdef} }
-        html > body > window.app > div {background:#fedcba}</style>"#;
-        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        html > body.app > div {background:#fedcba}</style>"#;
+        let mut component = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         document_boxes(&mut component);
         let ui = lower(&component, &[], |at, m| {
@@ -2323,7 +2309,7 @@ mod reuse_tests {
         assert_eq!(panels(1).len(), 1);
         assert_eq!(panels(2).len(), 2);
         assert!(
-            panels(4)
+            panels(3)
                 .iter()
                 .all(|v| v.contains(&0xfedcba_u32.to_string()))
         );
@@ -2331,11 +2317,11 @@ mod reuse_tests {
 
     #[test]
     fn projected_selector_values_participate_in_style_reuse() {
-        let src = r#"<template><window width="320px" height="200px">
+        let src = r#"<template width="320px" height="200px">
             <div data-tone="light"/><div data-tone="dark"/><div data-tone="light"/>
-        </window></template>
+        </template>
         <style>[data-tone=dark] {background-color:#123456}</style>"#;
-        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut component = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         for node in component
             .root
             .children
@@ -2361,19 +2347,17 @@ mod reuse_tests {
 
     #[test]
     fn repeated_styles_keep_instance_bindings_and_parent_context() {
-        let src = r#"<template>
-          <window width="320px" height="200px">
+        let src = r#"<template width="320px" height="200px">
             <div class="red"><div :class="{ active: .first }"/></div>
             <div class="red"><div :class="{ active: .second }"/></div>
             <div class="blue"><div :class="{ active: .first }"/></div>
             <div class="red"><div :class="{ other: .first }"/></div>
-          </window>
-        </template>
+          </template>
         <style>
         .red {color: red;} .blue {color: blue;}
         .active {font-weight: 600;} .other {font-weight: 700;}
         </style>"#;
-        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut component = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         let ui = lower(&component, &[], |at, m| {
             Diagnostic::new(Path::new("Example.rv"), src, at, m)
@@ -2393,18 +2377,18 @@ mod reuse_tests {
 
     #[test]
     fn descendant_tokens_retain_nested_fallbacks_but_ignore_unrelated_branches() {
-        let src = r#"<template><window>
+        let src = r#"<template>
           <div :class="{ hot: .hot, extra: .extra }">
             <div><div class="leaf"/></div><div class="other"/>
           </div>
-        </window></template>
+        </template>
         <style>
         .hot { --tone: #ff0000; }
         .extra { --other: #00ff00; }
         .leaf { --alias: var(--missing, var(--tone, #0000ff)); color: var(--alias); }
         .other { color: var(--other, black); }
         </style>"#;
-        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut component = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         let ui = lower(&component, &[], |at, m| {
             Diagnostic::new(Path::new("Example.rv"), src, at, m)
@@ -2430,11 +2414,11 @@ mod reuse_tests {
 
     #[test]
     fn cached_pseudo_states_keep_all_slots_and_charge_only_real_cascades() {
-        let src = r#"<template><window width="320px" height="200px">
+        let src = r#"<template width="320px" height="200px">
           <div :class="{ big: .big, bold: .bold }">
             <div class="x" :class="{ hot: .hot, a: .a, b: .b, c: .c, d: .d, e: .e, f: .f, g: .g }"/>
           </div>
-        </window></template><style>
+        </template><style>
           .big { font-size: 24px; }
           .bold { font-weight: 700; }
           .a, .b, .c, .d, .e, .f, .g { padding: 1px; }
@@ -2444,7 +2428,7 @@ mod reuse_tests {
           .hot:focus-within { margin: 2px; }
           .x:disabled { padding: 3px; }
         </style>"#;
-        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut component = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         let ui = lower(&component, &[], |at, m| panic!("{at}: {m}")).unwrap();
         let x = &ui.nodes[2];
@@ -2467,14 +2451,14 @@ mod reuse_tests {
 
     #[test]
     fn descendant_rules_only_split_branches_with_reachable_targets() {
-        let src = r#"<template><window width="320px" height="200px">
+        let src = r#"<template width="320px" height="200px">
           <div class="panel"><div class="other"/></div>
           <div class="panel"><div><div :class="{ target: .shown }"/></div></div>
           <div class="panel"><div class="unrelated"/></div>
-        </window></template><style>
+        </template><style>
           @media (min-width: 200px) { .panel:hover .target { color: #123456; } }
         </style>"#;
-        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut component = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         let ui = lower(&component, &[], |at, m| panic!("{at}: {m}")).unwrap();
         let n = &ui.nodes;
@@ -2506,17 +2490,17 @@ mod reuse_tests {
     fn sibling_branches_keep_distinct_paths_even_with_the_same_mask() {
         for (left, right) in [("a", "b"), ("b", "a")] {
             let src = format!(
-                r#"<template><window width="320px" height="200px">
+                r#"<template width="320px" height="200px">
                   <div class="panel"><div class="{left}"/></div>
                   <div class="panel"><div class="{right}"/></div>
-                </window></template><style>
+                </template><style>
                   .panel:hover .a {{ color: #123456; }}
                   .panel:active .b {{ color: #abcdef; }}
                   .panel:hover {{ padding: 1px; }}
                   .panel:active {{ padding: 2px; }}
                 </style>"#
             );
-            let mut component = ruvue_compiler::compile(&src, Path::new(".")).unwrap();
+            let mut component = ruvue_compiler::compile_entry(&src, Path::new(".")).unwrap();
             crate::style::prepare(&mut component.styles);
             let ui = lower(&component, &[], |at, m| panic!("{at}: {m}")).unwrap();
             let n = &ui.nodes;
@@ -2540,13 +2524,13 @@ mod reuse_tests {
 
     #[test]
     fn descendant_class_paths_share_only_the_local_cascade() {
-        let src = r#"<template><window width="320px" height="200px">
+        let src = r#"<template width="320px" height="200px">
           <div :class="{ big: .big, bold: .bold }">
             <div class="x" :class="{ a: .a, b: .b, c: .c, d: .d, e: .e, f: .f, g: .g, h: .h }">
               <div class="tail"/>
             </div>
           </div>
-        </window></template><style>
+        </template><style>
           .big { font-size: 24px; }
           .bold { font-weight: 700; }
           .x:hover { opacity: 0.75; }
@@ -2557,7 +2541,7 @@ mod reuse_tests {
           .b .tail, .c .tail, .d .tail, .e .tail, .f .tail, .g .tail { padding: 1px; }
           .h .tail { color: #abcdef; }
         </style>"#;
-        let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut c = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut c.styles);
         let ui = lower(&c, &[], |at, m| panic!("{at}: {m}")).unwrap();
         let x = &ui.nodes[2];
@@ -2583,11 +2567,11 @@ mod reuse_tests {
 
     #[test]
     fn large_parent_blocks_require_every_slot_to_agree() {
-        let src = r#"<template><window width="320px" height="200px">
+        let src = r#"<template width="320px" height="200px">
           <div :class="{ big: .big, bold: .bold, red: .red, off: .off }">
             <div class="x" :class="{ a: .a, b: .b, c: .c, d: .d, e: .e, f: .f, g: .g, h: .h }"/>
           </div>
-        </window></template><style>
+        </template><style>
           .big { font-size: 24px; }
           .bold { font-weight: 700; }
           .red { color: #dd0000; }
@@ -2600,7 +2584,7 @@ mod reuse_tests {
           .a.b.c.d.e.f.g.h:disabled { padding: 4px; }
         </style>"#;
         let check = |src: &str| {
-            let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+            let mut c = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
             crate::style::prepare(&mut c.styles);
             lower_with_features(
                 &c,
@@ -2633,18 +2617,18 @@ mod reuse_tests {
 
     #[test]
     fn equivalent_bands_reuse_cascades_without_losing_exact_lookup_keys() {
-        let src = r#"<template><window width="320px" height="200px">
+        let src = r#"<template width="320px" height="200px">
             <div :class="{ hot: .hot }">
               <div class="x" :class="{ a: .a, b: .b, c: .c, d: .d, e: .e, f: .f, g: .g, h: .h }"/>
             </div>
-        </window></template><style>
+        </template><style>
           .hot { color: #123456; }
           .x:focus-visible { opacity: 0.75; }
           .a, .b, .c, .d, .e, .f, .g, .h { padding: 1px; }
           @media (max-width: 200px) { .x { color: #abcdef; } }
           @media (max-height: 150px) { .x { padding: 2px; } }
         </style>"#;
-        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut component = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         let ui = lower(&component, &[], |at, m| panic!("{at}: {m}")).unwrap();
         let n = &ui.nodes;
@@ -2673,7 +2657,7 @@ mod reuse_tests {
         }
         let error = |more: &str| {
             let source = src.replace("</style>", &format!("{more}</style>"));
-            let mut c = ruvue_compiler::compile(&source, Path::new(".")).unwrap();
+            let mut c = ruvue_compiler::compile_entry(&source, Path::new(".")).unwrap();
             crate::style::prepare(&mut c.styles);
             lower(&c, &[], |at, m| {
                 Diagnostic::new(Path::new("Bands.rv"), &source, at, m)
@@ -2706,7 +2690,7 @@ mod reuse_tests {
             "@keyframes pulse { from {opacity:0} to {opacity:1} }
              .x { animation:pulse 1s linear forwards } </style>",
         );
-        let mut c = ruvue_compiler::compile(&animated, Path::new(".")).unwrap();
+        let mut c = ruvue_compiler::compile_entry(&animated, Path::new(".")).unwrap();
         crate::style::prepare(&mut c.styles);
         let ui = lower(&c, &[], |at, m| panic!("{at}: {m}")).unwrap();
         assert_eq!(ui.nodes[2].lookup.len(), x.lookup.len());
@@ -2714,15 +2698,15 @@ mod reuse_tests {
 
     #[test]
     fn conditional_keyframes_keep_distinct_media_groups() {
-        let src = r#"<template><window width="320px" height="200px">
+        let src = r#"<template width="320px" height="200px">
           <div class="x"/>
-        </window></template><style>
+        </template><style>
           @media (min-height: 200px) {
             @keyframes pulse { from {opacity:0} to {opacity:1} }
           }
           .x { animation:pulse 1s linear forwards }
         </style>"#;
-        let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut c = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut c.styles);
         let ui = lower(&c, &[], |at, m| panic!("{at}: {m}")).unwrap();
         let x = &ui.nodes[1];
@@ -2732,14 +2716,14 @@ mod reuse_tests {
 
     #[test]
     fn inherited_colors_survive_unrelated_resolution_bands() {
-        let src = r#"<template><window width="320px" height="200px">
+        let src = r#"<template width="320px" height="200px">
           <div class="parent"><div/></div><div class="other"/>
-        </window></template><style>
+        </template><style>
           .parent { color: #112233; }
           @media (min-width: 200px) { .parent { color: #445566; } }
           @media (resolution > 1dppx) { .other { opacity: 0.6; } }
         </style>"#;
-        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut component = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         let ui = lower(&component, &[], |at, m| panic!("{at}: {m}")).unwrap();
         let n = &ui.nodes;
@@ -2759,10 +2743,10 @@ mod reuse_tests {
 
     #[test]
     fn descendant_media_reuses_only_unconditional_identical_prefixes() {
-        let src = r#"<template><window width="320px" height="200px">
+        let src = r#"<template width="320px" height="200px">
           <div class="outer"><div class="leaf"/></div>
           <div class="single"><div class="leaf"/></div>
-        </window></template><style>
+        </template><style>
           .outer:hover .leaf { color: #112233 }
           @media (prefers-reduced-motion: reduce) {
              .outer:hover .leaf { color: #445566 }
@@ -2770,7 +2754,7 @@ mod reuse_tests {
           }
           @media (min-width: 200px) { .outer:hover .leaf { padding: 4px } }
         </style>"#;
-        let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut c = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut c.styles);
         let ui = lower(&c, &[], |at, m| panic!("{at}: {m}")).unwrap();
         let n = &ui.nodes;
@@ -2794,16 +2778,16 @@ mod reuse_tests {
 
     #[test]
     fn motion_media_is_local_and_preserves_inherited_values() {
-        let src = r#"<template><window width="320px" height="200px">
+        let src = r#"<template width="320px" height="200px">
             <div class="static"><div/></div>
             <div class="motion"><div class="child"/></div>
-        </window></template>
+        </template>
         <style>
         .motion { color: #123456; }
         @media (prefers-reduced-motion: reduce) { .motion { color: #abcdef; } }
         @media (min-width: 200px) { .static { width: 120px; } }
         </style>"#;
-        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut component = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         let ui = lower(&component, &[], |at, m| {
             Diagnostic::new(Path::new("Example.rv"), src, at, m)
@@ -2835,20 +2819,18 @@ mod reuse_tests {
 
     #[test]
     fn resolved_parent_themes_share_rows_until_a_local_reset() {
-        let src = r#"<template>
-          <window width="320px" height="200px">
+        let src = r#"<template width="320px" height="200px">
             <div :class="{ light: .light, dark: .dark }">
               <div class="paint"><div class="reset"/></div>
             </div>
-          </window>
-        </template>
+          </template>
         <style>
         .light { color-scheme: light; }
         .dark { color-scheme: dark; }
         .paint { color: light-dark(#123456, #abcdef); }
         .reset { color-scheme: light dark; color: light-dark(#123456, #abcdef); }
         </style>"#;
-        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        let mut component = ruvue_compiler::compile_entry(src, Path::new(".")).unwrap();
         crate::style::prepare(&mut component.styles);
         let ui = lower(&component, &[], |at, m| {
             Diagnostic::new(Path::new("Example.rv"), src, at, m)

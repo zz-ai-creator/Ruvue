@@ -1222,6 +1222,15 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
                 ));
             }
         };
+        if m.init_host {
+            return Err(Error::new(
+                root.offset,
+                format!(
+                    "init(&Host) is entry-only. Use mounted for component services: {}",
+                    file.display()
+                ),
+            ));
+        }
         parents.push(owner);
         pending.extend(m.imports.values().map(|n| (id, n.clone())));
         c.setup.files.extend(component.setup.files);

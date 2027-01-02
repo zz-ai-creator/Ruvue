@@ -12,8 +12,7 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="420px" height="300px">
+<template width="420px" height="300px">
     <button @click="show()">Open</button>
     <text>Log{{ log }}!</text>
     <dialog v-model="outer" width="100%" height="100%" @cancel.prevent="cancel()">
@@ -28,8 +27,7 @@ impl State {
         </dialog>
       </div>
     </dialog>
-  </window>
-</template>
+  </template>
 <style scoped>
 .stack {display:flex;flex-direction:column;width:100%;height:100%;}
 .backdrop {position:absolute;inset:0;background:#00000066;}

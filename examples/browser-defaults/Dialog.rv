@@ -8,11 +8,9 @@ fn init() -> State { State {
 fn show(s:&mut State){ s.opened=true; }
 fn close(s:&mut State){s.opened=false;}
 </script>
-<template>
-  <window width="400px" height="240px">
+<template width="400px" height="240px">
     <button @click="show()">Open</button>
     <dialog v-model="opened" width="260px" height="120px">
       <div><button @click="close()">Close</button></div>
     </dialog>
-  </window>
-</template>
+  </template>

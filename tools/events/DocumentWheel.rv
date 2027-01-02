@@ -26,14 +26,12 @@ impl State {
     fn scrolled(&mut self,y:f64){self.log.push_str(&format!("S{y}"));}
 }
 </script>
-<template>
-  <window width="540px" height="280px">
+<template width="540px" height="280px">
     <div class="panel" @wheel="witness" @scroll="scrolled($event.target.scrollTop)"><div class="content"/></div>
     <button @click="block()">Block</button>
     <button @click="remove()">Remove</button>
     <text>Log{{ log }}!</text>
-  </window>
-</template>
+  </template>
 <style>
 .panel { width:200px;height:80px;overflow:auto;display:flex;flex-direction:column; }
 .content { width:400px;height:280px;flex-shrink:0; }

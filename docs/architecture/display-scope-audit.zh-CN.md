@@ -51,7 +51,7 @@
 | 模块与数量 | 本地来源和缺口 | 准入条件 |
 |---|---|---|
 | app 4 | ready、首次显示和全部窗口关闭是不同状态，现有单窗口就绪不能证明应用生命周期 | 只开放 UI 就绪与退出流程。验证取消和最后窗口策略，不开放进程管理 |
-| BrowserWindow 2、BaseWindow 26 | [WindowLease、OpenWindow 和快照](../../crates/ruvue-runtime/src/app/windows.rs) 绑定同入口、独立 Worker。现有快照缺少标题和 resizable 的直接读取。ready-to-show 不等于 ChildReady | 真实显示前帧、跨窗口隔离、销毁后拒绝、事件顺序。禁止用最近写入冒充系统查询 |
+| BrowserWindow 2、BaseWindow 26 | [WindowLease、BrowserWindowOptions 和快照](../../crates/ruvue-runtime/src/app/windows.rs) 绑定同入口、独立 Worker。标题和 resizable 按驱动能力读取。ready-to-show 由首次呈现派发，ChildReady 通知父窗 | 真实显示前帧、跨窗口隔离、销毁后拒绝、事件顺序。禁止用最近写入冒充系统查询 |
 | screen 5、Display 4 | Monitor 是物理像素快照，含 scale、primary、可选名称，未提供稳定 Display.id 和 workArea | 实测负原点与跨屏混合 DPI、工作区、热插拔与指标变化。不能从屏幕大小猜工作区 |
 | nativeTheme 2 | dark 可能缺失 | 只做外观与更新事件。无平台证据时不声明 |
 | webContents 2 候选 | 仅评估焦点插入和撤销。当前 Rust 按元素及焦点判定，布尔返回与异步完成不同 | 不创建 WebContents，不引入 Chromium。若只需替换选区优先用 HTML |

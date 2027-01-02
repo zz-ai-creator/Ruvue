@@ -1,5 +1,4 @@
-<template>
-  <window title="Task review" width="800px" height="640px">
+<template title="Task review" width="800px" height="640px">
     <div class="desk">
       <div class="strip">
         <Counter label="A"/>
@@ -16,8 +15,7 @@
       <Review><text>Reviewing {{ title }}</text></Review>
       <Board/>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use kit::views::{Counter, Field, Review, Board};
 struct State { title: String, rejected: i32, shown: bool }

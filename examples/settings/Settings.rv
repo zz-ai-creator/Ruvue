@@ -21,8 +21,7 @@ impl State {
     fn reset(&mut self) { *self = init(); }
 }
 </script>
-<template>
-  <window title="Workspace settings" width="520px" height="640px" class="app">
+<template title="Workspace settings" width="520px" height="640px" class="app">
     <div class="page">
       <text class="title">Workspace settings</text>
       <Section heading="Profile">
@@ -39,8 +38,7 @@ impl State {
       <text>{{ last }}</text>
       <div class="action" aria-label="Reset" @click="reset()"><text>Reset</text></div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .app { background: #edf1f8; color: #252746; padding: 20px; font-size: 16px; }
 .page { display: flex; flex-direction: column; flex: 1; gap: 12px; background: #fff; padding: 22px; border-radius: 16px; }

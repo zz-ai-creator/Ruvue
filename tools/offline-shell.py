@@ -43,8 +43,8 @@ def prepare(args, folder, report):
     entries = [first]
     report["inputs"].append(row)
     body = path.read_text(encoding="utf8")
-    path.write_text(body.replace("240px", "375px").replace("420px", "475px").replace("</window>",
-                    "<text>Independent second view</text></window>").replace("#3388cc", "#881122"),
+    path.write_text(body.replace("240px", "375px").replace("420px", "475px").replace("</template>",
+                    "<text>Independent second view</text></template>").replace("#3388cc", "#881122"),
                     encoding="utf8")
     other, case, row = capture(args.cli, path, scenario)
     path.write_text(body, encoding="utf8")

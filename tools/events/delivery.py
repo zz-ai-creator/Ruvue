@@ -28,12 +28,19 @@ impl State {
     fn flip(&mut self){self.flipped = !self.flipped;}
     fn open(&mut self){self.opened = true;}
     fn swap(&mut self){self.source = if self.source == "./shape.svg" {"./missing.png"}else{"./shape.svg"}.into();}
-    fn enter(&mut self, tasks:&mut Tasks<Self>){tasks.host().browser_window().set_full_screen(true);}
+    fn enter(&mut self, tasks:&mut Tasks<Self>){
+        // The offline host has no native window. Exercise a real rejected command.
+        let host=tasks.host();
+        let lease=app::WindowLease::root(Some(Default::default()));
+        lease.bind(&host);
+        lease.ready(|_|true);
+        host.connect(|_|false);
+        assert!(host.browser_window().unwrap().set_full_screen(true).is_err());
+    }
 }
 </script>
 """
-VIEW = """<template>
-  <window width="980px" height="880px" LISTENERS>
+VIEW = """<template width="980px" height="880px" LISTENERS>
     <button style="width:160px;height:64px">Tap</button>
     <text style="user-select:text;width:160px;height:36px">Selectable</text>
     <div class="panel"><div class="content"/></div>
@@ -55,8 +62,7 @@ VIEW = """<template>
     <img :src="source" alt="Preview" width="32px" height="32px"/>
     <button @click="enter()">Enter</button>
     <text id="audit">Seen{{ log }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .panel {width:200px;height:80px;overflow:auto;display:flex;flex-direction:column;}
 .content {width:400px;height:280px;flex-shrink:0;}
@@ -86,13 +92,11 @@ STEPS = [
 ]
 
 
-BOUNDARY = """<template>
-  <window width="480px" height="320px" @fullscreenchange="record" @fullscreenerror="record"
+BOUNDARY = """<template width="480px" height="320px" @fullscreenchange="record" @fullscreenerror="record"
           @abort.capture="record" @load.capture="record" @error.capture="record">
     <DeliveryDriver/>
     <text id="audit">Seen{{ log }}</text>
-  </window>
-</template>
+  </template>
 """
 RUST_BOUNDARY = """<script lang="rust">
 use crate::views::DeliveryDriver;

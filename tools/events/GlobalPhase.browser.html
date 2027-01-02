@@ -1,11 +1,11 @@
 <template>
- <window width="480px" height="240px">
+ <div data-viewport width="480px" height="240px">
   <div id="outer" @click="bubble"><button id="leaf" @click="target">Leaf</button></div>
   <button @click="install">Install</button>
   <input id="edit" aria-label="Title" v-model="title"/>
   <button @click="replay">Replay</button>
   <text>Log{{ log }}!</text>
- </window>
+ </div>
 </template>
 <script>
 let clicks=0

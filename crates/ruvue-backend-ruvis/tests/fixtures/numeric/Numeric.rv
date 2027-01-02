@@ -2,4 +2,4 @@
 use crate::views::NumericChild;
 #[derive(Default)]
 struct State { n:i32 }
-</script><template><window><NumericChild v-model="n"/><text>{{ n }}</text></window></template>
+</script><template><NumericChild v-model="n"/><text>{{ n }}</text></template>

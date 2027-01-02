@@ -48,8 +48,8 @@ css = """@property --ratio { syntax:"<percentage>"; inherits:true; initial-value
 
 def prepare(browser, out):
     (out / "App.rv").write_text(
-        '<template><window width="400px" height="300px">' + markup +
-        '</window></template><script lang="rust">type State=bool;</script>'
+        '<template width="400px" height="300px">' + markup +
+        '</template><script lang="rust">type State=bool;</script>'
         '<style src="library.css"></style>', encoding="utf8")
     (out / "library.css").write_bytes(css.encode())
     steps = []

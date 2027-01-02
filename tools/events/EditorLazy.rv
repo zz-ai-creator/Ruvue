@@ -37,8 +37,7 @@ impl State {
     fn change(&mut self, _event: Event) { self.notices.push('C'); }
 }
 </script>
-<template>
-  <window width="540px" height="500px">
+<template width="540px" height="500px">
     <input aria-label="Name" v-model.lazy="model" @keydown.page-up.prevent="edit"
            @input="input" @change="change"/>
     <textarea aria-label="Memo" v-model.lazy="model" @input="input" @change="change"/>
@@ -49,5 +48,4 @@ impl State {
     <button @click="next()">Next</button>
     <text>Pass {{ pass }}!</text>
     <text>Notices {{ notices }}!</text>
-  </window>
-</template>
+  </template>

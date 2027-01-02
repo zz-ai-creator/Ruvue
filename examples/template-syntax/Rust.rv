@@ -20,7 +20,6 @@ impl State {
 }
 </script>
 <template>
-<window>
     <button v-on="{ click: () => save() }" v-bind="{ disabled: busy }">Save</button>
     <button :disabled @click="save()">Again</button>
     <input aria-label="Draft" v-model="draft"/>
@@ -30,5 +29,4 @@ impl State {
     <text v-else>Empty</text>
     <div v-show="ready"><text>Shown</text></div>
     <text v-for="(n, i) of count" :key="n">Row {{ n }} at {{ i }}</text>
-</window>
 </template>

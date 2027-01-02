@@ -20,14 +20,12 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="800px" height="600px" class="column">
+<template width="800px" height="600px" class="column">
     <input class="fixed" aria-label="Search" v-model="query"/>
     <div class="list">
       <div class="fixed flexLayout" v-for="row in rows" :key="row.id"><Row :label="row.title" @pressed="update"/></div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .column { display: flex; flex-direction: column; }

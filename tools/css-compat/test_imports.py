@@ -55,7 +55,7 @@ def check_frames(cli, folder):
     # Two identical inputs must still have independent diagnostics and checks.
     app = folder / "App.rv"
     broken = folder / "broken.rv"
-    broken.write_text("<template><window/></template><style>window{color:bad}</style>")
+    broken.write_text("<template></template><style>body{color:bad}</style>")
     paths = [app, broken, app]
     requests = "".join(json.dumps(dict(id=i, entry=str(p))) + "\n" for i, p in enumerate(paths))
     cmd = [cli, "check", "--emit-rust", "--batch", "--json"]
@@ -88,7 +88,7 @@ def compare(cli, folder):
 
     app = folder / "App.rv"
     sheet = folder / "library.css"
-    app.write_text('<template><window><text class="label">测试</text></window></template>'
+    app.write_text('<template><text class="label">测试</text></template>'
                    '<style src="./library.css"></style>', encoding="utf8")
     cases = [".label { color: red }", "/*测试*/.label { broken; color:blue; bad-value:3px }",
              ".label { color: green }"]
@@ -143,7 +143,7 @@ def compare(cli, folder):
                   ["--json", "--workspace"], ["--json", "--strict"], ["--json", "--batch", "App.rv"]]:
         invalid = invoke("check", "--emit-rust", *flags)
         assert invalid.returncode and b'"rust":' not in invalid.stdout
-    app.write_text("<template><window><div/></window></template><style>div{color:invalid}</style>")
+    app.write_text("<template><div/></template><style>div{color:invalid}</style>")
     failed = invoke("check", "App.rv", "--emit-rust", "--json")
     ordinary = invoke("check", "App.rv", "--json")
     assert failed.returncode == ordinary.returncode == 1

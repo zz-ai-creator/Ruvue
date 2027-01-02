@@ -18,8 +18,7 @@ fn init() -> State { State {
     secret: "".into(),
 } }
 </script>
-<template>
-  <window class="gallery" width="1040px" height="1072px">
+<template class="gallery" width="1040px" height="1072px">
     <div class="cell">
       <text class="legend">h1</text>
       <div class="sample"><h1 id="h1">Heading 1</h1></div>
@@ -132,8 +131,7 @@ fn init() -> State { State {
       <text class="legend">input · password</text>
       <div class="sample"><input id="secret" aria-label="secret" type="password" v-model="secret" placeholder="Password" /></div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .gallery { display: grid; grid-template-columns: repeat(4, 244px); grid-auto-rows: 140px; gap: 12px; padding: 14px; background: #e8eeef; }
 .cell { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: #ffffff; border-radius: 8px; }

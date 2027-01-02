@@ -6,9 +6,7 @@ impl State {
     fn up(&mut self,e:KeyboardEvent){if e.keyboard().is_composing {e.prevent_default();} self.log.push(if e.keyboard().is_composing{'U'}else{'u'});}
 }
 </script>
-<template>
-  <window width="400px" height="180px">
+<template width="400px" height="180px">
     <input aria-label="Memo" v-model="value" @keydown="down" @keyup="up"/>
     <text>Trace {{ log }}|end</text>
-  </window>
-</template>
+  </template>

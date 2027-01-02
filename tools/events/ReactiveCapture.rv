@@ -9,10 +9,8 @@ impl State {
  }
 }
 </script>
-<template>
- <window width="920px" height="180px">
+<template width="920px" height="180px">
   <input aria-label="Title" @input.capture="see($event,$event.target.value,$event.inputType,$event.data,$event.isComposing)" @input="see($event,$event.target.value,$event.inputType,$event.data,$event.isComposing)" v-model="title"/>
   <text>Title:{{ title }}</text>
   <text>Log{{ log }}</text>
- </window>
-</template>
+ </template>

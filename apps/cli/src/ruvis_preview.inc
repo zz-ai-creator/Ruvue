@@ -86,7 +86,7 @@ impl Preview {
         #[cfg(feature = "native-view")]
         let (notify,progress)=std::sync::mpsc::sync_channel(1);
         #[cfg(feature = "native-view")]
-        let bridge = Bridge::start(opts["command"] == "test", move || {let _=notify.try_send(());}).map_err(|e| e.to_string())?;
+        let bridge = Bridge::start(opts["command"] == "test", |_|{}, move || {let _=notify.try_send(());}).map_err(|e| e.to_string())?;
         #[cfg(not(feature = "native-view"))]
         let bridge = Bridge {
             model: Model::default(),

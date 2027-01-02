@@ -31,8 +31,8 @@ MEASURE = """() => Object.fromEntries([...document.querySelectorAll('.sample [id
 
 
 def reference(source):
-    window = ET.fromstring(source.split('<template>')[1].split('</template>')[0].replace(' disabled>', ' disabled="">'))
-    window.tag = 'main'
+    window = ET.fromstring(('<template'+source.split('<template',1)[1].split('</template>')[0]+'</template>').replace(' disabled>', ' disabled="">'))
+    window.tag = 'body'
     for el in window.iter():
         el.attrib.pop('v-model', None)
         if el.tag == 'text':
@@ -43,7 +43,7 @@ def reference(source):
             el.set('src', (EXAMPLES / el.get('src')).as_uri())
     css = source.split('<style scoped>')[1].split('</style>')[0]
     return ('<!doctype html><meta charset="utf-8"><style>body{margin:0}'
-            'main{width:1040px;height:1072px}.gallery,.cell{box-sizing:border-box}'
+            'body{width:1040px;height:1072px}.gallery,.cell{box-sizing:border-box}'
             + css + '</style>' + ET.tostring(window, encoding='unicode', method='html'))
 
 
@@ -234,7 +234,7 @@ def check_pixels(folder, result, limits):
 
 
 def sample_tags(source):
-    template = source.split('<template>')[1].split('</template>')[0]
+    template = source.split('<template',1)[1].split('>',1)[1].split('</template>')[0]
     return sorted(set(re.findall(r'<([a-z0-9]+)\b', template)))
 
 
@@ -245,7 +245,7 @@ def check_inventory(folder, elements, tags):
     if sorted(elements) != sorted(current) or not frozen.issubset(current):
         errors.append(folder + ' component inventory changed')
     # path is an SVG child, not a standalone Ruvue component.
-    expected = {'window', 'div', 'text', 'img', 'textarea'} if folder == 'Css' else (
+    expected = {'div', 'text', 'img', 'textarea'} if folder == 'Css' else (
         (frozen - {'dialog', 'surface'}) | {'path'})
     if sorted(tags) != sorted(expected):
         errors.append(folder + ' sample inventory changed')

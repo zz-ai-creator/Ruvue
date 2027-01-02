@@ -25,23 +25,23 @@ def prepare(browser, out, options):
     sheet = (root / "node_modules/daisyui/components/progress.css").read_bytes()
     assert hashlib.sha256(sheet).hexdigest() == "449727edbaf2e95a4facb1bdf4db1d1a8d42ff210d133396f78164d3045d817c"
     (out / "progress.css").write_bytes(sheet)
-    markup = """<window width="320px" height="200px">
+    markup = """<div class="comparison-root">
 <div class="stage">
   <progress class="progress progress-primary" aria-label="Zero" value="0" max="100"></progress>
   <progress class="progress progress-primary" aria-label="Half" value="50" max="100"></progress>
   <progress class="progress progress-primary" aria-label="Full" value="100" max="100"></progress>
 </div>
-</window>"""
+</div>"""
     css = """:root {--color-primary:#be2353;--color-base-content:black;--radius-box:0px;}
 body {margin:0}
 .stage {width:160px;display:flex;flex-direction:column;gap:16px;}
 """
-    (out / "App.rv").write_text(f'<template>{markup}</template><style src="progress.css"></style><style>{css}</style>', encoding="utf8")
+    (out / "App.rv").write_text(f'<template width="320px" height="200px">{markup}</template><style src="progress.css"></style><style>{css}</style>', encoding="utf8")
     # The same original sheet also contains an unsupported animation channel.
     # Import must keep the diagnostic without dropping the entire stylesheet.
     (out / "Waiting.rv").write_text(
-        '<template><window width="320px" height="200px">'
-        '<progress class="progress" aria-label="Waiting"></progress></window></template>'
+        '<template width="320px" height="200px">'
+        '<progress class="progress" aria-label="Waiting"></progress></template>'
         '<style src="progress.css"></style>', encoding="utf8")
     with page_for(browser, 320, 200) as page:
         page.set_content("<!doctype html><style>" + sheet.decode() + css + "</style>" + markup)

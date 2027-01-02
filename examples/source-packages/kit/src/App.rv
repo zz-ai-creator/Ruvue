@@ -4,8 +4,6 @@ use crate::views::Greeting;
 struct State {}
 </script>
 
-<template>
-  <window title="Kit" width="320px" height="180px">
+<template title="Kit" width="320px" height="180px">
     <Greeting />
-  </window>
-</template>
+  </template>

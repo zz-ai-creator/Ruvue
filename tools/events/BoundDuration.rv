@@ -9,15 +9,13 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="400px" height="240px">
+<template width="400px" height="240px">
     <div @animationstart="record('s',$event.elapsedTime)" @animationend="record('e',$event.elapsedTime)" @animationcancel="record('c',$event.elapsedTime)">
       <div class="clock" :style="{ animationDuration: duration }"/>
     </div>
     <button @click="shorten()">Shorten</button>
     <text>Log{{ log }}!</text>
-  </window>
-</template>
+  </template>
 <style>
 @keyframes lifetime { from {opacity:0} to {opacity:0} }
 .clock { width:1px; height:1px; animation:lifetime 3s linear; }

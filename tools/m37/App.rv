@@ -1,5 +1,4 @@
-<template>
-  <window width="440px" height="480px">
+<template width="440px" height="480px">
     <div class="stack">
       <button @click="toggle()">Toggle</button>
       <text>Snapshot {{ observed }}</text>
@@ -10,8 +9,7 @@
       </Panel>
       <Panel label="Other"/>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use kit::views::Panel;
 struct Snapshot { total: i32 }

@@ -87,6 +87,10 @@ mod tests {
         let f = FontFace::new("Brand".into(), bytes).unwrap();
         assert_eq!(f.source().as_ref().as_ptr(), ptr);
         assert_eq!(f, f.clone());
+        assert_eq!(f.family(), "Brand");
+        let fonts = Host::default().document().fonts();
+        assert!(matches!(fonts.add(&f), Err(WebError::Disconnected)));
+        assert_eq!(fonts.delete(&f), Err(WebError::Disconnected));
         assert_ne!(f, FontFace::new("Brand".into(), vec![1, 2]).unwrap());
         for name in ["", "Arial", "serif", "SYSTEM-UI", "url(x)", "a,b"] {
             assert!(FontFace::new(name.into(), vec![1]).is_err());

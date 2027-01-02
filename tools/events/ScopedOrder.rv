@@ -1,5 +1,4 @@
-<template>
-  <window width="480px" height="300px">
+<template width="480px" height="300px">
     <OrderProvider @observed="provider()"><template #default="trigger">
       <TriggerButton v-bind="trigger" @focus="caller()">First</TriggerButton>
     </template></OrderProvider>
@@ -8,8 +7,7 @@
     </template></OrderProvider>
     <OrderProvider @observed="provider()"><button>Other</button></OrderProvider>
     <text>Log{{ log }}.</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use crate::views::{OrderProvider,TriggerButton};
 #[derive(Default)] struct State { log:String }

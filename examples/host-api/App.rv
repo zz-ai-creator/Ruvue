@@ -1,13 +1,11 @@
-<template>
-  <window title="Native host" width="400px" height="260px">
+<template title="Native host" width="400px" height="260px">
     <input id="note" aria-label="Note" v-model="note"/>
     <button @click="edit()">Replace emoji</button>
     <button @click="undo()">Undo</button>
     <button @click="schedule()">Schedule</button>
     <text>Value {{ note }}</text>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 
 <script lang="rust">
 struct State { note: String, status: String }
@@ -15,7 +13,7 @@ fn init() -> State { State { note: "A🙂B".into(), status: "Ready".into() } }
 impl State {
     fn edit(&mut self, tasks: &mut Tasks<Self>) {
         let host = tasks.host();
-        host.browser_window().set_title(format!("Notes on {}", app::PLATFORM));
+        let _ = host.browser_window().and_then(|w| w.set_title(format!("Notes on {}", app::PLATFORM)));
         if let Some(note)=host.document().get_element_by_id("note") {
             note.focus();
             note.set_selection_range(1,3,app::SelectionDirection::Backward);

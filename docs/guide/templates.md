@@ -2,9 +2,9 @@
 
 [简体中文](templates.zh-CN.md) · [Docs](../README.md)
 
-Use `.rv` for new work. Explicit `.vue` and legacy `.ruvue` paths remain valid. A component has one outer template, an optional script and optional styles. Use `window` at the app root. Child components return content.
+Use `.rv` for new work. Explicit `.vue` and legacy `.ruvue` paths remain valid. A component has one outer template, an optional script and optional styles. The template accepts empty content, text, any supported element, components or adjacent siblings. No root element is required. The outer template configures the [entry document](native-host.md#window-content-and-state).
 
-The literal `window` attribute `tab-boundary` controls non-modal Tab and Shift+Tab at the first and last focusable controls. The default `exit` clears focus. Use `cycle` to wrap to the other end, or `stop` to keep focus at the boundary. Modal dialogs retain their own focus scope.
+The outer `template` attribute `tab-boundary` controls non-modal Tab and Shift+Tab at the first and last focusable controls. The default `exit` clears focus. Use `cycle` to wrap to the other end, or `stop` to keep focus at the boundary. Modal dialogs retain their own focus scope.
 
 ## Template reference and Vue comparison
 
@@ -28,7 +28,7 @@ Follow a tag link for attributes, events, defaults and permitted children. Tag n
 
 | Category | Native tags |
 | --- | --- |
-| Window and layout | [`window`](../reference/elements.md#window) [`div`](../reference/elements.md#div) [`section`](../reference/elements.md#section) [`article`](../reference/elements.md#article) [`header`](../reference/elements.md#header) [`footer`](../reference/elements.md#footer) [`main`](../reference/elements.md#main) [`aside`](../reference/elements.md#aside) [`figure`](../reference/elements.md#figure) [`figcaption`](../reference/elements.md#figcaption) [`blockquote`](../reference/elements.md#blockquote) [`address`](../reference/elements.md#address) [`hgroup`](../reference/elements.md#hgroup) [`dl`](../reference/elements.md#dl) [`dt`](../reference/elements.md#dt) [`dd`](../reference/elements.md#dd) [`search`](../reference/elements.md#search) [`ul`](../reference/elements.md#ul) [`ol`](../reference/elements.md#ol) [`li`](../reference/elements.md#li) |
+| Window and layout | [`div`](../reference/elements.md#div) [`section`](../reference/elements.md#section) [`article`](../reference/elements.md#article) [`header`](../reference/elements.md#header) [`footer`](../reference/elements.md#footer) [`main`](../reference/elements.md#main) [`aside`](../reference/elements.md#aside) [`figure`](../reference/elements.md#figure) [`figcaption`](../reference/elements.md#figcaption) [`blockquote`](../reference/elements.md#blockquote) [`address`](../reference/elements.md#address) [`hgroup`](../reference/elements.md#hgroup) [`dl`](../reference/elements.md#dl) [`dt`](../reference/elements.md#dt) [`dd`](../reference/elements.md#dd) [`search`](../reference/elements.md#search) [`ul`](../reference/elements.md#ul) [`ol`](../reference/elements.md#ol) [`li`](../reference/elements.md#li) |
 | Text and navigation | [`nav`](../reference/elements.md#nav) [`a`](../reference/elements.md#a) [`text`](../reference/elements.md#text) [`span`](../reference/elements.md#span) [`strong`](../reference/elements.md#strong) [`b`](../reference/elements.md#b) [`em`](../reference/elements.md#em) [`i`](../reference/elements.md#i) [`u`](../reference/elements.md#u) [`ins`](../reference/elements.md#ins) [`small`](../reference/elements.md#small) [`mark`](../reference/elements.md#mark) [`code`](../reference/elements.md#code) [`kbd`](../reference/elements.md#kbd) [`samp`](../reference/elements.md#samp) [`var`](../reference/elements.md#var) [`cite`](../reference/elements.md#cite) [`abbr`](../reference/elements.md#abbr) [`time`](../reference/elements.md#time) [`data`](../reference/elements.md#data) [`dfn`](../reference/elements.md#dfn) [`p`](../reference/elements.md#p) [`br`](../reference/elements.md#br) [`hr`](../reference/elements.md#hr) [`h1`](../reference/elements.md#h1) [`h2`](../reference/elements.md#h2) [`h3`](../reference/elements.md#h3) [`h4`](../reference/elements.md#h4) [`h5`](../reference/elements.md#h5) [`h6`](../reference/elements.md#h6) |
 | Tables | [`table`](../reference/elements.md#table) [`thead`](../reference/elements.md#thead) [`tbody`](../reference/elements.md#tbody) [`tr`](../reference/elements.md#tr) [`th`](../reference/elements.md#th) [`td`](../reference/elements.md#td) |
 | Forms and state | [`form`](../reference/elements.md#form) [`label`](../reference/elements.md#label) [`input`](../reference/elements.md#input) [`textarea`](../reference/elements.md#textarea) [`button`](../reference/elements.md#button) [`switch`](../reference/elements.md#switch) [`select`](../reference/elements.md#select) [`option`](../reference/elements.md#option) [`progress`](../reference/elements.md#progress) [`fieldset`](../reference/elements.md#fieldset) [`legend`](../reference/elements.md#legend) [`output`](../reference/elements.md#output) [`details`](../reference/elements.md#details) [`summary`](../reference/elements.md#summary) |
@@ -71,7 +71,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | `v-if` | `<template v-if="ready">…</template>` | Requires a boolean. Leaving the branch unmounts its children. Keep `v-for` on a separate node. |
 | `v-else-if` | `<text v-else-if="busy">Loading</text>` | Place immediately after `v-if` or `v-else-if`. |
 | `v-else` | `<text v-else>Empty</text>` | End an adjacent branch chain without an expression. |
-| `v-show` | `<div v-show="expanded">…</div>` | Hiding preserves the instance and local state. Unavailable on the root window. |
+| `v-show` | `<div v-show="expanded">…</div>` | Hiding preserves the instance and local state. Unavailable on the outer template. |
 | `v-for` | `v-for="(row, i) in rows" :key="row.id"` | Use `in` or `of` with scalar or record vectors, nested rows or integer ranges. Stable keys are required. |
 | `v-slot` | `<template #hint>…</template>` | Long form `v-slot:hint`. Use `<slot name="hint"/>` for named content, `<slot/>` for default content and `$slots.hint` to check presence. |
 
@@ -103,8 +103,7 @@ Runtime binding works without a watcher. CSS media queries respond to viewport c
 The [counter](../../examples/counter/Rust.rv) also includes scoped CSS.
 
 ```vue
-<template>
-  <window title="Counter" width="520px" height="240px" class="app">
+<template title="Counter" width="520px" height="240px" class="app">
     <div class="page">
       <text class="title">Counter</text>
       <text>{{ summary }}</text>
@@ -113,8 +112,7 @@ The [counter](../../examples/counter/Rust.rv) also includes scoped CSS.
         <div class="action flexLayout" @click="increment()" aria-label="Increment"><text>Increment</text></div>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 ```
 
 In Rust, read state with `&self` and change it in an action with `&mut self`. Bind the getter as `summary`. Calling `summary()` in the display expression is unsupported. Keep getters free of side effects and avoid relying on their evaluation count.

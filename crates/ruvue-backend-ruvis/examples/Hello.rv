@@ -1,11 +1,9 @@
-<template>
-  <window title="Ruvue" width="480px" height="180px">
+<template title="Ruvue" width="480px" height="180px">
     <div class="stack">
       <text>Hello, world!</text>
       <text>Rendered by Ruvis</text>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .stack { display: flex; flex-direction: column; padding: 32px; gap: 12px; }
 </style>

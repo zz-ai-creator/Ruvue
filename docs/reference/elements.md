@@ -4,7 +4,7 @@
 
 Generated from `ruvue inspect`. Content flags describe the grammar. See each restriction before combining children. The CLI examples are fragments.
 
-Window and layout · [window](#window) [div](#div) [section](#section) [article](#article) [header](#header) [footer](#footer) [main](#main) [aside](#aside) [figure](#figure) [figcaption](#figcaption) [blockquote](#blockquote) [address](#address) [hgroup](#hgroup) [dl](#dl) [dt](#dt) [dd](#dd) [search](#search) [ul](#ul) [ol](#ol) [li](#li)
+Window and layout · [div](#div) [section](#section) [article](#article) [header](#header) [footer](#footer) [main](#main) [aside](#aside) [figure](#figure) [figcaption](#figcaption) [blockquote](#blockquote) [address](#address) [hgroup](#hgroup) [dl](#dl) [dt](#dt) [dd](#dd) [search](#search) [ul](#ul) [ol](#ol) [li](#li)
 
 Text and navigation · [nav](#nav) [a](#a) [text](#text) [span](#span) [strong](#strong) [b](#b) [em](#em) [i](#i) [u](#u) [ins](#ins) [small](#small) [mark](#mark) [code](#code) [kbd](#kbd) [samp](#samp) [var](#var) [cite](#cite) [abbr](#abbr) [time](#time) [data](#data) [dfn](#dfn) [p](#p) [br](#br) [hr](#hr) [h1](#h1) [h2](#h2) [h3](#h3) [h4](#h4) [h5](#h5) [h6](#h6)
 
@@ -15,19 +15,6 @@ Forms and state · [form](#form) [label](#label) [input](#input) [textarea](#tex
 Overlays and graphics · [dialog](#dialog) [img](#img) [svg](#svg) [canvas](#canvas) [drawing](#drawing) [surface](#surface)
 
 ## Window and layout
-
-### window
-
-Attributes · `title` `width` `height` `tab-boundary` `@resize` `@fullscreenchange` `@fullscreenerror` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `aria-hidden` `aria-busy` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `draggable` `:draggable` `className`
-
-- defaults · `{"display": "flex", "flexDirection": "column", "tab-boundary": "exit"}`
-- content · `{"elements": true, "mixed": false, "text": false}`
-- layoutTag · `window`
-- attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
-
-Use one application root. Set window dimensions in integer pixels.
-
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### div
 
@@ -48,7 +35,7 @@ Use separate text nodes when combining text with child elements.
 
 A noninteractive role=heading defaults to level 2. Literal aria-level accepts 1 through 6.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -67,7 +54,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -82,7 +69,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -97,7 +84,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -112,7 +99,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -127,7 +114,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -142,7 +129,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -157,7 +144,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -172,7 +159,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -187,7 +174,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -204,7 +191,7 @@ Use display: flex for flex layout. Inline content supports text, span and br.
 
 Use separate text nodes when combining text with child elements.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -219,7 +206,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -234,7 +221,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -249,7 +236,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -264,7 +251,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -279,7 +266,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block layout and type selector only. No implicit landmark role.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -294,7 +281,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 List and listitem accessibility roles. No automatic bullets, counters or numbering.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -309,7 +296,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 List and listitem accessibility roles. No automatic bullets, counters or numbering.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -324,7 +311,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 List and listitem accessibility roles. No automatic bullets, counters or numbering.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -343,7 +330,7 @@ Use display: flex for flex layout. Inline content supports text, span and br.
 
 Use separate text nodes when combining text with child elements.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -360,7 +347,7 @@ Attributes · `href` `@click` `aria-label` `tabindex` `id` `class` `style` `:cla
 
 Standalone anchor with literal or bound href. An optional Rust getter may omit the address. Handle navigation explicitly in the application.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ```vue
 <a href="help" @click="openHelp()">Help</a>
@@ -376,7 +363,7 @@ Attributes · `text` `:text` `id` `class` `style` `:class` `:style` `lang` `dir`
 
 Provide one text value through content or the text attribute.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -571,7 +558,7 @@ Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `
 
 Use text, static span classes and br for inline content.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### br
 
@@ -593,7 +580,7 @@ Attributes · `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data
 
 Empty separator.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### h1
 
@@ -607,7 +594,7 @@ Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `
 
 Use text, static span classes and br for inline content.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### h2
 
@@ -621,7 +608,7 @@ Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `
 
 Use text, static span classes and br for inline content.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### h3
 
@@ -635,7 +622,7 @@ Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `
 
 Use text, static span classes and br for inline content.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### h4
 
@@ -649,7 +636,7 @@ Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `
 
 Use text, static span classes and br for inline content.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### h5
 
@@ -663,7 +650,7 @@ Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `
 
 Use text, static span classes and br for inline content.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### h6
 
@@ -677,7 +664,7 @@ Attributes · `aria-label` `id` `class` `style` `:class` `:style` `lang` `dir` `
 
 Use text, static span classes and br for inline content.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ## Tables
 
@@ -788,7 +775,7 @@ Attributes · `aria-label` `aria-labelledby` `@submit` `@submit.prevent` `@reset
 
 Local actions only. Use a named submit handler. Nested forms and network submission are unavailable.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ```vue
 <form aria-label="Search" @submit.prevent="search"><button>Search</button></form>
@@ -807,7 +794,7 @@ Use for with a target id. Activation is delegated to that control.
 
 Use separate text nodes when combining text with child elements.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ```vue
 <label for="query">Search</label>
@@ -832,7 +819,7 @@ Positive integer size on input and rows/cols on textarea set editor fallback dim
 
 Search, email, url and tel use the plain text editor. No validation or special keyboard. Indeterminate controls checkbox presentation independently of the boolean model.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ```vue
 <input type="text" v-model="query" aria-label="Search" />
@@ -855,7 +842,7 @@ Omit type. Use plain initial text or a string v-model.
 
 Positive integer size on input and rows/cols on textarea set editor fallback dimensions. CSS sizes take priority.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ```vue
 <textarea v-model="notes" aria-label="Notes" />
@@ -878,7 +865,7 @@ Do not nest interactive controls. Use aria-label or aria-labelledby without a si
 
 Separate text from child elements using `<text>`.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -898,7 +885,7 @@ Attributes · `v-model` `aria-label` `accessible-label` `disabled` `:disabled` `
 
 Use a writable boolean model. The switch owns activation.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### select
 
@@ -911,7 +898,7 @@ Attributes · `name` `v-model` `required` `disabled` `:disabled` `aria-label` `a
 
 Rust requires a writable string v-model and supports @change with the committed value. Provide static option children and a single string selection. Use a label or accessible name.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ```vue
 <select v-model="kind" aria-label="Format"><option value="txt">Plain</option></select>
@@ -938,7 +925,7 @@ Attributes · `value` `:value` `max` `:max` `aria-label` `aria-labelledby` `id` 
 
 Omit value for indeterminate progress. Supply an accessible name.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ```vue
 <progress aria-label="Download" value="3" max="10"/>
@@ -955,7 +942,7 @@ Attributes · `@click` `@keydown` `@keyup` `aria-label` `accessible-label` `role
 
 Group only. Use aria-label or aria-labelledby. No implicit legend association or disabled propagation.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -970,7 +957,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block content only. No native legend border, form calculation or live region.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -985,7 +972,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Block content only. No native legend border, form calculation or live region.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -1000,7 +987,7 @@ Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `
 
 Requires a leading summary and explicit body elements. Literal open only. No name groups or repeated rows.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -1020,7 +1007,7 @@ Attributes · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-l
 
 First child of details. Activation and expanded state are managed by the disclosure. No automatic marker.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID.
 
@@ -1037,7 +1024,7 @@ Attributes · `v-model` `width` `height` `popover` `gap` `autofocus` `placement`
 
 Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width. Use below-start to follow the anchor direction, below-left or below-right for a physical edge, and left-start or right-start for top-aligned side placement. Placement may flip at the viewport edge. A comma-separated list of physical candidates uses the supplied order, best fit and cross-axis shifting. Use left or right with start, center or end, and above or below with left, center or right. Read selectedOverlayCandidate() after layout. The above-start placement and signed cross-offset in px require renderer support. Use tab-order=anchor only with popover=manual. Literal restore-focus=false requires a viewport modal and modal-restore-focus plus tab-origin. Literal tab-origin=end requires tab-origin-end and a viewport modal or trapped manual popover.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### img
 
@@ -1051,7 +1038,7 @@ Attributes · `src` `:src` `alt` `:alt` `width` `height` `@load` `@error` `@abor
 
 Packaged copy/embed assets load locally. HTTP(S), custom URLs and external package keys require an application ImageLoader or ResourceProvider. No built-in network access or fallback.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### svg
 
@@ -1064,7 +1051,7 @@ Attributes · `viewBox` `id` `class` `style` `:class` `:style` `lang` `dir` `v-s
 
 Provide one path with fill=currentColor. viewBox and d accept literals or bound geometry strings.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### canvas
 
@@ -1077,7 +1064,7 @@ Attributes · `:source` `id` `id` `class` `style` `:class` `:style` `lang` `dir`
 
 Use a Rust :source or a id for script batches. Set the viewport size in CSS. Shape child elements are unsupported.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### drawing
 
@@ -1091,7 +1078,7 @@ Attributes · `:source` `id` `id` `class` `style` `:class` `:style` `lang` `dir`
 
 Use a Rust :source or a id for script batches. Set the viewport size in CSS. Shape child elements are unsupported.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.
 
 ### surface
 
@@ -1105,4 +1092,4 @@ Attributes · `:source` `width` `height` `:width` `:height` `id` `class` `style`
 
 Bind a Rust SurfaceSource. Bitmap accepts packed RGBA8 and supports UI composition. Native child windows require Windows desktop and cannot composite opacity, transforms or rounded clipping. Paired dimensions override intrinsic size. No Canvas JS context.
 
-Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
+Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata, without a tooltip.

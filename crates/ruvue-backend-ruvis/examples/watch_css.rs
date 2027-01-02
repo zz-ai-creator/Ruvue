@@ -11,9 +11,15 @@ fn main() {
         let nodes = (0..size)
             .map(|i| format!(r#"<button id="b{i}" class="c{}">Item {i}</button>"#, i % 16))
             .collect::<String>();
-        fs::write(&path, format!(r#"<template><window width="800px" height="640px"><div>{nodes}</div></window></template>
+        fs::write(
+            &path,
+            format!(
+                r#"<template width="800px" height="640px"><div>{nodes}</div></template>
 <script lang="rust">struct State {{ value:i32 }} fn init()->State {{ State {{ value:0 }} }}</script>
-<style src="./style.css"></style>"#)).unwrap();
+<style src="./style.css"></style>"#
+            ),
+        )
+        .unwrap();
         let fixed = (1..16)
             .map(|i| format!(".c{i} {{padding:{i}px}} .c{i}:hover {{color:blue}}"))
             .collect::<String>();

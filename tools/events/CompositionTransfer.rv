@@ -22,8 +22,7 @@ impl State {
     fn blur(&mut self, _event: FocusEvent) { self.log.push('B'); }
 }
 </script>
-<template>
-  <window width="500px" height="320px">
+<template width="500px" height="320px">
     <div @input.capture="input" @compositionend.capture="end" @change.capture="change">
       <input aria-label="Plain" :value="plain" @input="edit" @blur="blur"/>
       <input aria-label="Model" @keydown="transfer" v-model="model" @blur="blur"/>
@@ -33,5 +32,4 @@ impl State {
       <text>Trace {{ log }}!</text>
       <text>Model [{{ model }}] [{{ lazy }}]</text>
     </div>
-  </window>
-</template>
+  </template>

@@ -17,16 +17,20 @@ pub enum WindowCommand {
     Title(String),
     Minimize(bool),
     Maximize(bool),
-    Restore,
     Visible(bool),
     Focus,
     Close,
     Fullscreen(bool),
     Decorations(bool),
     Resizable(bool),
+    FrameLimits([Option<[u32; 2]>; 2]),
+    Topmost(bool),
+    SkipTaskbar(bool),
+    Icon(Vec<u8>),
     Resize([u32; 2]),
     Limits(Option<[u32; 2]>, Option<[u32; 2]>),
     Monitor(usize, [i32; 2]),
+    Frame(Option<[i32; 2]>, Option<[u32; 2]>),
     Drag,
     Redraw,
     UpdateInterval(u32),
@@ -113,6 +117,8 @@ mod file_clipboard;
 pub use file_clipboard::*;
 mod collections;
 pub use collections::*;
+pub(crate) mod signal;
+pub use signal::{Signal, batch};
 mod windows;
 pub use windows::*;
 mod tools;
@@ -403,10 +409,13 @@ mod tests {
         h.connect(|op| !matches!(op, WindowCommand::Close));
         assert!(h.submit_window(WindowCommand::Redraw));
         assert!(!h.submit_window(WindowCommand::Close));
-        let win: crate::electron::BrowserWindow<'_> = h.browser_window();
-        assert!(win.set_title("Demo".into()));
-        assert!(!win.set_title("bad\0title".into()));
-        assert!(!win.set_title("x".repeat(16385)));
+        let lease = WindowLease::root(Some(Default::default()));
+        lease.bind(&h);
+        lease.ready(|_| true);
+        let win = h.browser_window().unwrap();
+        win.set_title("Demo".into()).unwrap();
+        assert!(win.set_title("bad\0title".into()).is_err());
+        assert!(win.set_title("x".repeat(16385)).is_err());
         assert!(!h.submit_window(WindowCommand::Resize([0, 50])));
         assert!(!h.submit_window(WindowCommand::Limits(Some([50, 30]), Some([10, 60]))));
         let id = h.read_text().unwrap();

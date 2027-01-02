@@ -6,8 +6,7 @@ impl State {
     fn toggle(&mut self) { self.current = !self.current }
 }
 </script>
-<template>
-  <window width="300px" height="220px">
+<template width="300px" height="220px">
     <div>
       <div role="navigation" aria-label="Breadcrumb">
         <div role="list">
@@ -18,5 +17,4 @@ impl State {
       </div>
       <button aria-label="After">After</button>
     </div>
-  </window>
-</template>
+  </template>

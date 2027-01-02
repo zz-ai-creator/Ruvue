@@ -7,11 +7,9 @@ impl State {
  }
 }
 </script>
-<template>
- <window width="960px" height="220px">
+<template width="960px" height="220px">
   <input type="checkbox" aria-label="Default" v-model="checked" @click="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)" @input="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)" @change="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)"/>
   <input type="radio" name="mode" aria-label="Read" value="read" v-model="pick" @click="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)" @input="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)" @change="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)"/>
   <input type="radio" name="mode" aria-label="Write" value="write" v-model="pick" @click="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)" @input="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)" @change="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)"/>
   <text>Log{{ log }}</text>
- </window>
-</template>
+ </template>

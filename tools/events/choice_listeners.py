@@ -13,8 +13,8 @@ def fixture(case):
     steps = json.loads((here / f"{case.lower()}.json").read_bytes())
     script = source.split('<script>', 1)[1].split("</script>", 1)[0]
     template = source.split("<template>", 1)[1].split("</template>", 1)[0]
-    template = re.sub(r"<window[^>]*>", '<main id="app">', template)
-    template = template.replace("</window>", "</main>")
+    template = '<main id="app">' + template + "</main>"
+
     template = re.sub(r"<(/?)text\b", r"<\1span", template)
     return template, script, steps
 

@@ -170,10 +170,13 @@ mod tests {
     use super::*;
 
     fn style(tag: &str, css: &str, state: usize) -> Style {
-        let component = ruvue_compiler::compile(
-            &format!(r#"<template><window><{tag} class="item"/></window></template><style>.item {{ {css} }}</style>"#),
+        let component = ruvue_compiler::compile_entry(
+            &format!(
+                r#"<template><{tag} class="item"/></template><style>.item {{ {css} }}</style>"#
+            ),
             std::path::Path::new("."),
-        ).unwrap();
+        )
+        .unwrap();
         let rules = component.styles.iter().collect::<Vec<_>>();
         Style::lower(&component.root.children[0], &rules, None, &[], state, 800.).unwrap()
     }

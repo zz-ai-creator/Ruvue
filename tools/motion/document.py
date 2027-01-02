@@ -25,7 +25,7 @@ body { margin:10px; width:60px; height:40px; background-color:#ff0000;
 (out / "App.rv").write_text("""<script lang="rust">
 type State = ();
 </script>
-<template><window width="160px" height="100px"><div/></window></template>
+<template width="160px" height="100px"><div/></template>
 <style src="./library.css"></style>""")
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome")

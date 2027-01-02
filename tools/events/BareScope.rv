@@ -1,4 +1,4 @@
-<template><window width="500px" height="400px">
+<template width="500px" height="400px">
 <div id="parent">
  <BareProvider :required="required">
    <FieldConsumer/>
@@ -7,7 +7,7 @@
  </BareProvider>
 </div>
 <button @click="read()">Read</button><text>Count {{ count }}</text>
-</window></template>
+</template>
 <script lang="rust">
 use crate::views::{BareProvider,FieldConsumer};
 struct State {required:bool,count:i32}

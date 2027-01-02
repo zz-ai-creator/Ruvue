@@ -9,8 +9,7 @@ impl State {
     fn unexpected(&mut self){self.log.push_str(" !");}
 }
 </script>
-<template>
-  <window width="620px" height="320px">
+<template width="620px" height="320px">
     <form aria-label="Rename" @reset="reset()" @reset.prevent.once="clicked()">
       <input aria-label="Title" v-model="first"/>
       <textarea aria-label="Notes" v-model.lazy="last"/>
@@ -18,8 +17,7 @@ impl State {
     </form>
     <text>Value:{{ first }}/{{ last }}</text>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 form { display:flex; flex-direction:column; gap:6px; }
 input, textarea, button { width:160px; height:34px; }

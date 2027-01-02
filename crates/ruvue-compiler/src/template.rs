@@ -1066,9 +1066,6 @@ impl Pass<'_> {
         let child = &m.modules[module - 1];
         let file = child.path.clone();
         let mut root = child.template.clone().unwrap();
-        if root.tag == "window" {
-            return Err(Error::new(n.byte, "Expected an element at component root"));
-        }
         root.scopes.extend(n.scopes.iter().copied());
         // Fallthrough listeners are lowered in caller scope after visiting the
         // child. Its editors must already route model writes at the target.
@@ -1080,7 +1077,19 @@ impl Pass<'_> {
         });
         // A bare default outlet has a component scope but no host element.
         // Expand in the caller's lexical scope with the provider still on hosts.
-        if root.tag == "slot" {
+        if root.tag == "#fragment" {
+            if !forward.is_empty() || !matches!(n.flow, Flow::Always) {
+                return Err(Error::new(
+                    n.byte,
+                    "Fragment cannot inherit attributes, listeners or structural directives",
+                ));
+            }
+            for child in &mut root.children {
+                child.scopes.extend(n.scopes.iter().copied());
+            }
+            self.children(&mut root)?;
+            root.tag = "#provider-fragment".into();
+        } else if root.tag == "slot" {
             if !root.attributes.is_empty() || !root.children.is_empty() {
                 return Err(Error::new(
                     n.byte,

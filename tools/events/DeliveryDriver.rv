@@ -20,11 +20,12 @@ fn init() -> State {
 impl State {
     fn observe(&mut self, tasks: &mut Tasks<Self>) {
         let host = tasks.host();
-        let lease = app::WindowLease::root(true);
+        let lease = app::WindowLease::root(Some(Default::default()));
         lease.bind(&host);
         let mut snapshot = app::WindowSnapshot {
             index:0, owner:None, modal:false, blocked:false, focused:true, maximized:false,
             fullscreen:false, visible:Some(true), minimized:None, dark:None, position:None,
+            title:None, resizable:None, topmost:None, outer_size:[480,320], client_position:None, cursor:None,
             size:[480,320], scale:1., current_monitor:None, monitors:vec![],
         };
         host.observe_window(snapshot.clone(), app::WindowEvent::Opened);

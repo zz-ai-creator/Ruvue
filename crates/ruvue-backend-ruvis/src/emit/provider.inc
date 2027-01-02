@@ -1,15 +1,11 @@
 // A local launcher supplies a one-use, random pipe name. Never print the endpoint.
 fn start_provider(scene:&mut Scene)->bool {
-    #[cfg(windows)] {
-        use std::{io::Write, os::windows::fs::OpenOptionsExt};
-        let Ok(nonce)=std::env::var("RUVUE_INSPECTOR_PIPE") else{return false};
-        if nonce.len()!=32 || !nonce.bytes().all(|b|b.is_ascii_hexdigit()){return false}
-        let Ok(mut pipe)=std::fs::OpenOptions::new().write(true).security_qos_flags(0)
-            .open(format!(r"\\.\pipe\ruvue-inspector-{nonce}")) else{return false};
-        let Ok(key)=scene.start_inspector() else{return false};
-        if writeln!(pipe,"{key}").is_ok(){return true}
-        scene.stop_inspector();
-    }
+    use std::io::Write;
+    let Ok(nonce)=std::env::var("RUVUE_INSPECTOR_PIPE") else{return false};
+    let Ok(mut pipe)=Scene::inspector_sink("ruvue",&nonce) else{return false};
+    let Ok(key)=scene.start_inspector() else{return false};
+    if writeln!(pipe,"{key}").is_ok(){return true}
+    scene.stop_inspector();
     false
 }
 

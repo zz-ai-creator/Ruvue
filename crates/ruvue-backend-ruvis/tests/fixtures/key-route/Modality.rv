@@ -5,12 +5,10 @@ impl State {
     fn toggle(&mut self) { self.selected = !self.selected }
 }
 </script>
-<template>
-  <window width="240px" height="120px">
+<template width="240px" height="120px">
     <button class="action" :class="{ selected }" :aria-pressed="selected" @click="toggle()">First</button>
     <button>Second</button>
-  </window>
-</template>
+  </template>
 <style scoped>
 .action { background: #ffffff; }
 .action:focus-visible { background: #ababab; }

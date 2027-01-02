@@ -1,12 +1,10 @@
-<template>
-  <window title="Input lab" width="320px" height="300px">
+<template title="Input lab" width="320px" height="300px">
     <button id="pad" class="pad" @click="noop()">Surface</button>
     <button @click="bind()">Bind</button>
     <button @click="drain()">Read</button>
     <button @click="show()">Show</button>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use app::{Listener, Reply};
 struct State { status: String, ticket: u64 }

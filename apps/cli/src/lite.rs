@@ -114,13 +114,189 @@ fn semantics(key: &str) -> Option<Value> {
             "remove this identity, layout at next presentation",
             "false if absent or error on transport failure",
         ),
+        "app.isReady" => (
+            "first presentation reached, native run alive",
+            "false before readiness or after termination",
+        ),
+        "app.whenReady" => (
+            "once at first presentation or inline when ready, nonblocking Rust callback",
+            "capacity or terminated run",
+        ),
+        "app.on" | "app.once" | "BrowserWindow.on" | "BrowserWindow.once" => (
+            "register in order; once removed before synchronous dispatch; no replay; returns ListenerId; max 128 listeners per emitter",
+            "Destroyed, Capacity or Unsupported; callbacks must not block, panic vetoes cancellable events",
+        ),
+        "app.off" | "BrowserWindow.off" => (
+            "remove by event and ListenerId, current emission keeps its snapshot",
+            "false for unknown token, Destroyed after retirement",
+        ),
+        "Event.preventDefault" | "Event.defaultPrevented" => (
+            "borrowed LifecycleEvent; synchronous cancellation for BeforeQuit and Close only",
+            "no cancellation after last window; WillQuit observational",
+        ),
+        "app.quit" => (
+            "synchronous BeforeQuit veto then cancellable closes in reverse creation order; WillQuit and Quit after last close",
+            "busy, unsupported or rejected. Cancellation stops remaining requests",
+        ),
+        "BrowserWindow.getAllWindows" => (
+            "App registry, includes reserved windows before Ready",
+            "empty after run ends",
+        ),
+        "BrowserWindow.fromId" => (
+            "App registry lookup including reservations, opaque WindowId only",
+            "None for stale or foreign IDs",
+        ),
+        "BrowserWindow.id" => (
+            "opaque WindowId scoped to this run, stable across observations",
+            "not an OS handle or numeric ID",
+        ),
+        "BrowserWindow.constructor" => (
+            "reserve an independent window and select its compiled view at initialization, Ready confirms presentation",
+            "invalid options, stale opener, capacity, transport rejection or later OpenFailed",
+        ),
+        "BrowserWindow.show" => (
+            "request visibility then focus",
+            "focus may fail after visibility is queued",
+        ),
+        "BrowserWindow.maximize" => (
+            "request visibility then maximize without explicit focus",
+            "maximize may fail after visibility is queued",
+        ),
+        "BrowserWindow.restore" => (
+            "clear minimization, keep maximization",
+            "not ready, destroyed or rejected",
+        ),
+        "BrowserWindow.hide"
+        | "BrowserWindow.focus"
+        | "BrowserWindow.minimize"
+        | "BrowserWindow.unmaximize"
+        | "BrowserWindow.setResizable" => (
+            "submit native window request, observe actual changes via window events",
+            "not ready, destroyed or rejected",
+        ),
+        "BrowserWindow.isVisible"
+        | "BrowserWindow.isFocused"
+        | "BrowserWindow.isMinimized"
+        | "BrowserWindow.isMaximized"
+        | "BrowserWindow.isFullScreen" => (
+            "read latest observed flag, request query_snapshot for asynchronous refresh",
+            "Unavailable for missing observation, Destroyed for retired handle",
+        ),
+        "BrowserWindow.getParentWindow" => (
+            "registered owner or None, independent opener excluded",
+            "Destroyed for retired handle",
+        ),
+        "BrowserWindow.getChildWindows" => (
+            "direct owned registrations in creation order, including reservations",
+            "Destroyed for retired handle",
+        ),
+        "screen.getAllDisplays" | "screen.getPrimaryDisplay" => (
+            "read observed layout in desktop DIP from BrowserWindow::screen()",
+            "Unavailable without a usable layout or requested primary",
+        ),
+        "screen.getDisplayNearestPoint" | "screen.getDisplayMatching" => (
+            "desktop DIP, largest intersection then shortest distance, primary wins ties",
+            "invalid empty rectangle, missing layout or destroyed window",
+        ),
+        "screen.getCursorScreenPoint" => (
+            "Windows pointer at last observation in desktop DIP, refresh via query_snapshot",
+            "Unsupported without global cursor capability, Unavailable for missing sample",
+        ),
+        "Display.workArea" => (
+            "observed work area in desktop DIP",
+            "Unsupported without work area capability, Unavailable for missing sample",
+        ),
+        "Display.bounds" | "Display.scaleFactor" | "Display.id" => (
+            "immutable observed display, DIP, scale factor, event-loop-local ID",
+            "infallible on a captured display",
+        ),
+        "BrowserWindow.getBounds" | "BrowserWindow.getPosition" | "BrowserWindow.getSize" => (
+            "last observed outer frame in desktop DIP",
+            "Unavailable for missing geometry",
+        ),
+        "BrowserWindow.getContentBounds" => (
+            "last observed client rectangle in desktop DIP",
+            "Unavailable for missing geometry",
+        ),
+        "BrowserWindow.setBounds" | "BrowserWindow.setSize" | "BrowserWindow.setPosition" => (
+            "Windows outer frame request in DIP, full fields only, no animation",
+            "Unsupported elsewhere, invalid dimensions, unavailable observation or rejected command",
+        ),
+        "Menu.buildFromTemplate" => (
+            "immutable flat menu, literal labels, unique positive action IDs, disabled empty ID zero separates groups",
+            "1..128 items, no leading/trailing or consecutive separators",
+        ),
+        "Menu.popup" => (
+            "Windows modeless popup at pointer, WindowEvent::MenuClosed returns optional selection",
+            "Busy, Capacity, Unsupported or MenuFailed",
+        ),
+        "Tray.constructor" => (
+            "Windows, one icon per owner, 32 by 32 straight RGBA8, wait for TrayReady or TrayFailed",
+            "Busy, Capacity, Unsupported, invalid byte length or rejected command",
+        ),
+        "Tray.setContextMenu" => (
+            "Windows right click opens immutable menu, None clears",
+            "Unsupported without popup capability when attaching, Destroyed, rejected command or TrayFailed",
+        ),
+        "Tray.setToolTip" => (
+            "Windows notification area hover text",
+            "127 UTF-16 units, no NUL, destroyed or rejected",
+        ),
+        "Tray.destroy" => (
+            "idempotent retirement, implicit on Rust drop or window close",
+            "submission may be rejected",
+        ),
+        "Tray.isDestroyed" => (
+            "check retirement or owner loss",
+            "false includes pending installation",
+        ),
+        "nativeTheme.shouldUseDarkColors" => (
+            "read latest window dark preference, NativeThemeUpdated follows observed changes",
+            "Unavailable until reported or Destroyed",
+        ),
+        "BrowserWindow.close" => ("request cancellable close", "busy, unsupported or rejected"),
+        "BrowserWindow.destroy" => (
+            "request force close bypassing cancellation",
+            "not ready, destroyed or rejected",
+        ),
+        "BrowserWindow.isDestroyed" => {
+            ("check lease retirement", "false includes reserved windows")
+        }
+        "BrowserWindow.getContentSize" => (
+            "last client snapshot divided by scale, DIP",
+            "unavailable until observed",
+        ),
+        "BrowserWindow.setContentSize" => (
+            "request logical client size, DIP",
+            "invalid dimensions or dispatch failure",
+        ),
+        "BrowserWindow.getTitle" | "BrowserWindow.isResizable" | "BrowserWindow.isAlwaysOnTop" => (
+            "last native observation; query_snapshot requests a refresh, queued changes are not observations",
+            "Unsupported driver, Unavailable observation, Destroyed",
+        ),
+        "BrowserWindow.center" => (
+            "center outer frame in current display work area, physical pixels rounded down",
+            "Unsupported, Unavailable, NotReady, Destroyed or Rejected",
+        ),
+        "BrowserWindow.setMinimumSize" | "BrowserWindow.setMaximumSize" => (
+            "outer DIP pair, [0,0] clears this bound; preserve opposite bound, native client minimum one pixel",
+            "InvalidArgument on mixed zero or crossed bounds, Unsupported, NotReady, Destroyed or Rejected",
+        ),
+        "BrowserWindow.setIcon" => (
+            "submit one owned 32x32 straight RGBA8 window icon, no path lookup",
+            "InvalidArgument, Unsupported, NotReady, Destroyed or Rejected",
+        ),
+        "BrowserWindow.setAlwaysOnTop" | "BrowserWindow.setSkipTaskbar" => (
+            "submit boolean request only, no level or relative offset",
+            "Unsupported, NotReady, Destroyed or Rejected",
+        ),
         "BrowserWindow.setTitle" => (
             "submit a title for the current window",
-            "false on NUL, exceeding maxBytes in UTF-8 or rejected dispatch",
+            "WindowError on invalid title, missing target or rejected dispatch",
         ),
         "BrowserWindow.setFullScreen" => (
             "request full screen for the current window",
-            "false on rejected dispatch; true does not confirm OS state",
+            "WindowError on rejection, success does not confirm OS state",
         ),
         "Document.getElementById" => (
             "first mounted match in document order",
@@ -157,7 +333,7 @@ fn semantics(key: &str) -> Option<Value> {
         _ => return None,
     };
     Some(
-        json!({"effect":effect,"failure":errors,"host":"mounted desktop","lifetime":"current document instance"}),
+        json!({"effect":effect,"failure":errors,"host":if key=="Menu.buildFromTemplate" || INDEX[key][0]=="url"{"pure data"}else{"mounted desktop"},"lifetime":if matches!(key,"BrowserWindow.fromId"|"BrowserWindow.getAllWindows"){"application run"}else if key.starts_with("Menu."){"immutable menu value"}else if key.starts_with("Tray.")||key.starts_with("nativeTheme."){"owner window"}else if key.starts_with("Display."){"immutable observation"}else if key.starts_with("BrowserWindow.") || key.starts_with("screen."){"window lease"}else if key.starts_with("app."){"application run"}else{"current document instance"}}),
     )
 }
 
@@ -179,18 +355,70 @@ fn describe_parameter(p: &mut Value, key: &str) {
             p["fields"] = fields.into();
             p["additionalProperties"] = false.into();
         }
-        "ScrollBehavior" | "ScrollAlignment" | "SelectionDirection" => {
+        "ListenerId"=>p["placeholder"]=json!({"rustType":"ListenerId"}),
+        t if t.starts_with("impl Fn (") && t.contains("LifecycleEvent")=>p["placeholder"]=json!({"rustType":"LifecycleCallback"}),
+        "AppLifecycle" | "WindowLifecycle" | "ScrollBehavior" | "ScrollAlignment" | "SelectionDirection" => {
             p["allowed"] = RUST[&ty]["variants"].clone();
         }
         "String" if key == "FontFace" => {
             p["syntax"] =
                 "ruvue_web::valid_font_family (one ASCII identifier, 1-64 bytes, no generic, CSS-wide, Arial or Consolas)".into()
         }
+        "Vec<MenuItem>"=>{
+            p["minItems"]=1.into();p["maxItems"]=128.into();
+            p["items"]=json!({"required":["id","label","enabled"],"additionalProperties":false,
+                "id":{"type":"u32","max":i32::MAX,"uniqueExceptZero":true},"label":{"type":"String","maxBytes":256,"controls":false},"enabled":{"type":"bool"}});
+        }
+        "Vec<u8>" if matches!(key,"Tray.constructor"|"BrowserWindow.setIcon")=>{p["exactBytes"]=4096.into();p["format"]="32x32 RGBA8".into();p["validationExample"]=json!({"byteLength":4096});}
+        "Option<&Menu>"=>{p["nullable"]=true.into();p["placeholder"]=json!({"rustType":"Menu"});}
+        "String" if key=="Tray.setToolTip"=>{p["maxUtf16"]=127.into();p["nul"]=false.into();}
         "Vec<u8>" if key == "FontFace" => {
             p["maxBytes"] = RUST["FontFace::MAX_BYTES"].clone();
             p["validationExample"] = json!({"byteLength":1});
         }
         "&FontFace" => p["validationExample"] = json!({"rustType":"FontFace"}),
+        "Point" | "Rectangle" => {
+            let mut fields = serde_json::Map::new();
+            for name in ["x","y","width","height"] {
+                if let Some(field)=RUST.get(format!("{ty}::{name}")){
+                    let mut member=json!({"type":field["field"],"name":name,"required":true,"unit":"DIP"});
+                    describe_parameter(&mut member,key);
+                    fields.insert(name.into(),member);
+                }
+            }
+            p["fields"]=fields.into();
+            p["additionalProperties"]=false.into();
+        }
+        "i32" => {p["min"]=i32::MIN.into();p["max"]=i32::MAX.into();p["unit"]="DIP".into();}
+        "u32" if key=="screen.getDisplayMatching"=>{p["min"]=1.into();p["max"]=u32::MAX.into();p["unit"]="DIP".into();}
+        "u32" if matches!(key,"BrowserWindow.setMinimumSize"|"BrowserWindow.setMaximumSize")=>{p["min"]=0.into();p["max"]=16384.into();p["unit"]="DIP".into();p["zeroOnlyAsPair"]=true.into();}
+        "u32" if matches!(key,"BrowserWindow.setContentSize"|"BrowserWindow.setSize"|"BrowserWindow.setBounds")=>{p["min"]=1.into();p["max"]=16384.into();p["unit"]="DIP".into();}
+        "impl FnOnce () + Send + 'static" => p["placeholder"]=json!({"rustType":"ReadyCallback"}),
+        "WindowId"=>p["placeholder"]=json!({"rustType":"WindowId"}),
+        "&BrowserWindow"=>p["placeholder"]=json!({"rustType":"BrowserWindow"}),
+        "BrowserWindowOptions"=>{
+            let mut fields=serde_json::Map::new();
+            for (name,field) in RUST.as_object().unwrap() {
+                if let Some(name)=name.strip_prefix("BrowserWindowOptions::") {
+                    fields.insert(name.to_string(),json!({"name":name,"type":field["field"],"required":false,"default":field["default"]}));
+                }
+            }
+            for name in ["width","height"] {
+                fields[name]["min"]=1.into();
+                fields[name]["max"]=16384.into();
+                fields[name]["unit"]="client DIP".into();
+            }
+            fields["title"]["maxBytes"]=RUST["BrowserWindow::MAX_TITLE_BYTES"].clone();
+            fields["title"]["nul"]=false.into();
+            fields["data"]["maxBytes"]=65536.into();
+            fields["show"]["falseRequires"]="hidden_frame".into();
+            fields["show"]["falseExcludes"]="modal".into();
+            fields["modal"]["whenTrueRequires"]="parent".into();
+            fields["parent"]["nullable"]=true.into();
+            fields["parent"]["placeholder"]=json!({"rustType":"WindowId","of":"opener"});
+            p["additionalProperties"]=false.into();
+            p["fields"]=fields.into();
+        }
         "String" if key == "BrowserWindow.setTitle" => {
             p["maxBytes"] = RUST["BrowserWindow::MAX_TITLE_BYTES"].clone();
             p["nul"] = false.into();
@@ -257,10 +485,21 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
         let input = v
             .as_object()
             .ok_or_else(|| format!("{path}: expected {ty} object"))?;
+        for (name, field) in fields {
+            if field["required"] == true && !input.contains_key(name) {
+                return Err(format!("{path}.{name}: missing field"));
+            }
+        }
         for (k, x) in input {
             let sub = fields
                 .get(k)
                 .ok_or_else(|| format!("{path}.{k}: unknown field"))?;
+            if *x == true
+                && let Some(required) = sub["whenTrueRequires"].as_str()
+                && input.get(required).is_none_or(Value::is_null)
+            {
+                return Err(format!("{path}.{k}: requires {required}"));
+            }
             validate(sub, x, &format!("{path}.{k}"))?;
         }
         return Ok(());
@@ -270,15 +509,69 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
         "String" if p.get("syntax").is_some() => {
             v.as_str().is_some_and(ruvue_web::valid_font_family)
         }
+        "Vec<MenuItem>" => v.as_array().is_some_and(|items| {
+            let mut seen = std::collections::BTreeSet::new();
+            let mut separator = true;
+            items.len() <= p["maxItems"].as_u64().unwrap_or_default() as usize
+                && items.iter().all(|item| {
+                    let (Some(obj), Some(id), Some(label), Some(enabled)) = (
+                        item.as_object(),
+                        item["id"].as_u64(),
+                        item["label"].as_str(),
+                        item["enabled"].as_bool(),
+                    ) else {
+                        return false;
+                    };
+                    if obj.len() != 3 {
+                        return false;
+                    }
+                    if id == 0 {
+                        let allowed = !separator && label.is_empty() && !enabled;
+                        separator = true;
+                        allowed
+                    } else {
+                        separator = false;
+                        id <= p["items"]["id"]["max"].as_u64().unwrap_or_default()
+                            && seen.insert(id)
+                            && !label.trim().is_empty()
+                            && label.len()
+                                <= p["items"]["label"]["maxBytes"].as_u64().unwrap_or_default()
+                                    as usize
+                            && !label.chars().any(char::is_control)
+                    }
+                })
+                && !separator
+        }),
+        "Option<&Menu>" => v.is_null() || *v == json!({"rustType":"Menu"}),
+        "String" if p["maxUtf16"].is_number() => v.as_str().is_some_and(|s| {
+            s.encode_utf16().count() as u64 <= p["maxUtf16"].as_u64().unwrap_or(0)
+                && !s.contains(char::from(0))
+        }),
+        "Vec<u8>" if p["exactBytes"].is_number() => *v == json!({"byteLength":p["exactBytes"]}),
         "Vec<u8>" => {
             v.as_object().is_some_and(|o| o.len() == 1)
                 && v["byteLength"]
                     .as_u64()
                     .is_some_and(|n| n > 0 && n <= p["maxBytes"].as_u64().unwrap_or(0))
         }
+        "i32" => v.as_i64().is_some_and(|n| i32::try_from(n).is_ok()),
+        "u32" if p.get("min").is_some() => v.as_u64().is_some_and(|n| {
+            p["min"].as_u64().is_some_and(|min| n >= min)
+                && p["max"].as_u64().is_some_and(|max| n <= max)
+        }),
+        "impl FnOnce () + Send + 'static" => *v == json!({"rustType":"ReadyCallback"}),
+        "ListenerId" => *v == p["placeholder"],
+        t if t.starts_with("impl Fn (") && t.contains("LifecycleEvent") => *v == p["placeholder"],
+        "WindowId" => *v == p["placeholder"],
+        "&BrowserWindow" => *v == json!({"rustType":"BrowserWindow"}),
+        "Option<WindowId>" => {
+            (p["nullable"] == true && v.is_null())
+                || (p["placeholder"].is_object() && *v == p["placeholder"])
+        }
         "&FontFace" => *v == json!({"rustType":"FontFace"}),
         "String" => v.as_str().is_some_and(|s| {
-            p["maxBytes"].as_u64().is_some_and(|m| s.len() as u64 <= m) && !s.contains('\0')
+            p["maxBytes"].as_u64().is_some_and(|m| s.len() as u64 <= m)
+                && (p["nul"] != false || !s.contains('\0'))
         }),
         "bool" => v.is_boolean(),
         "&str" => v
@@ -322,6 +615,16 @@ impl<'de> serde::Deserialize<'de> for Strict {
             fn visit_f64<E>(self, v: f64) -> std::result::Result<Strict, E> {
                 Ok(Strict(v.into()))
             }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> std::result::Result<Strict, A::Error> {
+                let mut out = Vec::new();
+                while let Some(Strict(v)) = seq.next_element::<Strict>()? {
+                    out.push(v);
+                }
+                Ok(Strict(Value::Array(out)))
+            }
             fn visit_map<A: serde::de::MapAccess<'de>>(
                 self,
                 mut map: A,
@@ -339,7 +642,7 @@ impl<'de> serde::Deserialize<'de> for Strict {
     }
 }
 
-fn check(signature: &Value, args: &str) -> std::result::Result<(), String> {
+fn check(signature: &Value, args: &str, platform: &str) -> std::result::Result<(), String> {
     let values: Vec<Strict> = serde_json::from_str(args).map_err(|e| e.to_string())?;
     let params = signature["parameters"]
         .as_array()
@@ -347,13 +650,190 @@ fn check(signature: &Value, args: &str) -> std::result::Result<(), String> {
     if params.len() != values.len() {
         return Err(format!("expected {} positional arguments", params.len()));
     }
+    if params.first().is_some_and(|p| p["zeroOnlyAsPair"] == true)
+        && values.iter().filter(|v| v.0 == 0).count() == 1
+    {
+        return Err("width and height must both be zero to clear a bound".into());
+    }
     for (p, v) in params.iter().zip(values) {
         validate(p, &v.0, p["name"].as_str().unwrap())?;
+        if p["type"] == "BrowserWindowOptions"
+            && v.0["show"] == false
+            && (v.0["modal"] == true || PLATFORMS[platform]["hidden_frame"] != true)
+        {
+            return Err("Unsupported".into());
+        }
     }
     Ok(())
 }
 
-pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Result<Value> {
+static PLATFORMS: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(include_str!("lite-platforms.json")).unwrap());
+
+fn requires(key: &str) -> &'static [&'static str] {
+    match key {
+        "BrowserWindow.getTitle" | "BrowserWindow.isResizable" => &["properties"],
+        "BrowserWindow.center" => &["frame", "work_area"],
+        "BrowserWindow.setMinimumSize" | "BrowserWindow.setMaximumSize" => &["frame"],
+        "BrowserWindow.setAlwaysOnTop" | "BrowserWindow.isAlwaysOnTop" => &["topmost"],
+        "BrowserWindow.setSkipTaskbar" => &["taskbar"],
+        "BrowserWindow.setIcon" => &["icon"],
+        "Menu.popup" => &["popup"],
+        "Tray.setContextMenu" => &["tray", "popup"],
+        k if k.starts_with("Tray.") => &["tray"],
+        "BrowserWindow.setBounds" | "BrowserWindow.setSize" | "BrowserWindow.setPosition" => {
+            &["frame"]
+        }
+        "screen.getCursorScreenPoint" => &["cursor"],
+        "Display.workArea" => &["work_area"],
+        _ => &[],
+    }
+}
+
+fn audit_key(path: &str) -> Option<&'static str> {
+    Some(match path {
+        "CanvasRenderingContext2D::clip_with_rule" => "CanvasRenderingContext2D.clip",
+        "CanvasRenderingContext2D::fill_with_rule" => "CanvasRenderingContext2D.fill",
+        "Element::animate_with_options" => "Element.animate",
+        "Element::client_width" => "Element.clientWidth",
+        "Element::client_height" => "Element.clientHeight",
+        "Element::observe_intersection" => "IntersectionObserver",
+        "Element::set_scroll_left" => "Element.scrollLeft",
+        "Element::set_scroll_top" => "Element.scrollTop",
+        "Element::set_value" => "Element.value",
+        "Window::mark_with_detail" => "Performance.mark",
+        "AppLifecycle::Ready" => "app.event.ready",
+        "AppLifecycle::BeforeQuit" => "app.event.before-quit",
+        "AppLifecycle::WillQuit" => "app.event.will-quit",
+        "AppLifecycle::Quit" => "app.event.quit",
+        "WindowLifecycle::ReadyToShow" => "BrowserWindow.event.ready-to-show",
+        "WindowLifecycle::Close" => "BrowserWindow.event.close",
+        "WindowLifecycle::Closed" => "BrowserWindow.event.closed",
+        "AppLifecycle::WindowAllClosed" | "AppEvent::WindowAllClosed" => {
+            "app.event.window-all-closed"
+        }
+        "WindowEvent::NativeThemeUpdated" => "nativeTheme.event.updated",
+        "WindowEvent::DisplayAdded" => "screen.event.display-added",
+        "WindowEvent::DisplayRemoved" => "screen.event.display-removed",
+        "WindowEvent::DisplayMetricsChanged" => "screen.event.display-metrics-changed",
+        "AppEvent::Closed" => "BrowserWindow.event.closed",
+        _ => return None,
+    })
+}
+
+fn rust_key(raw: &str) -> String {
+    raw.replace("tasks.host().document().", "Document::")
+        .replace("tasks.host().", "Host::")
+        .trim_end_matches("()")
+        .replace('.', "::")
+}
+
+fn audit(api: &Value, platform: &str) -> Result<Value> {
+    let mut members = serde_json::Map::new();
+    let mut rust = serde_json::Map::new();
+    for (path, sig) in RUST.as_object().unwrap() {
+        let Some((owner, _)) = path.split_once("::") else {
+            continue;
+        };
+        if sig["hidden"] == true {
+            continue;
+        }
+        if let Some(profile) = RUST["@facades"][owner].as_str() {
+            rust.insert(
+                path.clone(),
+                json!({"profile":profile,"signature":sig,"audit":{},"standard":[],"decision":"deny"}),
+            );
+        }
+    }
+    for name in policy()["allowedMembers"].as_array().unwrap() {
+        let name = name.as_str().unwrap();
+        let mut row = member(Some(name), None, api, platform)?;
+        row.as_object_mut().unwrap().remove("liteContract");
+        if row["nativeBinding"]["reviewed"] != true || row["ok"] != true {
+            return Err(format!("unresolved allowed member {name}").into());
+        }
+        for overload in row["nativeBinding"]["overloads"].as_array().unwrap() {
+            let path = rust_key(overload["binding"].as_str().unwrap());
+            let r = rust
+                .get_mut(&path)
+                .ok_or_else(|| format!("undeclared facade binding {path}"))?;
+            if !name.starts_with(&format!("{}.", r["profile"].as_str().unwrap())) {
+                return Err(format!("wrong facade for {name}").into());
+            }
+            r["standard"].as_array_mut().unwrap().push(json!(name));
+        }
+        members.insert(name.into(), row);
+    }
+    let contracts = web_api::lookup(None, api)?;
+    for (key, entry) in contracts["contracts"].as_object().unwrap() {
+        for role in ["rust", "rustOverload", "rustSetter"] {
+            let Some(raw) = entry[role].as_str() else {
+                continue;
+            };
+            let path = rust_key(raw);
+            if let Some(r) = rust.get_mut(&path) {
+                r["audit"]
+                    .as_object_mut()
+                    .expect("audit map")
+                    .insert(key.clone(), INDEX[key].clone());
+            }
+        }
+    }
+    for (path, record) in &mut rust {
+        if let Some(key) = audit_key(path) {
+            record["audit"][key] = INDEX
+                .get(key)
+                .ok_or_else(|| format!("unregistered standard owner {key}"))?
+                .clone();
+        }
+        record["classification"] = json!(if !record["standard"].as_array().unwrap().is_empty() {
+            "released-subset"
+        } else if !record["audit"].as_object().unwrap().is_empty() {
+            "audit-only"
+        } else if record["signature"]["parameters"].is_array() {
+            "native-only"
+        } else {
+            "rust-data"
+        });
+    }
+    Ok(
+        json!({"decision":"deny","reason":"discovery only","target":platform,"driverCapabilities":*PLATFORMS,"types":RUST["@facades"],"members":members,"rust":rust,"liteContract":policy()}),
+    )
+}
+
+pub(super) fn query(
+    name: Option<&str>,
+    args: Option<&str>,
+    target: Option<&str>,
+    api: &Value,
+) -> Result<Value> {
+    let platform = target.unwrap_or(std::env::consts::OS);
+    if target.is_some() && PLATFORMS.get(platform).is_none() {
+        return Err("unknown desktop platform".into());
+    }
+    if name == Some("lite") || name.is_some_and(|n| n.starts_with("rust.")) {
+        if args.is_some() {
+            return Err("discovery does not accept arguments".into());
+        }
+        let catalog = audit(api, platform)?;
+        if let Some(key) = name.and_then(|n| n.strip_prefix("rust.")) {
+            if key.contains(':') {
+                return Err("expected rust.TYPE.MEMBER".into());
+            }
+            let mut result = catalog["rust"]
+                .get(key.replace('.', "::"))
+                .cloned()
+                .ok_or("unknown public Rust member")?;
+            result["query"] = json!(name);
+            result["reason"] = "discovery only; validate a profile-qualified call".into();
+            return Ok(result);
+        }
+        return Ok(catalog);
+    }
+    member(name, args, api, platform)
+}
+
+fn member(name: Option<&str>, args: Option<&str>, api: &Value, platform: &str) -> Result<Value> {
     let Some((profile, path)) = name
         .and_then(|s| s.split_once('.'))
         .filter(|(p, _)| matches!(*p, "web" | "electron" | "native"))
@@ -402,19 +882,130 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
             out["reason"] = reject.into();
             return Ok(out);
         }
+        let needs = requires(key);
+        let published = policy()["allowedMembers"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(format!(
+                "{}.{key}",
+                if desktop { "electron" } else { "web" }
+            )));
+        let supported = |os: &str| {
+            published
+                && PLATFORMS
+                    .get(os)
+                    .is_some_and(|caps| needs.iter().all(|k| caps[*k] == true))
+        };
+        let matrix = PLATFORMS
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(|os| (os.clone(), json!(supported(os))))
+            .collect::<serde_json::Map<_, _>>();
+        out["platform"] = json!({"target":platform,"requires":needs,"driverAvailable":supported(platform),"matrix":matrix,"scope":"static driver prerequisites only; no guarantee of runtime availability or verification"});
         out["module"] = meta[0].clone();
         out["declaredBy"] = meta[1].clone();
         out["auditStatus"] = meta[2].clone();
         out["member"] = key.as_str().into();
+        if let Some((owner, _)) = path.split_once(".event.")
+            && desktop
+            && path == key
+        {
+            out["delivery"] = match owner {
+                "app" | "BrowserWindow" => {
+                    json!({"owner":owner,"model":"synchronous typed lifecycle callback","cancelable":matches!(key.as_str(),"app.event.before-quit"|"BrowserWindow.event.close"),"registration":format!("electron.{owner}.on")})
+                }
+                _ => json!({"owner":owner,"model":"observation queue, not a synchronous callback"}),
+            };
+        }
         reject = "unreleased or excluded member";
         let record = if module == "url" && profile == "web" {
             url_record(key)
         } else if desktop {
             match key.as_str() {
+                "app.isReady" => Some("App::is_ready"),
+                "app.on" => Some("App::on"),
+                "app.once" => Some("App::once"),
+                "app.off" => Some("App::off"),
+                "BrowserWindow.on" => Some("BrowserWindow::on"),
+                "BrowserWindow.once" => Some("BrowserWindow::once"),
+                "BrowserWindow.off" => Some("BrowserWindow::off"),
+                "Event.preventDefault" => Some("LifecycleEvent::prevent_default"),
+                "Event.defaultPrevented" => Some("LifecycleEvent::default_prevented"),
+                "app.quit" => Some("App::quit"),
+                "app.whenReady" => Some("App::when_ready"),
+                "BrowserWindow.getAllWindows" => Some("App::get_all_windows"),
+                "BrowserWindow.fromId" => Some("App::from_id"),
+                "BrowserWindow.id" => Some("BrowserWindow::id"),
+                "BrowserWindow.constructor" => Some("BrowserWindow::new"),
+                "BrowserWindow.show" => Some("BrowserWindow::show"),
+                "BrowserWindow.hide" => Some("BrowserWindow::hide"),
+                "BrowserWindow.focus" => Some("BrowserWindow::focus"),
+                "BrowserWindow.minimize" => Some("BrowserWindow::minimize"),
+                "BrowserWindow.restore" => Some("BrowserWindow::restore"),
+                "BrowserWindow.maximize" => Some("BrowserWindow::maximize"),
+                "BrowserWindow.unmaximize" => Some("BrowserWindow::unmaximize"),
+                "BrowserWindow.setResizable" => Some("BrowserWindow::set_resizable"),
+                "BrowserWindow.isVisible" => Some("BrowserWindow::is_visible"),
+                "BrowserWindow.isFocused" => Some("BrowserWindow::is_focused"),
+                "BrowserWindow.isMinimized" => Some("BrowserWindow::is_minimized"),
+                "BrowserWindow.isMaximized" => Some("BrowserWindow::is_maximized"),
+                "BrowserWindow.isFullScreen" => Some("BrowserWindow::is_full_screen"),
+                "BrowserWindow.getParentWindow" => Some("BrowserWindow::get_parent_window"),
+                "BrowserWindow.getChildWindows" => Some("BrowserWindow::get_child_windows"),
+                "BrowserWindow.getBounds" => Some("BrowserWindow::get_bounds"),
+                "BrowserWindow.getContentBounds" => Some("BrowserWindow::get_content_bounds"),
+                "BrowserWindow.setBounds" => Some("BrowserWindow::set_bounds"),
+                "BrowserWindow.getSize" => Some("BrowserWindow::get_size"),
+                "BrowserWindow.setSize" => Some("BrowserWindow::set_size"),
+                "BrowserWindow.getPosition" => Some("BrowserWindow::get_position"),
+                "BrowserWindow.setPosition" => Some("BrowserWindow::set_position"),
+                "screen.getPrimaryDisplay" => Some("Screen::get_primary_display"),
+                "screen.getAllDisplays" => Some("Screen::get_all_displays"),
+                "screen.getDisplayNearestPoint" => Some("Screen::get_display_nearest_point"),
+                "screen.getDisplayMatching" => Some("Screen::get_display_matching"),
+                "screen.getCursorScreenPoint" => Some("Screen::get_cursor_screen_point"),
+                "Display.id" => Some("Display::id"),
+                "Display.bounds" => Some("Display::bounds"),
+                "Display.workArea" => Some("Display::work_area"),
+                "Display.scaleFactor" => Some("Display::scale_factor"),
+                "Menu.buildFromTemplate" => Some("Menu::build_from_template"),
+                "Menu.popup" => Some("Menu::popup"),
+                "Tray.constructor" => Some("Tray::new"),
+                "Tray.setToolTip" => Some("Tray::set_tool_tip"),
+                "Tray.setContextMenu" => Some("Tray::set_context_menu"),
+                "Tray.destroy" => Some("Tray::destroy"),
+                "Tray.isDestroyed" => Some("Tray::is_destroyed"),
+                "nativeTheme.shouldUseDarkColors" => Some("NativeTheme::should_use_dark_colors"),
+                "BrowserWindow.close" => Some("BrowserWindow::close"),
+                "BrowserWindow.destroy" => Some("BrowserWindow::destroy"),
+                "BrowserWindow.isDestroyed" => Some("BrowserWindow::is_destroyed"),
+                "BrowserWindow.getContentSize" => Some("BrowserWindow::get_content_size"),
+                "BrowserWindow.setContentSize" => Some("BrowserWindow::set_content_size"),
+                "BrowserWindow.getTitle" => Some("BrowserWindow::get_title"),
+                "BrowserWindow.isResizable" => Some("BrowserWindow::is_resizable"),
+                "BrowserWindow.setMinimumSize" => Some("BrowserWindow::set_minimum_size"),
+                "BrowserWindow.setMaximumSize" => Some("BrowserWindow::set_maximum_size"),
+                "BrowserWindow.center" => Some("BrowserWindow::center"),
+                "BrowserWindow.setAlwaysOnTop" => Some("BrowserWindow::set_always_on_top"),
+                "BrowserWindow.isAlwaysOnTop" => Some("BrowserWindow::is_always_on_top"),
+                "BrowserWindow.setSkipTaskbar" => Some("BrowserWindow::set_skip_taskbar"),
+                "BrowserWindow.setIcon" => Some("BrowserWindow::set_icon"),
                 "BrowserWindow.setTitle" => Some("BrowserWindow::set_title"),
                 "BrowserWindow.setFullScreen" => Some("BrowserWindow::set_full_screen"),
                 _ => None,
-            }.map(|binding| json!({"rust":binding,"level":"partial","timing":"dispatch only, OS completion not confirmed"}))
+            }.map(|binding| json!({"rust":binding,"level":"partial","timing":match key.as_str(){
+ "BrowserWindow.getTitle"|"BrowserWindow.isResizable"|"BrowserWindow.isAlwaysOnTop"|
+ "BrowserWindow.getAllWindows"|"BrowserWindow.fromId"|"BrowserWindow.id"|"BrowserWindow.isVisible"|"BrowserWindow.isFocused"|"BrowserWindow.isMinimized"|"BrowserWindow.isMaximized"|"BrowserWindow.isFullScreen"|"BrowserWindow.getParentWindow"|"BrowserWindow.getChildWindows"|
+ "BrowserWindow.getBounds"|"BrowserWindow.getContentBounds"|"BrowserWindow.getSize"|"BrowserWindow.getPosition"|"screen.getPrimaryDisplay"|"screen.getAllDisplays"|"screen.getDisplayNearestPoint"|"screen.getDisplayMatching"|"screen.getCursorScreenPoint"|"Display.id"|"Display.bounds"|"Display.workArea"|"Display.scaleFactor"|
+ "BrowserWindow.isDestroyed"|"app.isReady"|"BrowserWindow.getContentSize"=>"synchronous snapshot",
+ "Menu.buildFromTemplate"=>"synchronous construction",
+ "Tray.isDestroyed"|"nativeTheme.shouldUseDarkColors"=>"synchronous snapshot",
+ "app.on"|"app.once"|"app.off"|"BrowserWindow.on"|"BrowserWindow.once"|"BrowserWindow.off"|"Event.preventDefault"|"Event.defaultPrevented"=>"synchronous",
+ "app.quit"=>"synchronous BeforeQuit then queued window requests",
+ "app.whenReady"=>"first presentation or inline",
+ _=>"dispatch only, OS completion not confirmed"
+ }}))
         } else {
             match key.as_str(){
                 "Document.fonts"=>Some("Document::fonts"),
@@ -456,7 +1047,15 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                 out["role"] = binding["role"].clone();
                 let mut current = Some(param);
                 for field in split {
-                    current = current.and_then(|p| p["fields"].get(field));
+                    current = current.and_then(|p| {
+                        if p["items"].is_object() && field == "items" {
+                            p.get("items")
+                        } else if p["required"].is_array() {
+                            p.get(field).filter(|v| v["type"].is_string())
+                        } else {
+                            p["fields"].get(field)
+                        }
+                    });
                 }
                 let Some(param) = current else {
                     out["reason"] = "unknown parameter".into();
@@ -474,8 +1073,17 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                     .as_array()
                     .unwrap()
                     .contains(&json!(format!("{profile}.{key}")));
-            if (profile == "native" || declared) && desc["reviewed"] == true {
+            let native_reviewed = profile == "native"
+                && policy()["allowedMembers"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!(format!("web.{key}")));
+            if (native_reviewed || declared) && desc["reviewed"] == true {
                 if let Some(args) = args {
+                    if !supported(platform) {
+                        out["reason"] = "Unsupported".into();
+                        return Ok(out);
+                    }
                     let selected = if module == "url"
                         && desc["overloads"].as_array().unwrap().len() == 2
                         && serde_json::from_str::<Vec<Strict>>(args).is_ok_and(|a| !a.is_empty())
@@ -484,7 +1092,7 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                     } else {
                         sig
                     };
-                    match check(selected, args) {
+                    match check(selected, args, platform) {
                         Ok(()) => {
                             out["binding"] = selected["binding"].clone();
                             out["decision"] = "allow".into();

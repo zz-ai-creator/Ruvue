@@ -29,8 +29,7 @@ impl State {
  fn changed(&mut self,_e:Event){self.log.push('C');}
 }
 </script>
-<template>
- <window width="760px" height="360px">
+<template width="760px" height="360px">
   <div @input.capture="input">
    <input id="name" aria-label="Name" v-model="value" @input="observe()" @change="changed"/>
    <input id="secret" type="password" aria-label="Password" v-model="secret" @compositionstart="secure" @compositionupdate="secure" @compositionend="secure"/>
@@ -39,5 +38,4 @@ impl State {
    <text>Model {{ value }}!</text>
    <text>Log {{ log }}!</text>
   </div>
- </window>
-</template>
+ </template>

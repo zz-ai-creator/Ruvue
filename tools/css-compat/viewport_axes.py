@@ -33,7 +33,7 @@ def prepare(browser, out, slot):
     html = "<!doctype html><style>" + css + "</style>" + markup
     w, h = SIZES[-1] if slot == "live" else map(int, slot.split("x"))
     assert (w, h) in SIZES
-    source = (f'<template><window width="{w}px" height="{h}px">{markup}</window></template>'
+    source = (f'<template width="{w}px" height="{h}px">{markup}</template>'
               '<script lang="rust">type State=bool;</script><style>' + css + '</style>')
     (out / "App.rv").write_text(source, encoding="utf8")
     if slot == "live":

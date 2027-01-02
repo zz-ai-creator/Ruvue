@@ -28,8 +28,7 @@ impl State {
     }
 }
 </script>
-<template>
-    <window width="360px" height="320px">
+<template width="360px" height="320px">
         <div class="stack">
             <div v-if="live" v-show="shown" class="sample" :class="{ wide: wide }" id="sample"/>
             <text>{{ status }}</text>
@@ -38,8 +37,7 @@ impl State {
             <button @click="toggle()">Mount</button>
             <Child/>
         </div>
-    </window>
-</template>
+    </template>
 <style scoped>
 .stack { display: flex; flex-direction: column; width: 340px; padding: 8px; }
 .sample { width: 80px; height: 24px; }

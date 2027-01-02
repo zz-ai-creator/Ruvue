@@ -1,11 +1,9 @@
-<template>
-  <window width="460px" height="300px">
+<template width="460px" height="300px">
     <button v-if="!hidden" id="port" @notify="receive">Target</button>
     <button id="swap" @click="toggle()">Toggle</button>
     <button id="check" @click="check">Check</button>
     <text>Log {{ log }}.</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { log:String, hidden:bool, saved:Option<web::Element> }

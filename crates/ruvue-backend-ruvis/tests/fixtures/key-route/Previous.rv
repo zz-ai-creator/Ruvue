@@ -7,8 +7,7 @@ impl State {
     fn reject(&mut self, _next: String) {}
 }
 </script>
-<template>
-  <window width="300px" height="260px">
+<template width="300px" height="260px">
     <div>
       <text>{{ title }}</text>
       <History :history="title" label="Local"/>
@@ -16,5 +15,4 @@ impl State {
       <History :history="title" label="Rejected" :model-value="choice" @update:model-value="reject"/>
       <button aria-label="Next" @click="advance()">Next</button>
     </div>
-  </window>
-</template>
+  </template>

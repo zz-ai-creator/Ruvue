@@ -1,5 +1,4 @@
-<template>
- <window width="420px" height="320px">
+<template width="420px" height="320px">
   <button @click="toggle()">Switch</button>
   <div :role="owner" aria-label="Palette" @click="choose()">
     <div v-if="grid" role="row">
@@ -9,8 +8,7 @@
     <button v-if="!grid" :role="item" :aria-selected="selected" :aria-checked="checked">Red</button>
   </div>
   <text>Log {{ log }}!</text>
- </window>
-</template>
+ </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { grid:bool, picked:bool, log:String }

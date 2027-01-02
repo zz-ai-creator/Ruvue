@@ -11,8 +11,7 @@ impl State {
     fn grow(&mut self) { self.tall = true }
 }
 </script>
-<template>
-  <window class="column" width="240px" height="280px">
+<template class="column" width="240px" height="280px">
     <button class="button" aria-label="Toggle" @click="toggle()">Toggle</button>
     <div class="panel" :class="{ open: open, curved: curved }" :style="{ height: override_height }">
       <button class="body" aria-label="Content" @click="grow()" :class="{ tall: tall }">Content</button>
@@ -20,8 +19,7 @@ impl State {
     <button class="button" aria-label="Grow" @click="grow()">Grow</button>
     <button class="button" aria-label="Later" @click="later()">Later</button>
     <button class="button" aria-label="Collapse" @click="collapse()">Collapse</button>
-  </window>
-</template>
+  </template>
 <style scoped>
 .column { flex-direction: column; }
 .button { display: flex; height: 32px; }

@@ -9,8 +9,7 @@ impl State {
     fn message(&self)->String {format!("Log{}",self.log)}
 }
 </script>
-<template>
-  <window width="480px" height="200px">
+<template width="480px" height="200px">
     <div style="width:100px;height:60px;background:#abcdef"
         @pointerdown="$event.currentTarget.setPointerCapture($event.pointerId)"
         @gotpointercapture="gained()" @lostpointercapture="lost()"
@@ -20,5 +19,4 @@ impl State {
         @pointermove="$event.currentTarget.releasePointerCapture($event.pointerId)"
         @gotpointercapture="gained()" @lostpointercapture="lost()" @pointerup="up()">Release</div>
     <text>{{ message }}</text>
-  </window>
-</template>
+  </template>

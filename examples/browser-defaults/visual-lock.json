@@ -26,8 +26,7 @@
     "svg",
     "switch",
     "text",
-    "textarea",
-    "window"
+    "textarea"
   ],
   "App": {
     "samples": [

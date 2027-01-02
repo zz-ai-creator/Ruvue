@@ -14,16 +14,14 @@ fn reorder(s:&mut State) {
     s.scenes[0]=Scene{id:9,name:"Hill".into(),action:"Pick Hill".into()};
 }
 </script>
-<template>
-  <window width="360px" height="320px" class="page">
+<template width="360px" height="320px" class="page">
     <div v-for="scene in scenes" :key="scene.id" class="row">
       <button :aria-label="scene.name" @click="stage(scene.id)" @keydown.arrow-down.prevent="key(scene.name)">{{ scene.name }}</button>
       <Pick :title="scene.action" @picked="picked(scene.name, $event)"/>
     </div>
     <div aria-label="Reorder" @click="reorder()"><text>Reorder</text></div>
     <text>{{ result }}</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 .page { display: flex; flex-direction: column; gap: 12px; }
 .row { display: flex; gap: 24px; }

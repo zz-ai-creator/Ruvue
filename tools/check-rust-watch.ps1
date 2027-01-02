@@ -181,7 +181,7 @@ try {
         $before=$process.MainWindowHandle
         $null=Wait-WatchControl 'Count 0'
         if ($Payload -gt 0) {
-            $init=$init.Replace('</window>',('<text v-show="false">'+('z' * $Payload)+'</text></window>'))
+            $init=$init.Replace('</template>',('<text v-show="false">'+('z' * $Payload)+'</text></template>'))
         }
         $measurements=for ($i=0; $i -le $Saves; $i++) {
             $next=$init.Replace('Count {{ state }}',"Revision $i {{ state }}").Replace('gap: 8px', ('gap: '+(8+$i%2)+'px'))

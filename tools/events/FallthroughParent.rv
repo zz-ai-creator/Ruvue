@@ -19,13 +19,11 @@ impl State {
     }
 }
 </script>
-<template>
-    <window width="640px" height="180px">
+<template width="640px" height="180px">
         <div @change="commit">
             <FallthroughField v-model="value" @beforeinput="guard" @input="observe"/>
         </div>
         <button>Next</button>
         <text>Model {{ value }}</text>
         <text>Log{{ log }}</text>
-    </window>
-</template>
+    </template>

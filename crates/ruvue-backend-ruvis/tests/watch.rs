@@ -4,7 +4,7 @@ fn rust_watch_separates_executable_changes_from_view_changes() {
     use ruvue_backend_ruvis::compile_watch;
     let entry = std::env::temp_dir().join(format!("rv-watch-{}.rv", std::process::id()));
     let compile = |value: i32, text: &str| {
-        std::fs::write(&entry,format!(r#"<script lang="rust">type State=i32; fn init()->State{{{value}}}</script><template><window><text>{text}</text></window></template>"#)).unwrap();
+        std::fs::write(&entry,format!(r#"<script lang="rust">type State=i32; fn init()->State{{{value}}}</script><template><text>{text}</text></template>"#)).unwrap();
         let p = compile_watch(&entry, None).unwrap();
         let host = p.development_host("software", "desktop", "");
         assert!(host.contains("mod watch_wire"));
@@ -28,7 +28,11 @@ fn rust_watch_separates_executable_changes_from_view_changes() {
 #[test]
 fn native_measurement_reads_one_document_without_a_reload_receiver() {
     let entry = std::env::temp_dir().join(format!("rv-measure-{}.rv", std::process::id()));
-    std::fs::write(&entry, r#"<template><window><text>Ready</text></window></template><script lang="rust">type State=i32;</script>"#).unwrap();
+    std::fs::write(
+        &entry,
+        r#"<template><text>Ready</text></template><script lang="rust">type State=i32;</script>"#,
+    )
+    .unwrap();
     let program = compile_development(&entry, false, None).unwrap();
     std::fs::remove_file(&entry).unwrap();
     let host = program.development_host("software", "inspect", "");
@@ -62,7 +66,7 @@ fn registered_factories_are_independent_of_template_order() {
     }
     let file = root.join("App.rv");
     let compile = |children: &str| {
-        std::fs::write(&file,format!(r#"<template><window>{children}</window></template><script lang="rust">use crate::views::First; use crate::views::Second; type State=i32;</script>"#)).unwrap();
+        std::fs::write(&file,format!(r#"<template>{children}</template><script lang="rust">use crate::views::First; use crate::views::Second; type State=i32;</script>"#)).unwrap();
         let p = compile_development(&file, false, None).unwrap();
         (
             p.development_host("software", "desktop", ""),
@@ -82,9 +86,7 @@ fn script_roots_are_rejected_by_watch_and_development() {
     for lang in ["js", "ts"] {
         std::fs::write(
             &entry,
-            format!(
-                r#"<script setup lang="{lang}">const n=1</script><template><window/></template>"#
-            ),
+            format!(r#"<script setup lang="{lang}">const n=1</script><template></template>"#),
         )
         .unwrap();
         for result in [
@@ -106,7 +108,7 @@ fn watch_revisions_match_full_lowering_and_reject_stale_dependencies() {
     let path = root.join("App.rv");
     let style = root.join("style.css");
     let leaf = root.join("leaf.css");
-    let app = r#"<template><window width="400px" height="300px"><div class="outer"><button class="a">A</button><button class="b">B</button><text>Other</text></div></window></template>
+    let app = r#"<template width="400px" height="300px"><div class="outer"><button class="a">A</button><button class="b">B</button><text>Other</text></div></template>
 <script lang="rust">type State=i32;</script>
 <style src="./style.css"></style>"#;
     fs::write(&path, app).unwrap();
@@ -175,7 +177,7 @@ fn watch_dom_listener_accepts_bare_methods_and_explicit_event_arguments() {
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("App.rv");
     {
-        let src = r#"<template><window><button @keydown="handle" @keyup="handle($event)">Go</button></window></template>
+        let src = r#"<template><button @keydown="handle" @keyup="handle($event)">Go</button></template>
 <script lang="rust">#[derive(Default)] struct State {} impl State {fn handle(&mut self,event:Event){event.prevent_default();}}</script>"#;
         std::fs::write(&path, src).unwrap();
         let app = compile_watch(&path, None).unwrap();
@@ -207,8 +209,8 @@ fn watch_dynamic_rust_listener_uses_the_current_event_kind() {
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("App.rv");
     {
-        let src = r#"<template><window><button @[kind]="record">One</button>
-        <button @[kind].prevent="record($event)">Two</button></window></template>
+        let src = r#"<template><button @[kind]="record">One</button>
+        <button @[kind].prevent="record($event)">Two</button></template>
 <script lang="rust">#[derive(Default)] struct State {kind:String}
 impl State {fn record(&mut self,event:Event){self.kind=if self.kind=="keydown" {"keyup".into()}else{"keydown".into()};}}</script>"#;
         std::fs::write(&path, src).unwrap();

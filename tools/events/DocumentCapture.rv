@@ -8,7 +8,7 @@ impl State {
  fn add(&mut self){self.log.push('A');}
 }
 </script>
-<template><window width="500px" height="280px">
+<template width="500px" height="280px">
 <DocumentChild v-if="!hidden" prefix="O" @changed="observe"/><button id="b" @click="add()">After</button><button @click="toggle()">Toggle</button><text>Log{{ log }}.</text>
-</window></template>
+</template>
 <style scoped>button{width:120px;height:32px;}</style>

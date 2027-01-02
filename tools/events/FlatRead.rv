@@ -1,11 +1,9 @@
-<template>
- <window width="300px" height="210px">
+<template width="300px" height="210px">
    <div role="tree" aria-label="Files" @keydown="read">
     <div role="treeitem" tabindex="0" :data-parent="parent" :aria-level="level" :aria-posinset="pos" :aria-setsize="size">Child</div>
    </div>
    <span>Log{{ log }}!</span>
- </window>
-</template>
+ </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { log:String, next:bool }

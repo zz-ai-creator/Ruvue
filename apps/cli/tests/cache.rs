@@ -137,8 +137,7 @@ fn shared_host_and_invalidation() {
     let build = |file: &Path| f.invoke(&["tree", file.to_str().unwrap()], true);
     let a = f.0.join("one/App.rv");
     let b = f.0.join("two/App.rv");
-    let source =
-        r#"<template><window width="160px" height="80px"><text>Alpha</text></window></template>"#;
+    let source = r#"<template width="160px" height="80px"><text>Alpha</text></template>"#;
     for file in [&a, &b] {
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, source).unwrap();

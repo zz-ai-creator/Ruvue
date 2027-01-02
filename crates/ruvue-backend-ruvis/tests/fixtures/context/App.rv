@@ -8,8 +8,7 @@ fn toggle(s:&mut State){s.visible=!s.visible}
 fn reverse(s:&mut State){s.rows.reverse()}
 fn outer(s:&mut State){s.model="Outer checked".into()}
 </script>
-<template>
-  <window width="600px" height="440px">
+<template width="600px" height="440px">
     <Consumer @choose="select()"/>
     <Provider v-if="visible" name="Outer" >
       <Consumer :override-label="model" @choose="outer()"/>
@@ -21,8 +20,7 @@ fn outer(s:&mut State){s.model="Outer checked".into()}
     <div class="flexLayout" @click="toggle()"><text>Toggle</text></div>
     <div class="flexLayout" @click="reverse()"><text>Reverse</text></div>
     <text>Value {{ model }}</text>
-  </window>
-</template>
+  </template>
 
 <style scoped>
 .flexLayout { display: flex; }

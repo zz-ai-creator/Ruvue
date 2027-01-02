@@ -1,5 +1,5 @@
 <template>
-<window width="480px" height="440px">
+<div data-viewport width="480px" height="440px">
 <button @click="bind">Bind</button>
 <button @click="fire">Fire</button>
 <button @click="insert">Insert</button>
@@ -7,7 +7,7 @@
 <span v-if="shown">Before</span>
 <button id="target" @notify="record">Target</button>
 <text>Log{{ log }}</text>
-</window>
+</div>
 </template>
 <script>
 const log=ref("")

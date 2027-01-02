@@ -193,7 +193,7 @@ fn read_source(path: &Path, resolver: &Resolver) -> Result<(String, Component), 
         ),
         None => Diagnostic::new(path, &src, e.offset, e.message),
     };
-    let mut c = ruvue_compiler::compile_with_resolver(&src, dir, resolver).map_err(diagnostic)?;
+    let mut c = ruvue_compiler::compile_document(&src, dir, resolver).map_err(diagnostic)?;
     fn mark(node: &mut UiNode, path: &Path) {
         if !node.imported && node.tag == "img" {
             node.origin = Some(path.to_owned());
@@ -326,6 +326,19 @@ fn read_source(path: &Path, resolver: &Resolver) -> Result<(String, Component), 
         }
         for child in &mut n.children {
             text_runs(child);
+        }
+    }
+    // A document fragment can interleave anonymous text runs and controls.
+    for child in &mut c.root.children {
+        if child.content.is_some()
+            && !matches!(&child.content,Some(Content::Literal(s)) if s.trim().is_empty())
+        {
+            let mut leaf = child.clone();
+            leaf.tag = "text".into();
+            leaf.content = None;
+            leaf.raw_text = None;
+            std::mem::swap(child, &mut leaf);
+            child.children.push(leaf);
         }
     }
     text_runs(&mut c.root);
@@ -1218,7 +1231,7 @@ impl Pass<'_> {
                     if !name(&a.value) && !ruvue_view::event_binding::host_action(&a.value) {
                         return Err(error(a.byte, "Expected a native event handler".into()));
                     }
-                    if a.name.split('.').next() == Some("resize") && n.source_tag != "window" {
+                    if a.name.split('.').next() == Some("resize") && n.tag != "$document" {
                         return Err(error(
                             a.byte,
                             "resize targets window only. Observe element size with ResizeObserver"

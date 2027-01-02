@@ -16,7 +16,7 @@ fn revision_transaction(){
     let (tx,rx)=std::sync::mpsc::channel();
     let mut state=WindowState{
         watch:Some(ViewUpdates{paint_bound:0,probe:Default::default(),expiry:None,pending:pending.clone(),revisions:0,audit_present:None,snapshot_required:false,last:None,session:"test".into()}),
-        bridge:Bridge::start(false, move||{let _=tx.send(());}).unwrap(), live:Live::new(),
+        bridge:Bridge::start(false, |_|{}, move||{let _=tx.send(());}).unwrap(), live:Live::new(),
         frame_trace:None,clipboard:None,watchdog:None,release_until:Default::default(),
         clocks:Default::default(),failure:None,
     };
@@ -224,7 +224,7 @@ def run_case(cli, out, mode):
     if mode == "keyed":
         source = entry.read_text(encoding="utf8").replace(
             "tasks: vec![]", 'tasks: vec![Task { id: 1, title: "First".into(), done: false }]')
-        source = source.replace("</window>", '<div/><div/><div/><input aria-label="Suffix" v-model="draft"/></window>')
+        source = source.replace("</template>", '<div/><div/><div/><input aria-label="Suffix" v-model="draft"/></template>')
         entry.write_text(source, encoding="utf8")
     def flatten_entry():
         body = component.read_text(encoding="utf8")

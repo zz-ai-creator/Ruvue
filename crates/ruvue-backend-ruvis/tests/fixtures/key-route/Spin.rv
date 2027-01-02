@@ -8,8 +8,7 @@ impl State {
     fn read(&mut self) { self.result = format!("{}/{}", self.value, self.commits) }
 }
 </script>
-<template>
-  <window width="240px" height="220px">
+<template width="240px" height="220px">
     <div class="form">
       <input role="spinbutton" aria-label="Count" v-model="text" aria-valuemin="0" aria-valuemax="10"
              :aria-valuenow="value" :aria-valuetext="text" @blur="commit()"/>
@@ -17,8 +16,7 @@ impl State {
       <button aria-label="After" @click="read()"><text>After</text></button>
       <text>{{ result }}</text>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .form { display: flex; flex-direction: column; }
 </style>

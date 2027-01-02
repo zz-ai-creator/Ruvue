@@ -19,6 +19,7 @@ pub struct Options {
     pub entry: PathBuf,
     pub tag: Option<String>,
     pub arguments: Option<String>,
+    pub platform: Option<String>,
     pub release: bool,
     pub dynamic_view: bool,
     pub console: bool,
@@ -56,11 +57,17 @@ impl Options {
         let mut explicit = false;
         let mut target = None;
         while let Some(arg) = args.next() {
-            if command == "api" && arg.starts_with('-') && arg != "--arguments" {
-                return Err("api accepts only a member, --arguments and --json".into());
+            if command == "api"
+                && arg.starts_with('-')
+                && !matches!(arg.as_str(), "--arguments" | "--platform")
+            {
+                return Err("api accepts only a member, --platform, --arguments and --json".into());
             }
             let mut value = || args.next().ok_or(USAGE);
             match arg.as_str() {
+                "--platform" if command == "api" && opts.platform.is_none() => {
+                    opts.platform = Some(value()?)
+                }
                 "--arguments" if command == "api" && opts.arguments.is_none() => {
                     opts.arguments = Some(value()?);
                 }
@@ -130,8 +137,7 @@ impl Options {
                     }
                     opts.renderer = match value()?.as_str() {
                         "software" => "software",
-                        "gpu" if cfg!(windows) => "gpu",
-                        "gpu" => return Err("GPU desktop rendering requires Windows".into()),
+                        "gpu" => "gpu",
                         _ => return Err("Expected renderer software or gpu".into()),
                     }
                     .into();
@@ -317,7 +323,7 @@ impl Options {
         if self.engine != "native" {
             return Err(format!("Unavailable engine '{}'. Choose native", self.engine).into());
         }
-        if self.renderer != "software" && !(cfg!(windows) && self.renderer == "gpu") {
+        if self.renderer != "software" && self.renderer != "gpu" {
             return Err("Unavailable desktop renderer".into());
         }
         Ok(())
@@ -448,14 +454,12 @@ fn increment(n: &mut State) {
 </script>"#
             .to_string();
         let view = r#"
-<template>
-  <window title="Counter" width="320px" height="180px">
+<template title="Counter" width="320px" height="180px">
     <div class="stack">
       <text>{{ state }}</text>
       <button class="action" @click="increment()">Increment</button>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .stack { display: flex; flex-direction: column; padding: 24px; gap: 16px; }
 .action { display: flex; padding: 10px; background: #5242bc; color: #fff; border-radius: 8px; }

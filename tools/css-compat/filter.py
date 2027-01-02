@@ -22,7 +22,7 @@ def prepare(browser, out, drawer):
     (out / "library.css").write_bytes(sheet)
     app = (root / ("DrawerSide.rv" if drawer else "Filter.rv")).read_bytes()
     (out / "App.rv").write_bytes(app)
-    markup = app.decode().split("<template>")[1].split("</template>")[0]
+    markup = app.decode().split("<template",1)[1].split(">",1)[1].split("</template>")[0]
     frames = ["empty", "selected", "cleared"]
     steps = []
     with page_for(browser, 400, 200) as page:

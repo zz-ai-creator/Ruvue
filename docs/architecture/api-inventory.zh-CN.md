@@ -1,6 +1,24 @@
 # 双入口迁移盘点
 
-对应[编程模型决策](programming-model.zh-CN.md)。固定于 standard-api 的 bfb7b926，原生宿主修订 10。当前快照用于迁移审计和测试归属，不决定运行时能力。
+对应[编程模型决策](programming-model.zh-CN.md)。宿主修订 14。分组表用于标准归属和测试计划。实际开放范围由 Lite 策略、Rust 签名及目标平台能力共同限定。
+
+## 查询与证据
+
+表中的“未测”是没有加载运行证据时的静态初值。执行 `python tools/web-seal.py --core` 复用原有工作区测试，在 `target/lite-behavior.json` 展开逐成员结果。同目录的 `.log` 保留原始测试输出。使用 `python tools/api_lite_report.py --verify target/lite-behavior.json` 校验当前源码、计划、目标环境、原始日志和结果。运行后提交会改变基准提交号，需要在新提交上重新采集。缺失、重复、忽略或失败的登记测试会阻断封版。
+
+```text
+ruvue api lite --json
+ruvue api rust.App.get_all_windows --json
+ruvue api electron.BrowserWindow.constructor.options.width --json
+ruvue api electron.Menu.buildFromTemplate.items.items.label --json
+ruvue api electron.BrowserWindow.setSize --platform linux --arguments '[800,600]' --json
+```
+
+`lite` 列出两个门面的类型、显式固有方法、命名字段、公开枚举变体和已发布成员的参数约束。首个 items 是 Rust 参数名，第二个 items 表示数组元素。Rust 反查只说明归属，不授予调用权限。公开的原生辅助方法、队列事件、未放行的标准候选与可调用子集分开。宏展开、trait 实现及门面外的内部模块不在这份签名清单中。
+
+只有经审核的限定名称、匹配的完整参数和目标驱动前提才会返回 allow。省略平台时采用 CLI 所在系统，交叉构建必须显式指定 windows、macos 或 linux。矩阵中的 true 只说明已登记的平台前提满足，不保证每个桌面会话有观测值，不能作为实机验证记录。Rust 占位符不验证真实对象身份。
+
+匹配度仅对登记的断言组计算。WPT 数据、Rust 子集测试和模拟桌面驱动分别标注。只测试失败分支、队列投递或参数路由的成员也只对相应断言计分。未执行的成员不计分，不能由测试得分推断与浏览器或 Electron 全量行为等价。
 
 ## 命名与迁移审计
 
@@ -18,7 +36,7 @@
 
 ## 展示范围先于标准归属
 
-按[三库共同边界](programming-model.zh-CN.md)审定目标。表中的“范围外”优先于旧 CLI 登记。例如 Clipboard.readText 和 Clipboard.writeText 当前登记为 partial，但不再作为通用 API 迁移。编辑控件的复制粘贴另按交互验收。历史 278 项用于跟踪迁移，不是目标分母。托盘、菜单和选择界面暂缓，后续即使纳入也只展示并返回用户意图。
+按[三库共同边界](programming-model.zh-CN.md)审定目标。表中的“范围外”优先于旧 CLI 登记。例如 Clipboard.readText 和 Clipboard.writeText 当前登记为 partial，但不再作为通用 API 迁移。编辑控件的复制粘贴另按交互验收。历史 278 项用于跟踪迁移，不是目标分母。Windows 托盘、单层弹出菜单已开放最小子集，系统选择界面暂缓。
 
 | 规范模块 | 声明接口或类别 | 状态 | 成员或查询键 | 单项匹配度 |
 |---|---|---|---|---|
@@ -115,33 +133,36 @@
 
 ## Electron API Lite
 
-参照 [Electron v45.8.3](https://github.com/electron/electron/tree/v45.8.3/docs/api) 的模块和继承关系，不归入 Web IDL。`BrowserWindow` 继承的窗口成员按 BaseWindow 归类。`.event.` 是审计键，事件名取最后一段。当前没有已交付的 electron 入口。底层窗口命令已有对应能力也不能直接视为通过。close 须测同步取消与 closed 次数，screen 须测 DIP 和混合缩放，通用剪贴板不纳入。Node、Chromium、预加载及开发者工具整体排除。WebContents 整体排除，焦点编辑两个候选成员见下表。
+参照 [Electron v45.8.3](https://github.com/electron/electron/tree/v45.8.3/docs/api) 的模块和继承关系，不归入 Web IDL。`BrowserWindow` 继承的窗口成员按 BaseWindow 归类。`.event.` 是审计键，事件名取最后一段。当前 electron 入口只开放经审核的 Lite 子集。底层窗口命令已有对应能力也不能直接视为通过。close 须测同步取消与 closed 次数，screen 须测 DIP 和混合缩放，通用剪贴板不纳入。Node、Chromium、预加载及开发者工具整体排除。WebContents 整体排除，焦点编辑两个候选成员见下表。
 
 | 规范模块 | 声明接口或类别 | 状态 | 成员或查询键 | 单项匹配度 |
 |---|---|---|---|---|
-| [electron/app](https://github.com/electron/electron/blob/v45.8.3/docs/api/app.md) | 事件 | 计划 | `app.event.window-all-closed` | 未测 |
-| [electron/app](https://github.com/electron/electron/blob/v45.8.3/docs/api/app.md) | 成员 | 计划 | `app.isReady` `app.whenReady` `app.quit` | 未测 |
-| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 事件 | 计划 | `BrowserWindow.event.closed` | 未测 |
-| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 部分 | `BrowserWindow.setTitle` `BrowserWindow.setFullScreen` | 未测 |
-| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 计划 | `BrowserWindow.getTitle` `BrowserWindow.show` `BrowserWindow.hide` `BrowserWindow.isVisible` `BrowserWindow.focus` `BrowserWindow.isFocused` `BrowserWindow.minimize` `BrowserWindow.isMinimized` `BrowserWindow.maximize` `BrowserWindow.unmaximize` `BrowserWindow.isMaximized` `BrowserWindow.restore` `BrowserWindow.setBounds` `BrowserWindow.getBounds` `BrowserWindow.setSize` `BrowserWindow.getSize` `BrowserWindow.setMinimumSize` `BrowserWindow.setMaximumSize` `BrowserWindow.setResizable` `BrowserWindow.isResizable` `BrowserWindow.isFullScreen` `BrowserWindow.close` `BrowserWindow.isDestroyed` | 未测 |
-| [electron/browser-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/browser-window.md) | 事件 | 计划 | `BrowserWindow.event.ready-to-show` | 未测 |
-| [electron/browser-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/browser-window.md) | 成员 | 计划 | `BrowserWindow.constructor` | 未测 |
+| [electron/app](https://github.com/electron/electron/blob/v45.8.3/docs/api/app.md) | 事件 | 部分 | `app.event.window-all-closed` `app.event.ready` `app.event.before-quit` `app.event.will-quit` `app.event.quit` | 未测 |
+| [electron/app](https://github.com/electron/electron/blob/v45.8.3/docs/api/app.md) | 成员 | 部分 | `app.on` `app.once` `app.off` `app.isReady` `app.whenReady` `app.quit` | 未测 |
+| [electron/event](https://github.com/electron/electron/blob/v45.8.3/docs/api/structures/event.md) | 成员 | 部分 | `Event.preventDefault` `Event.defaultPrevented` | 未测 |
+| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 事件 | 部分 | `BrowserWindow.event.closed` | 未测 |
+| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 部分 | `BrowserWindow.on` `BrowserWindow.once` `BrowserWindow.off` `BrowserWindow.setTitle` `BrowserWindow.getBounds` `BrowserWindow.getContentBounds` `BrowserWindow.setBounds` `BrowserWindow.getSize` `BrowserWindow.setSize` `BrowserWindow.getPosition` `BrowserWindow.setPosition` `BrowserWindow.setFullScreen` `BrowserWindow.show` `BrowserWindow.hide` `BrowserWindow.focus` `BrowserWindow.minimize` `BrowserWindow.restore` `BrowserWindow.maximize` `BrowserWindow.unmaximize` `BrowserWindow.setResizable` `BrowserWindow.isVisible` `BrowserWindow.isFocused` `BrowserWindow.isMinimized` `BrowserWindow.isMaximized` `BrowserWindow.isFullScreen` `BrowserWindow.getParentWindow` `BrowserWindow.getChildWindows` `BrowserWindow.close` `BrowserWindow.destroy` `BrowserWindow.isDestroyed` `BrowserWindow.getContentSize` `BrowserWindow.setContentSize` | 未测 |
+| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 部分 | `BrowserWindow.getTitle` `BrowserWindow.setMinimumSize` `BrowserWindow.setMaximumSize` `BrowserWindow.isResizable` | 未测 |
+| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 部分 | `BrowserWindow.center` `BrowserWindow.setAlwaysOnTop` `BrowserWindow.isAlwaysOnTop` `BrowserWindow.setSkipTaskbar` `BrowserWindow.setIcon` | 未测 |
+| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 候选 | `BrowserWindow.setOpacity` | 未测 |
+| [electron/browser-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/browser-window.md) | 事件 | 部分 | `BrowserWindow.event.ready-to-show` `BrowserWindow.event.close` | 未测 |
+| [electron/browser-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/browser-window.md) | 成员 | 部分 | `BrowserWindow.constructor` `BrowserWindow.getAllWindows` `BrowserWindow.fromId` `BrowserWindow.id` | 未测 |
 | [electron/clipboard](https://github.com/electron/electron/blob/v45.8.3/docs/api/clipboard.md) | 成员 | 范围外 | `clipboard.readText` `clipboard.writeText` | 不适用 |
 | [electron/dialog](https://github.com/electron/electron/blob/v45.8.3/docs/api/dialog.md) | 成员 | 暂缓 | `dialog.showOpenDialog` | 不适用 |
 | [electron/global-shortcut](https://github.com/electron/electron/blob/v45.8.3/docs/api/global-shortcut.md) | 模块 | 范围外 | `global-shortcut` | 不适用 |
 | [electron/ipc-main](https://github.com/electron/electron/blob/v45.8.3/docs/api/ipc-main.md) | 模块 | 范围外 | `ipc-main` | 不适用 |
 | [electron/ipc-renderer](https://github.com/electron/electron/blob/v45.8.3/docs/api/ipc-renderer.md) | 模块 | 范围外 | `ipc-renderer` | 不适用 |
-| [electron/menu](https://github.com/electron/electron/blob/v45.8.3/docs/api/menu.md) | 模块 | 暂缓 | `menu` | 不适用 |
+| [electron/menu](https://github.com/electron/electron/blob/v45.8.3/docs/api/menu.md) | 成员 | 部分 | `Menu.buildFromTemplate` `Menu.popup` | 未测 |
 | [electron/native-image](https://github.com/electron/electron/blob/v45.8.3/docs/api/native-image.md) | 模块 | 暂缓 | `native-image` | 不适用 |
-| [electron/native-theme](https://github.com/electron/electron/blob/v45.8.3/docs/api/native-theme.md) | 事件 | 计划 | `nativeTheme.event.updated` | 未测 |
-| [electron/native-theme](https://github.com/electron/electron/blob/v45.8.3/docs/api/native-theme.md) | 成员 | 计划 | `nativeTheme.shouldUseDarkColors` | 未测 |
+| [electron/native-theme](https://github.com/electron/electron/blob/v45.8.3/docs/api/native-theme.md) | 事件 | 部分 | `nativeTheme.event.updated` | 未测 |
+| [electron/native-theme](https://github.com/electron/electron/blob/v45.8.3/docs/api/native-theme.md) | 成员 | 部分 | `nativeTheme.shouldUseDarkColors` | 未测 |
 | [electron/notification](https://github.com/electron/electron/blob/v45.8.3/docs/api/notification.md) | 模块 | 暂缓 | `notification` | 不适用 |
-| [electron/screen](https://github.com/electron/electron/blob/v45.8.3/docs/api/screen.md) | 事件 | 计划 | `screen.event.display-added` `screen.event.display-removed` `screen.event.display-metrics-changed` | 未测 |
-| [electron/screen](https://github.com/electron/electron/blob/v45.8.3/docs/api/screen.md) | 成员 | 计划 | `screen.getPrimaryDisplay` `screen.getAllDisplays` | 未测 |
+| [electron/screen](https://github.com/electron/electron/blob/v45.8.3/docs/api/screen.md) | 事件 | 部分 | `screen.event.display-added` `screen.event.display-removed` `screen.event.display-metrics-changed` | 未测 |
+| [electron/screen](https://github.com/electron/electron/blob/v45.8.3/docs/api/screen.md) | 成员 | 部分 | `screen.getPrimaryDisplay` `screen.getAllDisplays` `screen.getDisplayNearestPoint` `screen.getDisplayMatching` `screen.getCursorScreenPoint` | 未测 |
 | [electron/session](https://github.com/electron/electron/blob/v45.8.3/docs/api/session.md) | 模块 | 范围外 | `session` | 不适用 |
 | [electron/shell](https://github.com/electron/electron/blob/v45.8.3/docs/api/shell.md) | 模块 | 范围外 | `shell` | 不适用 |
-| [electron/structures/display](https://github.com/electron/electron/blob/v45.8.3/docs/api/structures/display.md) | 成员 | 计划 | `Display.id` `Display.bounds` `Display.workArea` `Display.scaleFactor` | 未测 |
-| [electron/tray](https://github.com/electron/electron/blob/v45.8.3/docs/api/tray.md) | 模块 | 暂缓 | `tray` | 不适用 |
+| [electron/structures/display](https://github.com/electron/electron/blob/v45.8.3/docs/api/structures/display.md) | 成员 | 部分 | `Display.id` `Display.bounds` `Display.workArea` `Display.scaleFactor` | 未测 |
+| [electron/tray](https://github.com/electron/electron/blob/v45.8.3/docs/api/tray.md) | 成员 | 部分 | `Tray.constructor` `Tray.setToolTip` `Tray.setContextMenu` `Tray.destroy` `Tray.isDestroyed` | 未测 |
 | [electron/web-contents](https://github.com/electron/electron/blob/v45.8.3/docs/api/web-contents.md) | 模块 | 范围外 | `web-contents` | 不适用 |
 
 ## 编辑能力优先归入标准入口

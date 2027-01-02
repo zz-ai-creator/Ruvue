@@ -1,4 +1,5 @@
 //! Native instances live on the worker. Templates address them by site and row key.
+use crate::app::signal::{Hub, Observer};
 use crate::tasks::TaskPort;
 use crate::view::{Each, Expr, LOCAL, ListSource, Plan, Scalar, Slot, Target, Type};
 use crate::{Behavior, Error, Patch, Result, Value};
@@ -168,6 +169,9 @@ pub trait Component {
     fn direct_fields(&self) -> bool {
         false
     }
+    fn has_getters(&self) -> bool {
+        true
+    }
     fn is_getter(&self, _index: usize) -> bool {
         false
     }
@@ -180,7 +184,7 @@ pub trait Component {
     fn call(&mut self, name: &str, args: &[Scalar]) -> Result<Emissions>;
     fn update(&mut self, props: &[Scalar]) -> Result<()>;
 }
-pub type Factory = fn(&[Scalar]) -> Result<Box<dyn Component>>;
+pub type Factory = fn(&[Scalar], &crate::app::Host) -> Result<Box<dyn Component>>;
 fn error(msg: &str) -> Error {
     Error::Type(msg.into())
 }
@@ -212,6 +216,7 @@ enum SelectProposal {
     Change { bound: String, replaced: bool },
 }
 struct Instance {
+    observer: Option<Box<Observer>>,
     consumed: std::collections::BTreeSet<String>,
     disclosures: BTreeMap<usize, bool>,
     // Pending commits remain separate from both the model and the visible value.
@@ -237,7 +242,13 @@ impl Instance {
             self.profile.record(|p| p.cached_reads += 1);
             return Ok(v);
         }
-        let v = self.component.read(index)?;
+        let v = if self.component.is_getter(index)
+            && let Some(observer) = &mut self.observer
+        {
+            observer.collect(index, || self.component.read(index))?
+        } else {
+            self.component.read(index)?
+        };
         if !v.finite() {
             return Err(error("Non-finite Rust field"));
         }
@@ -430,6 +441,7 @@ pub struct NativeView {
     staged_refs: Option<Snapshots>,
     has_refs: bool,
     hooks: BTreeSet<Key>,
+    signals: Rc<Hub>,
     tasks: TaskPort,
     deltas: bool,
     pending: BTreeMap<usize, Option<Table>>,
@@ -557,6 +569,7 @@ impl NativeView {
             staged_refs: None,
             has_refs: plan.sites.iter().any(|s| s.reference.is_some()),
             hooks: Default::default(),
+            signals: Hub::new(tasks.clone()),
             tasks,
             deltas,
             pending: Default::default(),
@@ -697,15 +710,19 @@ impl NativeView {
                 .get(module)
                 .ok_or_else(|| error("Missing component factory"))?;
             self.dirty.mark(site, key.clone(), None);
-            let mut component = create(props)?;
+            let mut component = create(props, self.tasks.host())?;
             component.bind_host(self.tasks.host());
             component.bind_tasks(&self.tasks, &key)?;
             if component.has_hooks() {
                 self.hooks.insert(key.clone());
             }
+            let observer = component
+                .has_getters()
+                .then(|| Observer::new(self.signals.clone(), key.clone()));
             self.instances.insert(
                 key,
                 Instance {
+                    observer,
                     consumed: Default::default(),
                     disclosures: Default::default(),
                     proposals: BTreeMap::new(),
@@ -1743,6 +1760,12 @@ impl Behavior for NativeView {
             self.reset_projection()?;
             // Restore public inputs in place. Private state was never cloned.
             self.settle()?;
+            // The candidate and its rollback never reached the accepted mirror.
+            // Publish a fresh snapshot even if a signal changed while detached.
+            if self.signals.active() {
+                self.last.clear();
+                self.signals.refresh();
+            }
             self.hooks = previous.hooks;
         } else {
             self.hooks.extend(previous.hooks);
@@ -1866,6 +1889,18 @@ impl Behavior for NativeView {
                 if id == 0 || id as f64 != *raw {
                     return Err(error("Invalid native task id"));
                 }
+                if !clock && let Some(reads) = self.signals.drain(id) {
+                    for (key, field) in reads {
+                        if let Some(instance) = self.instances.get_mut(key.as_ref())
+                            && let Some(site) =
+                                self.plan.sites.iter().position(|s| s.identity == key.0)
+                        {
+                            instance.cache.retain(|&(i, _)| i != field);
+                            self.dirty.mark(site, (*key).clone(), Some(field));
+                        }
+                    }
+                    continue;
+                }
                 // Never resolve a late completion by a row's current position. Each
                 // mounted scope owns distinct IDs until the view actually commits.
                 let owner = if frame {
@@ -1960,6 +1995,9 @@ impl NativeView {
         self.last.clear();
         self.dirty = Changes::default();
         for instance in self.instances.values_mut() {
+            if let Some(observer) = &mut instance.observer {
+                observer.clear()
+            }
             instance.cache.clear();
         }
         Ok(())
@@ -2078,7 +2116,8 @@ impl NativeView {
     fn project_inner(&mut self, publish: bool) -> Result<Patch> {
         self.profile.record(|p| p.settlements += 1);
         self.serial = self.serial.checked_add(1).ok_or(Error::Busy)?;
-        if (self.sparse_text || !self.root_reads.is_empty())
+        if ((self.sparse_text && (self.plan.slots.len() >= 64 || self.signals.active()))
+            || !self.root_reads.is_empty())
             && !self.last.is_empty()
             && self.previous.is_none()
             && !self.audit_instances
@@ -2184,7 +2223,7 @@ impl NativeView {
 }
 
 fn sparse_text_plan(plan: &Plan) -> bool {
-    plan.slots.len() >= 64
+    !plan.slots.is_empty()
         && plan.sites.len() == 1
         && plan.sites[0].reference.is_none()
         && plan.slots.iter().all(|slot| {

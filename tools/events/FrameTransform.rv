@@ -1,13 +1,11 @@
-<template>
-  <window width="320px" height="180px">
+<template width="320px" height="180px">
     <div id="source"/>
     <button id="target" @click="place">
       <span>Move</span>
       <span class="bar" :class="{ running: running }" :style="{ transform: placement }" aria-hidden="true"/>
     </button>
     <text>Frame {{ status }}</text>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { origin: String, running: bool, status: String }

@@ -1,8 +1,8 @@
 <template>
-  <window width="320px" height="200px">
+  <div data-viewport width="320px" height="200px">
     <div id="outer"><button id="leaf" @click="run">Dispatch</button></div>
     <text>{{ result }}</text>
-  </window>
+  </div>
 </template>
 <script>
 const result = ref("Ready")

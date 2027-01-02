@@ -45,8 +45,8 @@ impl State {
     if ("--script" in options):
         script = """<script lang="rust">struct State {native:bool,amount:i32,limit:i32} fn init()->State {State{native:false,amount:0,limit:0}} impl State {fn advance(&mut self){self.amount+=1;} fn resize(&mut self){self.limit=4;}}</script>"""
     native_css = css.replace("::-webkit-progress-value", "::-moz-progress-bar" if ("--moz" in options) else "::-ms-fill") if ("--moz" in options) or ("--ms" in options) else css
-    (out/"App.rv").write_text('<template><window width="320px" height="240px">'+markup+
-                             '</window></template>'+script+'<style>'+native_css+'</style>',encoding="utf8")
+    (out/"App.rv").write_text('<template width="320px" height="240px">'+markup+
+                             '</template>'+script+'<style>'+native_css+'</style>',encoding="utf8")
     steps = []
     states = [("", 0, 1), ("Advance", 1, 1), ("Resize", 1, 4), ("Advance", 2, 4),
               ("Native", 2, 4), ("Native", 2, 4)]

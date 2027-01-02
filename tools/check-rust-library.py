@@ -149,13 +149,13 @@ scenario="test.json"
             assert len(result["steps"]) == len(steps) == 10 and all(step["ok"] for step in result["steps"])
             print("cross-package model events", execution, len(result["steps"]), flush=True)
         raise SystemExit(0)
-    source = '''<template><window width="360px" height="340px"><div>
+    source = '''<template width="360px" height="340px"><div>
       <Editor v-if="visible" label="Value"><text>Owner {{ requests }}</text></Editor>
       <EditorField name="Locked" :model-value="text" @update:modelValue="reject"/>
       <text>Rejected {{ requests }}</text>
       <Modal/>
       <button @click="toggle()">Toggle</button>
-    </div></window></template>
+    </div></template>
 <script lang="rust">
 use kit::views::Counter as Editor;
 use kit::views::{EditorField,Modal};

@@ -1,11 +1,9 @@
-<template>
-  <window width="320px" height="200px">
+<template width="320px" height="200px">
     <input id="field" aria-label="Title" v-model="value" :placeholder="hint"/>
     <input id="plain" aria-label="Other" v-model="other"/>
     <button @click="read">Read</button>
     <span>Seen {{ result }}!</span>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { value: String, other: String, result: String, changed: bool }

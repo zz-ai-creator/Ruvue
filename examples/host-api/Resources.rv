@@ -1,5 +1,4 @@
-<template>
-  <window title="Resource lifetime" width="360px" height="420px">
+<template title="Resource lifetime" width="360px" height="420px">
     <div v-for="row in rows" :key="row.id">
       <drawing class="box" id="world"/>
       <canvas class="box" id="layer"/>
@@ -11,8 +10,7 @@
     <button @click="remove()">Remove</button>
     <button @click="restore()">Restore</button>
     <text>{{ status }}</text>
-  </window>
-</template>
+  </template>
 <style>.box { width: 160px; height: 64px; }</style>
 <script lang="rust">
 use app::{Animation, Draw, Keyframe, Motion, Paint, Reply};

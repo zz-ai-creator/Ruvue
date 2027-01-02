@@ -2,8 +2,7 @@
 #[derive(Default)]
 struct State { accepted:bool, choice:String }
 </script>
-<template>
-  <window width="540px" height="300px">
+<template width="540px" height="300px">
     <form>
       <input type="checkbox" aria-label="Accept" v-model="accepted"/>
       <input type="radio" aria-label="Pick A" name="pick" value="A" v-model="choice"/>
@@ -12,5 +11,4 @@ struct State { accepted:bool, choice:String }
     </form>
     <text v-if="accepted">Accepted</text>
     <text>Choice:{{ choice }}</text>
-  </window>
-</template>
+  </template>

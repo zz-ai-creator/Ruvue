@@ -58,7 +58,7 @@ def fixtures(browser, folder, logical):
             slot = f"{w}x{h}"
             reference = folder / f"chrome-{w}-{h}.png"
             page.screenshot(path=reference)
-            source = (f'<template><window width="{w}px" height="{h}px">{markup}</window></template>'
+            source = (f'<template width="{w}px" height="{h}px">{markup}</template>'
                       '<script lang="rust">type State=bool;</script><style>' + style + '</style>')
             yield slot, source, reference
 

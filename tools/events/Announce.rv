@@ -29,8 +29,7 @@ impl State {
     fn grow(&mut self){ self.wide=true; }
 }
 </script>
-<template>
-  <window width="400px" height="300px">
+<template width="400px" height="300px">
     <div id="group" role="group" aria-labelledby="title" :class="{ wide:wide }">
       <span id="title">Notice</span>
       <span id="body">Saved</span>
@@ -40,8 +39,7 @@ impl State {
     <button @click="grow()">Grow</button>
     <text>{{ status }}</text>
     <text>Sizes{{ sizes }}!</text>
-  </window>
-</template>
+  </template>
 <style>
 #group {width:200px; padding:4px; box-sizing:border-box;}
 #group.wide {width:260px;}

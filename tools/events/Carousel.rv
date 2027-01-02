@@ -1,11 +1,9 @@
-<template>
-<window width="340px" height="260px">
+<template width="340px" height="260px">
 <div role="region" aria-label="Schedule" :aria-roledescription="description">
  <button :aria-controls="ids" @click="cycle()">Next</button>
  <div id="one" role="tabpanel" aria-label="Morning" tabindex="0">Morning</div>
  <div id="two" role="tabpanel" aria-label="Noon" v-if="visible">Noon</div>
 </div>
-</window>
 </template>
 <script lang="rust">
 #[derive(Default)]

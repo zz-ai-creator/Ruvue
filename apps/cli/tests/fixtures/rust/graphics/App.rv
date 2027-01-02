@@ -1,5 +1,4 @@
-<template>
-  <window width="400px" height="280px" title="Graphics">
+<template width="400px" height="280px" title="Graphics">
     <div class="page">
       <div class="tools">
         <button @click="swap()">Swap</button>
@@ -14,8 +13,7 @@
       </div>
       <text class="result">Hit {{ picked }}</text>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 use ruvue_runtime::graphics::{CanvasSource, DrawingSource, Path};
 struct State {

@@ -14,8 +14,7 @@ fn appearance(s:&mut State){s.active=!s.active}
 fn visibility(s:&mut State){s.visible=!s.visible}
 fn toggle_mount(s:&mut State){s.live=!s.live}
 </script>
-<template>
-  <window title="Bindings" width="680px" height="560px" class="page">
+<template title="Bindings" width="680px" height="560px" class="page">
     <div class="row">
       <div class="flexLayout" v-on:click="appearance()" aria-label="Appearance"><text>Appearance</text></div>
       <button class="flexLayout" @click="change(2)" v-bind:aria-label="'Add ' + n">Value {{ n }}</button>
@@ -38,8 +37,7 @@ fn toggle_mount(s:&mut State){s.live=!s.live}
     <CountButton v-for="row in rows" :key="row" :label="row"/>
     <text>{{ first }}</text>
     <text v-if="n > 1 && n < 10">Updated</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .page { padding: 20px; gap: 14px; background: #fff; color: #223344; }

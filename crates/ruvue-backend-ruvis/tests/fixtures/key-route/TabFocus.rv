@@ -13,8 +13,7 @@ impl State {
     fn pick_second(&mut self) { self.value = "Second".into() }
 }
 </script>
-<template>
-  <window width="240px" height="160px">
+<template width="240px" height="160px">
     <div class="tabs" role="tablist" aria-label="Tabs" aria-orientation="horizontal">
       <div tabindex="0" role="tab" aria-label="First" :aria-selected="first" @focus="enter_first()" @blur="leave_first()" @click="pick_first()"><text>First</text></div>
       <div tabindex="0" role="tab" aria-label="Second" :aria-selected="second" @focus="enter_second()" @click="pick_second()"><text>Second</text></div>
@@ -22,8 +21,7 @@ impl State {
     </div>
     <button aria-label="Toggle" @click="toggle()">Toggle</button>
     <text>{{ trace }}</text>
-  </window>
-</template>
+  </template>
 <style scoped>
 .tabs { display: flex; gap: 12px; }
 </style>

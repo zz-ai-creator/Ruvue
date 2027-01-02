@@ -1,12 +1,10 @@
-<template>
-  <window class="page" width="280px" height="140px">
+<template class="page" width="280px" height="140px">
     <div id="container" class="container">
       <div id="heading" class="heading">Settings</div>
       <div id="description" class="description">Choose the settings you want to use for all projects.</div>
       <div id="footer" class="footer">Ready</div>
     </div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .page { display: block; background: #ffffff; color: #000000; font-family: "Segoe UI", sans-serif; font-size: 14px; line-height: 20px; }
 .container { padding: 8px; }

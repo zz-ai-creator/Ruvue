@@ -1,10 +1,8 @@
-<template>
-  <window title="Controlled edit" width="400px" height="260px">
+<template title="Controlled edit" width="400px" height="260px">
     <input id="editor" aria-label="Editor" :value="value" @input="reject"/>
     <button @click="attempt()">Attempt</button>
     <text>Requested {{ seen }}</text>
-  </window>
-</template>
+  </template>
 
 <script lang="rust">
 struct State { value: String, seen: String }

@@ -19,7 +19,7 @@ function capture(){log.value+="A"}
 function unexpected(){log.value+="X"}
 </script>
 <template>
-  <window width="420px" height="300px" @cancel.capture="capture()" @close="unexpected()" @cancel="unexpected()">
+  <div data-viewport width="420px" height="300px" @cancel.capture="capture()" @close="unexpected()" @cancel="unexpected()">
     <button id="opener" @click="show()">Open</button>
     <text>Log{{ log }}</text>
     <dialog v-model="opened" width="100%" height="100%" @close="outer()">
@@ -31,6 +31,6 @@ function unexpected(){log.value+="X"}
         </dialog>
       </div>
     </dialog>
-  </window>
+  </div>
 </template>
 <style scoped>.stack {display:flex;flex-direction:column;} button{height:32px;}</style>

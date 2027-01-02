@@ -50,17 +50,17 @@ def browser_source(case):
     # Only fixture syntax is translated. Event handlers depend on the browser's
     # native activation, group selection, validation, submit and reset behavior.
     source = case.read_text(encoding="utf8")
-    _, html = source.split("<template>", 1)
+    _, html = source.split("<template", 1)
     # Independent HTML initial state, never derived from the emitted native tree.
     models = {'Checked': {'visible': False, 'locked': True, 'size': 'small'}, 'Choices': {'format': 'plain'}, 'Form': {'title': '', 'submits': 0, 'resets': 0}, 'Link': {'count': 0}, 'Password': {'secret': 'Marker71'}, 'Resize': {'both': '', 'fixed': '', 'horizontal': '', 'vertical': ''}}.get(case.stem, {})
-    xml = "<template>" + html.replace("<style scoped>", "<style>")
+    xml = "<template" + html.replace("<style scoped>", "<style>")
     xml = re.sub(r' (disabled|required)(?=[\s/>])', r' \1=""', xml)
     xml = xml.replace('@click=', 'data-click=').replace('@submit.prevent=', 'data-submit=')
     xml = xml.replace('@reset=', 'data-reset=')
     root = ET.fromstring("<root>" + xml + "</root>")
-    window = root.find("template/window")
+    window = root.find("template")
     viewport = {k: int(window.attrib.pop(k).removesuffix("px")) for k in ("width", "height")}
-    window.tag = "main"
+    window.tag = "body"
     for element in window.iter():
         model = element.attrib.pop("v-model", None)
         if model:
@@ -81,7 +81,7 @@ def browser_source(case):
                 element.set("value", value)
         if element.text:
             element.text = re.sub(r"{{\s*(\w+)\s*}}", lambda m: str(models[m[1]]), element.text)
-    reset = "*{box-sizing:border-box}body{margin:0}main{width:100vw;height:100vh}"
+    reset = "*{box-sizing:border-box}body{margin:0}body{width:100vw;height:100vh}"
     markup = ET.tostring(window, method="html", encoding="unicode")
     return viewport, f"<!doctype html><style>{reset}{root.find('style').text}</style>{markup}"
 

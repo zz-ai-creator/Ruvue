@@ -23,15 +23,13 @@ impl State {
     }
 }
 </script>
-<template>
-  <window width="480px" height="300px">
+<template width="480px" height="300px">
     <div class="panel">
       <div class="child" id="child"/>
       <div class="child"/>
     </div>
     <text>{{ report }}</text>
-  </window>
-</template>
+  </template>
 <style>
 .panel { width: 200px; height: 80px; overflow: auto; display: flex; flex-direction: column; }
 .child { width: 200px; height: 140px; flex-shrink: 0; }

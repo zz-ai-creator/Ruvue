@@ -1,5 +1,4 @@
-<template>
-  <window width="800px" height="600px">
+<template width="800px" height="600px">
     <div class="actions">
       <button @click="one()">Single</button>
       <button @click="dense()">Dense</button>
@@ -12,8 +11,7 @@
     <div class="list">
       <div class="row" v-for="row in rows" :key="row.id">{{ row.title }}</div>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 struct Row { id: i32, title: String }
 struct State { rows: Vec<Row>, active: bool, count: i32, extra: bool }

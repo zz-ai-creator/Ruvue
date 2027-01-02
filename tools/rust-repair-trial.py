@@ -8,15 +8,13 @@ from pathlib import Path
 import subprocess
 from time import perf_counter_ns, time_ns
 
-START = """<template>
-  <window width="280px" height="160px">
+START = """<template width="280px" height="160px">
     <div>
       <text>Total {{ state }}</text>
       <button @click="add()">Add</button>
       <button @click="reset()">Reset</button>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 type State = i32;
 fn add(value: &mut State) { *value += "2"; }

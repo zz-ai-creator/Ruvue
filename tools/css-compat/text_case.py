@@ -7,10 +7,9 @@ import sys
 from PIL import Image, ImageChops
 
 out = Path(__file__).resolve().parents[2] / "target/css-text-case"
-template = """<template>
-<window width="320px" height="160px">
+template = """<template width="320px" height="160px">
   <div class="box"><text class="sample">CONTENT</text></div>
-</window></template>
+</template>
 <script lang="rust">type State=bool;</script>
 <style>
 .box {display:flex;width:320px;height:160px;background-color:white;text-transform:CASE}

@@ -26,8 +26,8 @@ struct State { mode:String, hide:bool }
         script = """<script lang="rust">struct State {mode:String,hide:bool} fn init()->State {State{mode:"".into(),hide:false}} impl State {}</script>"""
     native = markup.replace("<select ", '<select v-model="mode" ').replace("<input ", '<input v-model="hide" ')
     native_css = css.replace("::picker-icon", "::-ms-expand") if ("--ms" in options) else css
-    (out/"App.rv").write_text('<template><window width="320px" height="240px">' + native +
-                              '</window></template>' + script + '<style>' + native_css + '</style>',encoding="utf8")
+    (out/"App.rv").write_text('<template width="320px" height="240px">' + native +
+                              '</template>' + script + '<style>' + native_css + '</style>',encoding="utf8")
 
     def check(tag):
         def glyph(index):

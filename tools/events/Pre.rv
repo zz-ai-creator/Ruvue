@@ -6,11 +6,9 @@ impl State {
  fn lines(&self)->String { "A  B\nC ".to_owned() }
 }
 </script>
-<template>
-<window width="400px" height="300px">
+<template width="400px" height="300px">
 <div class="row"><span class="pre">{{ prefix }}</span><span>.</span></div>
 <div class="row"><span>{{ prefix }}</span><span>.</span></div>
 <div class="row"><span class="pre">{{ lines }}</span><span>.</span></div>
-</window>
 </template>
 <style>.row { display:flex;flex-direction:row; } .pre {white-space:pre;}</style>

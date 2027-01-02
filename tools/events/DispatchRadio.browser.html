@@ -1,12 +1,12 @@
 <template>
-  <window width="600px" height="200px">
+  <div data-viewport width="600px" height="200px">
     <input type="radio" name="pick" value="A" aria-label="Pick A" id="first" v-model="picked"/>
     <input type="radio" name="pick" value="B" aria-label="Pick B" id="second" v-model="picked"
       @click="observe" @click.prevent.once="cancel()" @input="input" @change="changed"/>
     <button @click="run()">Run</button>
     <text>Trace{{ trace }}!</text>
     <text>Model{{ picked }}!</text>
-  </window>
+  </div>
 </template>
 <script>
 const picked=ref("A")

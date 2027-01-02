@@ -2,8 +2,7 @@
 struct State { value:String }
 fn init()->State {State{value:"Test".into()}}
 </script>
-<template>
-  <window width="240px" height="120px" class="page">
+<template width="240px" height="120px" class="page">
     <div class="group">
       <div class="inner"><input aria-label="Name" class="editor" v-model="value" /></div>
       <div class="bar flexLayout" />
@@ -12,8 +11,7 @@ fn init()->State {State{value:"Test".into()}}
     <div class="swatch light"><div class="layer pale flexLayout" /><div class="layer pale paired flexLayout" /></div>
     <div class="swatch dark"><div class="layer dim flexLayout" /><div class="layer dim paired flexLayout" /></div>
     <div class="swatch contrast"><div class="layer bright flexLayout" /><div class="layer bright paired flexLayout" /></div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .flexLayout { display: flex; }
 .page { display: flex; flex-direction: column; padding: 12px; background: #fff; }

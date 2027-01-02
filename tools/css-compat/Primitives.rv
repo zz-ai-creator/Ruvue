@@ -1,11 +1,9 @@
-<template>
-  <window width="320px" height="160px">
+<template width="320px" height="160px">
     <div class="stage">
       <div class="box"></div>
       <div class="target"></div>
     </div>
-  </window>
-</template>
+  </template>
 <style src="./library.css"></style>
 <style>
 .stage { width: 320px; height: 160px; }

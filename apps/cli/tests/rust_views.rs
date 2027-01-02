@@ -66,7 +66,7 @@ fn native_scalar_properties_reject_invalid_names_targets_and_expressions() {
 #[derive(Default)]
 struct State {{ ratio:i32 }}
 </script>
-<template><window><div :style="{{ '{key}': ratio }}" class="row">Check</div></window></template>
+<template><div :style="{{ '{key}': ratio }}" class="row">Check</div></template>
 <style scoped>.row {{ {decl}; }}</style>"#
         );
         let report = f.emit(&source, false);
@@ -93,8 +93,7 @@ fn change(s: &mut State) {
     s.length = if s.wide { "40px".to_string() } else { String::new() };
 }
 </script>
-<template>
-  <window title="Scalar" width="400px" height="360px">
+<template title="Scalar" width="400px" height="360px">
     <div class="parent" :class="{ wide: wide }" :style="{ '--ratio': ratio, '--length': length }">
       <button @click="change()">Change</button>
       <div class="scope">
@@ -110,8 +109,7 @@ fn change(s: &mut State) {
       </div>
     </div>
     <div class="leaf">Outside</div>
-  </window>
-</template>
+  </template>
 <style scoped>
 .parent { --space: 24px; --alias: var(--ratio, 1); }
 .wide { --space: 32px; }
@@ -179,11 +177,11 @@ fn native_finish_holds_only_the_selected_transform_until_cancel() {
     let f = Fixture::new();
     fs::write(
         f.0.join("Counter.rv"),
-        r#"<template><window width="320px" height="220px">
+        r#"<template width="320px" height="220px">
         <button id="box" style="width:80px;height:40px" :data-state="result">Box</button>
         <button @click="finish()">Finish</button>
         <button @click="restore()">Restore</button>
-        </window></template>
+        </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { job: Option<app::WebAnimation>, result: String }
@@ -241,9 +239,9 @@ fn native_data_attribute_observes_callback_state_without_visible_text() {
     let f = Fixture::new();
     fs::write(
         f.0.join("Counter.rv"),
-        r#"<template><window><div id="panel" :data-changes="changes">
+        r#"<template><div id="panel" :data-changes="changes">
     <button @click="add()">Add</button><span data-state="ready" id="info">Status</span>
-    </div></window></template>
+    </div></template>
 <script lang="rust">
 #[derive(Default)]
 struct State { changes: String }
@@ -289,7 +287,7 @@ impl State { fn add(&mut self) { self.changes.push('A'); } }
 #[test]
 fn editor_maps_incomplete_rust_and_rejects_script_language_mismatch() {
     let f = Fixture::new();
-    let prefix = "<template><window>🖌</window></template><script lang=\"rust\">";
+    let prefix = "<template>🖌</template><script lang=\"rust\">";
     let body = "impl State {\r\n  // </script>\r\n  self.";
     let text = format!("{prefix}{body}</script>");
     fs::write(f.0.join("App.rv"), &text).unwrap();
@@ -312,8 +310,7 @@ impl State {
     fn go(&mut self) { /* 文案🖌 */ self.n = "错误"; }
     fn other(&mut self) { self.n = missing_value; }
 }"#;
-const UI: &str =
-    r#"<template><window><button @click="go()">你好 {{ n }}</button></window></template>"#;
+const UI: &str = r#"<template><button @click="go()">你好 {{ n }}</button></template>"#;
 
 #[test]
 fn fast_check_reports_scope_and_rejects_unknown_bindings() {
@@ -480,8 +477,7 @@ fn native_list_mixed_changes_only_replace_entering_and_exiting_rows() {
     fs::write(
         dir.0.join("App.rv"),
         r#"
-<template>
-  <window width="420px" height="550px">
+<template width="420px" height="550px">
     <div class="stack">
       <button @click="mix()">Mix</button>
       <div class="stack">
@@ -493,8 +489,7 @@ fn native_list_mixed_changes_only_replace_entering_and_exiting_rows() {
         <button v-for="name in names" :key="name">Other {{ name }}</button>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 struct State { names:Vec<String> }
 fn init()->State { State { names:vec!["A".into(),"B".into(),"C".into()] } }
@@ -691,7 +686,7 @@ fn external_syntax_errors_keep_the_original_path() {
     )
     .unwrap();
     let result = dir.emit(
-        r#"<template><window/></template><script lang="rust" src="./counter.rs"></script>"#,
+        r#"<template></template><script lang="rust" src="./counter.rs"></script>"#,
         false,
     );
     let error = &result["diagnostics"][0];
@@ -706,7 +701,7 @@ fn mixed_rejection_reports_native_parent_chain_and_script_position() {
     for (name, source) in [
         (
             "App.rv",
-            r#"<template><window><Shell/></window></template>
+            r#"<template><Shell/></template>
 <script lang="rust">
 use crate::views::Shell;
 type State = i32;
@@ -746,7 +741,7 @@ const caption = ref("Hi")
 #[test]
 fn native_rejection_includes_the_import_chain() {
     let f = Fixture::new();
-    fs::write(f.0.join("App.rv"),r#"<script lang="rust">use crate::views::Child;type State=i32;</script><template><window><Child/></window></template>"#).unwrap();
+    fs::write(f.0.join("App.rv"),r#"<script lang="rust">use crate::views::Child;type State=i32;</script><template><Child/></template>"#).unwrap();
     fs::write(
         f.0.join("Child.rv"),
         r#"<script lang="rust">struct State {</script><template><text/></template>"#,
@@ -781,7 +776,8 @@ entry = "App.rv"
     fs::write(f.0.join("src/main.rs"), "fn main() {}").unwrap();
     fs::write(
         f.0.join("App.rv"),
-        format!(r#"<template><window width="180px" height="80px"><text>{{{{ n }}}}</text></window></template>
+        format!(
+            r#"<template width="180px" height="80px"><text>{{{{ n }}}}</text></template>
 <script lang="rust">
 struct State {{ n: i32 }}
 fn init() -> State {{
@@ -789,7 +785,8 @@ fn init() -> State {{
     let _: {alias}::ruvue_runtime::tasks::WebSource = viewport;
     State {{ n: viewport as i32 }}
 }}
-</script>"#),
+</script>"#
+        ),
     )
     .unwrap();
     f
@@ -1026,7 +1023,7 @@ fn component_refs_require_matching_public_snapshots() {
 #[test]
 fn empty_collections_retain_their_shape_at_component_boundaries() {
     let dir = Fixture::new();
-    let root = r#"<template><window><Reader :values="values"/></window></template>
+    let root = r#"<template><Reader :values="values"/></template>
 <script lang="rust">use crate::views::Reader; type State=i32;
 fn values()->Vec<String>{Vec::new()}
 fn provide_items()->Vec<String>{Vec::new()}
@@ -1069,7 +1066,7 @@ fn injected_inputs_are_resolved_against_render_ancestors() {
         ("struct Inject {tone:i32}", "cannot require Inject"),
     ] {
         let doc = format!(
-            r#"<template><window><Reader/></window></template><script lang="rust">use crate::views::Reader;type State=i32; {provider}</script>"#
+            r#"<template><Reader/></template><script lang="rust">use crate::views::Reader;type State=i32; {provider}</script>"#
         );
         let result = dir.emit(&doc, false);
         assert!(
@@ -1092,7 +1089,7 @@ fn lifecycle_hooks_are_reserved_and_checked() {
         "fn mounted(){} fn mounted(){}",
     ] {
         let doc = format!(
-            r#"<template><window><text>Test</text></window></template><script lang="rust">type State=i32; {code}</script>"#
+            r#"<template><text>Test</text></template><script lang="rust">type State=i32; {code}</script>"#
         );
         let rejected = dir.emit(&doc, false);
         assert!(
@@ -1217,7 +1214,7 @@ fn native_template_capabilities_match_the_binding_contract() {
 #[test]
 fn task_context_is_injected_only_into_actions_and_is_not_a_template_operand() {
     let dir = Fixture::new();
-    let source = r#"<template><window><button @click="begin(7)">Run</button></window></template>
+    let source = r#"<template><button @click="begin(7)">Run</button></template>
 <script lang="rust">
 type State = i32;
 fn begin(s: &mut State, work: &mut Tasks<State>, n: i32) {
@@ -1362,7 +1359,7 @@ fn rust_component_root_bindings_and_radio_values_are_checked() {
 fn default_entry_prefers_rv_and_keeps_both_older_extensions() {
     let dir = Fixture::new();
     for file in ["App.ruvue", "App.vue", "App.rv"] {
-        fs::write(dir.0.join(file), format!("<template><window title=\"{file}\"/></template><script lang=\"rust\">type State=i32;</script>")).unwrap();
+        fs::write(dir.0.join(file), format!("<template title=\"{file}\"></template><script lang=\"rust\">type State=i32;</script>")).unwrap();
         let v = invoke(&dir.0, &["emit"], true);
         assert_eq!(v["view"]["title"], file);
     }
@@ -1458,7 +1455,7 @@ fn native_task_scenarios() {
             .unwrap()
             .contains("duplicate key tag")
     );
-    let bad = r#"<template><window><text v-for="item in items" :key="item">{{item}}</text></window></template>
+    let bad = r#"<template><text v-for="item in items" :key="item">{{item}}</text></template>
 <script lang="rust">
 struct State {items:Vec<String>}
 fn init()->State{ State{items:vec!["x".into(),"x".into()]} }
@@ -1619,7 +1616,7 @@ fn nested_event_target_compiles_on_the_cli_main_stack() {
 #[derive(Default)] struct State {{}}
 impl State {{fn choose(&mut self){{}}}}
 </script>
-<template><window>{}<button @click="choose()">Select</button>{}</window></template>"#,
+<template>{}<button @click="choose()">Select</button>{}</template>"#,
         "<div>".repeat(40),
         "</div>".repeat(40)
     );

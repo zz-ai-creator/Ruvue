@@ -1,4 +1,4 @@
-<template><window width="480px" height="500px">
+<template width="480px" height="500px">
  <div id="src" @click="source()">
   <button>Before</button>
   <Teleport :to="dest" :disabled="inline" defer>
@@ -9,7 +9,7 @@
  <div id="target" @click="target_hit()"><button>Existing</button></div>
  <button>After</button>
  <text>Log {{ log }}.</text>
-</window></template>
+</template>
 <script lang="rust">
 #[derive(Default)]
 struct State { turn:i32, log:String }

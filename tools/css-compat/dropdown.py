@@ -15,13 +15,13 @@ def prepare(browser, out, options):
     sheet = (root / "node_modules/daisyui/components/dropdown.css").read_bytes()
     assert hashlib.sha256(sheet).hexdigest() == "fc4686ceb1a8da89f2b650c413a5f4bf70020c9051d4871914c82679040e8d69"
     (out / "dropdown.css").write_bytes(sheet)
-    markup = """<window width="320px" height="200px">
+    markup = """<div class="comparison-root">
 <div class="dropdown dropdown-hover"><button tabindex="0">Show</button>
-<div class="dropdown-content"></div></div></window>"""
+<div class="dropdown-content"></div></div></div>"""
     css = """body {margin:0;}
 .dropdown,button {width:120px;height:40px;box-sizing:border-box;}
 .dropdown-content {width:100px;height:32px;top:42px;left:0;background:#be2353;}"""
-    (out / "App.rv").write_text(f'<template>{markup}</template><style src="dropdown.css"></style><style>{css}</style>', encoding="utf8")
+    (out / "App.rv").write_text(f'<template width="320px" height="200px">{markup}</template><style src="dropdown.css"></style><style>{css}</style>', encoding="utf8")
     frames = [("initial","pointerMove"),("hover","pointerMove"),("press","pointerDown"),
               ("release","pointerUp"),("leave","pointerMove"),("keyboard","key")]
     steps = []

@@ -32,16 +32,14 @@ entry = """<script lang="rust">
 struct State { on: bool }
 impl State { fn toggle(&mut self) { self.on = !self.on; } }
 </script>
-<template>
-  <window class="stage" width="240px" height="200px">
+<template class="stage" width="240px" height="200px">
     <div class="bar linear"/>
     <div class="bar reverse"/>
     <div class="bar slow"/>
     <div class="bar toggle" :class="{ on: on }"/>
     <div class="plain"/>
     <button aria-label="Toggle" @click="toggle()">Toggle</button>
-  </window>
-</template>
+  </template>
 <style>""" + css + "</style>"
 (out / "App.rv").write_text(entry)
 times = [0, 499, 500, 501, 750, 1000]

@@ -18,7 +18,7 @@
 | CSS-10 | Tailwind 5/11、daisyUI 6 的 font/color inherit、文本边框、字体特性与交互外观 | 先记录计算值和下发结果，再核对 Ruvis 文本测量、绘制和状态切换 |
 | CSS-11 | 嵌套子代匹配与 @supports 色彩能力判定 | 独立选择器与能力查询对照。亚像素平移沿用 CSS-03 |
 | CSS-12 | 外部 CSS 报警混入虚拟基址，Pico 2 文件长 83319 却报 83368 | Ruvue 在映射源文件时还原偏移，检查多文件及多字节字符。CSS 工作树处理中 |
-| CSS-13 | 语义标签 `<strong>` 缺少后端映射，阻断编译。六库展示扩展时由 Pico 场景发现，独立复现 `<template><window><strong>Strong</strong></window></template>` 报 `RV9001 Unavailable Ruvis primitive or component strong`。待复验 | 纳入模板功能完整性审计。先核查 Ruvue 标签映射、强调语义及默认相对字重，再对照浏览器检查父级字重、显式 CSS 覆盖、行内混排和无障碍输出。仅在计算值正确但绘制仍有差异时转 Ruvis。保留原标签，展示页 button 用例不覆盖此项 |
+| CSS-13 | 语义标签 `<strong>` 缺少后端映射，阻断编译。六库展示扩展时由 Pico 场景发现，独立复现 `<template><strong>Strong</strong></template>` 报 `RV9001 Unavailable Ruvis primitive or component strong`。待复验 | 纳入模板功能完整性审计。先核查 Ruvue 标签映射、强调语义及默认相对字重，再对照浏览器检查父级字重、显式 CSS 覆盖、行内混排和无障碍输出。仅在计算值正确但绘制仍有差异时转 Ruvis。保留原标签，展示页 button 用例不覆盖此项 |
 | CSS-14 | Pico 的 secondary、outline、contrast 与 disabled 在原生端均呈主色，默认帧 MAE 13.525 | 对比选择器命中、禁用状态、层叠和颜色下发，计算值一致后核查绘制 |
 | CSS-15 | Bulma button 与 tag 内边距明显不足，MAE 8.546 | 对照单位解析、简写展开、计算内边距、盒模型与实际内容框 |
 | CSS-16 | Tailwind 多按钮排列及字宽偏差，MAE 2.434 | 分离字体和间距计算、文字测量及布局，关联 CSS-10 |
@@ -102,7 +102,7 @@ CSS-20 更新。CSS UI 报告新增 6 帧 Chrome 对照 MAE 均为 0，专项 50
 
 运行 `python tools/css-compat/filter.py <cli> --browser <chrome>`。脚本校验 daisyUI 5.8.3 原始 filter.css 的 SHA-256。Chrome 中重置按钮初始隐藏，勾选后显示，取消后隐藏。Ruvis 0.2.2 的两个宿主均在首帧软件截图时因 ui/paint.rs 的祖先 local 为空而崩溃。此用例在常规回归之外，失败以非零状态退出。另有 visibility:hidden 和离散过渡诊断，不能认定该组件已还原。
 
-最小模板为 `<template><window width="400px" height="200px"><button style="width:0;padding:0;border-width:0;scale:0">Reset</button></window></template>`。场景只含 `[{"screenshot":"minimal.png"}]`。共享宿主中 scale:0.5 仍复现，保留默认边框则不复现。已通知 Ruvis 和 Ruvue。未在编译器改写宽度、缩放或绘制条件。
+最小模板为 `<template width="400px" height="200px"><button style="width:0;padding:0;border-width:0;scale:0">Reset</button></template>`。场景只含 `[{"screenshot":"minimal.png"}]`。共享宿主中 scale:0.5 仍复现，保留默认边框则不复现。已通知 Ruvis 和 Ruvue。未在编译器改写宽度、缩放或绘制条件。
 
 CSS-25 候选结果由 Ruvue 联测反馈。Ruvis 本地工作树的共享宿主三档零宽及原版筛选组件九步未崩溃，三帧相对 Chrome 的 RGB 差异像素数为 0、439、0，选中态最大通道差 255，差异范围 [1,0,72,21)。保留此差异。该结果不覆盖注册表版本，也不代表候选的双宿主验收完成。
 
@@ -239,7 +239,7 @@ CSS UI 分支 e516942 在属性选择器解析中识别 popovertarget。现有 R
 独立复现无需第三方样式、脚本或输入。保存为 Zero.rv，steps.json 只含 `[{"screenshot":"minimal.png"}]`。分别设置 RUVUE_DEV_HOST=required 和 off，运行 `ruvue test Zero.rv --scenario steps.json --json`。
 
 ~~~html
-<template><window width="400px" height="200px"><button style="width:0;padding:0;border-width:0;scale:0">Reset</button></window></template>
+<template width="400px" height="200px"><button style="width:0;padding:0;border-width:0;scale:0">Reset</button></template>
 ~~~
 
 两个宿主在 scale 为 0、0.5 时均崩溃，1 时正常。required 单独 scale:0 或保留默认边框未触发。修复后保留这些对照并增加零高、父子变换和裁剪测试，再用原版样式复测初始、勾选、取消。禁止在上层改尺寸或移除变换掩盖故障。
@@ -260,7 +260,7 @@ CSS UI 分支 e516942 在属性选择器解析中识别 popovertarget。现有 R
 daisyUI 5.8.3 drawer.css 暴露此问题。独立样例 Zero.rv 不依赖外部 CSS。
 
 ~~~html
-<template><window width="400px" height="240px"><input type="checkbox" style="width:0;height:0;appearance:none" aria-label="Toggle" v-model="state"/><button>Next</button></window></template>
+<template width="400px" height="240px"><input type="checkbox" style="width:0;height:0;appearance:none" aria-label="Toggle" v-model="state"/><button>Next</button></template>
 <script lang="rust">type State=bool;</script>
 ~~~
 
@@ -308,7 +308,7 @@ CSS UI 独立分支报告已在 style/defaults.rs 按 layout_tag 统一普通盒
 
 ## CSS-32 普通容器显式焦点资格（P1，开放）
 
-CSS UI 在原版 daisyUI collapse.css 中观察到 Chrome 首次 Tab 聚焦容器，再按 Tab 到 After。原样本位于 Ruvue 本地 target/css-postmerge-b6/target/css-collapse/App.rv。去除第三方 CSS 后，独立样例 `<template><window><div tabindex="0"><div>Expand</div></div><button>After</button></window></template>` 执行 `ruvue check App.rv --fast --json` 仍在 emit/live.rs 报 RV9001 tabindex requires a focusable control。改为 -1 也被拒绝。
+CSS UI 在原版 daisyUI collapse.css 中观察到 Chrome 首次 Tab 聚焦容器，再按 Tab 到 After。原样本位于 Ruvue 本地 target/css-postmerge-b6/target/css-collapse/App.rv。去除第三方 CSS 后，独立样例 `<template><div tabindex="0"><div>Expand</div></div><button>After</button></template>` 执行 `ruvue check App.rv --fast --json` 仍在 emit/live.rs 报 RV9001 tabindex requires a focusable control。改为 -1 也被拒绝。
 
 核对 Ruvis v0.2.2 和本地候选 14f447e 的 ui/input.rs。Role::Group 被 interactive 排除。sequential 与 focus_preserving_modality 都依赖 eligible，set_tab_stop 只管理顺序排除。该需求适用于有尺寸的普通容器，与 CSS-27 的零面积交互控件分开。关联 Ruvis CSS-35。双方建议为 Group 显式启用独立聚焦资格，再用 set_tab_stop 区分 0 和 -1。该接口仍在设计阶段，当前候选未实现。
 

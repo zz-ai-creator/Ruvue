@@ -1,5 +1,4 @@
-<template>
-  <window width="840px" height="480px">
+<template width="840px" height="480px">
     <div class="exhibit" data-theme="light">
       <div class="exhibit-head">
         <div class="exhibit-mark"></div>
@@ -28,7 +27,6 @@
         </div>
       </div>
     </div>
-  </window>
-</template>
+  </template>
 <style src="./vendor/Pico.css"></style>
 <style src="./exhibit.css"></style>

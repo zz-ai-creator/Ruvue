@@ -11,10 +11,8 @@ impl State {
     fn reset(&mut self) { self.log.clear(); self.reverse = true; }
 }
 </script>
-<template>
-  <window width="420px" height="200px">
+<template width="420px" height="200px">
     <Emitter @select="selected" @click="clicked"/>
     <button @click="reset()">Clear</button>
     <text>Log{{ log }}</text>
-  </window>
-</template>
+  </template>

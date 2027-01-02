@@ -34,107 +34,197 @@
     "AbortSignal",
     "partial"
   ],
+  "BrowserWindow.center": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
   "BrowserWindow.close": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.constructor": [
     "electron/browser-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "BrowserWindow.destroy": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.event.close": [
+    "electron/browser-window",
+    "\u4e8b\u4ef6",
+    "partial"
   ],
   "BrowserWindow.event.closed": [
     "electron/base-window",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.event.ready-to-show": [
     "electron/browser-window",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.focus": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "BrowserWindow.fromId": [
+    "electron/browser-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.getAllWindows": [
+    "electron/browser-window",
+    "\u6210\u5458",
+    "partial"
   ],
   "BrowserWindow.getBounds": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "BrowserWindow.getChildWindows": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.getContentBounds": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.getContentSize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.getParentWindow": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.getPosition": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
   ],
   "BrowserWindow.getSize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.getTitle": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.hide": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "BrowserWindow.id": [
+    "electron/browser-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.isAlwaysOnTop": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
   ],
   "BrowserWindow.isDestroyed": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isFocused": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isFullScreen": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isMaximized": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isMinimized": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isResizable": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.isVisible": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.maximize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.minimize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "BrowserWindow.off": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.on": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.once": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
   ],
   "BrowserWindow.restore": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "BrowserWindow.setAlwaysOnTop": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
   ],
   "BrowserWindow.setBounds": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "BrowserWindow.setContentSize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
   ],
   "BrowserWindow.setFullScreen": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "BrowserWindow.setIcon": [
     "electron/base-window",
     "\u6210\u5458",
     "partial"
@@ -142,22 +232,37 @@
   "BrowserWindow.setMaximumSize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.setMinimumSize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "BrowserWindow.setOpacity": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "candidate"
+  ],
+  "BrowserWindow.setPosition": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
   ],
   "BrowserWindow.setResizable": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.setSize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "BrowserWindow.setSkipTaskbar": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "partial"
   ],
   "BrowserWindow.setTitle": [
     "electron/base-window",
@@ -167,12 +272,12 @@
   "BrowserWindow.show": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.unmaximize": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "CanvasGradient.addColorStop": [
     "html",
@@ -952,22 +1057,22 @@
   "Display.bounds": [
     "electron/structures/display",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "Display.id": [
     "electron/structures/display",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "Display.scaleFactor": [
     "electron/structures/display",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "Display.workArea": [
     "electron/structures/display",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "Document.activeElement": [
     "html",
@@ -1394,6 +1499,16 @@
     "HTMLInputElement",
     "partial"
   ],
+  "Event.defaultPrevented": [
+    "electron/event",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "Event.preventDefault": [
+    "electron/event",
+    "\u6210\u5458",
+    "partial"
+  ],
   "FontFace": [
     "css-font-loading",
     "FontFace",
@@ -1564,6 +1679,16 @@
     "IntersectionObserver",
     "partial"
   ],
+  "Menu.buildFromTemplate": [
+    "electron/menu",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "Menu.popup": [
+    "electron/menu",
+    "\u6210\u5458",
+    "partial"
+  ],
   "MutationObserver": [
     "dom",
     "MutationObserver",
@@ -1697,6 +1822,31 @@
   "ResizeObserver": [
     "resize-observer",
     "ResizeObserver",
+    "partial"
+  ],
+  "Tray.constructor": [
+    "electron/tray",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "Tray.destroy": [
+    "electron/tray",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "Tray.isDestroyed": [
+    "electron/tray",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "Tray.setContextMenu": [
+    "electron/tray",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "Tray.setToolTip": [
+    "electron/tray",
+    "\u6210\u5458",
     "partial"
   ],
   "URL": [
@@ -1889,25 +2039,60 @@
     "WindowOrWorkerGlobalScope",
     "partial"
   ],
+  "app.event.before-quit": [
+    "electron/app",
+    "\u4e8b\u4ef6",
+    "partial"
+  ],
+  "app.event.quit": [
+    "electron/app",
+    "\u4e8b\u4ef6",
+    "partial"
+  ],
+  "app.event.ready": [
+    "electron/app",
+    "\u4e8b\u4ef6",
+    "partial"
+  ],
+  "app.event.will-quit": [
+    "electron/app",
+    "\u4e8b\u4ef6",
+    "partial"
+  ],
   "app.event.window-all-closed": [
     "electron/app",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "app.isReady": [
     "electron/app",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "app.off": [
+    "electron/app",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "app.on": [
+    "electron/app",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "app.once": [
+    "electron/app",
+    "\u6210\u5458",
+    "partial"
   ],
   "app.quit": [
     "electron/app",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "app.whenReady": [
     "electron/app",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "clipboard.readText": [
     "electron/clipboard",
@@ -1944,11 +2129,6 @@
     "\u6a21\u5757",
     "out_of_scope"
   ],
-  "menu": [
-    "electron/menu",
-    "\u6a21\u5757",
-    "deferred"
-  ],
   "native-image": [
     "electron/native-image",
     "\u6a21\u5757",
@@ -1957,12 +2137,12 @@
   "nativeTheme.event.updated": [
     "electron/native-theme",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "nativeTheme.shouldUseDarkColors": [
     "electron/native-theme",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "net": [
     "electron/net",
@@ -1982,27 +2162,42 @@
   "screen.event.display-added": [
     "electron/screen",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "screen.event.display-metrics-changed": [
     "electron/screen",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "screen.event.display-removed": [
     "electron/screen",
     "\u4e8b\u4ef6",
-    "planned"
+    "partial"
   ],
   "screen.getAllDisplays": [
     "electron/screen",
     "\u6210\u5458",
-    "planned"
+    "partial"
+  ],
+  "screen.getCursorScreenPoint": [
+    "electron/screen",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "screen.getDisplayMatching": [
+    "electron/screen",
+    "\u6210\u5458",
+    "partial"
+  ],
+  "screen.getDisplayNearestPoint": [
+    "electron/screen",
+    "\u6210\u5458",
+    "partial"
   ],
   "screen.getPrimaryDisplay": [
     "electron/screen",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "session": [
     "electron/session",
@@ -2018,11 +2213,6 @@
     "native",
     "Ruvue",
     "native"
-  ],
-  "tray": [
-    "electron/tray",
-    "\u6a21\u5757",
-    "deferred"
   ],
   "watchHost": [
     "native",

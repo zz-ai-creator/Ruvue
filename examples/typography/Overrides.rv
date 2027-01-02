@@ -2,14 +2,12 @@
 use crate::views::Body1;
 type State = ();
 </script>
-<template>
-  <window width="180px" height="120px" class="paper">
+<template width="180px" height="120px" class="paper">
     <Body1 style="width: 64px">Sample Sample</Body1>
     <Body1 style="width: 64px; white-space: nowrap">Sample Sample</Body1>
     <Body1 style="text-align: right">Right</Body1>
     <Body1>Left</Body1>
-  </window>
-</template>
+  </template>
 <style scoped>
 .paper { background: #ffffff; }
 </style>

@@ -478,9 +478,9 @@ mod tests {
 
     fn prepared(body: &str) -> Component {
         let src = format!(
-            r#"<script lang="rust">#[derive(Default)] struct State {{ selected:String, other:String }}</script><template><window width="320px" height="180px">{body}</window></template>"#
+            r#"<script lang="rust">#[derive(Default)] struct State {{ selected:String, other:String }}</script><template width="320px" height="180px">{body}</template>"#
         );
-        let mut c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+        let mut c = ruvue_compiler::compile_entry(&src, std::path::Path::new(".")).unwrap();
         super::super::form::entries(&mut c.root);
         ruvue_compiler::lower_component_bindings(&mut c, |_| None).unwrap();
         c
@@ -590,12 +590,12 @@ mod tests {
     fn absent_ancestor_class_does_not_project_disclosure_content() {
         for (class, expected) in [("other", false), ("group", true)] {
             let src = format!(
-                r#"<script lang="rust">type State=i32;</script><template><window><div class="{class}"><details>
+                r#"<script lang="rust">type State=i32;</script><template><div class="{class}"><details>
                 <summary>Toggle</summary><button>Child</button>
-                </details></div></window></template>
+                </details></div></template>
                 <style>.group details[open]::details-content {{ padding:10px }}</style>"#
             );
-            let mut c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+            let mut c = ruvue_compiler::compile_entry(&src, std::path::Path::new(".")).unwrap();
             disclosures(&mut c).unwrap();
             crate::emit::generated::expand(&mut c);
             let details = &c.root.children[0].children[0];

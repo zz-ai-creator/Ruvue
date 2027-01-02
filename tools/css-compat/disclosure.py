@@ -7,11 +7,11 @@ from browser_case import chrome, page_for
 
 from native_hosts import NativeHosts
 
-source = """<template><window width="400px" height="300px">
+source = """<template width="400px" height="300px">
 <details><summary>More</summary><button hidden>Secret</button><button>Inside</button></details>
 <details open><summary>Other</summary><button>Second</button></details>
 <button>After</button>
-</window></template>
+</template>
 <script lang="rust">type State = ();</script>
 <style>
 details {display:flex;flex-direction:column;align-items:flex-start}
@@ -43,7 +43,7 @@ steps = [
 ]
 def check_browser(browser):
     with page_for(browser, 400, 300) as page:
-        html = source.split("<window", 1)[1].split(">", 1)[1].split("</window>")[0]
+        html = source.split("<template", 1)[1].split(">", 1)[1].split("</template>")[0]
         page.set_content("<!doctype html><style>" + source.split("<style>")[1] + html)
         for step in steps:
             action, value = next(iter(step.items()))
@@ -71,19 +71,19 @@ def check_diagnostics(cli, out):
                                 ("<details><button>Body</button></details>", "leading summary"),
                                 ('<details name="g"><summary>Title</summary></details>', "Grouped details")):
         bad = out / "Bad.rv"
-        bad.write_text("<template><window>" + invalid + "</window></template>"
+        bad.write_text("<template>" + invalid + "</template>"
                        '<script lang="rust">#[derive(Default)] struct State {}</script>', encoding="utf8")
         result = subprocess.run([cli, "check", bad], capture_output=True)
         assert result.returncode and diagnostic.encode() in result.stderr + result.stdout, result
 
 # Changing author visibility while collapsed must not expose either child.
 dynamic = """<script lang="rust">struct State {shown:bool} fn init()->State {State{shown:false}} impl State {fn change(&mut self){self.shown=!self.shown;}}</script>
-<template><window width="400px" height="300px">
+<template width="400px" height="300px">
 <details><summary>Toggle</summary>
 <button v-show="shown">Positive</button>
 <button :hidden="shown">Negative</button>
 </details><button @click="change()">Change</button>
-</window></template>"""
+</template>"""
 def fixtures():
     yield "rust", source, steps
     yield "scriptless", source.replace("type State = ();", "type State = i32;"), steps

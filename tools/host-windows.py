@@ -4,12 +4,14 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import window_lifecycle
 
 cli = Path(sys.argv[1]).resolve()
 shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
 os.environ.pop("RUVIS_PATH", None)
 out = Path("target/window-acceptance")
 out.mkdir(exist_ok=True, parents=True)
+window_lifecycle.run(cli)
 rust = Path("examples/host-api/Windows.rv")
 for mode in ["registry"] + ["events"][:len(sys.argv)-2]:
     for lang, entry, engine in [("rust", rust, "native")]:
@@ -27,3 +29,4 @@ for mode in ["registry"] + ["events"][:len(sys.argv)-2]:
         command = [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                    "tools/host-windows.ps1", "-Binary", binary]
         subprocess.run(command, check=True, timeout=180)
+        subprocess.run([*command, "-ShellTest"], check=True, timeout=90)

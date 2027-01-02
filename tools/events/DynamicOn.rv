@@ -7,10 +7,8 @@ impl State {
  fn once(&mut self){self.log.push('!');}
 }
 </script>
-<template>
- <window width="520px" height="200px">
+<template width="520px" height="200px">
   <button style="height:40px;width:100px" @click="toggle()">Switch</button>
   <button style="height:40px;width:100px" @click.capture.once="once()" v-on:[name].once="record($event.type)">Target</button>
   <text>Log{{ log }}</text>
- </window>
-</template>
+ </template>

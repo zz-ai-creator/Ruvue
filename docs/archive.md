@@ -26,8 +26,9 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Preview .rv in VS Code](guide/vscode.md) · `guide/vscode.md`
 - [Build and test a task list](guide/workflow.md) · `guide/workflow.md`
 
-## Architecture (9)
+## Architecture (10)
 
+- [Rust 原生多窗口运行时](architecture/ap-model.zh-CN.md) · `architecture/ap-model.zh-CN.md`
 - [原生能力与 Web 脚本契约](architecture/api-contract.zh-CN.md) · `architecture/api-contract.zh-CN.md`
 - [双入口迁移盘点](architecture/api-inventory.zh-CN.md) · `architecture/api-inventory.zh-CN.md`
 - [展示资源访问与 URL 契约审计](architecture/display-resources.zh-CN.md) · `architecture/display-resources.zh-CN.md`

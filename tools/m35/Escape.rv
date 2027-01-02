@@ -1,12 +1,10 @@
-<template>
-  <window width="320px" height="180px" @keydown.escape.prevent="escape()">
+<template width="320px" height="180px" @keydown.escape.prevent="escape()">
     <div>
       <button>First</button>
       <button @keydown.escape.stop.prevent="child()">Second</button>
       <text>{{ status }}</text>
     </div>
-  </window>
-</template>
+  </template>
 <script lang="rust">
 #[derive(Default)]
 struct State { status:String }
