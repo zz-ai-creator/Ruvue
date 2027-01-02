@@ -10,6 +10,13 @@ This file governs work on the Ruvue framework, its tooling, documentation and ex
 - Use standard Cargo commands from the workspace root. Optional local RuCache installations share dependency artifacts across worktrees of the same repository and isolate workspace builds by source fingerprint. Keep machine paths and cache setup outside the repository.
 - Preserve explicit target directories, host provenance and isolated CI/release checks. A cache hit never replaces testing. With RuCache, use `RU_CACHE_TRACE=1` to inspect routing or `RU_CACHE=off` to bypass it.
 
+### Local paired acceptance
+
+- On Windows with RuCache installed, use the local tool's `host.py run A tools/<script>.py ...` and `run B` from the worktree root. Use A for the baseline and B for the candidate. Keep the same inputs, features and SDK for comparisons. For RA20/RA21 use `host.py ra20 <meter> <ruvis> A` or `host.py ra21 <meter> <ruvis> B`. Do not create per-run Cargo targets for warm comparisons.
+- Use the routing policy in [managed_acceptance.py](tools/managed_acceptance.py). For example, with `$cacheTool` pointing to local host.py, run `python $cacheTool run A tools/br910/ra11.py --verify target/debug/ruvue.exe '@out'`. Only pass `@out` in a supported fresh directory position. It replaces the same slot's unmodified disposable output. Export durable evidence separately. For runtime breakdown use `capture <cli> @out --reference <dir>` followed by `@input` on the same slot. For RA18 replay pass `<log> @input <report>`. Do not point other tools at live slot outputs or use a failed or incomplete receipt.
+- The local 50 GiB limit covers idle managed build groups across all three repositories. Leased groups are protected until release. Slot evidence under `target/bc-tools`, explicit export directories and private targets are outside that budget. Preserve cold-cache, wrapper-trace, private host provenance, CI and release checks. For explicit cache/target settings, CI, or machines without RuCache, use the original isolated command. Never substitute cached results for test execution.
+- When adding a performance or acceptance runner, classify its ownership and isolation in the routing policy. Run `python -B tools/test_managed_acceptance.py` and `python -B tools/br910/test_meter_stage.py` after routing changes. Verify both slots and rerun affected checks with real inputs.
+
 ## Scope and feature freeze
 
 - Keep changes inside Ruvue. Leave Ruvis and consumer repositories unchanged. Public behavior stays frozen after integration until an explicit project decision lifts the freeze.

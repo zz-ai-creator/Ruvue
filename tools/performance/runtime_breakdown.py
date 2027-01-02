@@ -1,6 +1,7 @@
 """Analyze Runtime.rv batches and time an isolated copy of the generated host."""
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -158,4 +159,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     args = parser.parse_args()
-    analyze(args.out.resolve(), args.out.resolve() / "stage-target")
+    analyze(args.out.resolve(), Path(os.environ.get("RU_ACCEPT_TARGET", args.out.resolve() / "stage-target")))

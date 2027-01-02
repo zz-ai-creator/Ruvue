@@ -74,8 +74,13 @@ if __name__=="__main__":
     local = sys.argv[4:]==["--local"]
     assert local or len(sys.argv)==4
     exe = re.search(r"Running unittests main.rs \((.*\.exe)\)",log.read_text(encoding="utf8")).group(1)
+    stamp = folder/"meter/meter.sha256"
+    if stamp.exists():
+        exe = folder/"meter/meter.exe"
     with open(exe,"rb") as binary:
         digest=hashlib.file_digest(binary,"sha256").hexdigest()
+    if stamp.exists() and stamp.read_text() != digest:
+        raise ValueError("test binary digest mismatch")
     report = {"exe_sha256":digest,"samples":10,"warmup":2,
               "counts":"retain preorder ordered existing states images desired append_calls append_bytes link_slots focus_calls focus_ns",
               "frames":"layout_passes collected measurements painted regions layout_ns paint_ns collect_ns compute_ns left top right bottom"}

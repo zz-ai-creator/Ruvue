@@ -33,7 +33,7 @@ def measure(cli, extended):
         run("../watch-increment.py", backend, OUT / "watch.json")
         scene = executable("ruvis", "test", "--no-run", "--lib", "--manifest-path",
                            "vendor/ruvis/Cargo.toml", "-p", "ruvis", "--features", "ui,animation",
-                           "--target-dir", ROOT / "target")
+                           "--target-dir", os.environ.get("RU_ACCEPT_TARGET", ROOT / "target"))
         run("canvas-scene.py", scene, OUT / "scene.json")
 
 

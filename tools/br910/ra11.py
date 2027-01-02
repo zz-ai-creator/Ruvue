@@ -184,8 +184,27 @@ impl Bridge {
     if instrument:
         s=instrument(s)
     file.write_text(s, encoding="utf8")
-    subprocess.run(["cargo","test","--locked","--target-dir",Path(os.environ["RUVUE_CACHE_DIR"])/"ruvis/cargo",
-                    "revision_transaction","--","--nocapture"],cwd=out,check=True)
+    target = Path(os.environ["RUVUE_CACHE_DIR"])/"ruvis/cargo"
+    command = ["cargo","test","--locked","--target-dir",target,
+               "revision_transaction","--","--nocapture"]
+    if not os.getenv("RU_METER_STAGE"):
+        subprocess.run(command, cwd=out, check=True)
+        return
+
+    import hashlib
+    import re
+    from meter_stage import stage
+    work = stage(lambda src, _, dest: shutil.copytree(src, dest), out, None, out)
+    result = subprocess.run(command, cwd=work, stderr=subprocess.PIPE)
+    sys.stderr.buffer.write(result.stderr)
+    result.check_returncode()
+    match = re.search(r"Running unittests main.rs \((.*\.exe)\)", result.stderr.decode("utf8"))
+    if not match or not Path(match[1]).resolve().is_relative_to(target.resolve()):
+        raise ValueError("missing managed test binary")
+    shutil.copyfile(match[1], out/"meter.exe")
+    shutil.copyfile(target/"debug/icudtl.dat", out/"icudtl.dat")
+    (out/"meter.sha256").write_text(hashlib.sha256((out/"meter.exe").read_bytes()).hexdigest())
+
 
 
 if __name__ == "__main__":

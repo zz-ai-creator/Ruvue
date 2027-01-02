@@ -156,7 +156,7 @@ pub mod ro_probe {
         patch(name, marker, marker + f"crate::ro_probe::add({index},{amount});")
     result = subprocess.check_output(["cargo", "build", "--release", "--locked", "--offline",
                                       "--message-format=json-render-diagnostics",
-                                      "--target-dir", str(out.resolve() / "probe-target")],
+                                      "--target-dir", os.environ.get("RU_ACCEPT_TARGET", str(out.resolve() / "probe-target"))],
                                      cwd=work, text=True, encoding="utf8")
     binary, = [obj["executable"] for obj in map(json.loads, result.splitlines()) if obj.get("executable")]
     return Path(binary)
@@ -310,6 +310,14 @@ def main():
     build = json.loads(subprocess.check_output([args.cli.resolve(), "test", HERE/"Runtime.rv", "--release",
                        "--scenario", HERE/"runtime.json", "--engine", "native", "--json"],
                        env=dict(os.environ, RO_ROWS="100"), cwd=ROOT))
+    if os.getenv("RU_ACCEPT_SLOT"):
+        # A later breakdown must not depend on a live cache partition.
+        exe = Path(build["executable"])
+        frozen = out/"host"
+        frozen.mkdir()
+        for name in (exe.name, "Cargo.toml", "Cargo.lock", "main.rs", "icudtl.dat"):
+            shutil.copyfile(exe.parent/name, frozen/name)
+        build["executable"] = str(frozen/exe.name)
     save(out/"build.json", build)
     exe = Path(build["executable"])
     for phase, runs in RUNS.items():

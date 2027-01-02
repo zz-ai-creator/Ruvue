@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -25,7 +26,7 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     target = "x86_64-pc-windows-msvc"
-    build = (args.target_dir or out / "build").resolve()
+    build = (args.target_dir or Path(os.environ.get("RU_ACCEPT_TARGET", out / "build"))).resolve()
     renderer = args.renderer.resolve()
     version = run("git", "rev-parse", "HEAD", cwd=renderer)
     if run("git", "status", "--porcelain", "--untracked-files=no", cwd=renderer):

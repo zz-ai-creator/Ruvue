@@ -1,5 +1,6 @@
 """Build the isolated Rust Counter dispatch experiment. Run from the repository root."""
 import json
+import os
 import statistics
 import psutil
 from pathlib import Path
@@ -72,7 +73,7 @@ def build(result):
     with (dst / 'src/lib.rs').open('a', encoding='utf8') as lib:
         lib.write('\npub mod probe;\n')
     shutil.copyfile(Path(__file__).with_name('native_probe.rs'), dst / 'src/probe.rs')
-    command = ['cargo', 'build', '--release', '--offline', '--target-dir', str(ROOT / 'target/native-dispatch/target'),
+    command = ['cargo', 'build', '--release', '--offline', '--target-dir', os.environ.get('RU_ACCEPT_TARGET', str(ROOT / 'target/native-dispatch/target')),
                '--message-format=json-render-diagnostics', '-p', 'ruvue-native-probe']
     result = subprocess.run(command, cwd=OUT, check=True, stdout=subprocess.PIPE, encoding='utf8')
     exe, = (Path(msg['executable']) for msg in map(json.loads, result.stdout.splitlines())

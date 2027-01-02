@@ -62,7 +62,7 @@ def measure(root):
                 or path.read_bytes().count(before) != 1):
             raise ValueError(f"Fixture changed: {path}")
     os.environ.update(RUVUE_WATCH_PRESENT="1", RUVUE_WATCH_AUDIT="1",
-                      RUVUE_CACHE_DIR=str(root / "watch-cache"))
+                      RUVUE_CACHE_DIR=os.environ["RUVUE_CACHE_DIR"] if os.getenv("RU_ACCEPT_SLOT") else str(root / "watch-cache"))
     offset = lab.log.stat().st_size
 
     def report(**row):
