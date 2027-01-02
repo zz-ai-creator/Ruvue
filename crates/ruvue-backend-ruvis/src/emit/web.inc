@@ -72,21 +72,25 @@ impl Bridge {
             .map_err(|e| WorkerError::Script(format!("Candidate render: {e:?}")))?;
         Ok(probe)
     }
-    // With no dependents, the origin of the leaf's own color may differ.
+    // Validate every variant locally only when a leaf has no dependent selectors.
     // Keep normal reconciliation for inheritance and listener documents.
     fn isolated_ink(&self,live:&Live,scene:&Scene,key:&Key,node:&Mounted)->bool{
         let t=&live.specs[key.0];
         if live.force_full || live.row_window.is_some() || !FixedPaint::eligible(t)
-            || t.text.is_none() || !Inline::opacity_only(&node.inline) || node.hidden
+            || !Inline::opacity_only(&node.inline) || node.hidden
             || t.important.iter().any(|keys|keys.contains(&"opacity"))
             || live.css_clocks.contains_key(&node.handle) || live.motion.contains_key(&(node.handle,0))
             || t.measures.iter().any(|v|!v.is_empty()) || live.needs_refresh(scene,&self.model)
-            || live.specs.iter().any(|s|s.parent==Some(key.0)||!s.relations.is_empty())
+            || live.specs.iter().any(|s|s.parent==Some(key.0))
+            || (live.specs.iter().any(|s|!s.relations.is_empty())
+                && !live.flat.as_ref().is_some_and(|flat|flat.handles.contains_key(&node.handle)
+                    && live.row_selectors_local(flat)))
             /* @ink_overlays */ {return false}
         let pending=self.model.changes.borrow();
         !pending.structural && pending.indices.is_empty() && pending.scalars.is_empty()
             && pending.fields.is_empty()
-            && matches!(FixedPaint::verify_style(t,scene.logical_size(),true,|_|{}),Some(PaintKind::Text(..)))
+            && matches!((t.text.is_some(),FixedPaint::verify_style(t,scene.logical_size(),t.text.is_some(),|_|{})),
+                (true,Some(PaintKind::Text(..))) | (false,Some(PaintKind::Panel(..))))
     }
     // General class/effect changes can fail after detaching mounts. Validate
     // them on the same isolated path as a template replacement. Lend sparse

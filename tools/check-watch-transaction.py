@@ -347,7 +347,7 @@ fn revision_transaction(){
 """
 
 
-def run_case(cli, out, mode):
+def run_case(cli, out, mode, *, scale=False):
     out.mkdir(parents=True)
     root = Path(__file__).resolve().parents[1]
     shutil.copytree(root / "examples/rust-tasks", out / "fixture", ignore=shutil.ignore_patterns("target"))
@@ -364,6 +364,18 @@ def run_case(cli, out, mode):
         source = source.replace("Task { id: 1,", 'Task { inset: "15px".into(), id: 1,')
         source = source.replace("Task { id: 2,", 'Task { inset: String::new(), id: 2,')
         source = source.replace("self.tasks.push(Task {", "self.tasks.push(Task { inset: String::new(),")
+        if scale:
+            a=source.index("tasks: vec![")
+            b=source.index("],",a)+1
+            source=source[:a]+'tasks: (1..=1667).map(|id|Task { inset:String::new(), id, title:format!("Task {id}"), done:false }).collect()'+source[b:]
+            source=source.replace('<div class="stack">','<div class="stack"><div><div class="source"/><div class="sink"/></div>')
+            source=source.replace("</style>", ".source:hover + .sink { opacity: 0.5; }\n</style>")
+            if scale=="verify":
+                source=source.replace("1..=1667","1..=2").replace('<text class="label"', '<div class="tile" :class="{ marked: task.done }"/><text class="label"')
+                source=source.replace("</style>", """
+.source, .sink, .tile {width:16px;height:16px;background:#112233;}
+.marked {background:#ff0000;}
+</style>""")
         if mode == "window":
             source = source.replace('<div class="row"','<div id="results" class="viewport"><div class="row"').replace(
                 "      </div>\n    </div>", "      </div></div>\n    </div>").replace(
@@ -397,7 +409,19 @@ def run_case(cli, out, mode):
         shutil.copy2(view, out / (name + ".json"))
     # Build the harness separately without modifying the cache.
     with (out / "main.rs").open("a", encoding="utf8") as generated:
-        generated.write(TEST)
+        if scale:
+            generated.write(TEST[:TEST.index("    let editor=")]+("""
+    assert!(state.live.mounted.len()>=10000);
+    assert!(state.live.specs.iter().any(|t|!t.relations.is_empty()));
+    let first=state.live.order.iter().find(|k|state.live.specs[k.0].list.is_some()).unwrap().clone();
+    let rows=[(state.live.mounted[&first].handle,())];
+    // large probe
+}
+""").replace(">=10000",">=30" if scale=="verify" else ">=10000"))
+        else:
+            generated.write(TEST)
+    if scale:
+        return
     cache = Path(os.environ["RUVUE_CACHE_DIR"])
     env = os.environ.copy()
     if mode == "window":

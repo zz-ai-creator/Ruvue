@@ -2921,6 +2921,14 @@ impl Live {
         Some(index)
     }
 
+    // flat_index already rules out witnesses in a repeat and dependencies
+    // across its sibling boundary. Only skip selectors whose participants
+    // are mounted in the unchanged base. Missing templates fail closed.
+    fn row_selectors_local(&self,flat:&FlatRows)->bool {
+        self.specs.iter().enumerate().all(|(i,t)|
+            (t.relations.is_empty() && t.mask & 0xf80==0) || flat.base.contains(&i))
+    }
+
     fn selection(
         &self,
         scene: &Scene,
@@ -2995,12 +3003,13 @@ impl Live {
         // Only explicit row-only deltas can omit the stable part of a flat
         // projection. Keep interaction changes, selectors and resets on their
         // existing paths. The flat proof excludes nested repeats and portals.
-        let rows_only=selection.is_ok() && self.flat.is_some() && local.is_none()
+        let rows_only=selection.is_ok() && local.is_none()
             && !changes.indices.is_empty() && changes.scalars.is_empty()
             && self.interaction==Some(Interaction::read(scene))
             && self.editors.iter().all(|k|self.mounted.get(k).is_some_and(|m|
                 !m.reset_editor.get() && scene.editor(m.handle).is_some_and(|e|Some(e.text())==m.text.as_deref())))
-            && self.specs.iter().all(|t|!t.fixed && !t.contents && t.relations.is_empty() && t.mask & 0xf80==0
+            && self.flat.as_ref().is_some_and(|flat|self.row_selectors_local(flat))
+            && self.specs.iter().all(|t|!t.fixed && !t.contents
                 && !matches!(t.source_tag,"$details-content"|"table"|"thead"|"tbody"|"tr"|"td"|"th")
                 && (t.list.is_none() || t.parent.is_none_or(|p|self.mounted.contains_key(&Key(p,None)))));
         let mut desired = self.plan(&mut expired,scene,model, selection.is_ok().then_some((&*changes,rows_only)),local.as_ref(),reads.as_ref())?;

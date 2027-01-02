@@ -1,0 +1,124 @@
+{
+  "baseline": "13324579",
+  "meter": "tools/br910/ra11.py --large",
+  "mounts": 10025,
+  "rows": 1667,
+  "warmup": 2,
+  "iterations": 10,
+  "peak_unit": "bytes",
+  "counts": "per 10 operations",
+  "rounds": {
+    "before": [
+      {
+        "binding": {
+          "p50_ns": 73047400,
+          "p95_ns": 79280200,
+          "avg_bytes": 634190,
+          "copies": 0,
+          "planned": 290,
+          "keys": 10
+        },
+        "peak": 127832064,
+        "class": {
+          "p50_ns": 2800744400,
+          "p95_ns": 3121611100,
+          "avg_bytes": 243126016,
+          "copies": 0,
+          "planned": 200500,
+          "keys": 33340
+        },
+        "mixed": {
+          "p50_ns": 2892822900,
+          "p95_ns": 3047630300,
+          "avg_bytes": 243126747,
+          "copies": 0,
+          "planned": 200500,
+          "keys": 33340
+        }
+      },
+      {
+        "binding": {
+          "p50_ns": 77303600,
+          "p95_ns": 78005300,
+          "avg_bytes": 634190,
+          "copies": 0,
+          "planned": 290,
+          "keys": 10
+        },
+        "peak": 127782912,
+        "class": {
+          "p50_ns": 2862198800,
+          "p95_ns": 3285244500,
+          "avg_bytes": 243126016,
+          "copies": 0,
+          "planned": 200500,
+          "keys": 33340
+        },
+        "mixed": {
+          "p50_ns": 3146303900,
+          "p95_ns": 3738964400,
+          "avg_bytes": 243126747,
+          "copies": 0,
+          "planned": 200500,
+          "keys": 33340
+        }
+      }
+    ],
+    "after": [
+      {
+        "binding": {
+          "p50_ns": 76303300,
+          "p95_ns": 77749300,
+          "avg_bytes": 608061,
+          "copies": 0,
+          "planned": 60,
+          "keys": 10
+        },
+        "peak": 75902976,
+        "class": {
+          "p50_ns": 75893200,
+          "p95_ns": 79904300,
+          "avg_bytes": 608443,
+          "copies": 0,
+          "planned": 60,
+          "keys": 10
+        },
+        "mixed": {
+          "p50_ns": 75422700,
+          "p95_ns": 79334600,
+          "avg_bytes": 608779,
+          "copies": 0,
+          "planned": 60,
+          "keys": 10
+        }
+      },
+      {
+        "binding": {
+          "p50_ns": 74643300,
+          "p95_ns": 78376500,
+          "avg_bytes": 608061,
+          "copies": 0,
+          "planned": 60,
+          "keys": 10
+        },
+        "peak": 75919360,
+        "class": {
+          "p50_ns": 77526300,
+          "p95_ns": 78811100,
+          "avg_bytes": 608443,
+          "copies": 0,
+          "planned": 60,
+          "keys": 10
+        },
+        "mixed": {
+          "p50_ns": 75011600,
+          "p95_ns": 76470300,
+          "avg_bytes": 608779,
+          "copies": 0,
+          "planned": 60,
+          "keys": 10
+        }
+      }
+    ]
+  }
+}
